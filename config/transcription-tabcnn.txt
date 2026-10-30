@@ -1,0 +1,4 @@
+# Add to the existing isolated transcription environment.
+onnxruntime==1.31.1
+flatbuffers==25.12.19
+protobuf==7.36.2

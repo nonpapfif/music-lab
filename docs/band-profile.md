@@ -1,0 +1,1 @@
+/Users/elsholtzia/Library/Mobile Documents/com~apple~CloudDocs/Codex/Skills/music-copy-orchestrator/references/band-profile.md

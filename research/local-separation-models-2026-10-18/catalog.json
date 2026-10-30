@@ -1,0 +1,2043 @@
+{
+  "checked_at": "2026-10-18T23:24:31.134152+09:00",
+  "scope": "Discovery and preparation planning only. No new virtual environments, model-weight downloads or separation runs were performed.",
+  "host": {
+    "os": "macOS",
+    "architecture": "arm64",
+    "memory_gib": 64,
+    "mps_available": true
+  },
+  "models": [
+    {
+      "id": "msst-1",
+      "name": "MDX23C",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.0/config_vocals_mdx23c.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.0/model_vocals_mdx23c_sdr_10.17.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-1"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "msst-1"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-2",
+      "name": "HTDemucs4 (MVSep finetuned)",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_vocals_htdemucs.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.0/model_vocals_htdemucs_sdr_8.78.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-2"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-3",
+      "name": "Segm Models (VitLarge23)",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.0/config_vocals_segm_models.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.0/model_vocals_segm_models_sdr_9.77.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-3"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-4",
+      "name": "Swin Upernet",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.2/config_vocals_swin_upernet.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.2/model_swin_upernet_ep_56_sdr_10.6703.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-4"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-5",
+      "name": "BS Mamba2 (Trained on MUSDB18 only)",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.19/config_bs_mamba2_vocals.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.19/bs_mamba2_vocals.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-6",
+      "name": "BS Roformer (viperx edition)",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/viperx/model_bs_roformer_ep_317_sdr_12.9755.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-6"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-7",
+      "name": "MelBand Roformer (viperx edition)",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/viperx/model_mel_band_roformer_ep_3005_sdr_11.4360.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_mel_band_roformer_ep_3005_sdr_11.4360.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-7"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-8",
+      "name": "MelBand Roformer (KimberleyJensen edition)",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/KimberleyJensen/config_vocals_mel_band_roformer_kj.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://huggingface.co/KimberleyJSN/melbandroformer/resolve/main/MelBandRoformer.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-8"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-9",
+      "name": "BS PolarFormer",
+      "section": "Vocal models",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.20/model_bs_polarformer_float16.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.20/model_bs_polarformer_float16.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-9"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-10",
+      "name": "HTDemucs4 FT Drums",
+      "section": "Single stem models",
+      "targets": [
+        "drums"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_musdb18_htdemucs.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/f7e0c4bc-ba3fe64a.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-10"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-11",
+      "name": "HTDemucs4 FT Bass",
+      "section": "Single stem models",
+      "targets": [
+        "bass"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_musdb18_htdemucs.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/d12395a8-e57c48e6.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-11"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-12",
+      "name": "HTDemucs4 FT Other",
+      "section": "Single stem models",
+      "targets": [
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_musdb18_htdemucs.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/92cfc3b6-ef3bcb9c.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-12"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-13",
+      "name": "HTDemucs4 FT Vocals (Official repository)",
+      "section": "Single stem models",
+      "targets": [
+        "vocals"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_musdb18_htdemucs.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/04573f0d-f3cf25b2.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-13"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-14",
+      "name": "BS Roformer (viperx edition)",
+      "section": "Single stem models",
+      "targets": [
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/viperx/model_bs_roformer_ep_937_sdr_10.5309.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_937_sdr_10.5309.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-14"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-15",
+      "name": "MelBand Roformer (aufr33 and viperx edition)",
+      "section": "Single stem models",
+      "targets": [
+        "crowd"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.4/model_mel_band_roformer_crowd.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.4/mel_band_roformer_crowd_aufr33_viperx_sdr_8.7144.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-16",
+      "name": "MelBand Roformer (anvuew edition)",
+      "section": "Single stem models",
+      "targets": [
+        "dereverb"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://huggingface.co/anvuew/dereverb_mel_band_roformer/resolve/main/dereverb_mel_band_roformer_anvuew.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://huggingface.co/anvuew/dereverb_mel_band_roformer/resolve/main/dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-17",
+      "name": "MelBand Roformer Denoise (by aufr33)",
+      "section": "Single stem models",
+      "targets": [
+        "denoise"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.7/model_mel_band_roformer_denoise.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.7/denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-18",
+      "name": "MelBand Roformer Denoise Aggressive (by aufr33)",
+      "section": "Single stem models",
+      "targets": [
+        "denoise"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.7/model_mel_band_roformer_denoise.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.7/denoise_mel_band_roformer_aufr33_aggr_sdr_27.9768.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-19",
+      "name": "Apollo LQ MP3 restoration (by JusperLee)",
+      "section": "Single stem models",
+      "targets": [
+        "restored"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/blob/main/configs/config_apollo.yaml"
+      ],
+      "checkpoint_urls": [],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-20",
+      "name": "MelBand Roformer Aspiration (by SUC-DriverOld)",
+      "section": "Single stem models",
+      "targets": [
+        "aspiration"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://huggingface.co/Sucial/Aspiration_Mel_Band_Roformer/blob/main/config_aspiration_mel_band_roformer.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://huggingface.co/Sucial/Aspiration_Mel_Band_Roformer/blob/main/aspiration_mel_band_roformer_sdr_18.9845.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-21",
+      "name": "MDX23C Phantom Centre extraction (by wesleyr36)",
+      "section": "Single stem models",
+      "targets": [
+        "similarity"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.10/config_mdx23c_similarity.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.10/model_mdx23c_ep_271_l1_freq_72.2383.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-22",
+      "name": "MelBand Roformer Vocals DeReverb/DeEcho (by SUC-DriverOld)",
+      "section": "Single stem models",
+      "targets": [
+        "dry"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://huggingface.co/Sucial/Dereverb-Echo_Mel_Band_Roformer/resolve/main/config_dereverb-echo_mel_band_roformer.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://huggingface.co/Sucial/Dereverb-Echo_Mel_Band_Roformer/resolve/main/dereverb-echo_mel_band_roformer_sdr_10.0169.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-23",
+      "name": "BandIt Plus",
+      "section": "Multi-stem models",
+      "targets": [
+        "speech",
+        "music",
+        "effects"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.3/config_dnr_bandit_bsrnn_multi_mus64.yaml"
+      ],
+      "checkpoint_urls": [],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "auxiliary_processing",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-24",
+      "name": "HTDemucs4",
+      "section": "Multi-stem models",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_musdb18_htdemucs.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-24"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-25",
+      "name": "HTDemucs4 (6 stems)",
+      "section": "Multi-stem models",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other",
+        "piano",
+        "guitar"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_htdemucs_6stems.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-25"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-26",
+      "name": "Demucs3 mmi",
+      "section": "Multi-stem models",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_musdb18_demucs3_mmi.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/75fc33f5-1941ce65.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-26"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-27",
+      "name": "DrumSep htdemucs (by inagoy)",
+      "section": "Multi-stem models",
+      "targets": [
+        "kick",
+        "snare",
+        "cymbals",
+        "toms"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/config_drumsep.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.5/model_drumsep.th"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-28",
+      "name": "DrumSep mdx23c (by aufr33 and jarredou)",
+      "section": "Multi-stem models",
+      "targets": [
+        "kick",
+        "snare",
+        "toms",
+        "hh",
+        "ride",
+        "crash"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/jarredou/models/releases/download/aufr33-jarredou_MDX23C_DrumSep_model_v0.1/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/jarredou/models/releases/download/aufr33-jarredou_MDX23C_DrumSep_model_v0.1/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-29",
+      "name": "DrumSep mdx23c (by jarredou)",
+      "section": "Multi-stem models",
+      "targets": [
+        "kick",
+        "snare",
+        "toms",
+        "hh",
+        "cymbals"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/jarredou/models/releases/download/DrumSep/config_mdx23c.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/jarredou/models/releases/download/DrumSep/drumsep_5stems_mdx23c_jarredou.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "not_tested",
+      "installed": false,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "msst-30",
+      "name": "MDX23C",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.1/config_musdb18_mdx23c.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.1/model_mdx23c_ep_168_sdr_7.0207.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-30"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-31",
+      "name": "DTTNet",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/config_DTTNet_vocals.yaml",
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/config_DTTNet_bass.yaml",
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/config_DTTNet_drums.yaml",
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/config_DTTNet_other.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/dttnet_vocalsg32_ep4082_fix.ckpt",
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/dttnet_bassg32_ep2935_fix.ckpt",
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/dttnet_drumsg32_ep1612_fix.ckpt",
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.22/dttnet_otherg32_ep3605_fix.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-31-vocals",
+          "msst-31-bass",
+          "msst-31-drums",
+          "msst-31-other"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "msst-31-bass"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-32",
+      "name": "SCNet Small (by starrytong)",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.6/config_musdb18_scnet.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.6/scnet_checkpoint_musdb18.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-32"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "msst-32"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-33",
+      "name": "SCNet Tran Small",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.14/config_musdb18_scnet_tran.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.14/model_scnet_tran_sdr_8.9272.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-33"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-34",
+      "name": "SCNet Masked Small",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.16/config_musdb18_scnet_small.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.16/model_scnet_masked_ep_156_sdr_8.8149.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-34"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-35",
+      "name": "SCNet Large",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.8/config_musdb18_scnet_large.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.8/model_scnet_sdr_9.3244.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-35"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-36",
+      "name": "SCNet Large (by starrytong)",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.9/config_musdb18_scnet_large_starrytong.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.9/SCNet-large_starrytong_fixed.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-36"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-37",
+      "name": "SCNet XL",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.13/config_musdb18_scnet_xl.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.13/model_scnet_ep_54_sdr_9.8051.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-37"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-38",
+      "name": "SCNet XL IHF",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.15/config_musdb18_scnet_xl_more_wide_v5.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.15/model_scnet_ep_36_sdr_10.0891.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-38"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-39",
+      "name": "SCNet Masked XL IHF",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.17/config_musdb18_scnet_xl_ihf.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.17/model_scnet_masked_ep_111_sdr_9.8286.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-39"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-40",
+      "name": "BS Roformer",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.12/config_bs_roformer_384_8_2_485100.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.12/model_bs_roformer_ep_17_sdr_9.6568.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-40"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "msst-41",
+      "name": "BS Conformer (Medium)",
+      "section": "Multi-stem models (MUSDB18HQ)",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md",
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.18/config_musdb18_bs_conformer_infer.yaml"
+      ],
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.18/fused_model_bs_conformer_sdr_9.18.ckpt"
+      ],
+      "availability_class": "upstream_public_checkpoint_listing",
+      "mac_status": "all_registered_variants_loaded",
+      "installed": true,
+      "role": "separation_candidate",
+      "weight_license": "not_checked_for_this_checkpoint",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "msst-41"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "msst-41"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "bs-roformer-sw-fixed-installed",
+      "name": "BS Roformer SW Fixed",
+      "family": "bs_roformer",
+      "targets": [
+        "vocals",
+        "drums",
+        "bass",
+        "guitar",
+        "piano",
+        "other"
+      ],
+      "installed": true,
+      "environment": "guitar-bsroformer",
+      "weights_path": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt",
+      "config_path": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
+      "source_url": "https://github.com/nomadkaraoke/python-audio-separator",
+      "note_ko": "기존 설치본과 MPS 실행 결과가 있다. 원 게시자 HF 주소는 현재 401 응답이므로 기존 가중치를 보존한다.",
+      "mac_status": "all_registered_variants_loaded",
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "bs-roformer-sw-fixed-installed"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "bs-roformer-sw-fixed-installed"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "mel-guitar-becruily",
+      "name": "Mel-Band Roformer Guitar (becruily)",
+      "family": "mel_band_roformer",
+      "targets": [
+        "guitar",
+        "other"
+      ],
+      "installed": true,
+      "environment": "guitar-melroformer",
+      "hf_repo": "becruily/mel-band-roformer-guitar",
+      "source_url": "https://huggingface.co/becruily/mel-band-roformer-guitar",
+      "license_source_url": "https://huggingface.co/becruily/mel-band-roformer-guitar/discussions/9",
+      "note_ko": "기타 묶음 전용. 원곡의 여러 기타를 개별 트랙으로 나누는 모델은 아니다. 작성자는 비상업 용도를 허용한다고 밝혔다.",
+      "mac_status": "all_registered_variants_loaded",
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "6409e7f88754b07ef7ca3bd1b76a15f010f1672a",
+        "gated": false,
+        "private": false,
+        "card_license": null,
+        "files": [
+          ".gitattributes",
+          "becruily_guitar.ckpt",
+          "config_guitar_becruily.yaml"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/becruily/mel-band-roformer-guitar/resolve/6409e7f88754b07ef7ca3bd1b76a15f010f1672a/becruily_guitar.ckpt"
+      ],
+      "config_urls": [
+        "https://huggingface.co/becruily/mel-band-roformer-guitar/resolve/6409e7f88754b07ef7ca3bd1b76a15f010f1672a/config_guitar_becruily.yaml"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "mel-guitar-becruily"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "mvsep-mega-53",
+      "name": "MVSep Mega 53 Stems v1",
+      "family": "bs_roformer",
+      "targets": [
+        "accordion",
+        "acoustic-guitar",
+        "back-vocal",
+        "banjo",
+        "bass",
+        "bassoon",
+        "bells",
+        "bowed_strings",
+        "brass",
+        "cello",
+        "clarinet",
+        "congas",
+        "digital-piano",
+        "dobro",
+        "double-bass",
+        "drums",
+        "electric-guitar",
+        "flute",
+        "french-horn",
+        "glockenspiel",
+        "guitar",
+        "harmonica",
+        "harp",
+        "harpsichord",
+        "hh",
+        "keys",
+        "kick",
+        "lead-vocal",
+        "mandolin",
+        "marimba",
+        "oboe",
+        "organ",
+        "percussion",
+        "piano",
+        "saxophone",
+        "sitar",
+        "snare",
+        "strings",
+        "synth",
+        "tambourine",
+        "timpani",
+        "toms",
+        "triangle",
+        "trombone",
+        "trumpet",
+        "tuba",
+        "ukulele",
+        "viola",
+        "violin",
+        "vocal",
+        "wind",
+        "wind-chimes",
+        "woodwind"
+      ],
+      "source_url": "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21",
+      "release_api": "https://api.github.com/repos/ZFTurbo/Music-Source-Separation-Training/releases/tags/v1.0.21",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "bs-roformer-mega53",
+      "priority": "high",
+      "note_ko": "공식 공개 가중치와 설정을 확인했다. 제작자는 GPU 메모리 16GB 이상을 권장한다. 64GB 통합 메모리가 GPU 전용 메모리 16GB와 같은 조건이라는 뜻은 아니다. 출력은 서로 겹치며 전용 모델보다 약할 수 있다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "checkpoint_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
+      ],
+      "config_urls": [
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems.yaml"
+      ],
+      "checkpoint_bytes": 1368919887,
+      "sample_rate": 44100,
+      "checkpoint_head_status": 200,
+      "local_validation": {
+        "model_ids": [
+          "mvsep-mega-53"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "mvsep-mega-53"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "piano-small-tjpurdy",
+      "name": "Piano Separation Model Small",
+      "family": "bs_roformer_custom",
+      "targets": [
+        "piano"
+      ],
+      "hf_repo": "tjpurdy/Piano-Separation-Model-small",
+      "source_url": "https://huggingface.co/tjpurdy/Piano-Separation-Model-small",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "piano-small",
+      "priority": "high",
+      "note_ko": "17MB 가중치. 어쿠스틱 피아노용이며 일렉 피아노는 지원 대상이 아니다. 기본 코드는 CUDA가 없으면 CPU를 사용한다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "d9b10d71a9c24e116bd7404577cd2bfa67e4f67f",
+        "gated": false,
+        "private": false,
+        "card_license": "cc-by-nc-4.0",
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "config.json",
+          "inference.py",
+          "model.safetensors"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/tjpurdy/Piano-Separation-Model-small/resolve/d9b10d71a9c24e116bd7404577cd2bfa67e4f67f/model.safetensors"
+      ],
+      "config_urls": [
+        "https://huggingface.co/tjpurdy/Piano-Separation-Model-small/resolve/d9b10d71a9c24e116bd7404577cd2bfa67e4f67f/config.json"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "piano-small-tjpurdy"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "piano-small-tjpurdy"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "larsnet",
+      "name": "LarsNet",
+      "family": "parallel_unet",
+      "targets": [
+        "kick",
+        "snare",
+        "toms",
+        "hihat",
+        "cymbals"
+      ],
+      "source_url": "https://github.com/polimi-ispl/larsnet",
+      "weights_page": "https://github.com/polimi-ispl/larsnet#pretrained-larsnet-models-",
+      "mac_status": "cpu_path_documented_not_locally_tested",
+      "environment_candidate": "larsnet",
+      "note_ko": "드럼 스템 입력을 킷별로 나누는 용도다. 전체 믹스에서 드럼을 추출하는 모델과 역할이 다르다. 공식 환경 잠금 파일은 Linux/CUDA용이므로 Mac용 의존성 구성이 필요하다.",
+      "weight_license": "CC BY-NC 4.0",
+      "installed": false,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated"
+    },
+    {
+      "id": "banquet",
+      "name": "Banquet ev-pre-aug",
+      "family": "query_bandit",
+      "targets": [
+        "reference_audio_conditioned_instrument"
+      ],
+      "source_url": "https://github.com/kwatcharasupat/query-bandit",
+      "weights_page": "https://zenodo.org/records/13694558",
+      "checkpoint_url": "https://zenodo.org/records/13694558/files/ev-pre-aug.ckpt?download=1",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "banquet",
+      "note_ko": "참고 음원으로 목표 악기를 지정한다. 기타·피아노 외에 오르간·리드 악기 실험이 있다. 텍스트만으로 지정하는 모델과 다르다. 공식 예시는 CUDA를 사용한다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "banquet"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "banquet"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "audiosep",
+      "name": "AudioSep Base",
+      "family": "language_queried_resunet",
+      "targets": [
+        "text_conditioned_sound"
+      ],
+      "source_url": "https://github.com/Audio-AGI/AudioSep",
+      "weights_page": "https://huggingface.co/spaces/Audio-AGI/AudioSep/tree/main/checkpoint",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "audiosep",
+      "note_ko": "설명문으로 목표 소리를 지정한다. 32kHz 처리. 공식 CPU 경로가 있으나 기존 Linux/CUDA 환경 파일을 Mac에 그대로 설치할 수는 없다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "audiosep"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "audiosep"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "clapsep",
+      "name": "CLAPSep",
+      "family": "clap_conditioned_extractor",
+      "targets": [
+        "text_or_audio_conditioned_sound"
+      ],
+      "source_url": "https://github.com/Aisaka0v0/CLAPSep",
+      "weights_page": "https://huggingface.co/spaces/AisakaMikoto/CLAPSep/tree/main/model",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "clapsep",
+      "note_ko": "텍스트·오디오 질의 기반 추출. 공식 가중치와 CLAP 인코더가 공개돼 있다. transformers 4.30.2 등 기존 의존성과 충돌할 수 있어 독립 환경이 필요하다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "clapsep"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "clapsep"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "sam-audio-mlx-small",
+      "name": "SAM-Audio small MLX fp16",
+      "family": "sam_audio_mlx",
+      "targets": [
+        "text_conditioned_sound",
+        "time_span_conditioned_sound"
+      ],
+      "hf_repo": "mlx-community/sam-audio-small-fp16",
+      "source_url": "https://github.com/Blaizzy/mlx-audio",
+      "original_source_url": "https://github.com/facebookresearch/sam-audio",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "sam-audio-mlx",
+      "note_ko": "MLX 커뮤니티 변환 가중치다. Mac용 구현이 존재하지만 이 컴퓨터에서 실행하지 않았다. 원본 Meta 가중치와 변환 모델의 결과를 동일하다고 가정하지 않는다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "64f1eb58120088c46f0f2ea78b13d5efd0778a88",
+        "gated": false,
+        "private": false,
+        "card_license": "other",
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "config.json",
+          "model.safetensors",
+          "model.safetensors.index.json"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/mlx-community/sam-audio-small-fp16/resolve/64f1eb58120088c46f0f2ea78b13d5efd0778a88/model.safetensors"
+      ],
+      "config_urls": [
+        "https://huggingface.co/mlx-community/sam-audio-small-fp16/resolve/64f1eb58120088c46f0f2ea78b13d5efd0778a88/config.json"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "sam-audio-mlx-small"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "sam-audio-mlx-small"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "sam-audio-mlx-base",
+      "name": "SAM-Audio base MLX fp16",
+      "family": "sam_audio_mlx",
+      "targets": [
+        "text_conditioned_sound",
+        "time_span_conditioned_sound"
+      ],
+      "hf_repo": "mlx-community/sam-audio-base-fp16",
+      "source_url": "https://github.com/Blaizzy/mlx-audio",
+      "original_source_url": "https://github.com/facebookresearch/sam-audio",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "sam-audio-mlx",
+      "note_ko": "MLX 커뮤니티 변환 가중치다. Mac용 구현이 존재하지만 이 컴퓨터에서 실행하지 않았다. 원본 Meta 가중치와 변환 모델의 결과를 동일하다고 가정하지 않는다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "74dc03b039d3179912e450128b3f421cd6e2ac7a",
+        "gated": false,
+        "private": false,
+        "card_license": "other",
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "config.json",
+          "model-00001-of-00001.safetensors",
+          "model.safetensors.index.json"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/mlx-community/sam-audio-base-fp16/resolve/74dc03b039d3179912e450128b3f421cd6e2ac7a/model-00001-of-00001.safetensors"
+      ],
+      "config_urls": [
+        "https://huggingface.co/mlx-community/sam-audio-base-fp16/resolve/74dc03b039d3179912e450128b3f421cd6e2ac7a/config.json"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "sam-audio-mlx-base"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "sam-audio-mlx-large",
+      "name": "SAM-Audio large MLX fp16",
+      "family": "sam_audio_mlx",
+      "targets": [
+        "text_conditioned_sound",
+        "time_span_conditioned_sound"
+      ],
+      "hf_repo": "mlx-community/sam-audio-large-fp16",
+      "source_url": "https://github.com/Blaizzy/mlx-audio",
+      "original_source_url": "https://github.com/facebookresearch/sam-audio",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "sam-audio-mlx",
+      "note_ko": "MLX 커뮤니티 변환 가중치다. Mac용 구현이 존재하지만 이 컴퓨터에서 실행하지 않았다. 원본 Meta 가중치와 변환 모델의 결과를 동일하다고 가정하지 않는다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "110947e651c2f7837c47d8897cfca1cb22ce9633",
+        "gated": false,
+        "private": false,
+        "card_license": "other",
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "config.json",
+          "model-00001-of-00002.safetensors",
+          "model-00002-of-00002.safetensors",
+          "model.safetensors.index.json"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/mlx-community/sam-audio-large-fp16/resolve/110947e651c2f7837c47d8897cfca1cb22ce9633/model-00001-of-00002.safetensors",
+        "https://huggingface.co/mlx-community/sam-audio-large-fp16/resolve/110947e651c2f7837c47d8897cfca1cb22ce9633/model-00002-of-00002.safetensors"
+      ],
+      "config_urls": [
+        "https://huggingface.co/mlx-community/sam-audio-large-fp16/resolve/110947e651c2f7837c47d8897cfca1cb22ce9633/config.json"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "sam-audio-mlx-large"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "mel-4stem-aname-large",
+      "name": "Mel-Band Roformer 4-stem large (Aname-Tommy)",
+      "family": "mel_band_roformer",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "hf_repo": "Aname-Tommy/melbandroformer4stems",
+      "source_url": "https://huggingface.co/Aname-Tommy/melbandroformer4stems",
+      "config_filename": "config_large.yaml",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "mel-roformer-4stem",
+      "note_ko": "공개 가중치와 설정이 있다. 모델 설명이 비어 있으므로 학습 범위와 설정을 추가 확인해야 한다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4",
+        "gated": false,
+        "private": false,
+        "card_license": "apache-2.0",
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "config_large.yaml",
+          "config_xl.yaml",
+          "mel_band_roformer_4stems_large_ver1.ckpt",
+          "mel_band_roformer_4stems_xl_ver1.ckpt"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/mel_band_roformer_4stems_large_ver1.ckpt",
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/mel_band_roformer_4stems_xl_ver1.ckpt"
+      ],
+      "config_urls": [
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/config_large.yaml",
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/config_xl.yaml"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "mel-4stem-aname-large"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "mel-4stem-aname-xl",
+      "name": "Mel-Band Roformer 4-stem xl (Aname-Tommy)",
+      "family": "mel_band_roformer",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "hf_repo": "Aname-Tommy/melbandroformer4stems",
+      "source_url": "https://huggingface.co/Aname-Tommy/melbandroformer4stems",
+      "config_filename": "config_xl.yaml",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "mel-roformer-4stem",
+      "note_ko": "공개 가중치와 설정이 있다. 모델 설명이 비어 있으므로 학습 범위와 설정을 추가 확인해야 한다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4",
+        "gated": false,
+        "private": false,
+        "card_license": "apache-2.0",
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "config_large.yaml",
+          "config_xl.yaml",
+          "mel_band_roformer_4stems_large_ver1.ckpt",
+          "mel_band_roformer_4stems_xl_ver1.ckpt"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/mel_band_roformer_4stems_large_ver1.ckpt",
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/mel_band_roformer_4stems_xl_ver1.ckpt"
+      ],
+      "config_urls": [
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/config_large.yaml",
+        "https://huggingface.co/Aname-Tommy/melbandroformer4stems/resolve/78c9bfdc3ac4122673fb2b6b19a6924e8e89e3a4/config_xl.yaml"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "mel-4stem-aname-xl"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "bowedstrings-gilliaan-mirror",
+      "name": "BS Roformer BowedStrings Duality",
+      "family": "bs_roformer",
+      "targets": [
+        "bowed_strings",
+        "other"
+      ],
+      "hf_repo": "oulianov/BS-Roformer-BowedStrings-Duality",
+      "source_url": "https://huggingface.co/oulianov/BS-Roformer-BowedStrings-Duality",
+      "mac_status": "all_registered_variants_loaded",
+      "availability_class": "community_mirror_provenance_incomplete",
+      "note_ko": "게시자는 원 작성자를 gilliaan으로 표시한다. 가중치와 설정은 공개돼 있으나 원 출처·권리 조건·실행 검증이 부족해 별도 후보로 둔다.",
+      "installed": true,
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "77e1cc62d1deef965496d9d0a060f77d1464a319",
+        "gated": false,
+        "private": false,
+        "card_license": null,
+        "files": [
+          ".gitattributes",
+          "README.md",
+          "gilliaan_bowedstrings_bs_v1.ckpt",
+          "gilliaan_bsroformer_bowedstrings_v1.yaml"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/oulianov/BS-Roformer-BowedStrings-Duality/resolve/77e1cc62d1deef965496d9d0a060f77d1464a319/gilliaan_bowedstrings_bs_v1.ckpt"
+      ],
+      "config_urls": [
+        "https://huggingface.co/oulianov/BS-Roformer-BowedStrings-Duality/resolve/77e1cc62d1deef965496d9d0a060f77d1464a319/gilliaan_bsroformer_bowedstrings_v1.yaml"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "bowedstrings-gilliaan-mirror"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "drumsother-gilliaan-mirror",
+      "name": "BS Roformer DrumsOther Duality",
+      "family": "bs_roformer",
+      "targets": [
+        "drums",
+        "other"
+      ],
+      "hf_repo": "oulianov/BS-Roformer-DrumsOther-Duality",
+      "source_url": "https://huggingface.co/oulianov/BS-Roformer-DrumsOther-Duality",
+      "mac_status": "all_registered_variants_loaded",
+      "availability_class": "community_mirror_provenance_incomplete",
+      "note_ko": "가중치와 설정은 공개돼 있으나 원 출처·권리 조건·실행 검증이 부족해 별도 후보로 둔다.",
+      "installed": true,
+      "quality_on_requested_tracks": "not_evaluated",
+      "hub_metadata": {
+        "revision": "fe946320db23a447691debd2397b7f4b4aaa3620",
+        "gated": false,
+        "private": false,
+        "card_license": null,
+        "files": [
+          ".gitattributes",
+          "BS_Roformer_drums_gilliaan_config.yaml",
+          "README.md",
+          "gilliaan_drumsV1.ckpt"
+        ],
+        "metadata_verified": true
+      },
+      "checkpoint_urls": [
+        "https://huggingface.co/oulianov/BS-Roformer-DrumsOther-Duality/resolve/fe946320db23a447691debd2397b7f4b4aaa3620/gilliaan_drumsV1.ckpt"
+      ],
+      "config_urls": [
+        "https://huggingface.co/oulianov/BS-Roformer-DrumsOther-Duality/resolve/fe946320db23a447691debd2397b7f4b4aaa3620/BS_Roformer_drums_gilliaan_config.yaml"
+      ],
+      "local_validation": {
+        "model_ids": [
+          "drumsother-gilliaan-mirror"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "uvr-kuielab-a-b",
+      "name": "MDX-Net kuielab A/B",
+      "family": "mdxnet_onnx",
+      "targets": [
+        "bass",
+        "drums",
+        "vocals",
+        "other"
+      ],
+      "source_url": "https://raw.githubusercontent.com/TRvlvr/application_data/main/filelists/download_checks.json",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "mdxnet-onnx",
+      "note_ko": "각 목표용 ONNX 가중치를 공식 UVR 목록에서 제공한다. 한 모델이 네 악기를 동시에 내는 구조와 구분한다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "kuielab-a-bass",
+          "kuielab-a-drums",
+          "kuielab-a-vocals",
+          "kuielab-a-other",
+          "kuielab-b-bass",
+          "kuielab-b-drums",
+          "kuielab-b-vocals",
+          "kuielab-b-other"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "kuielab-a-bass"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "uvr-wind-inst",
+      "name": "UVR Wind Inst",
+      "family": "vr_arch",
+      "targets": [
+        "woodwind_candidate",
+        "no_woodwinds_candidate"
+      ],
+      "source_url": "https://raw.githubusercontent.com/TRvlvr/application_data/main/filelists/download_checks.json",
+      "metadata_url": "https://raw.githubusercontent.com/TRvlvr/application_data/main/vr_model_data/model_data_new.json",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "uvr-vr",
+      "note_ko": "공식 목록의 Wind Inst와 메타데이터의 No Woodwinds 항목을 확인했다. 설치 시 가중치 해시를 대조해 정확한 출력 의미를 확인해야 한다. 브라스 전용 모델이라고 해석하면 안 된다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "uvr-wind-inst"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "uvr-wind-inst"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "openunmix-umxl",
+      "name": "Open-Unmix UMXL",
+      "family": "openunmix",
+      "targets": [
+        "vocals",
+        "drums",
+        "bass",
+        "other"
+      ],
+      "source_url": "https://github.com/sigsep/open-unmix-pytorch",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "openunmix",
+      "priority": "baseline",
+      "note_ko": "비교 기준용 4파트 모델. 기타·피아노 전용 추출을 제공하지 않는다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "openunmix-umxl"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "openunmix-umxl"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    },
+    {
+      "id": "spleeter-5stem",
+      "name": "Spleeter 5-stem",
+      "family": "spleeter_tensorflow",
+      "targets": [
+        "vocals",
+        "drums",
+        "bass",
+        "piano",
+        "other"
+      ],
+      "source_url": "https://github.com/deezer/spleeter",
+      "mac_status": "all_registered_variants_loaded",
+      "environment_candidate": "spleeter",
+      "priority": "baseline",
+      "note_ko": "TensorFlow 기반 비교 기준. 기존 PyTorch 환경에 합치지 않고 Mac 호환 의존성을 별도로 확인해야 한다.",
+      "installed": true,
+      "availability_class": "public_source_and_weights_listing",
+      "quality_on_requested_tracks": "not_evaluated",
+      "local_validation": {
+        "model_ids": [
+          "spleeter-5stem"
+        ],
+        "loading_verified": true,
+        "short_inference_verified_ids": [
+          "spleeter-5stem"
+        ],
+        "report": "/Users/elsholtzia/Music/MusicCopyLab/runs/model-environment-setup-2026-10-18/report.json"
+      }
+    }
+  ],
+  "compatibility_notes": [
+    "A published checkpoint does not establish successful Mac execution or quality on Kanden and KICK BACK.",
+    "Current installed models and successful MPS execution are distinguished from new candidates.",
+    "MSST compatibility prose and pyproject dependency ranges differ. Resolve and pin the actual package version before provisioning.",
+    "MVSep Mega 53 output categories overlap; 53 output files do not imply 53 independently recorded instruments.",
+    "Old Linux/CUDA lockfiles for AudioSep and LarsNet are not portable Mac environments.",
+    "Original Meta SAM Audio weights are gated; MLX community variants have separate public model cards.",
+    "Do not equate code licenses with checkpoint licenses."
+  ],
+  "excluded_from_mac_default": [
+    {
+      "name": "BSMamba2",
+      "reason": "MSST documents mamba-ssm support only for Linux x86_64 with compatible CUDA.",
+      "source_url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/compatibility.md"
+    }
+  ],
+  "proposed_environment_groups": [
+    {
+      "name": "roformer-instruments",
+      "families": [
+        "bs_roformer",
+        "mel_band_roformer"
+      ],
+      "note": "Preserve the already installed environments."
+    },
+    {
+      "name": "bs-roformer-mega53",
+      "families": [
+        "bs_roformer_53_stems"
+      ],
+      "note": "Isolate memory-heavy whole-instrument-map tests."
+    },
+    {
+      "name": "scnet",
+      "families": [
+        "scnet",
+        "scnet_tran",
+        "scnet_masked"
+      ],
+      "note": "Check CPU and MPS paths before track processing."
+    },
+    {
+      "name": "mdx23c",
+      "families": [
+        "mdx23c",
+        "drumsep_mdx23c"
+      ]
+    },
+    {
+      "name": "mdxnet-onnx",
+      "families": [
+        "mdxnet_onnx"
+      ]
+    },
+    {
+      "name": "piano-small",
+      "families": [
+        "bs_roformer_custom"
+      ]
+    },
+    {
+      "name": "larsnet",
+      "families": [
+        "parallel_unet"
+      ]
+    },
+    {
+      "name": "banquet",
+      "families": [
+        "query_bandit"
+      ]
+    },
+    {
+      "name": "audiosep",
+      "families": [
+        "language_queried_resunet"
+      ]
+    },
+    {
+      "name": "clapsep",
+      "families": [
+        "clap_conditioned_extractor"
+      ]
+    },
+    {
+      "name": "sam-audio-mlx",
+      "families": [
+        "sam_audio_mlx"
+      ]
+    },
+    {
+      "name": "additional-baselines",
+      "families": [
+        "bs_conformer",
+        "dttnet",
+        "openunmix",
+        "spleeter"
+      ],
+      "note": "Keep separate environments where dependencies conflict."
+    }
+  ]
+}

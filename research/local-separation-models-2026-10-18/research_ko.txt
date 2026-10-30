@@ -1,0 +1,341 @@
+로컬 악기 분리 모델 조사
+확인일: 2026-10-18, Asia/Seoul
+범위: 공개 모델·가중치·설정·Mac 실행 경로 조사. 설치와 실제 비교 실행은 하지 않았다.
+현재 컴퓨터: Apple Silicon, 메모리 64GiB, MPS 사용 가능.
+
+핵심 발견
+MVSep Mega 53 Stems 공식 가중치와 설정이 공개돼 있다.
+오르간·신스·관악·현악·기타·드럼 등 53개 출력 대상을 포함한다.
+제작자는 GPU 메모리 16GB 이상을 권장하며 전용 모델보다 낮은 품질일 수 있다고 밝혔다.
+이 Mac의 64GB 통합 메모리로 성공 실행할지는 아직 확인하지 않았다.
+설치된 Demucs 6파트, BS Roformer SW, becruily 기타 모델은 기존 환경을 재사용할 수 있다.
+새 후보는 공개 가중치가 있다는 사실과 이 Mac에서 동작한다는 사실을 구분한다.
+
+모델 목록
+1. MDX23C
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+2. HTDemucs4 (MVSep finetuned)
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+3. Segm Models (VitLarge23)
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+4. Swin Upernet
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+5. BS Mamba2 (Trained on MUSDB18 only)
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+6. BS Roformer (viperx edition)
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+7. MelBand Roformer (viperx edition)
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+8. MelBand Roformer (KimberleyJensen edition)
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+9. BS PolarFormer
+대상: vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+10. HTDemucs4 FT Drums
+대상: drums
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+11. HTDemucs4 FT Bass
+대상: bass
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+12. HTDemucs4 FT Other
+대상: other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+13. HTDemucs4 FT Vocals (Official repository)
+대상: vocals
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+14. BS Roformer (viperx edition)
+대상: other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+15. MelBand Roformer (aufr33 and viperx edition)
+대상: crowd
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+16. MelBand Roformer (anvuew edition)
+대상: dereverb
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+17. MelBand Roformer Denoise (by aufr33)
+대상: denoise
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+18. MelBand Roformer Denoise Aggressive (by aufr33)
+대상: denoise
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+19. Apollo LQ MP3 restoration (by JusperLee)
+대상: restored
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+20. MelBand Roformer Aspiration (by SUC-DriverOld)
+대상: aspiration
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+21. MDX23C Phantom Centre extraction (by wesleyr36)
+대상: similarity
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+22. MelBand Roformer Vocals DeReverb/DeEcho (by SUC-DriverOld)
+대상: dry
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+23. BandIt Plus
+대상: speech, music, effects
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+24. HTDemucs4
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+25. HTDemucs4 (6 stems)
+대상: bass, drums, vocals, other, piano, guitar
+Mac 상태: locally_executed_mps
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+26. Demucs3 mmi
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+27. DrumSep htdemucs (by inagoy)
+대상: kick, snare, cymbals, toms
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+28. DrumSep mdx23c (by aufr33 and jarredou)
+대상: kick, snare, toms, hh, ride, crash
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+29. DrumSep mdx23c (by jarredou)
+대상: kick, snare, toms, hh, cymbals
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+30. MDX23C
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+31. DTTNet
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+32. SCNet Small (by starrytong)
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+33. SCNet Tran Small
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+34. SCNet Masked Small
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+35. SCNet Large
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+36. SCNet Large (by starrytong)
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+37. SCNet XL
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+38. SCNet XL IHF
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+39. SCNet Masked XL IHF
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+40. BS Roformer
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+41. BS Conformer (Medium)
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/docs/pretrained_models.md
+
+42. BS Roformer SW Fixed
+대상: vocals, drums, bass, guitar, piano, other
+Mac 상태: locally_executed_mps
+출처: https://github.com/nomadkaraoke/python-audio-separator
+기존 설치본과 MPS 실행 결과가 있다. 원 게시자 HF 주소는 현재 401 응답이므로 기존 가중치를 보존한다.
+
+43. Mel-Band Roformer Guitar (becruily)
+대상: guitar, other
+Mac 상태: locally_executed_mps
+출처: https://huggingface.co/becruily/mel-band-roformer-guitar
+기타 묶음 전용. 원곡의 여러 기타를 개별 트랙으로 나누는 모델은 아니다. 작성자는 비상업 용도를 허용한다고 밝혔다.
+
+44. MVSep Mega 53 Stems v1
+대상: accordion, acoustic-guitar, back-vocal, banjo, bass, bassoon, bells, bowed_strings, brass, cello, clarinet, congas, digital-piano, dobro, double-bass, drums, electric-guitar, flute, french-horn, glockenspiel, guitar, harmonica, harp, harpsichord, hh, keys, kick, lead-vocal, mandolin, marimba, oboe, organ, percussion, piano, saxophone, sitar, snare, strings, synth, tambourine, timpani, toms, triangle, trombone, trumpet, tuba, ukulele, viola, violin, vocal, wind, wind-chimes, woodwind
+Mac 상태: not_tested
+출처: https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21
+공식 공개 가중치와 설정을 확인했다. 제작자는 GPU 메모리 16GB 이상을 권장한다. 64GB 통합 메모리가 GPU 전용 메모리 16GB와 같은 조건이라는 뜻은 아니다. 출력은 서로 겹치며 전용 모델보다 약할 수 있다.
+
+45. Piano Separation Model Small
+대상: piano
+Mac 상태: cpu_path_documented_not_locally_tested
+출처: https://huggingface.co/tjpurdy/Piano-Separation-Model-small
+17MB 가중치. 어쿠스틱 피아노용이며 일렉 피아노는 지원 대상이 아니다. 기본 코드는 CUDA가 없으면 CPU를 사용한다.
+
+46. LarsNet
+대상: kick, snare, toms, hihat, cymbals
+Mac 상태: cpu_path_documented_not_locally_tested
+출처: https://github.com/polimi-ispl/larsnet
+드럼 스템 입력을 킷별로 나누는 용도다. 전체 믹스에서 드럼을 추출하는 모델과 역할이 다르다. 공식 환경 잠금 파일은 Linux/CUDA용이므로 Mac용 의존성 구성이 필요하다.
+
+47. Banquet ev-pre-aug
+대상: reference_audio_conditioned_instrument
+Mac 상태: not_tested
+출처: https://github.com/kwatcharasupat/query-bandit
+참고 음원으로 목표 악기를 지정한다. 기타·피아노 외에 오르간·리드 악기 실험이 있다. 텍스트만으로 지정하는 모델과 다르다. 공식 예시는 CUDA를 사용한다.
+
+48. AudioSep Base
+대상: text_conditioned_sound
+Mac 상태: cpu_path_documented_not_locally_tested
+출처: https://github.com/Audio-AGI/AudioSep
+설명문으로 목표 소리를 지정한다. 32kHz 처리. 공식 CPU 경로가 있으나 기존 Linux/CUDA 환경 파일을 Mac에 그대로 설치할 수는 없다.
+
+49. CLAPSep
+대상: text_or_audio_conditioned_sound
+Mac 상태: not_tested
+출처: https://github.com/Aisaka0v0/CLAPSep
+텍스트·오디오 질의 기반 추출. 공식 가중치와 CLAP 인코더가 공개돼 있다. transformers 4.30.2 등 기존 의존성과 충돌할 수 있어 독립 환경이 필요하다.
+
+50. SAM-Audio small MLX fp16
+대상: text_conditioned_sound, time_span_conditioned_sound
+Mac 상태: apple_silicon_port_documented_not_locally_tested
+출처: https://github.com/Blaizzy/mlx-audio
+MLX 커뮤니티 변환 가중치다. Mac용 구현이 존재하지만 이 컴퓨터에서 실행하지 않았다. 원본 Meta 가중치와 변환 모델의 결과를 동일하다고 가정하지 않는다.
+
+51. SAM-Audio base MLX fp16
+대상: text_conditioned_sound, time_span_conditioned_sound
+Mac 상태: apple_silicon_port_documented_not_locally_tested
+출처: https://github.com/Blaizzy/mlx-audio
+MLX 커뮤니티 변환 가중치다. Mac용 구현이 존재하지만 이 컴퓨터에서 실행하지 않았다. 원본 Meta 가중치와 변환 모델의 결과를 동일하다고 가정하지 않는다.
+
+52. SAM-Audio large MLX fp16
+대상: text_conditioned_sound, time_span_conditioned_sound
+Mac 상태: apple_silicon_port_documented_not_locally_tested
+출처: https://github.com/Blaizzy/mlx-audio
+MLX 커뮤니티 변환 가중치다. Mac용 구현이 존재하지만 이 컴퓨터에서 실행하지 않았다. 원본 Meta 가중치와 변환 모델의 결과를 동일하다고 가정하지 않는다.
+
+53. Mel-Band Roformer 4-stem large (Aname-Tommy)
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://huggingface.co/Aname-Tommy/melbandroformer4stems
+공개 가중치와 설정이 있다. 모델 설명이 비어 있으므로 학습 범위와 설정을 추가 확인해야 한다.
+
+54. Mel-Band Roformer 4-stem xl (Aname-Tommy)
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://huggingface.co/Aname-Tommy/melbandroformer4stems
+공개 가중치와 설정이 있다. 모델 설명이 비어 있으므로 학습 범위와 설정을 추가 확인해야 한다.
+
+55. BS Roformer BowedStrings Duality
+대상: bowed_strings, other
+Mac 상태: not_tested
+출처: https://huggingface.co/oulianov/BS-Roformer-BowedStrings-Duality
+게시자는 원 작성자를 gilliaan으로 표시한다. 가중치와 설정은 공개돼 있으나 원 출처·권리 조건·실행 검증이 부족해 별도 후보로 둔다.
+
+56. BS Roformer DrumsOther Duality
+대상: drums, other
+Mac 상태: not_tested
+출처: https://huggingface.co/oulianov/BS-Roformer-DrumsOther-Duality
+가중치와 설정은 공개돼 있으나 원 출처·권리 조건·실행 검증이 부족해 별도 후보로 둔다.
+
+57. MDX-Net kuielab A/B
+대상: bass, drums, vocals, other
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/TRvlvr/application_data/main/filelists/download_checks.json
+각 목표용 ONNX 가중치를 공식 UVR 목록에서 제공한다. 한 모델이 네 악기를 동시에 내는 구조와 구분한다.
+
+58. UVR Wind Inst
+대상: woodwind_candidate, no_woodwinds_candidate
+Mac 상태: not_tested
+출처: https://raw.githubusercontent.com/TRvlvr/application_data/main/filelists/download_checks.json
+공식 목록의 Wind Inst와 메타데이터의 No Woodwinds 항목을 확인했다. 설치 시 가중치 해시를 대조해 정확한 출력 의미를 확인해야 한다. 브라스 전용 모델이라고 해석하면 안 된다.
+
+59. Open-Unmix UMXL
+대상: vocals, drums, bass, other
+Mac 상태: not_tested
+출처: https://github.com/sigsep/open-unmix-pytorch
+비교 기준용 4파트 모델. 기타·피아노 전용 추출을 제공하지 않는다.
+
+60. Spleeter 5-stem
+대상: vocals, drums, bass, piano, other
+Mac 상태: not_tested_dependency_portability_review_needed
+출처: https://github.com/deezer/spleeter
+TensorFlow 기반 비교 기준. 기존 PyTorch 환경에 합치지 않고 Mac 호환 의존성을 별도로 확인해야 한다.
+
+다음 환경 준비 원칙
+모델 파일마다 가상환경을 복제하기보다 같은 실행기와 의존성을 쓰는 가중치는 환경을 공유한다.
+서로 충돌하는 패키지·버전은 별도 환경으로 둔다.
+기존 환경을 덮어쓰지 않는다. 새 환경은 import와 가중치 로딩을 확인한 뒤 짧은 원음으로 검사한다.
+CPU로 동작 가능한 코드가 있어도 Mac의 패키지 설치와 실행 검증을 통과한 상태는 아니다.
+PyTorch·TorchAudio·NumPy 버전은 실제 패키지 제약을 대조한 뒤 고정한다.
+오르간·현악 등 출력 파일이 나와도 혼입·누락·정체 검수 전에는 분리 완료로 확정하지 않는다.
+상세 가중치 주소·설정 주소·Hub 리비전·출력 악기는 catalog.json에 있다.

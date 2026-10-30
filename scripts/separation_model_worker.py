@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_model(model: dict[str, Any]) -> tuple[Any, Any]:
+    import torch
+    import yaml
+
+    if model["runner"] != "msst":
+        raise ValueError("Only the configured MVSep local models are supported")
+    sys.path.insert(0, str(ROOT / "vendor/msst"))
+    from utils.model_utils import load_start_checkpoint
+    from utils.settings import get_model_from_config, parse_args_inference
+
+    config_data = yaml.full_load(Path(model["config"]).read_text())
+    model_type = config_data.get("training", {}).get("model_type", model["model_type"])
+    network, config = get_model_from_config(model_type, model["config"])
+    args = parse_args_inference(
+        {"model_type": model_type, "start_check_point": model["checkpoint"]}
+    )
+    checkpoint = torch.load(model["checkpoint"], map_location="cpu", weights_only=False)
+    load_start_checkpoint(args, network, checkpoint, type_="inference")
+    return network.eval(), (config, args)
+
+
+def separate(job: dict[str, Any], network: Any, extra: Any) -> None:
+    import torch
+    from inference import run_folder
+
+    model, output = job["model"], Path(job["output"])
+    targets = job["targets"]
+    if not targets or not set(targets) <= set(model["targets"]):
+        raise ValueError("Explicit supported targets are required")
+    source = Path(job["input"])
+    config, args = extra
+    input_dir = output / "input"
+    input_dir.mkdir(exist_ok=True)
+    link = input_dir / source.name
+    if not link.exists():
+        link.symlink_to(source)
+    args.input_folder = str(input_dir)
+    args.store_dir = str(output)
+    args.filename_template = "{instr}"
+    args.disable_detailed_pbar = True
+    device = model.get("device", "cpu")
+    network = network.to(device)
+    with torch.inference_mode():
+        run_folder(
+            network, args, config, device, verbose=True, selected_instruments=targets
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--job", required=True, type=Path)
+    parser.add_argument("--validate", action="store_true")
+    args = parser.parse_args()
+    job = json.loads(args.job.read_text())
+    source_hash = hashlib.sha256(Path(job["input"]).read_bytes()).hexdigest()
+    if job.get("input_sha256") and job["input_sha256"] != source_hash:
+        raise RuntimeError("The prepared input has changed")
+    output = Path(job["output"])
+    output.mkdir(parents=True, exist_ok=True)
+    import imageio_ffmpeg
+
+    binary = Path(sys.executable).parent / "ffmpeg"
+    if not binary.exists():
+        binary.symlink_to(imageio_ffmpeg.get_ffmpeg_exe())
+    os.environ["PATH"] = str(binary.parent) + os.pathsep + os.environ.get("PATH", "")
+    if importlib.util.find_spec("torch"):
+        import torch
+
+        torch.set_num_threads(4)
+        torch.manual_seed(0)
+    network, extra = load_model(job["model"])
+    if not args.validate:
+        separate(job, network, extra)
+    record = {
+        "status": "model_loaded" if args.validate else "complete",
+        "model": job["model"]["id"],
+        "input": job["input"],
+        "input_sha256": source_hash,
+        "references": job.get("references", {}),
+        "prompts": job.get("targets", []),
+        "reference_regions": {},
+        "text_prompts": {},
+        "listening_review": "not_reviewed",
+    }
+    (output / ("validation.json" if args.validate else "raw-manifest.json")).write_text(
+        json.dumps(record, indent=2) + "\n"
+    )
+    print(json.dumps(record), flush=True)
+
+
+if __name__ == "__main__":
+    main()

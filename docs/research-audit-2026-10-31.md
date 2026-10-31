@@ -1,191 +1,128 @@
-# 오검출과 학습 방식 점검
+# False-positive and training audit: October 31, 2026
 
-2026년 10월 31일에 저장 모델과 통제한 로컬 실험을 점검했어.
-현재 자동 학습기의 코드·설정·체크포인트는 바꾸지 않았어.
-추가 패키지 설치와 외부 AI API 호출도 없었어.
+Inspect saved models and controlled local comparisons without changing the original
+training worker, configuration, or checkpoints. No packages or remote AI calls were added.
 
-## 먼저 확인한 실패
+## Reproducible failures
 
-### 음표가 없는 잡음을 음표로 출력해
+### Noise-only input produces events
 
-고정한 백색 잡음 2초를 넣었어. 기타나 이펙트는 전혀 넣지 않았어.
-표준편차가 0.0001일 때 연주음 28개, 이펙트 추가음 6개, 반복음 63개를 출력했어.
-완전한 무음과 표준편차 0.000001의 잡음에서는 세 종류 모두 0개였어.
+A fixed two-second white-noise signal at standard deviation 0.0001 produced 28 performed,
+six generated-pitch, and 63 repeat notes. Digital silence and noise at 0.000001 produced
+zero events in every origin.
 
-잡음 크기를 0.0001에서 0.01로 바꾸면 입력 음량은 40dB 차이가 나.
-하지만 현재 입력 특징의 상관계수는 0.999951이었고 표준편차는 둘 다 약 1이었어.
-현재 정규화가 절대 음량 정보를 거의 없앤다는 직접 측정이야.
+Increasing noise from 0.0001 to 0.01 changes input level by 40 dB. Standardized features
+had correlation 0.999951 and standard deviation approximately one in both cases. Absolute
+level is largely removed. Every generated training example contains at least one picking
+event; no complete no-note window is trained. Their joint contribution is a strong
+hypothesis, not an isolated two-factor causal result at this audit stage.
 
-학습 생성기는 모든 예제에 적어도 하나의 피킹을 넣어.
-음표가 전혀 없는 전체 창은 학습하지 않아.
-음량 정보 손실과 무음·잡음 예제의 부재가 함께 작용한다는 가설이 강해.
-두 요소의 기여를 각각 입증한 학습 비교는 아직 하지 않았어.
+Evidence: `controlled-inputs.json` and `feature-normalization-audit.json` under
+`runs/audit-2026-10-31/`.
 
-근거: `runs/audit-2026-10-31/controlled-inputs.json`,
-`runs/audit-2026-10-31/feature-normalization-audit.json`.
+### Activity alone starts notes
 
-### 시작을 확인하지 않아도 새 음표를 만들어
+The decoder accepts active segments at threshold 0.5 without an onset. It also ignores the
+trained offset head. Select an onset-required candidate on the 20 synthetic cases only:
+activity 0.5 and onset 0.3 gave the highest mean note F1 across three origins. No threshold
+was chosen on the real recording.
 
-기존 판정기는 활성도가 0.5 이상인 구간을 새 음표로 인정해.
-학습한 시작 신호가 없어도 음표가 돼.
-끝 신호도 학습하지만 현재 판정기에서는 사용하지 않아.
+Synthetic mean note F1 increased from 0.300 to 0.374. Real amp development results:
 
-합성 검증 20개에서만 시작 신호를 요구하는 후보의 기준을 골랐어.
-활성도 0.5, 시작 점수 0.3이 세 종류의 평균 음표 F1에서 가장 높았어.
-실제 녹음의 점수로 기준을 고르지 않았어.
-
-합성 검증에서 평균 음표 F1은 0.300에서 0.374로 올랐어.
-하지만 같은 후보를 실제 앰프 녹음에 적용하면 아래와 같았어.
-
-| 판정 방식 | 맞힌 음 | 가짜 음 | 놓친 음 | 음표 F1 |
+| Decoder | Matched | False | Missed | Note F1 |
 | --- | ---: | ---: | ---: | ---: |
-| 기존 활성도 중심 | 32 | 96 | 24 | 0.348 |
-| 시작 신호 필수 | 14 | 11 | 42 | 0.346 |
+| Original activity-based | 32 | 96 | 24 | 0.348 |
+| Onset required | 14 | 11 | 42 | 0.346 |
 
-가짜 음을 크게 줄여도 실제 음을 너무 많이 버려.
-시작 신호 자체의 검출을 개선하지 않고 이 규칙만 적용하면 해결되지 않아.
-현재 판정기에 이 후보를 적용하지 않았어.
+An onset requirement reduces false notes but discards too many true ones. Improve onset
+estimation before applying the candidate. Disabling reattack splitting still left 96 false
+notes in this model/window, implicating false activity more than excessive splitting.
+The candidate was not applied to the running decoder.
 
-추가로 시작 피크에서 음을 나누는 처리를 끄면 가짜 음은 여전히 96개였어.
-이 모델·구간에서 주된 문제는 과도한 재피킹 분할보다 잘못된 활성 구간이야.
+### Octave and origin confusion
 
-### 옥타브 오류와 이펙트 종류의 오인이 있어
+Construct 11 isolated P2 notes from open strings and fret 12; omit the source-MIDI-unmatched
+asset. In clean input, six of seven wrong-pitch notes were +/-12 semitones from truth.
+In drive, seven of nine were octave errors. Including wrong times, there were 10 and 11
+false performed notes. Generated pitches/repeats also appeared despite absent octave/delay.
 
-별도의 단음 11개를 clean과 drive 조건으로 각각 만들었어.
-P2의 6개 현에서 개방현과 12프렛을 선택했어.
-원본 MIDI 대응이 없어 제외한 한 샘플은 여기서도 사용하지 않았어.
+In the real amp window, 29 of 96 false notes matched octave intervals and 17 matched upper
+harmonic intervals of concurrent MIDI notes. These are diagnostic candidates, not proof
+that all 46 arose from physical harmonic confusion.
 
-clean의 잘못된 음정 7개 중 6개는 정답과 ±12반음 차이였어.
-drive의 잘못된 음정 9개 중 7개도 ±12반음 차이였어.
-동일 피치의 잘못된 시점까지 포함하면 가짜 연주음은 각각 10개와 11개였어.
-이 입력에는 옥타버나 딜레이가 없는데도 이펙트 추가음과 반복음을 출력했어.
+## Training and selection
 
-실제 앰프 구간의 가짜 음 96개 중 29개는 당시 MIDI 음의 옥타브 간격에 걸려.
-17개는 상위 배음 간격 후보에 걸려.
-실제 구간의 분류는 MIDI와 시각 관계를 이용한 후보 분류야.
-46개 전부가 물리적인 배음 오인이라고 입증한 것은 아니야.
+Across 117 completed trials, Spearman correlation of synthetic selection score with real
+amp F1 was -0.030. Synthetic performed-note F1 alone correlated 0.093. These are descriptive
+statistics across mixed configurations, not a general claim about unseen songs.
 
-## 학습과 검증 방식
+The selection score equally averages frame and onset F1 across three origins on 20
+sample-composed synthetic examples. It does not reliably identify strong real-performance
+models in this record.
 
-### 실제 연주 평가와 모델 선택 지표가 맞지 않아
+The old loop initializes a fresh model and optimizer every 2,000 steps. Total steps sum
+independent trials, not accumulated experience in one model. From 1,500 to 2,000 steps,
+mean synthetic gain was 0.0061 and about 59% of trials improved. Longer training required
+a controlled real-performance check.
 
-완료된 실험 117개의 결과를 비교했어.
-합성 모델 선택 점수와 실제 앰프 구간 F1의 순위 상관계수는 -0.030이었어.
-합성 연주음의 음표 F1만 비교해도 0.093이었어.
-이 실행 기록에서는 합성 점수가 실제 구간의 좋은 모델을 잘 고르지 못했어.
-서로 다른 설정이 섞인 기술 통계이며 다른 곡에 대한 일반적인 결론은 아니야.
+## Controlled training comparison
 
-현재 선택 지표는 세 종류의 frame F1과 시작 F1을 같은 비중으로 평균해.
-검증 예제는 20개이며 실제 피킹이 아닌 단음 샘플 조합이야.
-가장 좋은 합성 점수의 모델이 실제 연주에서도 가장 좋다는 근거가 부족해.
+Reuse seed 104731, which produced the previous best real-window result. Keep width 24,
+learning rate 0.001, batch eight, initialization, and generated batches fixed. Train each
+arm continuously to 6,000 steps and inspect at 2,000/4,000/6,000. Only positive weights differ.
+The two arms used 12,000 steps total, taking about 13 minutes 40 seconds.
 
-### 학습이 매번 초기화돼
-
-기존 자동 학습은 2,000스텝 뒤 새 모델과 새 optimizer를 만들어.
-총 스텝 수는 여러 독립 실험의 합계야.
-좋은 모델에 학습 경험이 계속 누적되는 값이 아니야.
-
-기존 기록의 1,500→2,000스텝 구간에서 합성 선택 점수의 평균 증가량은 0.0061이었어.
-해당 구간에서 점수가 오른 실험은 약 59%였어.
-더 오래 학습할 가능성은 있지만 실제 연주 개선으로 이어질지는 별도 확인이 필요해.
-
-## 통제한 학습 비교
-
-기존 최고 실제 구간 점수를 냈던 seed 104731을 사용했어.
-폭 24, 학습률 0.001, batch 8과 매 단계의 생성 자료를 동일하게 맞췄어.
-한 모델을 6,000스텝까지 이어 학습하며 2,000·4,000·6,000에서 점검했어.
-두 조건의 차이는 positive weight뿐이야.
-
-- 기존 조건: 활성도 20, 시작과 끝 각각 50.
-- 비교 조건: 활성도 4, 시작과 끝 각각 10.
-
-기존 조건의 2,000스텝 결과는 기존 최고 구간 F1 0.541과 같았어.
-같은 모델을 4,000·6,000스텝까지 이어 학습하면 0.459·0.496이었어.
-이 seed에서는 학습 길이만 늘려 실제 구간 성능을 높이지 못했어.
-
-같은 작은 잡음을 넣으면 가짜 연주음은 16→40→58개였어.
-가짜 반복음은 38→51→81개였어.
-더 긴 학습이 잡음 오검출을 저절로 해결하지도 않았어.
-
-두 조건 모두 완료했어. 추가 학습은 합계 12,000스텝이며 약 13분 40초 걸렸어.
-아래 표는 같은 앰프 녹음 16초의 연주음 결과야. 시작 허용 오차는 50ms야.
-
-| positive weight | 스텝 | 맞힌 음 | 가짜 음 | 놓친 음 | 음표 F1 |
+| Positive weights | Steps | Matched | False | Missed | Amp note F1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 기존 20/50/50 | 2,000 | 30 | 25 | 26 | 0.541 |
-| 기존 20/50/50 | 4,000 | 25 | 28 | 31 | 0.459 |
-| 기존 20/50/50 | 6,000 | 30 | 35 | 26 | 0.496 |
-| 비교 4/10/10 | 2,000 | 25 | 29 | 31 | 0.455 |
-| 비교 4/10/10 | 4,000 | 17 | 10 | 39 | 0.410 |
-| 비교 4/10/10 | 6,000 | 15 | 13 | 41 | 0.357 |
+| Original 20/50/50 | 2,000 | 30 | 25 | 26 | 0.541 |
+| Original 20/50/50 | 4,000 | 25 | 28 | 31 | 0.459 |
+| Original 20/50/50 | 6,000 | 30 | 35 | 26 | 0.496 |
+| Lower 4/10/10 | 2,000 | 25 | 29 | 31 | 0.455 |
+| Lower 4/10/10 | 4,000 | 17 | 10 | 39 | 0.410 |
+| Lower 4/10/10 | 6,000 | 15 | 13 | 41 | 0.357 |
 
-낮춘 가중치는 별도의 잡음 검사에서 가짜 연주음을 2·0·5개로 줄였어.
-하지만 실제 연주에서는 누락이 늘고 F1이 내려갔어.
-가중치는 오검출과 누락의 균형에 영향을 줘. 낮추는 것만으로 해결하지 못했어.
-이 비교를 근거로 기존 실행기의 가중치나 학습 길이를 바꾸지 않았어.
+The original 2,000-step result reproduced 0.541. Longer training did not improve this seed.
+Noise-only false performed notes increased 16/40/58 and repeats 38/51/81 across its stages.
+Lower weights reduced noise-only performed false notes to 2/0/5 but increased misses in real
+performance. Neither change alone solved transcription. The running worker was unchanged.
 
-근거: `training-comparison.json`, `noise-comparison.json`, `status.json`.
+[PyTorch positive-weight documentation](https://docs.pytorch.org/docs/2.11/generated/torch.nn.BCEWithLogitsLoss.html)
+explains the recall/precision tradeoff. Weighted sigmoid output is not automatically a
+calibrated correctness probability. Evidence: `training-comparison.json`,
+`noise-comparison.json`, and `status.json`.
 
-PyTorch의 positive weight는 놓친 양성의 손실을 키워 재현율 쪽에 무게를 줘.
-이 출력을 그대로 보정된 확률로 해석할 수는 없어.
-가중치만 낮추면 최종 성능이 좋아진다는 뜻도 아니야.
-[PyTorch 문서](https://docs.pytorch.org/docs/2.11/generated/torch.nn.BCEWithLogitsLoss.html).
+## Explanations not established as the primary cause
 
-## 원인으로 단정하지 않은 것
+- YIN cross-checks of P1 138 and P2 137 assets found no median stable-pitch discrepancy over
+  60 cents; median absolute differences were about 4.2 cents. This is not human review.
+- DI F1 was also low at 0.331 versus amp 0.348, so amp timbre alone is insufficient.
+- Local two-second normalization gave amp F1 0.349, providing little improvement here.
+- Source MIDI remains unreviewed. The release warns of up to 100 ms signal misalignment;
+  no arbitrary timing correction was applied. [Release](https://zenodo.org/records/14963133).
 
-- 단음 라벨의 큰 음정 오류: P1 138개와 P2 137개를 YIN으로 교차 확인했어.
-  안정 구간의 중앙값이 라벨과 60 cents 넘게 차이 나는 후보는 없었어.
-  절대 차이 중앙값은 두 뱅크 모두 약 4.2 cents였어. 직접 검수 완료라는 뜻은 아니야.
-- 앰프 음색 차이만의 문제: 같은 모델은 DI에서도 F1 0.331로 낮았어.
-  앰프 입력은 0.348이었어. 실제 음색 학습의 부족은 남아 있지만 단독 원인으로 보긴 어려워.
-- 2초·16초 정규화 차이만의 문제: 실제 앰프 특징을 2초 단위로 정규화해도 F1은 0.349였어.
-  이번 비교에서는 주요 개선 요인이 아니었어.
-- 라벨의 시간 정렬: 현재 원본 MIDI는 사람 검수 전 상태야.
-  자료 제공자는 녹음 사이에 최대 100ms 어긋남이 있을 수 있다고 안내해.
-  이를 이유로 임의 시각 보정을 적용하지 않았어.
-  [Guitar-TECHS 안내](https://zenodo.org/records/14963133).
+## Structural/data limits
 
-## 구조와 자료의 추가 한계
+An output directly sees 11 feature frames, about +/-0.236 seconds of waveform context
+including the long STFT. Global mean/standard deviation couple all times statistically
+but do not expose ordered events 0.3/0.6 seconds earlier.
 
-한 출력이 직접 보는 특징은 11프레임이야.
-긴 STFT 창까지 포함한 직접 음원 문맥은 앞뒤 약 0.236초야.
-입력 정규화의 평균·표준편차는 전체 창을 함께 참조하지만 사건의 시간 순서를 전달하지 않아.
-0.3초와 0.6초 전의 어택을 직접 비교하는 시간 연결 구조는 없어.
-반복음의 원래 피킹을 연결하기에 부족한 구조야.
+Training note lengths are 0.18-0.7 seconds. Of 56 MIDI notes in the real window, five were
+shorter than 50 ms, 12 exceeded 0.7 seconds, and nine exceeded one second. Actual strums,
+mutes, and varied techniques are underrepresented.
 
-합성 음표의 길이는 0.18~0.7초야.
-실제 개발 구간의 MIDI 음표 56개 중 5개는 50ms보다 짧고 12개는 0.7초보다 길어.
-실제 연주와 길이 분포도 달라.
-실제 스트로크, 뮤트와 다양한 주법을 현재 생성기로 충분히 다루지 않아.
+Prioritize no-note data and preserved level, reviewed/expanded real development labels,
+attack/release stability, and longer-context parent tracking. Measure each intervention
+against false notes and true-note loss rather than merely increasing repetitions.
 
-## 다음 수정 우선순위
+## Reproduction and limits
 
-1. 무음·잡음과 음표가 없는 구간을 학습 자료와 고정 평가에 넣어.
-   절대 음량 정보를 보존하고 작은 진짜 기타음을 놓치지 않는지도 함께 확인해.
-2. 실제 연주 자료에서 음정과 시작 라벨을 점검하고 개발 검증을 늘려.
-   frame F1만 좋아져서 후보가 선택되지 않도록 음표 precision·recall을 함께 확인해.
-3. 기본 연주음의 시작·종료를 먼저 안정화해.
-   반복음은 원래 피킹과 연결할 수 있도록 더 긴 시간 문맥과 별도의 관계 추적을 사용해.
-4. 더 긴 학습과 loss 변경은 같은 seed의 비교 근거로 정해.
-   기존 모델의 반복 횟수만 늘리는 것을 개선 작업으로 간주하지 않아.
+`scripts/audit_research.py` runs checkpoint diagnostics and the finite two-arm comparison.
+It refuses to overwrite existing audit evidence. Preserve the old folder before rerunning.
+The ignored run folder contains model/data hashes, configuration, and stage results.
+The inspected synthetic-selected checkpoint was trial 38, step 1,800, distinct from the
+real-window-best trial 2 final model.
 
-## 재현과 범위
-
-실행 도구는 `scripts/audit_research.py`야.
-저장 모델의 활성도·시작 판정 비교와 2개 조건의 유한한 학습 비교를 수행해.
-기존 결과 파일이 있으면 덮어쓰지 않고 오류를 내.
-재실행 전 해당 실행 폴더를 별도 위치에 보관해야 해.
-
-주요 근거는 Git에서 제외한 `runs/audit-2026-10-31/`에 있어.
-모델 스냅샷의 SHA-256, 데이터 해시, 설정과 단계별 결과를 남겼어.
-점검한 스냅샷은 합성 검증에서 선택한 trial 38, step 1,800의 모델이야.
-자동 루프에서 실제 구간 최고 점수를 냈던 trial 2의 최종 모델과 구분해야 해.
-
-실제 녹음 평가는 P3 music01의 앞 16초와 원본 MIDI에 한정돼.
-music02 예약 자료는 사용하지 않았어.
-한 seed의 비교이며 통계적으로 일반화한 개선 수치는 아니야.
-청취 검수, KICK BACK 검증과 연속 피치 검증은 수행하지 않았어.
-
-재현 도구의 회귀 검사는 총 22개를 통과했어.
-Ruff 검사·포맷 검사와 mypy도 통과했어.
-기존 librosa·numba 경고는 남아 있어. 이번 실험은 오류 없이 종료했고 손실은 유한했어.
+Real evaluation uses only the first 16 seconds of P3 music01 and unreviewed MIDI. Music02
+remains reserved. One seed does not establish general improvement. Listening, KICK BACK,
+and continuous-pitch validation were not performed. At this audit stage, 22 tests, Ruff,
+formatting, and mypy passed. Existing librosa/numba warnings remained; losses were finite.

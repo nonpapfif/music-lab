@@ -1,165 +1,127 @@
-# 이펙트 기타 채보 모델 역산 설계
+# Backward design for effected-guitar transcription
 
-최종 목표는 이펙트가 걸린 기타에서 단음과 스트로크의 실제 연주음을 복원하는 거야.
-이펙트가 더한 음과 반복음도 별도로 기록해.
-이 구분은 2026년 10월 31일 사용자 선택으로 확정했어.
-아래 입력 범위, 모델 구조와 개발 순서는 초기 설계안이야.
+The final goal is to recover performed single notes and strums from effected guitar.
+Record generated pitches and repeats separately. The user selected this distinction on
+October 31, 2026. The input boundaries and development stages below are initial design.
 
-## 최종 출력에서 거꾸로 본 필수 요소
+## Requirements from final output back to inputs
 
-| 역산 단계 | 필요한 것 | 다음 단계로 넘어갈 근거 |
+| Stage | Required components | Evidence before proceeding |
 | --- | --- | --- |
-| 9 최종 결과 | 연주음과 이펙트 발생음을 구분한 노트, 연속 피치와 불확실성 | 두 종류의 음을 각각 평가하고 잘못된 확정을 드러낼 수 있어야 해. |
-| 8 독립 검증 | 정답 노트, 실제 wet 음원, 고정 평가 세트와 검토 도구 | 처음 보는 연주·기타·이펙트에서도 음정과 시점이 맞아야 해. |
-| 7 노트와 스트로크 복원 | 시작·끝·재피킹 추적, 현마다 다른 어택 시각, 뮤트 처리 | 스트로크를 한 시각으로 압축하거나 반복음을 새 피킹으로 세면 안 돼. |
-| 6 다중 피치 추정 | 동시에 울리는 기본음과 연속 피치 추정 | 약한 구성음을 놓치지 않고 배음·상호변조음을 새 음으로 오인하지 않아야 해. |
-| 5 이펙트와 합성 모델 | 현의 합성음, 이펙트 체인, 잔향·반복의 시간 모델 | 후보 연주로 실제 wet 신호를 설명하되 오차만 줄이는 잘못된 음표를 제한해야 해. |
-| 4 학습기와 수학 기준선 | 배음 기반 추정기, 작은 다중 출력 학습기, 시간 추적기 | 같은 평가 세트에서 각 구성요소가 무엇을 개선했는지 보여야 해. |
-| 3 정답 데이터 | 음표·피치 곡선·주법 라벨과 같은 연주의 DI/wet 쌍 | 라벨 품질과 처리 지연을 확인하고 이펙트 발생음을 구분할 수 있어야 해. |
-| 2 데이터 생성과 분할 | 실제 녹음, 리앰핑, 합성, 연주 단위 분할 | 같은 DI의 다른 이펙트 버전이 학습과 평가에 나뉘어 들어가면 안 돼. |
-| 1 재현 환경 | 독립 환경, 입력 해시, 설정·분할·모델 버전과 실행 기록 | 같은 입력과 설정으로 결과를 다시 만들 수 있어야 해. |
+| 9 Output | Performed/generated events, continuous pitch, uncertainty | Evaluate origins separately and expose unsupported certainty. |
+| 8 Independent validation | Reference notes, real wet audio, fixed splits, review tools | Check unseen performances, instruments, and effects. |
+| 7 Event reconstruction | Attacks, releases, repeated picking, per-string timing, muting | Preserve strum timing; do not count echoes as new picking. |
+| 6 Multipitch estimation | Concurrent fundamentals and continuous pitch | Recover weak chord tones without promoting harmonics/intermodulation to notes. |
+| 5 Forward synthesis/effects | Strings, effect chain, tails, repeat timing | Explain wet audio without hiding incorrect notes behind flexible rendering. |
+| 4 Baselines/models | Harmonic estimator, small multitask model, temporal tracking | Measure which components improve the same evaluation set. |
+| 3 Labels | Events, contours, techniques, paired DI/wet | Inspect label quality and processing latency. |
+| 2 Data/splits | Real recordings, reamping, synthesis, performance-level splits | Keep every transform/window from one DI in the same split. |
+| 1 Reproduction | Isolated environment, hashes, versions, execution records | Reproduce inputs, configuration, and results. |
 
-## 출력이 뜻하는 것
+## Output semantics
 
-실제 연주 노트에는 기본음, 시작, 끝, 연속 피치 곡선과 재피킹 여부가 필요해.
-스트로크는 묶음 ID와 구성 노트 각각의 시작 시각을 함께 보존해.
-음정이 없는 뮤트·스크래치는 별도 이벤트로 남겨.
-현·프렛·업다운 방향은 근거가 있을 때만 출력해.
+Performed events need fundamental pitch, attack, release, continuous contour, and repicking.
+Preserve a strum group ID and each constituent onset. Unpitched mutes/scrapes need separate
+events. Emit string, fret, and direction only when supported by evidence.
 
-이펙트 발생음에는 추정 피치, 발생 시간과 원래 노트 후보의 연결을 남겨.
-딜레이 반복, 옥타브 추가, 하모니 추가와 연주음의 관계를 구분해.
-왜곡 배음 전체를 악보 음표로 나열하지 않아.
-배음·상호변조 성분은 신호 설명에 쓰고 필요한 분석 근거로 보존해.
+Generated events need pitch, timing, and links to possible parent events. Distinguish
+repeats, octaves, and harmonies. Do not list all distortion harmonics as score notes;
+preserve those spectral components as signal evidence instead.
 
-노트가 끝나는 시각은 연주에 따른 발음의 종료를 뜻해.
-손가락을 뗀 순간과 항상 같지는 않아.
-wet 신호의 잔향 종료는 별도로 다뤄.
-초 단위 원시 시각을 보존하고 박자 양자화는 나중에 해.
+A note's release means the end of its performed sounding event, not necessarily finger
+release. Wet tail termination is separate. Preserve raw seconds before beat quantization.
 
-미확정에는 가능한 음과 이유를 남겨.
-학습기의 점수나 재합성 오차를 곧바로 정답 확률로 표시하지 않아.
-확률을 제공하려면 별도 검증 데이터에서 보정해야 해.
+Record alternatives and reasons for uncertainty. Model scores and synthesis residuals
+are not calibrated correctness probabilities without separate validation.
 
-## 구분할 수 없는 입력
+## Nonidentifiable inputs
 
-원음이 완전히 사라진 피치 시프터 입력은 원래 음정과 이동량을 wet 신호만으로
-유일하게 결정하지 못할 수 있어.
-딜레이의 반복음과 같은 음을 다시 친 연주도 동일하게 들리는 경우가 있어.
-이때는 이펙트 설정 같은 추가 정보, 복수 후보 또는 미확정 처리가 필요해.
+A fully wet pitch shifter can remove evidence of the original pitch and shift amount.
+An echo and a repeated performance can produce indistinguishable observations. Use effect
+settings, alternatives, or uncertainty rather than forcing a unique dry performance.
 
-처음에는 기타 한 대의 wet 음원에서 모델을 평가해.
-리드와 리듬이 섞인 스템은 별도 조건으로 평가해.
-드럼·베이스·보컬이 있는 믹스와 원녹음 기타 세션의 분리는 후속 범위야.
-단일 입력의 여섯 현 제한을 딜레이·하모나이저가 더한 전체 소리에 강제하지 않아.
+Initially evaluate one guitar's wet signal. Mixed lead/rhythm stems and full mixes are
+later conditions. Do not enforce a six-string limit on all sounding effect-generated pitches.
 
-## 평가에 먼저 필요한 것
+## Evaluation
 
-기준선과 학습기를 만들기 전에 평가 세트를 고정해.
-성공 수치는 첫 기준선 결과를 본 뒤 정하되 최종 시험 세트로 조정하지 않아.
+Freeze development and final splits before choosing success criteria. Do not tune on the
+final test. Report single notes, chords, and strums separately.
 
-| 항목 | 측정할 것 |
+| Item | Measurements |
 | --- | --- |
-| 노트 음정과 시작 | precision, recall, F1을 단음·코드·스트로크별로 분리해. |
-| 음의 끝 | 음정·시작·끝을 함께 맞춘 노트 F1과 끝 시각 오차를 측정해. |
-| 빠른 연주 | 시작 허용 오차 10ms·25ms·50ms에서 결과를 따로 제시해. |
-| 연속 피치 | 벤딩·슬라이드의 cents 오차와 발음 유무 오류를 측정해. |
-| 대표 오인 | 옥타브 오류, 배음의 가짜 노트, 누락한 코드음, 가짜 재피킹을 세어. |
-| 이펙트 구분 | 연주음과 발생음의 오분류, 반복음 연결 오류를 측정해. |
-| 불확실성 | 확정한 비율과 그중 틀린 비율을 함께 제시해. |
-| 비용 | 오디오 길이 대비 처리 시간, 최대 메모리와 저장 용량을 기록해. |
+| Pitch/attack | Precision, recall, and F1 by arrangement. |
+| Release | Joint pitch/onset/offset F1 and release error. |
+| Fast events | Separate 10/25/50 ms onset results. |
+| Continuous pitch | Cents error and voiced/unvoiced errors for bends/slides. |
+| Common mistakes | Octave errors, harmonic false notes, missing chord tones, false repicking. |
+| Origin | Performed/generated confusion and parent-link errors. |
+| Uncertainty | Coverage and error among accepted events. |
+| Cost | Real-time factor, peak memory, and storage. |
 
-일반 노트 비교는 mir_eval의 기본 조건도 함께 사용해.
-기본 조건은 음정 ±50 cents와 시작 ±50ms야.
-끝 시각은 50ms와 정답 길이의 20% 중 큰 값을 허용해.
-이 조건만으로 빠른 스트로크의 정확성을 설명하지 않아. [평가 도구](sources.md#평가-도구)
+Use mir_eval's standard 50-cent pitch and 50-ms onset tolerances, with optional offset
+max(50 ms, 20% of reference duration). These alone do not establish fast-strum quality.
+[Evaluation tools](sources.md#evaluation).
 
-평가 세트는 연주자, 기타, 곡·구절과 이펙트 장비를 기준으로 나눠.
-같은 원본 DI에서 만든 모든 wet 버전과 창은 같은 분할에 넣어.
-처음 보는 이펙트 조합과 gain 강도는 별도 항목으로 보고해.
-자동 MIDI 라벨도 DI와 대조해 오류·누락·시각 편차를 점검해.
+Split by performer, guitar, composition/phrase, and effect equipment as appropriate.
+Keep all wet variants/windows of one DI together. Report unseen chains/gain separately.
+Inspect automatic MIDI errors, omissions, and latency against DI.
 
-KICK BACK에는 독립된 원곡 정답 노트가 없어.
-커버 TAB, 기존 채보 모델의 출력과 사용자 거절 결과는 정답 라벨로 사용하지 않아.
-KICK BACK의 재합성 오차와 실제 청취 평가는 별도로 기록해.
+KICK BACK has no independently reviewed original-recording note labels here. Cover TAB,
+rejected model outputs, and listening estimates are not original truth. Report its
+resynthesis and listening judgments separately.
 
-## 데이터와 녹음에 필요한 것
+## Data requirements
 
-- 단음, 재피킹, 두 음, 파워코드, 개방현 코드와 바레 코드를 포함해.
-- 스트로크 속도·방향·세기와 현 수를 바꿔 어택 시간차를 담아.
-- 팜뮤트·데드노트·해머링·풀링·슬라이드·벤딩·비브라토를 따로 표기해.
-- 음역, 튜닝, 현·프렛, 연주자, 픽업, 기타와 이펙트 설정을 기록해.
-- 같은 연주의 DI와 wet을 함께 확보하고 장비의 고정 지연을 보정해.
-- 리앰핑 전후 tail을 보존하고 딜레이·리버브 자체의 시간을 지연 오차로 지우지 않아.
-- 라벨의 출처, 검수 여부, 파일 해시, 사용 조건과 출처 링크를 남겨.
+Include single notes, repicking, dyads, power/open/barre chords, strum direction/speed,
+velocity, active string count, palm mutes, dead notes, hammer-ons/pull-offs, slides, bends,
+and vibrato. Record tuning, range, fingering, performer, instrument, pickup, and effects.
 
-DI만으로 정답 라벨이 자동 완성되지는 않아.
-MIDI·현별 녹음·통제된 연주 정보와 직접 확인을 조합해야 해.
+Capture the same performance as DI and wet. Check hardware latency without removing
+intentional delay/reverb timing. Preserve tails, source hashes, label provenance, review
+status, terms, and source links. DI alone does not automatically provide perfect truth.
+Combine MIDI, isolated strings, controlled playing information, and review.
 
-공개 자료 후보는 Guitar-TECHS, EGFxSet, SynthTab이야.
-Guitar-TECHS는 연주와 DI·앰프·MIDI 대응을 조사할 수 있어.
-EGFxSet은 실제 하드웨어 이펙트를 건 단음 자료야. 스트로크 평가를 대신하지 못해.
-SynthTab은 합성 음원과 노트·운지 대응을 활용할 후보야.
-각 자료의 파일 구조·라벨 품질·라이선스를 확인한 뒤 작은 부분집합부터 확보해.
-[데이터 출처](sources.md#데이터-후보)
+Public candidates include Guitar-TECHS, EGFxSet, SynthTab, and GuitarSet. Inspect structures,
+labels, and terms before selecting small subsets. [Data sources](sources.md#data-candidates).
+The user's Miyavi Telecaster and Quad Cortex can later provide personal DI/wet validation.
+[Hardware guide](sources.md#hardware-recordings).
 
-사용자의 Miyavi Telecaster와 Quad Cortex는 실제 조건의 별도 평가에 활용할 수 있어.
-Quad Cortex는 DI와 처리음을 동시에 녹음하고 기존 DI를 리앰핑할 수 있어.
-녹음할 때 현재 장비의 dry/wet 라우팅과 실제 지연을 확인해야 해.
-[장비 문서](sources.md#실제-장비-데이터)
+## Signal/model approach
 
-## 신호와 모델에 필요한 것
+Use short windows for attacks and long windows for harmonic structure. Preserve channel
+and sample-rate metadata. Generate initial pitch candidates from harmonic groups and
+continuity, and separately test weak fundamentals and strong harmonics.
 
-짧은 창은 어택을 찾고 긴 창은 기본음·배음 구조를 찾는 데 사용해.
-좌우 채널과 원래 샘플레이트를 기록해.
-초기 피치 후보는 배음 묶음과 시간 연속성으로 생성해.
-배음이 강하거나 기본음이 약한 조건을 별도 시험해.
+The initial dictionary/NNLS baseline is a linear approximation, not a complete model of
+distorted chords. Next, render candidate performances through constrained effect models
+and compare multiresolution spectra. Penalize unnecessary notes/state changes. Do not
+allow arbitrary synthesis flexibility to conceal incorrect transcription.
 
-처음 기준선은 배음 사전과 비음수 최소제곱으로 만들어.
-이는 선형 근사이므로 디스토션 코드를 완전히 설명하는 모델로 간주하지 않아.
-이후 후보 노트를 기타 소리로 합성하고 이펙트를 적용해 wet 신호와 비교해.
-서로 다른 길이의 STFT에서 스펙트럼 오차를 측정해.
-재합성 오차에 음표 수와 불필요한 상태 변화에 대한 비용을 더해 과적합을 줄여.
+Sum strings before nonlinear drive. Separately distorted notes have different intermodulation.
+[Signal-model research](sources.md#signal-model).
 
-한 기타의 여러 현은 먼저 합친 뒤 드라이브에 넣어야 해.
-각 단음을 개별 왜곡한 뒤 더하는 방식만으로 코드 학습 데이터를 만들지 않아.
-비선형 이펙트에서 생기는 상호변조가 달라지기 때문이야.
-[비선형 이펙트](sources.md#신호-모델)
+Estimate pitch activity, attacks, releases, and contours. Use temporal context for effect
+origin/parent links. Start small and expand only against measured weaknesses. Fit widths
+and losses on development data. Infer fingering after pitch; do not use convenient live
+fingerings as a truth constraint. Preserve alternatives for equivalent strings/frets.
 
-학습기는 다중 피치 활성도, 어택, 종료와 연속 피치를 추정해.
-이펙트 발생 여부와 반복음 관계는 시간 문맥을 활용해 추정해.
-처음에는 작은 CNN과 시간 추적기로 시작하고 부족한 부분을 측정한 뒤 확장해.
-네트워크 크기와 비용 가중치는 개발용 분할에서 정해.
-합성기와 이펙트 설정을 제한 없이 바꿔 틀린 음표를 숨기지 않아.
+## Development sequence
 
-연주음을 먼저 추정하고 운지 배치는 뒤에서 처리해.
-합주용 프렛·손 간격 조건을 피치 검출의 정답 제한으로 쓰지 않아.
-동일 음정의 여러 현·프렛은 근거가 부족하면 대안을 유지해.
-
-## 실제 개발 순서와 단계별 결과
-
-| 순서 | 작업 | 남길 결과 |
+| Stage | Work | Deliverable |
 | --- | --- | --- |
-| A | 출력 의미, 라벨 규칙과 평가 분할을 고정해. | 노트·발생음·스트로크 정의와 고정 시험 목록 |
-| B | 작은 정답 자료와 DI/wet 쌍의 정렬을 검증해. | 라벨 점검 기록, 정렬 오차와 데이터 목록 |
-| C | 단음용 배음 분석 기준선을 만들어. | 피치 후보, 옥타브 오류와 실행 시간 |
-| D | 두 음·코드·스트로크와 드라이브 조건으로 확장해. | 누락음, 가짜 음과 어택 시각 오차 |
-| E | 작은 학습기와 합성 비교를 각각 시험해. | 기준선 대비 개선·악화와 구성요소 제거 비교 |
-| F | 코러스·딜레이·리버브와 이펙트 조합을 추가해. | 반복음·잔향 분리 결과와 장비 외부 평가 |
-| G | 옥타버·하모나이저와 피치 시프터를 평가해. | 연주음/발생음 연결과 미확정 처리 |
-| H | KICK BACK 같은 실제 스템에 적용해. | 근거가 붙은 후보 노트와 청취·신호 분석 기록 |
-| I | 검증한 버전을 MusicCopyLab에 연결해. | 오디오 입력 CLI와 노트 결과의 호환성 확인 |
+| A | Fix semantics, label rules, and splits | Event/origin/strum definitions and fixed evaluation plan. |
+| B | Inspect labels and DI/wet alignment | Quality and latency records. |
+| C | Harmonic single-note baseline | Candidates, octave errors, runtime. |
+| D | Dyads/chords/strums/drive | Missing tones, false notes, attack errors. |
+| E | Learned and synthesis baselines | Controlled component comparisons. |
+| F | Modulation/delay/reverb/chains | Repeat/tail attribution and external hardware evaluation. |
+| G | Octave/harmony/pitch shifting | Origin links and uncertainty. |
+| H | Real stems such as KICK BACK | Evidence-backed candidates and separate listening records. |
+| I | MusicCopyLab integration | Audio CLI and event compatibility. |
 
-검증이 가능한 경우를 먼저 개발하는 순서야.
-최종 범위에는 단음과 스트로크, 연주음과 이펙트 발생음이 모두 포함돼.
-
-## 지금 필요한 자원과 보류한 작업
-
-현재 Mac은 Apple M4 Pro와 메모리 64GiB로 확인했어.
-첫 소규모 실험은 이 장비에서 시작하고 측정한 처리 시간과 메모리로 확장 여부를 판단해.
-별도 Python 환경과 NumPy·SciPy·오디오 입출력·PyTorch·평가 도구가 필요해.
-구현 단계에서 최소 의존성과 버전을 고정해.
-
-데이터 규모, 전체 학습 시간과 최종 정확도는 아직 측정하지 않았어.
-독립 환경, 공개 자료 부분집합 다운로드, DI/wet 점검과 노트 평가 도구를 준비했어.
-자료 라벨의 직접 검수와 피치 모델 학습은 아직 완료하지 않았어.
-다음 구현의 선행 작업은 A와 B의 라벨·정렬 검토야. 검증 없이 큰 모델부터 학습하지 않아.
+This sequence stages verification; the final scope retains both single notes and strums.
+The available Mac has an M4 Pro and 64 GiB RAM. Measure local pilots before scaling.
+Environment and evaluation tools are available; prototype results and known failures are
+recorded in the worker/audit documents. Label review, final accuracy, and completed
+continuous-pitch recovery remain unresolved.

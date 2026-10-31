@@ -1,42 +1,37 @@
-# 개인 기타 입력 준비
+# Optional personal guitar recordings
 
-공개 자료로 환경과 모델 개발을 먼저 진행할 수 있어.
-아래 입력은 네 기타·이펙트에서도 모델이 통하는지 확인할 첫 개인 평가 자료야.
-API 키나 새 장비는 필요하지 않아.
+Public data is sufficient to start environment and model development. These recordings
+would later test the user's guitar and effects. No API key or new equipment is needed.
 
-## 먼저 줄 것
+## Initial takes
 
-| 입력 | 준비 방법 |
+| Input | Preparation |
 | --- | --- |
-| 같은 연주의 DI와 wet | 단음 20~30초 한 테이크와 코드·스트로크 20~30초 한 테이크를 녹음해. 각 테이크의 DI와 wet을 함께 줘. |
-| 연주 순서 | 단음은 현·프렛을 순서대로 적어. 코드는 이름이나 운지를 적어. 정확한 시작 시각을 손으로 재지 않아도 돼. |
-| 설정 메모 | 튜닝이 표준과 다르면 적어. 픽업 위치, QC 프리셋 이름과 이펙트 순서·주요 설정을 남겨. 설정 화면 캡처도 가능해. |
+| Same-performance DI and wet | One 20-30 second single-note take and one 20-30 second chord/strum take, each captured as simultaneous DI and wet. |
+| Playing order | List strings/frets for notes and chord names or shapes for strums. Exact hand-measured timestamps are unnecessary. |
+| Settings | Record tuning, pickup, QC preset, effect order, and important settings. Screenshots are acceptable. |
 
-단음은 낮은 음·높은 음과 같은 음의 재피킹을 포함하면 좋아.
-스트로크는 익숙한 코드 몇 개를 느리게 친 뒤 빠르게 반복해.
-처음에는 실제로 쓰는 드라이브 프리셋 하나면 돼.
-연주를 DI와 wet용으로 두 번 녹음하면 같은 정답 쌍이 되지 않아.
+Include low/high notes and repeated picking. Play familiar chords slowly, then faster.
+Start with one regularly used drive preset. Separate performances recorded once for DI
+and once for wet are not an aligned pair.
 
-벤딩·슬라이드·비브라토와 딜레이 프리셋은 다음 묶음으로 추가해.
-입력이 없는 이펙트의 개인 성능은 평가 완료로 표시하지 않아.
+Add bends, slides, vibrato, and delay in a later set. Do not claim personal performance
+for effects absent from the supplied recordings.
 
-## 녹음 방법
+## Recording
 
-Quad Cortex를 DAW의 오디오 장치로 선택하고 기타를 Input 1에 연결해.
-DI mono 트랙과 wet stereo 트랙을 같은 녹음에서 동시에 받아.
-공식 기본 라우팅은 DAW Input 1이 DI이고 Input 3/4가 wet이야.
-QC의 dry/wet swap 설정에 따라 바뀔 수 있으니 실제 신호를 확인해.
-[Neural DSP 공식 안내](https://neuraldsp.com/getting-started/using-quad-cortex-as-an-audio-interface)
+Select Quad Cortex as the DAW audio device and connect the guitar to Input 1. Capture
+mono DI and stereo wet in the same recording. Default DAW Input 1 carries DI and Inputs
+3/4 carry wet; dry/wet swap can change this. Verify the signal.
+[Official guide](https://neuraldsp.com/getting-started/using-quad-cortex-as-an-audio-interface).
 
-WAV 48kHz·24bit를 권장해. QC는 USB 오디오 인터페이스로 48kHz를 사용해.
-두 파일은 같은 시작 지점에서 내보내.
-처음에 약 2초의 무음을 두고 마지막 연주 뒤 잔향이 끝날 때까지 남겨.
-메트로놈은 헤드폰으로 듣고 파일에는 섞지 않아.
-DAW에서 추가 정규화·타임스트레치·마스터 이펙트를 적용하지 않아.
+Use 48 kHz, 24-bit WAV. QC USB audio uses 48 kHz. Export both files from the same start.
+Leave about two seconds of initial silence and preserve the final tail. Monitor the
+metronome through headphones. Avoid extra normalization, time stretching, or master effects.
 
-## 넣을 위치
+## Location
 
-`/Users/elsholtzia/Music/GuitarTranscriptionLab/data/user/inbox/`에 넣으면 돼.
+Place files under `/Users/elsholtzia/Music/GuitarTranscriptionLab/data/user/inbox/`:
 
 ```text
 inbox/
@@ -50,9 +45,6 @@ inbox/
     notes.txt
 ```
 
-`notes.txt`에는 연주 순서와 설정을 자유롭게 적어.
-구조화해서 기록하려면 `templates/recording.json`을 각 폴더에 복사해 사용해.
-파일과 메모는 Git에서 제외돼. 외부 서비스에 업로드하지 않아.
-
-DI가 없는 기존 녹음도 참고용으로 받을 수 있어.
-이 경우 실제 연주음과 이펙트 발생음의 정답 검증에는 한계가 있어.
+Describe playing order and settings in `notes.txt`, or copy `templates/recording.json`.
+Personal inputs and notes are excluded from Git and are not uploaded to external services.
+Wet-only recordings can provide references, but cannot fully verify performed/effect origins.

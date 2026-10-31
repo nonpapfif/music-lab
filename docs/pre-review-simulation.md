@@ -1,120 +1,105 @@
-# 사용자 검수 전 자동 시뮬레이션
+# Automated pre-review simulation
 
-2026년 10월 31일 고정 모델 12개로 첫 검증을 완료했어.
-현재 결과는 사용자 검수로 넘길 품질이 아니야.
-시뮬레이션 완료, 코드 검사 통과와 채보 성능 통과를 구분해야 해.
+The first fixed-model comparison completed on October 31, 2026. Results are not ready for
+user listening review. Simulation completion, software checks, and musical acceptance are
+separate outcomes.
 
-## 실행 범위
+## Coverage
 
-- 27개 계열의 조건 674개를 네 조건·세 시드의 고정 모델 12개에 적용했어.
-  기본 비교는 8,088회의 모델 입력이야.
-- P2 단음 137개, 수식으로 만든 배음 신호와 정답 시각을 가진 합성을 사용했어.
-  P2는 기존 개발 검증에서도 사용했으므로 독립 최종 시험으로 표시하지 않아.
-- 실제 EGFxSet의 Clean·RAT·Digital Delay 각 6개, 합계 18개도 검사했어.
-  이 자료는 공개된 개방현 피치만 확인해. 정확한 어택·종료 라벨로 사용하지 않아.
-- 첫 비교와 별도로 조건별 최근 완료 모델 4개도 같은 묶음으로 검사했어.
-- 기존 학습 서비스, 모델과 데이터는 바꾸지 않았어. music02도 사용하지 않았어.
+- Apply 674 conditions in 27 families to four arms and three fixed seeds: 8,088 model inputs.
+- Use 137 P2 notes, analytic harmonic signals, and synthesis with known event timing. P2 is
+  existing development data, not an independent final test.
+- Inspect 18 EGFxSet files: six each for Clean, RAT, and Digital Delay. Use published open-
+  string pitch only; attacks/releases are unreviewed.
+- Evaluate the four most recent completed arm models separately as well.
+- Preserve the training worker, model/data versions, and reserved music02.
 
-검사한 조건은 단음 음역, 기본음이 약한 신호, 음 길이, 클립 경계, 재피킹,
-빠른 구절, 업·다운 스트로크, 약한 코드 구성음, 드라이브 세기와 비대칭 클리핑,
-가까운 두 음, 팜뮤트, 클릭 잡음, legato, 딜레이, 하모나이저와 복합 이펙트야.
-미세한 튜닝 차이, 코러스·잔향, 벤딩·슬라이드·비브라토, 동일 음정의 여러 현,
-새 잡음, 무음, 좌우 위상, PCM 변환과 재샘플링도 포함했어.
+Families cover pitch range, missing fundamentals, duration, clip boundaries, repicking,
+fast phrases, up/down strums, weak chord voices, drive/asymmetric clipping, close dyads,
+palm mutes, clicks, legato, delay, harmonization/chains, detuning, chorus/reverb, continuous
+curves, unisons, unfamiliar noise, stereo phase, PCM encoding, and sample-rate conversion.
 
-모든 항목을 채점 가능한 것으로 취급하지 않아.
-연속 피치·관측 불가능한 연주음·출력 음역 밖의 노트는 별도 상태로 남겨.
-겹친 두 현의 같은 음정은 피치 집합으로만 평가하고 현 수 복원 완료로 표시하지 않아.
+Not every item has a unique discrete answer. Keep continuous pitch, unobservable origins,
+and out-of-range notes explicit. Score simultaneous unisons as a pitch set without claiming
+recovery of string multiplicity.
 
-## 모델보다 먼저 검사한 것
+## Evaluator and decoder checks
 
-각 정답을 자기 자신과 비교하면 모두 정확히 일치했어.
-정답 활성도·시작·끝 신호를 기존 음표 판정기에 넣는 검사도 수행했어.
-그 경우에도 15개 항목에서 노트 시작이 유실됐어.
+Every reference self-matched perfectly. Feeding ideal reference activity/onset/offset heads
+to the existing decoder still lost attacks in 15 cases:
 
-- 20ms 음과 일부 빠른 재피킹은 최소 3프레임 규칙 때문에 사라져.
-- 복합 이펙트에서 같은 피치의 반복음이 가까이 겹치면 개별 사건이 합쳐져.
-- 이는 학습 정확도와 별개로 현재 목표 표현과 판정기 조합의 한계야.
-  정답 신호 검사가 모든 가능한 신경망 출력의 성능 상한을 뜻하지는 않아.
+- Twenty-millisecond notes and some fast repicking disappear under the three-frame minimum.
+- Closely overlapping same-pitch repeats merge in effect chains.
 
-## 고정 모델 비교 결과
+These are limits of the target/decoder combination separate from learned accuracy. This
+oracle test is not an upper bound on every possible network output.
 
-아래 값은 조건당 세 모델의 평균 F1이야.
-허용 오차는 음정 50 cents와 시작 50ms야.
-끝까지 비교할 때는 추가로 max(50ms, 정답 길이의 20%)를 사용해.
+## Fixed-model results
 
-| 입력 조건 | 기준선, 음정·시작 | 잡음 학습, 음정·시작 | 잡음 학습, 끝까지 |
+Values below are three-model mean F1 per arm, with 50-cent pitch and 50-ms onset tolerance.
+Offset scoring additionally uses max(50 ms, 20% of reference duration).
+
+| Input family | Baseline onset F1 | Noise-trained onset F1 | Noise-trained onset+offset F1 |
 | --- | ---: | ---: | ---: |
-| 실제 DI 단음 샘플 137개 | 0.437 | 0.428 | 0.342 |
-| clean 스트로크 | 0.463 | 0.479 | 0.340 |
-| drive 스트로크 | 0.331 | 0.344 | 0.186 |
-| 같은 음 재피킹 | 0.690 | 0.700 | 0.659 |
-| 팜뮤트 합성 | 0.393 | 0.617 | 0.356 |
-| 음량·SNR 변화 | 0.258 | 0.367 | 0.196 |
-| 드라이브·피치 이동·딜레이 조합 | 0.222 | 0.234 | 0.039 |
+| 137 DI single-note assets | 0.437 | 0.428 | 0.342 |
+| Clean strums | 0.463 | 0.479 | 0.340 |
+| Drive strums | 0.331 | 0.344 | 0.186 |
+| Same-pitch repicking | 0.690 | 0.700 | 0.659 |
+| Synthetic palm mute | 0.393 | 0.617 | 0.356 |
+| Gain/SNR variation | 0.258 | 0.367 | 0.196 |
+| Drive+shift+delay | 0.222 | 0.234 | 0.039 |
 
-잡음 학습 모델도 복합 이펙트에서 발생 피치의 시작 F1은 0.042였어.
-딜레이 단독에서 반복음 시작 F1은 0.271이었어.
-음정만이 아니라 실제 연주음과 이펙트 발생음의 구분, 종료 추적도 부족해.
-조건별 이득이 달라 음량 채널의 추가 가치도 일반화하지 않아.
+Noise-trained generated-pitch onset F1 was 0.042 in effect chains; repeat onset F1 was
+0.271 in delay-only cases. Origin attribution and release tracking remain weak. Level
+information has condition-dependent effects rather than an established universal benefit.
 
-## 새 잡음에서 드러난 실패
+## Unfamiliar noise failure
 
-새 무음·잡음 32개는 합계 64초야.
-기준선은 세 종류를 합쳐 가짜 음 평균 1,328.3개를 만들었어.
-잡음 학습 조건은 477.0개였어. 이 확장 묶음의 감소율은 약 64.1%야.
-이전의 약 99.85% 감소는 이전 고정 잡음 묶음에 한정된 결과였어.
+The new 32 noise/silence examples total 64 seconds. Mean false notes across all origins
+were 1,328.3 for baseline and 477.0 with noise training, a 64.1% reduction. The earlier
+99.85% reduction applied only to the earlier fixed noise set.
 
-잡음 학습 조건의 오검출 477.0개 중 평균 476.7개가 700~2200Hz bandpass 잡음에서 나왔어.
-백색·갈색·hum·클릭·DC·무음에서는 0개였고 분홍 잡음에서 평균 0.3개였어.
-이는 각 종류의 네 레벨 합계이며 실제 녹음의 분당 오검출률이 아니야.
-다음 잡음 수정은 막연한 학습 연장보다 이 대역 조건을 겨냥해야 해.
+Of 477.0 residual false notes, 476.7 came from 700-2200 Hz bandpass noise. White, brown,
+hum, clicks, DC, and silence produced zero; pink noise averaged 0.3. Each type pools four
+levels. These counts are not a false-note rate for real recordings.
 
-## 입력과 연결 처리
+## Inputs and integration
 
-- 완전한 좌우 복제와 위상 반전은 모델 확률이 동일했어.
-  전력을 맞춘 한쪽 채널 입력의 최대 차이도 약 0.00000084였어.
-  같은 잘못된 음표를 출력해도 이 불변성 검사 자체는 통과할 수 있어.
-- 40초 수식 신호를 통째로 처리한 결과와 현재 16초 창 처리의 시작 일치 F1은 0.938이었어.
-  정답과 끝까지 비교하면 0.455에서 0.364로 내려갔어.
-  경계에서 이어지는 음의 종료를 합치는 후처리가 더 필요해.
-- 빈 입력은 IndexError로 거절됐고 100/300ms 입력도 STFT 설정 오류로 거절됐어.
-  외부 파일 입력을 만들기 전에 명확한 길이 검사나 패딩이 필요해.
-  현재 학습 예제는 2초여서 이 입력 오류로 학습 루프가 중단되지는 않아.
-- NaN과 Inf 입력은 유한하지 않은 특징으로 거절됐어.
+- Identical/opposite-phase stereo produced identical probabilities. Power-matched left-
+  only input differed by at most about 0.00000084. Invariance does not prove correct notes.
+- Whole versus windowed inference on 40 seconds of analytic audio had onset agreement F1
+  0.938. Reference onset+offset F1 fell from 0.455 to 0.364 with windowing. Release stitching
+  across boundaries needs improvement.
+- Empty input raised IndexError. 100/300 ms inputs failed STFT overlap checks. External
+  input handling needs explicit length validation/padding. Current two-second training
+  examples are not interrupted by this issue.
+- NaN/Inf inputs were rejected as nonfinite features.
 
-## 음원만으로 구분할 수 없는 경우
+## Nonidentifiable observations and missing capabilities
 
-동일한 샘플의 딜레이 반복과 약하게 다시 친 연주를 같은 파형으로 만들었어.
-완전 wet 옥타브 이동과 원래 높은 음의 연주도 동일 파형의 두 해석으로 구성했어.
-각 쌍의 오디오 바이트는 같고 정답 역할은 달라.
-한 입력에 하나의 역할을 강제로 확정하면 두 해석을 모두 맞힐 수 없어.
-이런 입력에는 이펙트 설정 같은 조건이나 복수 후보·미확정 출력이 필요해.
+Construct identical waveform pairs with different causal labels: echoes versus repeated
+samples, and an ideal fully wet octave shift versus a higher played note. Audio bytes are
+identical while origin truth differs. A deterministic single-label answer cannot satisfy
+both interpretations. Supply effect settings, alternatives, or uncertainty.
 
-벤딩·슬라이드·비브라토는 연속 피치 정답을 보존했어.
-현재 모델은 그 곡선을 출력하지 못해. 가장 가까운 활성 반음과의 차이는 참고값으로만 남겨.
-여러 음을 무조건 출력해서 그 차이가 작아지는 경우도 함께 집계해.
-하모나이저를 아래로 옮긴 일부 음은 현재 MIDI 36~100 출력 범위를 벗어나.
-이 범위 제한도 누락시키지 않고 기록했어.
+Preserve bend/slide/vibrato reference contours. The model does not output those curves.
+Nearest active semitone distance is only an optimistic proxy, with multiple guesses also
+counted. Some downward harmonizer notes fall outside MIDI 36-100; record that limit rather
+than silently discarding them.
 
-## 검수 전에 고칠 순서
+## Priorities before user review
 
-1. 대역 잡음, 클릭과 기타음의 공존을 새 개발 조건으로 확장해.
-   잡음 감소와 작은 기타음 누락을 다시 함께 비교해.
-2. 짧은 음·재피킹을 지우는 판정 규칙과 같은 피치의 사건 표현을 점검해.
-   oracle 검사와 실제 모델 검사에서 각각 개선되는지 확인해야 해.
-3. 시작·종료 추적과 창 경계 연결을 개선해.
-4. 긴 시간 문맥으로 실제 피킹과 이펙트 반복의 관계를 추정해.
-   연속 피치, 음역 확장과 미확정 출력도 별도 구현이 필요해.
+1. Expand bandpass/noise-plus-guitar conditions and jointly check quiet-note recall.
+2. Repair short-note/repicking decoding and representation of same-pitch events, measuring
+   oracle and learned outputs separately.
+3. Improve attack/release tracking and window stitching.
+4. Add longer-context parent relations, continuous pitch, wider range, and uncertainty.
 
-## 재현 자료와 계속 실행
+## Reproduction and continued execution
 
-`scripts/pre_review.py`는 정해진 합성과 고정 모델 검사를 실행해.
-`scripts/simulation_service.py`는 별도 LaunchAgent에서 새 완료 모델을 계속 검사해.
-학습 서비스와 다른 label·로그·잠금 파일을 사용해.
-LLM·외부 AI API나 대화 예약 호출은 하지 않아.
-코드·자료가 바뀌면 기존 검사와 조용히 섞지 않고 오류로 남겨.
-
-프로젝트 루트에서 아래 명령을 사용할 수 있어.
+`scripts/pre_review.py` runs fixed simulations. `scripts/simulation_service.py` manages a
+separate LaunchAgent that checks newly completed models using its own label, logs, and lock.
+No LLM, remote AI API, or scheduled Codex calls occur. Identity mismatches fail explicitly.
 
 ```bash
 .venv/bin/python -m scripts.simulation_service status
@@ -122,13 +107,12 @@ LLM·외부 AI API나 대화 예약 호출은 하지 않아.
 .venv/bin/python -m scripts.simulation_service start
 ```
 
-기계 판독용 근거는 `runs/pre-review-v1/`에 있어.
-`manifest.json`, `oracle.json`, `summary.json`, `models/*.jsonl`과 모델별 보고서를 남겼어.
-`integration-probes.json`에는 스테레오·창 경계 결과가 있어.
-`review-package.zip`에는 16개 실패 사례의 원음·정답/추정 MIDI·중립 음색의 시간/음정 가이드가 있어.
-가이드는 원래 이펙트 음색을 재현한 음원이 아니야.
-초기 검사와 소스도 `runs/archive/pre-review-initial-20261031/`에 별도로 보관했어.
-불필요한 모델 재복사를 줄인 뒤 다시 실행한 12개 모델의 그룹 결과는 초기 검사와 같았어.
+Evidence remains under `runs/pre-review-v1/`: `manifest.json`, `oracle.json`, `summary.json`,
+model reports/JSONL, and `integration-probes.json`. `review-package.zip` contains 16 failure
+cases with input WAV, reference/predicted MIDI, neutral pitch/timing guides, and JSON. The
+guides do not reproduce the effect timbre.
 
-코드 검사 34개와 Ruff·mypy를 통과했어.
-이는 모델의 음악적 통과 판정이 아니야. 청취 검수와 원곡 정확도 검증은 수행하지 않았어.
+The initial run/source are preserved under `runs/archive/pre-review-initial-20261031/`.
+After reducing unnecessary model copying, all 12 primary group results matched the initial
+run. At this stage 34 tests, Ruff, formatting, and mypy passed. This does not establish
+listening review or original-song accuracy.

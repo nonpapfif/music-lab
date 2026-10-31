@@ -1,44 +1,43 @@
 # Guitar Transcription Lab
 
-이펙트가 걸린 기타 음원에서 단음과 스트로크의 음정·시작·끝을 찾는 모델을 개발해.
-실제 연주음과 이펙트가 만든 음·반복음을 구분해 기록해.
+Develop transcription of effected guitar, including single notes and strummed chords.
+Record performed notes separately from effect-generated pitches and repeats.
 
-독립 개발 환경과 자료·정렬·노트 평가 도구를 준비했어.
-초기 CNN의 단음·스트로크 학습과 로컬 연속 실험 실행기를 추가했어.
-원곡 채보 정확도와 연속 벤딩·슬라이드 복원은 아직 검증하지 않았어.
+The independent environment, public-data tools, prototype CNN, local training worker,
+and automated simulation suite are available. Original-song accuracy and continuous
+bend/slide recovery have not been validated.
 
-## 개발 범위
+## Development scope
 
-- 피킹, 같은 음의 재피킹, 코드, 스트로크와 이어지는 음을 다뤄.
-- 벤딩·슬라이드·비브라토는 연속 피치로 보존해.
-- 디스토션의 배음, 코러스의 흔들림, 딜레이 반복, 리버브 잔향을 연주음과 구분해.
-- 옥타버·하모나이저·피치 시프터는 발생음과 연주음의 관계를 추정해.
-- wet 음원만으로 원래 연주를 구분할 수 없으면 복수 후보나 미확정으로 남겨.
+- Detect pitches, attacks, releases, repeated picking, chords, and strums.
+- Preserve continuous pitch for bends, slides, and vibrato.
+- Distinguish performed notes from distortion components, modulation, echoes, and tails.
+- Link octave/harmony effects to candidate source events.
+- Return alternatives or uncertainty when wet audio does not identify a unique performance.
 
-첫 입력 범위는 기타 한 대의 mono 또는 stereo wet 음원이야.
-여러 기타와 완성 믹스는 분리 오류까지 포함하는 후속 평가로 확장해.
-이 입력 범위와 세부 통과 기준은 초기 설계안이야.
+The initial input is mono or stereo wet audio from one guitar. Multiple guitars and full
+mixes require later evaluation that includes source-separation errors.
 
-## MusicCopyLab 연결
+## MusicCopyLab integration
 
-MusicCopyLab은 곡·스템 준비와 악보 제작을 맡아.
-이 프로젝트는 피치·음표 추정, 학습과 평가를 맡아.
-연결 형식은 음원 경로 입력과 초 단위 노트 결과를 돌려주는 CLI로 시작해.
-운지와 박자 양자화는 피치 추정 이후에 적용해.
+MusicCopyLab prepares recordings/stems and produces scores. This project estimates
+pitches and events and owns training/evaluation. The initial interface will accept audio
+and return events with timestamps in seconds. Fingering and beat quantization come later.
 
-기존 KICK BACK 자료는 `/Users/elsholtzia/Music/MusicCopyLab/runs/`에서 읽기 전용으로 참조해.
-KICK BACK과 커버 TAB은 실제 사용 사례이며 정답 벤치마크로 간주하지 않아.
+Existing KICK BACK materials under `/Users/elsholtzia/Music/MusicCopyLab/runs/` remain
+read-only references. Cover TAB and rejected transcriptions are not original-song labels.
 
-## 설계 문서
+## Documentation
 
-- [최종 목표에서 역산한 요구사항](docs/backward-plan.md)
-- [연구와 데이터 출처](docs/sources.md)
-- [환경 설치와 평가 도구](docs/setup.md)
-- [네가 준비할 녹음과 메모](docs/user-input.md)
-- [로컬 연속 학습과 진행 확인](docs/local-worker.md)
-- [오검출과 학습 방식 점검 결과](docs/research-audit-2026-10-31.md)
-- [무음·잡음 학습과 음량 정보의 네 조건 비교](docs/noise-level-experiment.md)
-- [사용자 검수 전 자동 시뮬레이션과 실패 조건](docs/pre-review-simulation.md)
+- [Backward design](docs/backward-plan.md)
+- [Research and data sources](docs/sources.md)
+- [Environment and evaluation tools](docs/setup.md)
+- [Optional personal recordings](docs/user-input.md)
+- [Local workers and status](docs/local-worker.md)
+- [False-positive and training audit](docs/research-audit-2026-10-31.md)
+- [Noise/level factorial experiment](docs/noise-level-experiment.md)
+- [Pre-review simulations and known failures](docs/pre-review-simulation.md)
 
-새 데이터·가상환경·모델·실행 결과는 이 프로젝트에서 따로 관리해.
-오디오와 모델 가중치는 Git에 넣지 않아.
+Keep datasets, environments, audio, weights, and run artifacts local and excluded from Git.
+Repository files, commits, and GitHub prose are written in English. User-facing conversation
+and explanations remain in Korean.

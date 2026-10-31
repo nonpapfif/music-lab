@@ -1,0 +1,23 @@
+{
+  "experiment": "matched-negative-band-v3",
+  "arms": [
+    {"name": "wide_negatives", "dilations": [1, 2, 4, 8, 16, 32], "matched_noise_filter": false},
+    {"name": "matched_negatives", "dilations": [1, 2, 4, 8, 16, 32], "matched_noise_filter": true}
+  ],
+  "seeds": [71001, 71002, 71003],
+  "replication_seed_stride": 100000,
+  "steps_per_trial": 3000,
+  "foreground_batch_size": 4,
+  "background_batch_size": 2,
+  "background_loss_weight": 0.25,
+  "positive_weights": [20, 50, 50],
+  "learning_rate": 0.001,
+  "width": 16,
+  "cpu_threads": 4,
+  "quick_evaluation_interval": 500,
+  "checkpoint_interval_seconds": 60,
+  "minimum_free_gib": 12,
+  "shared_foreground_filter": true,
+  "noise_controls": true,
+  "candidate_decoder": {"frame_threshold": 0.5, "onset_threshold": 0.6, "edge_threshold": 0.2}
+}

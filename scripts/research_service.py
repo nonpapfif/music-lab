@@ -27,7 +27,7 @@ def service_definition() -> dict[str, Any]:
             str(ROOT / ".venv/bin/python"),
             "-u",
             "-m",
-            "scripts.continuous_research",
+            "scripts.factorial_research",
         ],
         "WorkingDirectory": str(ROOT),
         "RunAtLoad": True,

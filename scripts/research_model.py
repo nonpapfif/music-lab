@@ -96,7 +96,7 @@ def features(audio: NDArray[np.float32]) -> NDArray[np.float32]:
     return result
 
 
-def make_example(
+def make_audio(
     bank: Bank,
     shapes: list[list[tuple[int, int]]],
     rng: np.random.Generator,
@@ -168,14 +168,24 @@ def make_example(
     noise = float(np.sqrt(np.mean(audio * audio))) * 10 ** (-float(rng.uniform(28, 50)) / 20)
     audio += rng.normal(0, noise, SAMPLES).astype(np.float32)
     audio /= max(float(np.max(np.abs(audio))), 0.1)
-    return features(audio), targets(notes), notes, effect
+    return audio, targets(notes), notes, effect
+
+
+def make_example(
+    bank: Bank,
+    shapes: list[list[tuple[int, int]]],
+    rng: np.random.Generator,
+    effect: str | None = None,
+) -> tuple[NDArray[np.float32], NDArray[np.float32], list[Note], str]:
+    audio, y, notes, effect = make_audio(bank, shapes, rng, effect)
+    return features(audio), y, notes, effect
 
 
 class PitchNetwork(torch.nn.Module):
-    def __init__(self, width: int = 16) -> None:
+    def __init__(self, width: int = 16, input_channels: int = 2) -> None:
         super().__init__()
         self.encoder = torch.nn.Sequential(
-            torch.nn.Conv2d(2, width, 3, padding=1),
+            torch.nn.Conv2d(input_channels, width, 3, padding=1),
             torch.nn.ReLU(),
             torch.nn.Conv2d(width, width * 2, (5, 3), stride=(3, 1), padding=(2, 1)),
             torch.nn.ReLU(),

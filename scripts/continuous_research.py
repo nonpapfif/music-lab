@@ -10,6 +10,7 @@ import signal
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -116,7 +117,7 @@ def external_development(model: PitchNetwork) -> dict[str, Any]:
     return result
 
 
-def run() -> None:
+def run(worker: Callable[[logging.Logger], None] | None = None) -> None:
     RUN.mkdir(parents=True, exist_ok=True)
     MODELS.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger("continuous_research")
@@ -129,7 +130,7 @@ def run() -> None:
         signal.signal(signal.SIGTERM, request_stop)
         signal.signal(signal.SIGINT, request_stop)
         try:
-            work(logger)
+            (worker or work)(logger)
         except Exception:
             logger.exception("Worker failed; launchd may restart from the last checkpoint")
             status_path = RUN / "status.json"

@@ -64,6 +64,13 @@ def test_silent_pair_has_no_latency_claim() -> None:
     assert result["status"] == "unresolved_low_envelope_variation"
 
 
+def test_peak_at_search_boundary_stays_unresolved() -> None:
+    dry = np.zeros(1000)
+    dry[200:300] = np.hanning(100)
+    wet = np.roll(dry, 200)
+    assert estimate_lag(dry, wet, max_lag_ms=200)["status"] == "unresolved_boundary_peak"
+
+
 def test_midi_tempo_change_and_zero_velocity_note_off(tmp_path: Path) -> None:
     midi = mido.MidiFile(ticks_per_beat=480)
     track = mido.MidiTrack()

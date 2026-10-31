@@ -197,9 +197,9 @@ def test_worker_completes_and_resumes_at_the_next_trial(
     monkeypatch.setattr(worker, "RUN", run)
     monkeypatch.setattr(worker, "MODELS", models)
     monkeypatch.setattr(worker, "prepare", lambda: None)
-    monkeypatch.setattr(worker, "identity", lambda: "fixture")
+    monkeypatch.setattr(worker, "identity", lambda *args: "fixture")
     monkeypatch.setattr(worker, "load_records", lambda split: [{"id": split}])
-    monkeypatch.setattr(worker, "development_cases", lambda records, quick: [])
+    monkeypatch.setattr(worker, "development_cases", lambda *args: [])
     monkeypatch.setattr(
         worker,
         "training_batch",

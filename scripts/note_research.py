@@ -10,6 +10,7 @@ import signal
 import subprocess
 import time
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -27,9 +28,9 @@ MODELS = ROOT / "models/note-v2"
 CONFIG = ROOT / "config/note-research.json"
 
 
-def identity() -> str:
+def identity(config_path: Path | None = None) -> str:
     names = [
-        CONFIG,
+        config_path or CONFIG,
         DATA / "manifest.json",
         ROOT / "requirements.lock",
         *[
@@ -37,6 +38,8 @@ def identity() -> str:
             for name in (
                 "note_model",
                 "note_data",
+                "event_decoder",
+                "note_negative_research",
                 "note_research",
                 "prepare_note_data",
                 "research_model",
@@ -85,8 +88,9 @@ def checkpoint(
     }
 
 
-def summary(config: dict[str, Any]) -> None:
-    rows = [json.loads(p.read_text()) for p in sorted((RUN / "trials").glob("*.json"))]
+def summary(config: dict[str, Any], run_dir: Path | None = None) -> None:
+    active_run = run_dir or RUN
+    rows = [json.loads(p.read_text()) for p in sorted((active_run / "trials").glob("*.json"))]
     arms = [arm["name"] for arm in config["arms"]]
     paired: dict[int, dict[str, Any]] = {}
     for row in rows:
@@ -106,31 +110,69 @@ def summary(config: dict[str, Any]) -> None:
             }
             for mode in ("clean", "drive", "bandpass_guitar", "quiet_drive")
         }
-    write_json(
-        RUN / "comparison.json",
-        {
-            "updated_at": timestamp(),
-            "completed_trials": len(rows),
-            "complete_primary_pairs": len(complete),
-            "primary_mean_f1": metrics,
-            "all_seed_pairs": sum(set(g) == set(arms) for g in paired.values()),
-            "promotion": "No automatic winner, deployment or claim of listening validation",
-        },
-    )
+    report = {
+        "updated_at": timestamp(),
+        "completed_trials": len(rows),
+        "complete_primary_pairs": len(complete),
+        "primary_mean_f1": metrics,
+        "all_seed_pairs": sum(set(g) == set(arms) for g in paired.values()),
+        "promotion": "No automatic winner, deployment or claim of listening validation",
+    }
+    if config.get("noise_controls"):
+        report["primary_mean_noise_false_notes_per_minute"] = {
+            arm: {
+                mode: float(
+                    np.mean(
+                        [
+                            g[arm]["validation"]["noise_false_notes_per_minute"][mode]
+                            for g in complete
+                        ]
+                    )
+                )
+                if complete
+                else None
+                for mode in ("noise:bandpass", "noise:controlled_wide", "noise:controlled_narrow")
+            }
+            for arm in arms
+        }
+        report["primary_mean_onset_recall"] = {
+            arm: {
+                mode: float(
+                    np.mean(
+                        [g[arm]["validation"]["groups"][mode]["onset"]["recall"] for g in complete]
+                    )
+                )
+                if complete
+                else None
+                for mode in ("clean", "drive", "bandpass_guitar", "quiet_drive")
+            }
+            for arm in arms
+        }
+    write_json(active_run / "comparison.json", report)
 
 
-def work(logger: logging.Logger) -> None:
+def work(
+    logger: logging.Logger,
+    config_path: Path | None = None,
+    run_dir: Path | None = None,
+    models_dir: Path | None = None,
+) -> None:
+    active_run = run_dir or RUN
+    active_models = models_dir or MODELS
+    active_config = config_path or CONFIG
+    if (active_run / "STOP").exists():
+        return
     prepare()
-    config = json.loads(CONFIG.read_text())
-    fingerprint = identity()
+    config = json.loads(active_config.read_text())
+    fingerprint = identity(active_config)
     torch.set_num_threads(config["cpu_threads"])
     if not torch.backends.mps.is_available():
         raise RuntimeError("Apple MPS is required for this local experiment")
-    latest = MODELS / "latest.pt"
+    latest = active_models / "latest.pt"
     restored = (
         torch.load(latest, map_location="cpu", weights_only=True) if latest.exists() else None
     )
-    progress_path = RUN / "progress.json"
+    progress_path = active_run / "progress.json"
     progress = json.loads(progress_path.read_text()) if progress_path.exists() else {}
     for state in (restored, progress):
         if state and state["fingerprint"] != fingerprint:
@@ -140,8 +182,8 @@ def work(logger: logging.Logger) -> None:
     trial = restored["trial"] if restored else progress.get("next_trial", 0)
     total = restored["total_steps"] if restored else progress.get("total_steps", 0)
     train, development = load_records("train"), load_records("development")
-    quick = development_cases(development, True)
-    full = development_cases(development, False)
+    quick = development_cases(development, True, config.get("noise_controls", False))
+    full = development_cases(development, False, config.get("noise_controls", False))
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     status: dict[str, Any] = {
         "status": "preparing",
@@ -157,16 +199,19 @@ def work(logger: logging.Logger) -> None:
         "labels_human_reviewed": False,
         "final_test_run": False,
     }
-    if not (RUN / "manifest.json").exists():
+    if not (active_run / "manifest.json").exists():
         write_json(
-            RUN / "manifest.json",
+            active_run / "manifest.json",
             {
                 **status,
                 "config": config,
                 "train_recordings": [r["id"] for r in train],
                 "development_recordings": [r["id"] for r in development],
                 "source_manifest": str(DATA / "manifest.json"),
-                "fairness": "Equal parameters, initialization, crops and draws per paired seed",
+                "fairness": (
+                    "Equal parameters, initialization and foreground draws per paired seed; "
+                    "negative filters differ only in the negative-band experiment"
+                ),
                 "scope": "First stage: performed discrete notes in clean and nonlinear drive audio",
                 "targets": "Nearest semitone proxy; original float pitches and contours preserved",
                 "decoding": "Merge probabilities on the absolute hop grid, then decode once",
@@ -174,8 +219,12 @@ def work(logger: logging.Logger) -> None:
             },
         )
     step = 0
-    while not STOP.is_set() and not (RUN / "STOP").exists():
+    while not STOP.is_set() and not (active_run / "STOP").exists():
         plan = trial_plan(trial, config)
+        training_config = {
+            **config,
+            "matched_noise_filter": plan["arm"].get("matched_noise_filter", False),
+        }
         torch.manual_seed(plan["seed"])
         model = NoteNetwork(plan["arm"]["dilations"], config["width"]).to("mps")
         optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"])
@@ -192,12 +241,14 @@ def work(logger: logging.Logger) -> None:
         )
         saved, updated = time.monotonic(), 0.0
         while (
-            step < config["steps_per_trial"] and not STOP.is_set() and not (RUN / "STOP").exists()
+            step < config["steps_per_trial"]
+            and not STOP.is_set()
+            and not (active_run / "STOP").exists()
         ):
             if shutil.disk_usage(ROOT).free < config["minimum_free_gib"] * 1024**3:
                 raise RuntimeError("Free disk space is below the configured minimum")
             model.train()
-            x, y = training_batch(train, plan["seed"], step, config)
+            x, y = training_batch(train, plan["seed"], step, training_config)
             optimizer.zero_grad(set_to_none=True)
             loss = loss_function(
                 model(torch.from_numpy(x).to("mps")), torch.from_numpy(y).to("mps"), config
@@ -210,10 +261,11 @@ def work(logger: logging.Logger) -> None:
             step, total = step + 1, total + 1
             if step % config["quick_evaluation_interval"] == 0:
                 status.update(status="evaluating_quick", updated_at=timestamp())
-                write_json(RUN / "status.json", status)
-                validation = evaluate(model, quick, "mps")
+                write_json(active_run / "status.json", status)
+                validation = evaluate(model, quick, "mps", config.get("candidate_decoder"))
                 write_json(
-                    RUN / "latest-development.json", {"trial": trial, "step": step, **validation}
+                    active_run / "latest-development.json",
+                    {"trial": trial, "step": step, **validation},
                 )
                 logger.info("Quick evaluation trial=%s step=%s", trial, step)
             if time.monotonic() - updated >= 5:
@@ -228,7 +280,7 @@ def work(logger: logging.Logger) -> None:
                     loss=float(loss.detach().cpu()),
                     validation=validation,
                 )
-                write_json(RUN / "status.json", status)
+                write_json(active_run / "status.json", status)
                 updated = time.monotonic()
             if time.monotonic() - saved >= config["checkpoint_interval_seconds"]:
                 save_checkpoint(
@@ -239,23 +291,23 @@ def work(logger: logging.Logger) -> None:
         save_checkpoint(
             latest, checkpoint(model, optimizer, trial, step, total, fingerprint, validation)
         )
-        if STOP.is_set() or (RUN / "STOP").exists():
+        if STOP.is_set() or (active_run / "STOP").exists():
             break
         status.update(status="evaluating_full", updated_at=timestamp())
-        write_json(RUN / "status.json", status)
+        write_json(active_run / "status.json", status)
         report = {
             "trial": trial,
             **plan,
             "fingerprint": fingerprint,
-            "validation": evaluate(model, full, "mps"),
+            "validation": evaluate(model, full, "mps", config.get("candidate_decoder")),
             "completed_at": timestamp(),
         }
-        write_json(RUN / "trials" / f"{trial:06d}.json", report)
+        write_json(active_run / "trials" / f"{trial:06d}.json", report)
         artifact = {"model": model.state_dict(), "report": report}
-        save_checkpoint(MODELS / f"latest-{plan['arm']['name']}.pt", artifact)
+        save_checkpoint(active_models / f"latest-{plan['arm']['name']}.pt", artifact)
         if plan["block"] == 0:
-            save_checkpoint(MODELS / f"primary-{trial:02d}.pt", artifact)
-        summary(config)
+            save_checkpoint(active_models / f"primary-{trial:02d}.pt", artifact)
+        summary(config, active_run)
         trial += 1
         write_json(
             progress_path, {"next_trial": trial, "total_steps": total, "fingerprint": fingerprint}
@@ -264,28 +316,34 @@ def work(logger: logging.Logger) -> None:
         del model, optimizer
         torch.mps.empty_cache()
     status.update(status="stopped", updated_at=timestamp(), step=step, total_steps=total)
-    write_json(RUN / "status.json", status)
+    write_json(active_run / "status.json", status)
 
 
-def run() -> None:
-    RUN.mkdir(parents=True, exist_ok=True)
-    (RUN / "trials").mkdir(exist_ok=True)
-    MODELS.mkdir(parents=True, exist_ok=True)
+def run(
+    config_path: Path | None = None,
+    run_dir: Path | None = None,
+    models_dir: Path | None = None,
+) -> None:
+    active_run = run_dir or RUN
+    active_models = models_dir or MODELS
+    active_run.mkdir(parents=True, exist_ok=True)
+    (active_run / "trials").mkdir(exist_ok=True)
+    active_models.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger("note_research")
     logger.setLevel(logging.INFO)
-    handler = RotatingFileHandler(RUN / "worker.log", maxBytes=5_000_000, backupCount=3)
+    handler = RotatingFileHandler(active_run / "worker.log", maxBytes=5_000_000, backupCount=3)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     logger.addHandler(handler)
-    with (RUN / "worker.lock").open("w") as lock:
+    with (active_run / "worker.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         signal.signal(signal.SIGTERM, request_stop)
         signal.signal(signal.SIGINT, request_stop)
         try:
-            work(logger)
+            work(logger, config_path, active_run, active_models)
         except Exception:
             logger.exception("Note worker failed")
             write_json(
-                RUN / "status.json",
+                active_run / "status.json",
                 {"status": "error", "updated_at": timestamp(), "pid": os.getpid()},
             )
             raise

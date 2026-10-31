@@ -4,8 +4,9 @@ Develop transcription of effected guitar, including single notes and strummed ch
 Record performed notes separately from effect-generated pitches and repeats.
 
 The independent environment, public-data tools, prototype CNN, local training worker,
-and automated simulation suite are available. Original-song accuracy and continuous
-bend/slide recovery have not been validated.
+and automated simulation suite are available. The current experiment learns from actual
+GuitarSet performance phrases and compares local versus longer temporal context.
+Original-song accuracy and continuous bend/slide recovery have not been validated.
 
 ## Development scope
 
@@ -37,6 +38,7 @@ read-only references. Cover TAB and rejected transcriptions are not original-son
 - [False-positive and training audit](docs/research-audit-2026-10-31.md)
 - [Noise/level factorial experiment](docs/noise-level-experiment.md)
 - [Pre-review simulations and known failures](docs/pre-review-simulation.md)
+- [Performance data, event recovery and temporal experiment](docs/note-recovery.md)
 
 Keep datasets, environments, audio, weights, and run artifacts local and excluded from Git.
 Repository files, commits, and GitHub prose are written in English. User-facing conversation

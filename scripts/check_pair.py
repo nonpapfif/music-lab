@@ -35,7 +35,7 @@ def estimate_lag(
     index = int(np.argmax(values[selected]))
     lag = int(lags[selected][index])
     return {
-        "status": "candidate_boundary_peak" if abs(lag) == max_lag_ms else "candidate",
+        "status": "unresolved_boundary_peak" if abs(lag) == max_lag_ms else "candidate",
         "wet_lag_ms": float(lag),
         "envelope_correlation": float(values[selected][index] / norm),
     }

@@ -36,6 +36,7 @@ KICK BACK과 커버 TAB은 실제 사용 사례이며 정답 벤치마크로 간
 - [환경 설치와 평가 도구](docs/setup.md)
 - [네가 준비할 녹음과 메모](docs/user-input.md)
 - [로컬 연속 학습과 진행 확인](docs/local-worker.md)
+- [오검출과 학습 방식 점검 결과](docs/research-audit-2026-10-31.md)
 
 새 데이터·가상환경·모델·실행 결과는 이 프로젝트에서 따로 관리해.
 오디오와 모델 가중치는 Git에 넣지 않아.

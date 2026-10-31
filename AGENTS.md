@@ -1,6 +1,9 @@
 # Project instructions
 
-- Explain findings, plans and work notes in concise, casual Korean.
+- Explain findings, plans and work notes to the user in concise, casual Korean.
+- Write every committed file entirely in English, including documentation and instructions.
+- Write branch names, commit messages, PR titles/descriptions, and GitHub comments in English.
+- Review complete staged text, not just new lines, for this language boundary.
 - Use English for code, names, comments, docstrings and logs.
 - The goal is transcription of effected guitar, including single notes and strummed chords.
 - Record performed notes separately from effect-generated pitched content and repeats.

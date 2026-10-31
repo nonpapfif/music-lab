@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "steps_per_trial": 2000,
+  "batch_size": 8,
+  "checkpoint_every_seconds": 60,
+  "validate_every_steps": 100,
+  "validation_examples": 20,
+  "validation_seed": 8128,
+  "cpu_threads": 4,
+  "minimum_free_gib": 5,
+  "trials": [
+    {"width": 16, "learning_rate": 0.001},
+    {"width": 16, "learning_rate": 0.0003},
+    {"width": 24, "learning_rate": 0.001},
+    {"width": 24, "learning_rate": 0.0003}
+  ]
+}

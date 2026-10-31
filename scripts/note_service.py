@@ -53,7 +53,7 @@ def status() -> dict[str, Any]:
 def start() -> None:
     if not (DATA / "manifest.json").exists():
         raise FileNotFoundError("Run python -m scripts.prepare_note_data first")
-    for label in ("research", "simulation"):
+    for label in ("research", "simulation", "note-noise-v3"):
         legacy = f"gui/{os.getuid()}/com.elsholtzia.guitar-transcription.{label}"
         if subprocess.run(["launchctl", "print", legacy], capture_output=True).returncode == 0:
             raise RuntimeError(

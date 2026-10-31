@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 from scipy.signal import butter, sosfilt
 
 from scripts.evaluate_notes import score_notes
+from scripts.event_decoder import decode_events
 from scripts.factorial_data import counts_metric
 from scripts.note_model import (
     WINDOW_SAMPLES,
@@ -51,8 +52,18 @@ def bandpass(audio: NDArray[np.float32], low: float, high: float) -> NDArray[np.
     )
 
 
+def shared_bandpass(audio: NDArray[np.float32], rng: np.random.Generator) -> NDArray[np.float32]:
+    low = float(rng.uniform(100, 1800))
+    high = float(rng.uniform(max(1000, low * 1.4), 6500))
+    return bandpass(audio, low, high)
+
+
 def augment(
-    audio: NDArray[np.float32], rng: np.random.Generator, drive: bool, filtered: bool
+    audio: NDArray[np.float32],
+    rng: np.random.Generator,
+    drive: bool,
+    filtered: bool,
+    matched_filter: bool = False,
 ) -> NDArray[np.float32]:
     result = audio.copy()
     if drive:
@@ -62,14 +73,22 @@ def augment(
             butter(2, float(rng.uniform(3000, 6500)), fs=SR, output="sos"), result
         ).astype(np.float32)
     if filtered:
-        low = float(rng.uniform(100, 1800))
-        result = bandpass(result, low, float(rng.uniform(max(2200, low * 1.8), 6500)))
+        if matched_filter:
+            result = shared_bandpass(result, rng)
+        else:
+            low = float(rng.uniform(100, 1800))
+            result = bandpass(result, low, float(rng.uniform(max(2200, low * 1.8), 6500)))
     peak = max(float(np.max(np.abs(result))), 1e-5)
     result *= 0.8 / peak * 10 ** (float(rng.uniform(-42, 0)) / 20)
     return result
 
 
-def noise(rng: np.random.Generator, name: str, length: int = WINDOW_SAMPLES) -> NDArray[np.float32]:
+def noise(
+    rng: np.random.Generator,
+    name: str,
+    length: int = WINDOW_SAMPLES,
+    matched_filter: bool = False,
+) -> NDArray[np.float32]:
     audio: NDArray[Any] = rng.normal(size=length)
     time = np.arange(length) / SR
     if name == "silence":
@@ -89,8 +108,11 @@ def noise(rng: np.random.Generator, name: str, length: int = WINDOW_SAMPLES) -> 
             axis=0,
         )
     elif name == "bandpass":
-        low = float(rng.uniform(100, 1800))
-        audio = bandpass(audio.astype(np.float32), low, float(rng.uniform(3300, 6500)))
+        if matched_filter:
+            audio = shared_bandpass(audio.astype(np.float32), rng)
+        else:
+            low = float(rng.uniform(100, 1800))
+            audio = bandpass(audio.astype(np.float32), low, float(rng.uniform(3300, 6500)))
     elif name == "pops":
         envelope = np.zeros(length)
         for _ in range(int(rng.integers(1, 8))):
@@ -115,16 +137,49 @@ def training_batch(
         begin = int(rng.integers(maximum + 1)) * HOP
         audio = row["wave"][begin : begin + WINDOW_SAMPLES]
         audio = np.pad(audio, (0, WINDOW_SAMPLES - len(audio)))
-        audio = augment(audio, rng, bool(rng.random() < 0.5), bool(rng.random() < 0.35))
+        audio = augment(
+            audio,
+            rng,
+            bool(rng.random() < 0.5),
+            bool(rng.random() < 0.35),
+            config.get("shared_foreground_filter", False),
+        )
         inputs.append(note_features(audio))
         targets.append(note_targets(row["notes"], begin / SR, inputs[-1].shape[-1]))
     for _ in range(config["background_batch_size"]):
-        inputs.append(note_features(noise(rng, str(rng.choice(NOISES)))))
+        inputs.append(
+            note_features(
+                noise(
+                    rng,
+                    str(rng.choice(NOISES)),
+                    matched_filter=config.get("matched_noise_filter", False),
+                )
+            )
+        )
         targets.append(np.zeros_like(targets[0]))
     return np.stack(inputs), np.stack(targets)
 
 
-def development_cases(records: Records, quick: bool) -> Records:
+def controlled_noise(seeds: range) -> Records:
+    result = []
+    for seed in seeds:
+        white = np.random.default_rng(seed).normal(size=4 * SR).astype(np.float32)
+        for high, mode in ((5000, "wide"), (2200, "narrow")):
+            audio = bandpass(white, 700, high)
+            rms = max(float(np.sqrt(np.mean(audio**2))), 1e-12)
+            audio *= 10 ** (-55 / 20) / rms
+            result.append(
+                {
+                    "id": f"{seed}-{mode}",
+                    "mode": f"noise:controlled_{mode}",
+                    "wave": audio,
+                    "notes": [],
+                }
+            )
+    return result
+
+
+def development_cases(records: Records, quick: bool, noise_controls: bool = False) -> Records:
     result = []
     for row in records[:2] if quick else records:
         audio = row["wave"][: SR * 12] if quick else row["wave"]
@@ -151,13 +206,23 @@ def development_cases(records: Records, quick: bool) -> Records:
         if name == "bandpass":
             wave = bandpass(noise(rng, "white"), 700, 2200)
         result.append({"id": name, "mode": f"noise:{name}", "wave": wave, "notes": []})
+    if noise_controls:
+        result.extend(controlled_noise(range(94101, 94103 if quick else 94109)))
     return result
 
 
-def evaluate(model: NoteNetwork, cases: Records, device: str) -> dict[str, Any]:
+def evaluate(
+    model: NoteNetwork,
+    cases: Records,
+    device: str,
+    candidate_decoder: dict[str, float] | None = None,
+) -> dict[str, Any]:
     rows = []
     grouped: dict[str, dict[str, list[int]]] = {}
-    noise_counts = {}
+    noise_counts: dict[str, list[float]] = {}
+    candidate_rows = []
+    candidate_groups: dict[str, dict[str, list[int]]] = {}
+    candidate_noise: dict[str, list[float]] = {}
     for case in cases:
         duration = len(case["wave"]) / SR
         probability = predict_recording(model, case["wave"], device)
@@ -166,20 +231,58 @@ def evaluate(model: NoteNetwork, cases: Records, device: str) -> dict[str, Any]:
             "onset": score_notes(case["notes"], predicted, 0.05, False),
             "onset_offset": score_notes(case["notes"], predicted, 0.05, True),
         }
+        if candidate_decoder is not None:
+            alternative = decode_events(probability, duration, **candidate_decoder)
+            other_scores = {
+                "onset": score_notes(case["notes"], alternative, 0.05, False),
+                "onset_offset": score_notes(case["notes"], alternative, 0.05, True),
+            }
+            candidate_rows.append({"id": case["id"], "mode": case["mode"], "scores": other_scores})
+            if case["mode"].startswith("noise:"):
+                value = candidate_noise.setdefault(case["mode"], [0.0, 0.0])
+                value[0] += len(alternative)
+                value[1] += duration
+            else:
+                group = candidate_groups.setdefault(
+                    case["mode"], {key: [0, 0, 0] for key in other_scores}
+                )
+                for key, score in other_scores.items():
+                    for i, name in enumerate(
+                        ("matched_notes", "false_positives", "false_negatives")
+                    ):
+                        group[key][i] += score[name]
         rows.append({"id": case["id"], "mode": case["mode"], "scores": scores})
         if case["mode"].startswith("noise:"):
-            noise_counts[case["mode"]] = len(predicted) * 60 / duration
+            value = noise_counts.setdefault(case["mode"], [0.0, 0.0])
+            value[0] += len(predicted)
+            value[1] += duration
             continue
         group = grouped.setdefault(case["mode"], {key: [0, 0, 0] for key in scores})
         for key, score in scores.items():
             for i, name in enumerate(("matched_notes", "false_positives", "false_negatives")):
                 group[key][i] += score[name]
-    return {
+    report = {
         "groups": {
             mode: {key: counts_metric(value) for key, value in scores.items()}
             for mode, scores in grouped.items()
         },
-        "noise_false_notes_per_minute": noise_counts,
+        "noise_false_notes_per_minute": {
+            mode: value[0] * 60 / value[1] for mode, value in noise_counts.items()
+        },
         "cases": rows,
         "scope": "Discrete performed notes only; source labels unreviewed; development data",
     }
+    if candidate_decoder is not None:
+        report["candidate_decoder"] = {
+            "parameters": candidate_decoder,
+            "groups": {
+                mode: {key: counts_metric(value) for key, value in scores.items()}
+                for mode, scores in candidate_groups.items()
+            },
+            "noise_false_notes_per_minute": {
+                mode: value[0] * 60 / value[1] for mode, value in candidate_noise.items()
+            },
+            "cases": candidate_rows,
+            "promotion": "Research comparison only; primary metrics keep the original decoder",
+        }
+    return report

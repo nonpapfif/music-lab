@@ -17,6 +17,15 @@
 - Never use rejected model outputs or cover TABs as original-recording ground truth.
 - Keep signal measurements, model estimates, human labels and listening judgments distinct.
 
+## Local unattended research
+
+- Run ongoing experiments as local Python jobs managed by launchd.
+- Do not call LLMs or paid APIs from unattended workers or schedule Codex heartbeat turns.
+- Read progress when the user asks; do not send recurring progress messages.
+- Keep checkpoints, metrics and errors so progress can be checked without rerunning work.
+- Continuous execution means the defined experiment loop, not autonomous source-code development.
+- Report synthetic validation, source-provided labels and real-recording review separately.
+
 ## GitHub workflow
 
 - Create each change branch from up-to-date origin/master.

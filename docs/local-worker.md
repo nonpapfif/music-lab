@@ -1,95 +1,72 @@
 # Local unattended research
 
 The user requested continuous local execution on October 31, 2026. Python/PyTorch perform
-the work without LLM calls, external AI APIs, or scheduled Codex turns. Read status when
-the user asks; do not send periodic conversational updates.
+the work without LLM calls, external AI APIs, or scheduled Codex turns. Read progress when
+the user asks. Do not send periodic conversational updates.
 
 ## Current experiment
 
-Compare noise-negative training and an absolute-level channel in four conditions. For each
-seed, all models share initialization, eight foreground examples, and two background
-examples per step. Toggle background loss and the level channel independently. Preserve
-single notes, strums, clean, drive, delay, octave, and drive+delay.
+The active version is `performance-temporal-v2`, configured in `config/note-research.json`.
+Two networks share parameter shapes, initial weights, batches and augmentation draws.
+Only the temporal dilations differ. Three paired seeds form the first six-model block.
+Each model trains for 3,000 steps. Later blocks repeat the same experiment with new paired
+seeds. They do not accumulate training in one model or autonomously change source code.
 
-Each model trains for 2,000 steps. The first block pairs three seeds across four arms.
-Subsequent blocks use new shared seeds to replicate the same conditions, not to search
-architectures or accumulate training in one model. Configuration:
-`config/factorial-research.json`. [Experiment details](noise-level-experiment.md).
+[Data, decoder changes, evaluation and limitations](note-recovery.md).
 
-The worker does not autonomously write source or implement new architectures. Chorus,
-reverb, and continuous bend/slide recovery are not implemented in this training prototype.
-Outputs are research candidates, not approved scores or verified song accuracy.
+The earlier factorial research and simulation services are stopped. Their outputs remain
+under `runs/continuous`, `models/continuous` and `runs/pre-review-v1`. The transition report
+at `runs/note-v2/legacy-transition.json` records saved status and artifact hashes. The
+previous prototype archive also remains at `runs/archive/continuous-v1-20261031-184218/`.
 
-## Splits and evaluation
-
-- P1 single-note assets: 138 training samples.
-- P2: 137 validation samples; exclude the unmatched source-MIDI asset.
-- P3 music01: full DI/amp recording, about 72.5 seconds, for external development.
-- P3 music02: reserved and unused by this loop.
-
-Keep transforms of the same DI in one split. Freeze 100 gain-varied guitar cases and 32
-silence/noise cases. Record false notes, quiet-note misses, arrangement, and origins
-separately. Aggregate only seeds with all four arms complete. Do not promote models from
-synthetic scores alone. Source MIDI and extracted assets remain human-unreviewed.
-
-The legacy experiment and NNLS evidence are preserved under
-`runs/archive/continuous-v1-20261031-184218/`.
-
-## Prepare and start
+## Prepare and control
 
 ```bash
-.venv/bin/python -m scripts.prepare_research_data
-.venv/bin/python -m scripts.research_service start
+.venv/bin/python -m scripts.prepare_note_data
+.venv/bin/python -m scripts.note_service start
+.venv/bin/python -m scripts.note_service status
+.venv/bin/python -m scripts.note_service stop
 ```
 
-Preparation fetches selected public sources and records provenance/hashes. Repeated
-training reads local files; it does not repeatedly download data.
+Preparation downloads selected public ZIP members once. Later calls verify their saved
+SHA-256 hashes. The training worker reads local files and makes no network requests after
+preparation. Start requires the prepared manifest and rejects loaded legacy research or
+simulation agents to avoid GPU contention.
 
 The user LaunchAgent is installed at
-`~/Library/LaunchAgents/com.elsholtzia.guitar-transcription.research.plist`.
-It runs independently of Codex/Terminal, starts after login, and restarts after abnormal
-exit from a checkpoint. Restart attempts are throttled to at least 60 seconds between
-launches. Inspect errors if failures repeat.
+`~/Library/LaunchAgents/com.elsholtzia.guitar-transcription.note-v2.plist`.
+It runs independently of Codex/Terminal. It starts after login and resumes its last saved
+checkpoint after an abnormal exit. Restart attempts are throttled by 60 seconds. Stop
+writes a persistent marker and waits up to 20 seconds before unloading the agent.
+Start clears that marker. A saved marker prevents training after an intentional stop.
 
 Power and login must remain available. `caffeinate -i` prevents idle system sleep while
-preserving display sleep. Existing global sleep settings and other agents are unchanged.
+allowing display sleep. Existing global settings and unrelated agents remain unchanged.
 
-## Status and stop
-
-```bash
-.venv/bin/python -m scripts.research_service status
-.venv/bin/python -m scripts.research_service stop
-.venv/bin/python -m scripts.research_service start
-```
-
-Status reads saved state without rerunning training. Stop writes a persistent marker,
-requests checkpointing, waits up to 15 seconds, and unloads this agent. Start clears the
-marker. The marker prevents an intentionally stopped run from restarting at login.
+## Outputs
 
 | Path | Contents |
 | --- | --- |
-| `runs/continuous/status.json` | Current state, refreshed about every five seconds and at validation. |
-| `runs/continuous/progress.json` | Completed trial boundary and next index. |
-| `runs/continuous/comparison.json` | Paired comparisons for completed seeds. |
-| `runs/continuous/manifest.json` | Configuration, splits, and alignment candidates. |
-| `runs/continuous/worker.log` | Rotating execution/error log. |
-| `runs/continuous/trials/` | Completed trial reports. |
-| `models/continuous/latest.pt` | Resume state, saved about every 60 seconds and at stop/end. |
-| `models/continuous/primary-*.pt` | First 12 models and results. |
-| `models/continuous/latest-*.pt` | Most recent completed model per arm. |
+| `runs/note-v2/status.json` | State, model/seed, training step and last quick development scores. |
+| `runs/note-v2/progress.json` | Completed trial boundary and next index. |
+| `runs/note-v2/comparison.json` | Completed seed pairs and primary mean F1 by condition. |
+| `runs/note-v2/manifest.json` | Source revision, fingerprint, configuration, splits and scope. |
+| `runs/note-v2/latest-development.json` | Most recent 500-step quick development report. |
+| `runs/note-v2/trials/` | Full development report at each 3,000-step trial boundary. |
+| `runs/note-v2/worker.log` | Rotating execution/error log. |
+| `runs/note-v2/probes.json` | Oracle-decoder and controlled resynthesis diagnostics. |
+| `models/note-v2/latest.pt` | Optimizer, model and resume state, normally saved every 60 seconds. |
+| `models/note-v2/primary-*.pt` | First six completed models. |
+| `models/note-v2/latest-*.pt` | Most recent completed model per arm. |
 
-A hard crash may repeat work since the last checkpoint, normally about 60 seconds or
-longer if a step/validation is slow. Graceful stops save current progress. Bitwise GPU
-reproduction is not guaranteed.
+Graceful stops checkpoint the current step. A hard crash can repeat work since the last
+checkpoint, normally about 60 seconds or longer during slow evaluation. Exact GPU replay
+is not guaranteed. Fingerprints reject changed source/data/configuration rather than
+mixing experiments. Preserve a run before changing those inputs.
 
-Keep logs and weights bounded; do not accumulate generated audio. CPU work uses four
-threads. Fail explicitly below 5 GiB free disk. GPU load depends on the current work.
-A source/data/configuration mismatch raises an error rather than mixing checkpoints.
-Stop, preserve the old run, and start a new version when changing those inputs.
-Audio, models, and run artifacts remain excluded from Git.
+Logs rotate and retained weights are bounded. CPU work uses four threads. The worker fails
+below 12 GiB free disk. Dataset, audio, model weights and run artifacts stay excluded from Git.
+No automatic promotion follows development metrics or reconstruction distance.
 
-## Separate simulation worker
-
-A separate local service tests completed models. It has its own label, logs, and lock.
-Use `.venv/bin/python -m scripts.simulation_service status`.
-[Coverage and failures](pre-review-simulation.md) describe its 674 cases.
+To return to the earlier experiment, stop v2 before using `scripts.research_service start`.
+Restart `scripts.simulation_service` separately only if that older evaluation is needed.

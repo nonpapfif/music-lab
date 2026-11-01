@@ -3,11 +3,17 @@
 Develop transcription of effected guitar, including single notes and strummed chords.
 Record performed notes separately from effect-generated pitches and repeats.
 
-The independent environment, public-data tools, prototype CNN, local training worker,
-and automated simulation suite are available. The current experiment compares wide-band
-versus matched-band noise training on actual GuitarSet performance phrases. A completed
-frozen-model audit separates network errors from decoder-generated events.
-Original-song accuracy and continuous bend/slide recovery have not been validated.
+**Paused by the user on November 1, 2026.** All project workers are stopped. The local
+checkout and environment are being retired after remote backup verification. Training
+must remain stopped until the user explicitly resumes this project.
+
+The prototype reduced one noise failure but did not achieve useful guitar transcription.
+Generalization to held-out performances remains the main observed weakness. Original-song
+accuracy, continuous pitch and effect-origin recovery have not been validated.
+
+- [Final findings and stopped state](docs/pause-status.md)
+- [Restore the environment, data and saved research state](docs/restart.md)
+- [Private research archive](https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01)
 
 ## Development scope
 
@@ -42,6 +48,7 @@ read-only references. Cover TAB and rejected transcriptions are not original-son
 - [Performance data, event recovery and temporal experiment](docs/note-recovery.md)
 - [Network/decoder error attribution and matched-noise experiment](docs/note-error-attribution.md)
 
-Keep datasets, environments, audio, weights, and run artifacts local and excluded from Git.
+Keep datasets, environments, audio, weights, and run artifacts excluded from Git history.
+The user-authorized pause backup stores research artifacts in the private release above.
 Repository files, commits, and GitHub prose are written in English. User-facing conversation
 and explanations remain in Korean.

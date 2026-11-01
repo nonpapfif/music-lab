@@ -1,5 +1,7 @@
 # Project instructions
 
+- This project was paused by the user on November 1, 2026. Do not start training or install
+  background agents without an explicit request to resume. Read docs/restart.md first.
 - Explain findings, plans and work notes to the user in concise, casual Korean.
 - Write every committed file entirely in English, including documentation and instructions.
 - Write branch names, commit messages, PR titles/descriptions, and GitHub comments in English.

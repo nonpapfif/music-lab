@@ -110,3 +110,71 @@ The diagnostic command needs the six completed v2 primary models. It is a finite
 analysis. The new LaunchAgent runs only local training/evaluation and resumes saved v3
 state. It replaces the stopped v2 service. Do not run both GPU workers together.
 [Background service details](local-worker.md).
+
+## Training-fit audit
+
+`scripts/train_generalization.py` compares the six frozen primary v3 checkpoints. Evaluate
+all 24 training recordings and six development recordings with the same full-recording
+pipeline. Reproduce the same clean, drive, band-pass and quiet-drive conditions. Report
+pooled note F1, recording-macro F1, frame-cell F1 and the candidate decoder separately.
+
+Also regenerate the exact training batches at steps 0, 500, 1000, 1500, 2000, 2500 and
+2999 for each checkpoint's seed and arm. Use the same augmentation procedure on development
+recordings. Separate foreground and background weighted BCE. Window note proxies come
+from quantized target maps; full-recording metrics use raw source labels. They are
+different reference protocols and should not be equated.
+
+The three matched-negative checkpoints give these means:
+
+| Evaluation | Training performances | Development performances |
+| --- | ---: | ---: |
+| Clean onset F1 | 0.742 | 0.353 |
+| Drive onset F1 | 0.719 | 0.329 |
+| Drive onset-and-offset F1 | 0.563 | 0.197 |
+| Drive onset recall | 0.992 | 0.460 |
+| Drive recording-macro onset F1 | 0.728 | 0.417 |
+| Sampled-window frame-cell F1 | 0.887 | 0.537 |
+| Sampled-window foreground weighted BCE | 0.0277 | 0.8868 |
+
+All three seeds show a training/development gap. It persists with recording-macro weighting
+and in four-second windows, so neither one dense reference recording nor full-recording
+window merging alone explains it. Models learn the training performances; generalization
+to the held-out player and sheet IDs is the dominant observed weakness. The design changes
+player and music together, so it does not isolate timbre, player, style or label quality.
+Training fit is not perfect: the original decoder still adds false events. The candidate
+improves training drive onset F1 to 0.814, but development reaches only 0.427 with lower recall.
+
+Only 3 of 1,426 development notes have a semitone pitch absent from training. Unseen pitch
+labels alone cannot explain the gap. Some pitches have sparse training counts, which
+remains a separate distribution issue. Source annotations are not human-reviewed.
+
+Recomputed development counts and metrics exactly reproduce 288 stored historical values
+from the six checkpoints. These three-seed means are a frozen audit cohort, not the larger
+replication average reported separately. No models are fitted or selected by this audit.
+The run stores metrics in `runs/train-generalization-v1/report.json`, a status file and a
+log. It creates no audio, probability caches or checkpoint copies.
+
+## Storage inventory
+
+The initial project-folder snapshot on November 1, 2026 at 09:57 KST contains 26,775 regular
+files with 2.276 GB of file lengths. Symlinks are counted separately without following
+external targets. This is a project-folder count, not the entire Music directory. APFS
+clones/compression mean file lengths are not unique physical disk usage.
+
+| Folder | Regular files | File lengths, decimal MB |
+| --- | ---: | ---: |
+| `.venv` | 25,014 | 825.0 |
+| `data` | 167 | 642.4 |
+| `models` | 37 | 102.6 |
+| `runs` | 1,205 | 660.4 |
+| Other source, Git and tool caches | 352 | 46.0 |
+
+Across `models` and `runs`, 82 model/checkpoint files total 205.7 MB; these overlap the
+folder rows above and must not be added again. The largest analysis cache folder is
+`runs/note-diagnostic-v1`, about 436.6 MB. The active v3 run was only about 7.4 MB at the
+snapshot; it keeps bounded checkpoint slots and adds small completed-trial reports.
+
+Git managed 55 source/document/configuration files before this audit. The new audit script
+and its tests add two managed files. Installed dependency files dominate the file count.
+The initial inventory plus the audit report, status and log total four output files of
+about 1.5 MB. Source code, Python/tool caches and Git objects are counted separately.

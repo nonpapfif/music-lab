@@ -987,7 +987,9 @@
     {
       "path": "data/note-v2/audio/00_Funk1-114-Ab_comp.wav",
       "sha256": "61b6534d55fcf9e98b78514cc7a83bb60a583a3fd61eb50d59995cc5d59ce375",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/00_Funk1-114-Ab_comp.json",
@@ -997,7 +999,9 @@
     {
       "path": "data/note-v2/audio/00_Funk1-114-Ab_solo.wav",
       "sha256": "e11fbc30ff0e4d60d5b0723aa4015e0028abc197c27cbbbd6c02d86cdcb57dc2",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/00_Funk1-114-Ab_solo.json",
@@ -1007,7 +1011,9 @@
     {
       "path": "data/note-v2/audio/00_Jazz2-110-Bb_comp.wav",
       "sha256": "d01eee87083063b18f5b13f02bd73ecbf8459d810d36b347391b67dd95cced8a",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/00_Jazz2-110-Bb_comp.json",
@@ -1017,7 +1023,9 @@
     {
       "path": "data/note-v2/audio/00_Jazz2-110-Bb_solo.wav",
       "sha256": "e73f44964572df33bf0ef7024923505049160ba321eda9f5e7e3e3418145c2ef",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/00_Jazz2-110-Bb_solo.json",
@@ -1027,7 +1035,9 @@
     {
       "path": "data/note-v2/audio/00_Rock3-117-Bb_comp.wav",
       "sha256": "bd73e35e95ab73de49eae0e071b8713b2591e25220e6907d6b66b06fce87142d",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/00_Rock3-117-Bb_comp.json",
@@ -1037,7 +1047,9 @@
     {
       "path": "data/note-v2/audio/00_Rock3-117-Bb_solo.wav",
       "sha256": "f36bf092b88ee8aaa15a57c3b0ea87cdcd7da8592cb563dfc7887b3a0030a151",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/00_Rock3-117-Bb_solo.json",
@@ -1047,7 +1059,9 @@
     {
       "path": "data/note-v2/audio/01_Funk1-114-Ab_comp.wav",
       "sha256": "8b91dc6796c216a27413b720f2b3e0d07fe7eac1ad93ca3bfce5bac1dc6cb5f7",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/01_Funk1-114-Ab_comp.json",
@@ -1057,7 +1071,9 @@
     {
       "path": "data/note-v2/audio/01_Funk1-114-Ab_solo.wav",
       "sha256": "afb869af7af5e5bd626600aaf646ca5930b6756c050bb01dd4bb550a423f7d5f",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/01_Funk1-114-Ab_solo.json",
@@ -1067,7 +1083,9 @@
     {
       "path": "data/note-v2/audio/01_Jazz2-110-Bb_comp.wav",
       "sha256": "012e166477ec74956efb00d8b16012aedd1c75cf3d751c699522e5b0b05078aa",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/01_Jazz2-110-Bb_comp.json",
@@ -1077,7 +1095,9 @@
     {
       "path": "data/note-v2/audio/01_Jazz2-110-Bb_solo.wav",
       "sha256": "8510977e2816f025607f8b32dd4ec3d7cbe94d2588ad6bce2911b3e40ef4f8b8",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/01_Jazz2-110-Bb_solo.json",
@@ -1087,7 +1107,9 @@
     {
       "path": "data/note-v2/audio/01_Rock3-117-Bb_comp.wav",
       "sha256": "313008b68027d9f34e3bca14d7fea70fa71b357a84264f14d12075b3b195ae96",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/01_Rock3-117-Bb_comp.json",
@@ -1097,7 +1119,9 @@
     {
       "path": "data/note-v2/audio/01_Rock3-117-Bb_solo.wav",
       "sha256": "b05e7e5ae2be279f36a50526714174104316944e7673cd477c6e93855d45db87",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/01_Rock3-117-Bb_solo.json",
@@ -1107,7 +1131,9 @@
     {
       "path": "data/note-v2/audio/02_Funk1-114-Ab_comp.wav",
       "sha256": "cb206d143f090d241f137cea818936a27c864b14d46e3644ca3fce012b967660",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/02_Funk1-114-Ab_comp.json",
@@ -1117,7 +1143,9 @@
     {
       "path": "data/note-v2/audio/02_Funk1-114-Ab_solo.wav",
       "sha256": "eda2ba813edacb84a5f81638bb953aa5fa69db2eee4643788e622f4403d5fef8",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/02_Funk1-114-Ab_solo.json",
@@ -1127,7 +1155,9 @@
     {
       "path": "data/note-v2/audio/02_Jazz2-110-Bb_comp.wav",
       "sha256": "7f9573d38f534ca2f51b582322ea7c98d02fd849bf83409dfcdf36a7e3d3787a",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/02_Jazz2-110-Bb_comp.json",
@@ -1137,7 +1167,9 @@
     {
       "path": "data/note-v2/audio/02_Jazz2-110-Bb_solo.wav",
       "sha256": "2dbd1828692ce0ae788158daaafb9f3647915065d2f353c02c0076cc80f7595f",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/02_Jazz2-110-Bb_solo.json",
@@ -1147,7 +1179,9 @@
     {
       "path": "data/note-v2/audio/02_Rock3-117-Bb_comp.wav",
       "sha256": "47386eb1d8f87c9746df718e0387e12ea3757cdd4c0b791c95a6986caef537dd",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/02_Rock3-117-Bb_comp.json",
@@ -1157,7 +1191,9 @@
     {
       "path": "data/note-v2/audio/02_Rock3-117-Bb_solo.wav",
       "sha256": "239f6f850ee83807344e67d0f875ed8f0ba88f26d24ce1c1a07f976a62082cd2",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/02_Rock3-117-Bb_solo.json",
@@ -1167,7 +1203,9 @@
     {
       "path": "data/note-v2/audio/03_Funk1-114-Ab_comp.wav",
       "sha256": "5cbf75216e8768ea89e154a54d43e56ab4e1bad28946e2a2852c44ecde1b2b4f",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/03_Funk1-114-Ab_comp.json",
@@ -1177,7 +1215,9 @@
     {
       "path": "data/note-v2/audio/03_Funk1-114-Ab_solo.wav",
       "sha256": "b05373341cefb426d73424f3e7de33f532410062eddfb3a5c586f7a8b453f0ad",
-      "bytes": 2227872
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/03_Funk1-114-Ab_solo.json",
@@ -1187,7 +1227,9 @@
     {
       "path": "data/note-v2/audio/03_Jazz2-110-Bb_comp.wav",
       "sha256": "2eebb686d43cb3f4e7c2555cae5c693ce419c43ef4d2adac81993dab7e509b86",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/03_Jazz2-110-Bb_comp.json",
@@ -1197,7 +1239,9 @@
     {
       "path": "data/note-v2/audio/03_Jazz2-110-Bb_solo.wav",
       "sha256": "9327b994bbba8841667ab6a13be8f69dfacf8ee4f5aff4dbddd54a3fa90f0df4",
-      "bytes": 3078544
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/03_Jazz2-110-Bb_solo.json",
@@ -1207,7 +1251,9 @@
     {
       "path": "data/note-v2/audio/03_Rock3-117-Bb_comp.wav",
       "sha256": "b10c8070d7891ea632c0ce8eb3428a6d3ccb5c024e934b1178e9447a38f10adc",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/03_Rock3-117-Bb_comp.json",
@@ -1217,7 +1263,9 @@
     {
       "path": "data/note-v2/audio/03_Rock3-117-Bb_solo.wav",
       "sha256": "dc2f7cb5d5f72f6b047377c5a79badef86cebb7738b5e0829099a64f8d22ad16",
-      "bytes": 2894488
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/03_Rock3-117-Bb_solo.json",
@@ -1227,7 +1275,9 @@
     {
       "path": "data/note-v2/audio/04_BN2-131-B_comp.wav",
       "sha256": "791af69fcee8891ce7486a4a8810f5cfbd0b5803e04c96a8b6a2ef17fa75fab0",
-      "bytes": 2584904
+      "bytes": 2584904,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/04_BN2-131-B_comp.json",
@@ -1237,7 +1287,9 @@
     {
       "path": "data/note-v2/audio/04_BN2-131-B_solo.wav",
       "sha256": "1d613121692b428ceef4770d2ed004cd0561d5f3f4adc55530fbe89fe709ac0b",
-      "bytes": 2584904
+      "bytes": 2584904,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/04_BN2-131-B_solo.json",
@@ -1247,7 +1299,9 @@
     {
       "path": "data/note-v2/audio/04_Jazz3-137-Eb_comp.wav",
       "sha256": "fa13375799bc924709783a6cdd661655b454f4c711e890c931df8c10b7610a75",
-      "bytes": 2471728
+      "bytes": 2471728,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/04_Jazz3-137-Eb_comp.json",
@@ -1257,7 +1311,9 @@
     {
       "path": "data/note-v2/audio/04_Jazz3-137-Eb_solo.wav",
       "sha256": "126f03e48caacd5f2b19391341f26cd0fc787648231e2df4b6495a6ceb158a85",
-      "bytes": 2471728
+      "bytes": 2471728,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/04_Jazz3-137-Eb_solo.json",
@@ -1267,7 +1323,9 @@
     {
       "path": "data/note-v2/audio/04_SS1-68-E_comp.wav",
       "sha256": "f14af95af7dbbbd29826570752f994148672ce45d9bab0da60e3ada8f2e48691",
-      "bytes": 3735032
+      "bytes": 3735032,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/04_SS1-68-E_comp.json",
@@ -1277,7 +1335,9 @@
     {
       "path": "data/note-v2/audio/04_SS1-68-E_solo.wav",
       "sha256": "08652650e135035c64bbb7e81964c368f6144cc6d8b364e4e86105090186979b",
-      "bytes": 3735032
+      "bytes": 3735032,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
     },
     {
       "path": "data/note-v2/labels/04_SS1-68-E_solo.json",
@@ -1295,5 +1355,6 @@
     "ffmpeg_homebrew": "https://formulae.brew.sh/formula/ffmpeg"
   },
   "integrity_scope": "Selected ZIP member CRC and local SHA-256 verified; whole published ZIP checksums were not verified",
-  "pretrained_external_weights": "None used by this standalone project; custom weights are preserved in the private release"
+  "pretrained_external_weights": "None used by this standalone project; custom weights are preserved in the private release",
+  "prepared_waveform_preservation": "The 30 original prepared GuitarSet WAVs are included in the private v2 archive; only 62 downloaded public source audio/MIDI files are excluded"
 }

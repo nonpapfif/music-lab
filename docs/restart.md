@@ -12,9 +12,9 @@ The original location avoids historical absolute-path references in older report
 git clone https://github.com/nonpapfif/guitar-transcription-lab.git \
   /Users/elsholtzia/Music/GuitarTranscriptionLab
 cd /Users/elsholtzia/Music/GuitarTranscriptionLab
-git switch --detach pause-2026-11-01
+git switch --detach pause-2026-11-01-v2
 mkdir -p .cache/pause-download
-gh release download pause-2026-11-01 \
+gh release download pause-2026-11-01-v2 \
   --repo nonpapfif/guitar-transcription-lab \
   --dir .cache/pause-download
 (cd .cache/pause-download && shasum -a 256 -c SHA256SUMS)
@@ -68,8 +68,9 @@ All three stored releases declare CC-BY-4.0. Preserve creator attribution and so
 Exact archive URLs, selected ZIP members, checksums and file sizes are in
 [download-sources.json](download-sources.json). Historical Zenodo metadata is included in
 the private archive. The tools verify selected-member CRC/local SHA-256, not the complete
-published ZIP checksum. The 92 excluded audio/MIDI files occupy about 563.3 MB of logical lengths;
-prepared metadata and note banks are restored from the research archive.
+published ZIP checksum. The 62 excluded source audio/MIDI files occupy about 480.1 MB of
+logical lengths. Prepared metadata, note banks and the 30 exact prepared GuitarSet WAVs
+are restored from the research archive.
 
 ## 4. Restore the exact saved state
 
@@ -81,6 +82,11 @@ This restores `runs/`, `models/`, selected `data/` metadata and `archive/`. It d
 overwrites regenerated manifests with the original versions, preserving the source/data/
 config fingerprint. Original timestamps in those manifests are part of that fingerprint.
 The `archive/launchagents/` files are reference copies. Do not install them directly.
+
+The original prepared WAVs must also overwrite regenerated copies. Floating-point WAV
+PEAK chunks contain creation timestamps: sample-identical regeneration changes the file
+SHA-256. Keeping the original 30 prepared waveforms preserves the saved data hashes without
+changing fingerprint rules. Do not regenerate those files after extracting the archive.
 
 Verify all preserved files and downloaded or rebuilt data against the saved inventory:
 

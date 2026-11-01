@@ -13,7 +13,7 @@ accuracy, continuous pitch and effect-origin recovery have not been validated.
 
 - [Final findings and stopped state](docs/pause-status.md)
 - [Restore the environment, data and saved research state](docs/restart.md)
-- [Private research archive](https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01)
+- [Private research archive](https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01-v2)
 
 ## Development scope
 

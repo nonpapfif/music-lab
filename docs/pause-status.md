@@ -75,15 +75,18 @@ The old synthetic experiments and failed cases remain preserved as research evid
 
 ## Preservation and local retirement
 
-The private [pause release](https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01)
+The private [pause release](https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01-v2)
 holds all `runs/` and `models/` files, including the 330 probability caches, source snapshots,
 optimizer resume state, generated fixtures and historical logs. Data metadata, labels,
 contours, prepared note banks, environment versions and four LaunchAgent definitions are
-also preserved. Definitions are reference material and must not be installed automatically.
-The archive contains 1,409 project files totaling 850.4 MB before compression. The release
-asset is 655,089,094 bytes. Its complete SHA-256 is recorded in the archive manifest.
+also preserved. The 30 prepared GuitarSet waveforms are preserved byte for byte. Their
+floating-point WAV PEAK chunks contain creation timestamps, so rebuilding sample-identical
+audio alone changes file hashes and breaks the exact saved-manifest verification.
+Definitions are reference material and must not be installed automatically.
+The archive contains 1,439 project files totaling about 933.6 MB before compression.
+Its exact compressed size and complete SHA-256 are recorded in the archive manifest.
 
-Public source audio/MIDI, the virtual environment, package caches and Git object copies
+Downloaded public source audio/MIDI, the virtual environment, package caches and Git copies
 are excluded. [Download sources](download-sources.json) records archive URLs, selected ZIP
 members, source checksum declarations and local file hashes. No external pretrained model
 was required by this standalone project. Its custom weights are unique release artifacts.

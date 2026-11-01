@@ -1,12 +1,17 @@
 # Local unattended research
 
+Project paused by the user on November 1, 2026. All four project LaunchAgents are unloaded.
+Their installed definitions are retired with the local checkout after backup verification.
+The commands below describe the historical setup; do not run `start` until the user resumes.
+See [the final state](pause-status.md) and [restoration instructions](restart.md).
+
 The user requested continuous local execution on October 31, 2026. Python/PyTorch perform
 the work without LLM calls, external AI APIs, or scheduled Codex turns. Read progress when
 the user asks. Do not send periodic conversational updates.
 
 ## Current experiment
 
-The active version is `matched-negative-band-v3`, configured in
+The last active version was `matched-negative-band-v3`, configured in
 `config/note-noise-research.json`. Both arms use the long-context network and identical
 foregrounds. Only band-pass negative filter ranges differ. Three paired seeds form the
 first six-model block. Each model trains for 3,000 steps. Later blocks repeat the same

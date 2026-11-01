@@ -1,0 +1,18 @@
+{
+  "release_tag": "pause-2026-11-01",
+  "release_url": "https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01",
+  "asset": "research-state.tar.gz",
+  "asset_bytes": 655089094,
+  "sha256": "95f92cb99e2812b49c6760c30fb5dea40250a98102642d456abd91a38e726e49",
+  "preserved_files": 1409,
+  "preserved_logical_bytes": 850402007,
+  "inventory_path_inside_asset": "archive/inventory.json",
+  "checkpoint": {
+    "path": "models/note-noise-v3/latest.pt",
+    "sha256": "bba168886d49c3916cfe33dc794e80f4648d46b8bc6ae33b5b65fe0aacc96a23",
+    "bytes": 9264494
+  },
+  "downloadable_source_audio_and_midi_excluded": true,
+  "full_runs_and_models_preserved": true,
+  "download_verification_required_before_local_removal": true
+}

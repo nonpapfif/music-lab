@@ -3,8 +3,8 @@
   "project_status": "paused_by_user",
   "repo": "https://github.com/nonpapfif/guitar-transcription-lab",
   "source_revision_before_pause": "f5863b4c4d96b9c617d21f4d367a2f200921eb7c",
-  "release_tag": "pause-2026-11-01",
-  "release_url": "https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01",
+  "release_tag": "pause-2026-11-01-v2",
+  "release_url": "https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01-v2",
   "stopped_worker": {
     "status": "stopped",
     "updated_at": "2026-11-01T17:15:37.034823+09:00",
@@ -572,5 +572,6 @@
     "No implemented continuous-pitch or effect-origin heads",
     "Player and musical content change together across split",
     "Independent 3000-step trials, not one 548775-step model"
-  ]
+  ],
+  "prepared_waveform_preservation": "30 original FLOAT WAVs retained because PEAK creation timestamps change file hashes on sample-identical regeneration"
 }

@@ -170,26 +170,27 @@ work. Timeline or arrangement changes must invalidate all affected review scope,
 
 ## Current implementation and gaps
 
-- `music_copy.py` is a legacy top-level workflow with source, analysis, separation, score, and
-  effects stages. It does not yet implement this shared five-part arrangement.
-- `scripts/separation_orchestrator.py`, `scripts/mvsep_batch.py`, and the local workers provide
-  useful separation execution and saved-job behavior, with seven audited defects still open.
-- `scripts/audio_worker.py` provides audio features, note candidates for guitar/bass/drums/keys,
-  and experimental engraving. Vocal note transcription is not implemented there.
-- The legacy validator checks guitar fret span and keyboard hand span/note count, but does not
-  select economical guitar shapes across phrases, prefer sparse one-hand keyboard voicings,
-  or check keyboard/bass role conflicts. Current hand-part insertion is not verified grand-staff
-  layout validation.
-- `scripts/transcribe_tabcnn.py` is a separate guitar candidate experiment. It is not a verified
-  full-song score generator or a replacement for arrangement review.
-- Linked skill references currently contain six-person and separation-only assumptions. Updating
-  the canonical iCloud instructions is a separate migration task, governed by this five-person
-  baseline and the user's latest instructions.
+- The default CLI is local and uses a zero external-processing budget. It binds prepared audio,
+  separation results, score revisions, and selected delivery files to their inputs. Run artifacts
+  default to the configured external volume. Explicit paid processing uses separate authorization.
+- Local note candidates feed a shared-tempo performance draft. The reduction records omissions
+  and tuning limitations. Instrument identity, meter, essential-role retention, patch choices,
+  and acoustic similarity still need independent musical evidence.
+- The score exporter preserves section offsets and silence across MusicXML, PDF, and guides.
+  The score manifest selects the current revision's sections and required output formats.
+  Guitar and bass retain their standard-tuning TAB assignments. Keyboard hands keep two staves.
+- The supervisor binds source, candidate, input, evaluator, and output evidence. Candidate
+  execution is isolated from references. Development cycles use calibration evidence and a
+  frozen candidate receives a final held-out evaluation.
+- Vocal notation and drum deliverables are not yet supported by the local production path.
+  The runtime profile uses five performers. Older linked six-person references describe the
+  legacy workflow and are superseded by the current versioned runtime profile.
+- Fully verified layer allocation, phrase roles, device-specific sound choices, and rehearsal
+  validation remain product work. A technical pass retains its measured scope.
 
 ## Implementation order
 
-1. Establish recording identity, shared timing, and target-specific outcomes. Turn the seven audit
-   reproductions into appropriate regression checks while repairing the reused execution paths.
+1. Establish recording identity, shared timing, and target-specific outcomes. Maintain the audit regression checks at the reused execution paths.
    Keep separately billed external calls disabled by default across every stage, not only the
    legacy OpenAI ledger, and preserve useful partial local work.
 2. Define and validate one five-part arrangement record linking layer assignments, playable events,

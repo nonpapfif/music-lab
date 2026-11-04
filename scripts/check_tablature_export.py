@@ -55,7 +55,7 @@ class TablatureExportTest(unittest.TestCase):
         ])
         self.assertIn(r'\new Staff', lily)
         self.assertIn(r'\new TabStaff \with { stringTunings = #guitar-tuning }', lily)
-        self.assertIn(r"<e'\1 c\5 c'\2 e\4 g\3>1*1/4 r1*1/2 <b\3 b\2>1*1/2", lily)
+        self.assertIn(r"<e'\1 c\5 c'\2 e\4 g\3>4 r2 <b\3 b\2>4~ <b\3 b\2>4", lily)
 
     def test_bass_uses_four_string_tuning(self) -> None:
         lily = self.check_part('bass', [
@@ -69,7 +69,7 @@ class TablatureExportTest(unittest.TestCase):
             ('1', 'G', '2', '2', '5', ['stop']),
         ])
         self.assertIn(r'\new TabStaff \with { stringTunings = #bass-tuning }', lily)
-        self.assertIn(r'r1*1/4 <e,,\4>1*1/4 <g,\2>1*5/16', lily)
+        self.assertIn(r'r4 <e,,\4>4 <g,\2>4~ <g,\2>16', lily)
 
 
 if __name__ == '__main__':

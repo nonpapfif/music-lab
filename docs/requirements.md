@@ -216,7 +216,8 @@ These are documented capabilities, not a claim that the user's live rig has been
 
 - Reuse verified inputs and results before creating new ones.
 - Use local separation first; external API work stays within the authorised scope.
-- Keep code, environments, models, audio, and run artifacts under the project directory.
+- Keep code, environments and model installations under the project directory. Store new
+  audio, run state and delivery artifacts on the configured mounted external volume.
 - Keep credentials outside the project in the central secret store.
 - Keep standalone skill originals in the canonical iCloud directory and use directory symlinks.
 - Preserve source audio, models, existing results, and provenance during the redesign.
@@ -285,5 +286,6 @@ input identity across API fallback/resume, continued requests after authenticati
 successful local targets repeated in fallback, silent API outputs accepted, incomplete validation
 of existing API files, stale delivery links after re-export, and non-MP3 content in MP3-only ZIPs.
 
-These remain open. They inform the redesign's verification criteria and are not fixed by this
-requirements change.
+These cases are covered by the framework regression suite. Their fixes bind input and output
+identity, preserve partial results, enforce explicit external authorization, and restrict delivery
+to the current selected artifacts. Musical review remains scoped to independent evidence.

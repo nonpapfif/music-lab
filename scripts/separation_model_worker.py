@@ -6,10 +6,23 @@ import importlib.util
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def model_sha256(model: dict[str, Any]) -> str:
+    paths = {asset["path"] for asset in model.get("assets", [])}
+    paths.update(model[key] for key in ("config", "checkpoint") if model.get(key))
+    identity = {"settings": model, "assets": {path: file_sha256(Path(path)) for path in paths}}
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
 def load_model(model: dict[str, Any]) -> tuple[Any, Any]:
@@ -41,23 +54,33 @@ def separate(job: dict[str, Any], network: Any, extra: Any) -> None:
     targets = job["targets"]
     if not targets or not set(targets) <= set(model["targets"]):
         raise ValueError("Explicit supported targets are required")
-    source = Path(job["input"])
+    source = Path(job["input"]).resolve(strict=True)
+    if job.get("input_sha256") and file_sha256(source) != job["input_sha256"]:
+        raise RuntimeError("The prepared input has changed")
     config, args = extra
-    input_dir = output / "input"
-    input_dir.mkdir(exist_ok=True)
-    link = input_dir / source.name
-    if not link.exists():
-        link.symlink_to(source)
-    args.input_folder = str(input_dir)
-    args.store_dir = str(output)
     args.filename_template = "{instr}"
     args.disable_detailed_pbar = True
     device = model.get("device", "cpu")
     network = network.to(device)
-    with torch.inference_mode():
-        run_folder(
-            network, args, config, device, verbose=True, selected_instruments=targets
-        )
+    with tempfile.TemporaryDirectory(prefix=".worker-", dir=output) as temporary:
+        staging = Path(temporary)
+        input_dir = staging / "input"
+        input_dir.mkdir()
+        (input_dir / source.name).symlink_to(source)
+        args.input_folder = str(input_dir)
+        args.store_dir = str(staging)
+        with torch.inference_mode():
+            run_folder(
+                network, args, config, device, verbose=True, selected_instruments=targets
+            )
+        # Exports must only see raw files from this invocation.
+        previous = list(output.glob("*.wav"))
+        if previous:
+            backup = Path(tempfile.mkdtemp(prefix="previous-raw-", dir=output))
+            for path in previous:
+                path.replace(backup / path.name)
+        for path in staging.glob("*.wav"):
+            path.replace(output / path.name)
 
 
 def main() -> None:
@@ -66,7 +89,7 @@ def main() -> None:
     parser.add_argument("--validate", action="store_true")
     args = parser.parse_args()
     job = json.loads(args.job.read_text())
-    source_hash = hashlib.sha256(Path(job["input"]).read_bytes()).hexdigest()
+    source_hash = file_sha256(Path(job["input"]))
     if job.get("input_sha256") and job["input_sha256"] != source_hash:
         raise RuntimeError("The prepared input has changed")
     output = Path(job["output"])
@@ -82,6 +105,9 @@ def main() -> None:
 
         torch.set_num_threads(4)
         torch.manual_seed(0)
+    expected_model = job.get("model_sha256")
+    if expected_model and model_sha256(job["model"]) != expected_model:
+        raise RuntimeError("The local model or settings have changed")
     network, extra = load_model(job["model"])
     if not args.validate:
         separate(job, network, extra)
@@ -90,6 +116,7 @@ def main() -> None:
         "model": job["model"]["id"],
         "input": job["input"],
         "input_sha256": source_hash,
+        "model_sha256": expected_model,
         "references": job.get("references", {}),
         "prompts": job.get("targets", []),
         "reference_regions": {},

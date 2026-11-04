@@ -1,0 +1,67 @@
+# Music Copy Lab
+
+A recorded song is turned into a playable arrangement for five performers:
+guitar, keyboard, bass, drums, and vocals.
+
+## Language
+
+**Recording**:
+The specific recorded version of a song selected as the reference for a copy.
+_Avoid_: Song, source track
+
+**Recording Layer**:
+A distinct musical sound in the recording, such as a guitar riff, brass phrase, or string pad.
+Its identity and presence can be confirmed, probable, or unresolved.
+_Avoid_: Band part, player, stem
+
+**Stem**:
+An extracted audio estimate used to inspect or practise one or more recording layers.
+A stem is not proof that a layer was independently recorded or accurately recovered.
+_Avoid_: Original multitrack, isolated original
+
+**Performer**:
+One of the five people playing guitar, keyboard, bass, drums, or vocals.
+_Avoid_: Recording layer, session
+
+**Performance Part**:
+The music and sound changes assigned to one performer throughout the arrangement.
+One performance part can reproduce several recording layers within that person's playing limits.
+_Avoid_: Stem, recording layer
+
+**Arrangement**:
+The playable distribution of recording layers among the five performance parts.
+It identifies what is retained, reassigned, substituted, simplified, or omitted.
+_Avoid_: Original transcription, separation
+
+**Part Score**:
+The notation for one performance part on the arrangement's shared musical timeline.
+It includes the playing instructions and cues needed to perform that part.
+_Avoid_: Raw note candidates, stem
+
+**Sound Patch**:
+The instrument sound selected to reproduce a musical role, such as piano, brass, or strings.
+A sound patch is distinct from an effect applied to that sound.
+_Avoid_: Effect, preset number
+
+**Effect Cue**:
+A timed instruction to enable, disable, or change processing on a performance part,
+including vocals, with its purpose and transition stated.
+_Avoid_: Sound patch, original studio settings
+
+**Reference Observation**:
+An evidenced statement about the selected recording, separate from a proposed way to recreate it.
+_Avoid_: Arrangement choice, confirmed original effect chain
+
+**Reproduction Choice**:
+A proposed performance, sound patch, or effect decision for the five-person arrangement.
+It can approximate the recording without claiming to recover the original production settings.
+_Avoid_: Reference observation, original studio settings
+
+**Technical Validation**:
+Checks that an artifact can be decoded, opened, rendered, or structurally inspected as intended.
+_Avoid_: Listening review, musical accuracy
+
+**Musical Review**:
+Comparison with the recording to assess notes, rhythm, layer coverage, sound, and playability.
+It applies only to the parts and passages that were actually reviewed.
+_Avoid_: File generated, technical validation

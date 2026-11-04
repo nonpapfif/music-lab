@@ -97,6 +97,31 @@ def worker(job: Path) -> None:
     save(job / 'exit.json', result)
 
 
+def next_checks(result: dict) -> tuple[list[Path], str]:
+    checks = [Path(path) for path in result['checks']]
+    direction = result['review']
+    retired = direction.get('retire_check', '')
+    if retired:
+        failing = [path for path, status in zip(
+            checks, result['results']['additional_exits'], strict=True,
+        ) if status and path.name == retired]
+        if len(failing) != 1 or not direction.get('retire_reason', '').strip():
+            raise RuntimeError('Review must identify one conflicting failed generated check')
+        checks.remove(failing[0])
+    return checks, retired
+
+
+def observation_key(result: dict) -> str:
+    results = result['results']
+    failures = [Path(path).name for path, status in zip(
+        result['checks'], results['additional_exits'], strict=True,
+    ) if status]
+    return json.dumps({
+        'export': results['export'], 'export_exit': results['export_exit'],
+        'regression_exit': results['regression_exit'], 'failed_generated_checks': sorted(failures),
+    }, sort_keys=True)
+
+
 class Supervisor:
     worker_file = WORKER
     contract = CONTRACT
@@ -200,10 +225,16 @@ class Supervisor:
     def review(self, name: str, prompt: str) -> dict:
         return self.model('review', name, prompt + '\n' + self.review_target + '\n'
                           'For a failure or demonstrated coverage gap, revise and name the next '
-                          'correction and test. Use blocked for an established prerequisite.', {
+                          'correction and test. If an additional generated check demonstrably '
+                          'conflicts with the intended behavior, use retire_check for its file '
+                          'name and cite the conflicting assertions in retire_reason. Supply a '
+                          'replacement in next_test. Otherwise use empty retirement fields. '
+                          'Keep the fixed acceptance checks. Use blocked for an established '
+                          'prerequisite.', {
                               'decision': {'type': 'string',
                                            'enum': ['accept', 'revise', 'blocked']},
                               'summary': TEXT, 'objective': TEXT, 'next_test': TEXT,
+                              'retire_check': TEXT, 'retire_reason': TEXT,
                           })
 
     def cycle(self, prefix: str, original: str, evidence: dict, direction: dict,
@@ -270,11 +301,13 @@ class Supervisor:
         verified = (self.passed(findings) and verification == 0 and regression == 0
                     and not any(extra_exits))
         digest = hashlib.sha256(expected.encode()).hexdigest()
+        generated = {path.name: {'source': path.read_text(), 'exit': status}
+                     for path, status in zip(checks, extra_exits, strict=True)}
         review = self.review(f'{prefix}-review',
                              f'Independently review this pilot.\nBefore: {evidence}\n'
                              f'After: {results}\nFailure diagnostics: {diagnostics}\n'
                              f'Source diff:\n{self.git("diff", "--", str(self.worker_file))}\n'
-                             f'Additional checks:\n{[path.read_text() for path in checks]}')
+                             f'Additional checks:\n{generated}')
         self.check_source()
         if source_path.read_text() != expected:
             raise RuntimeError('Source changed during review')
@@ -357,14 +390,14 @@ class Supervisor:
                 return
             if decision != 'revise' or not direction['objective'] or not direction['next_test']:
                 raise RuntimeError('Review did not provide an actionable next correction and test')
-            observation = json.dumps(result['results'], sort_keys=True)
-            if observation in seen:
+            checks, retired = next_checks(result)
+            observation = observation_key(result)
+            if observation in seen and not retired:
                 raise RuntimeError('Reviewed cycle repeated the same evidence')
             seen.add(observation)
             previous = (self.output / f'{prefix}-candidate.py').read_text()
             if hashlib.sha256(previous.encode()).hexdigest() != result['candidate_sha256']:
                 raise RuntimeError('Candidate receipt no longer matches the saved source')
-            checks = [Path(path) for path in result['checks']]
             evidence = {**result['results'], 'diagnostics': result['diagnostics']}
 
 

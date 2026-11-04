@@ -22,6 +22,9 @@ workflow until the implementation and its skill instructions are updated.
 ### Shared reference and timeline
 
 - Use one selected recording version throughout analysis, separation, arrangement, and review.
+- Preserve a recording link or file supplied by the user. When only a song name is supplied,
+  prefer an official studio recording and ask when artist or version selection is materially
+  ambiguous. Do not silently switch a supplied reference to a different version.
 - Identify its musical sections and establish a shared time and measure reference for all parts.
 - Retain uncertainty about tempo, meter, boundaries, or layer identity until evidence resolves it.
 - Keep recording layers separate from performance parts. Brass or strings in the recording do not
@@ -114,8 +117,13 @@ These are documented capabilities, not a claim that the user's live rig has been
 - First assemble a full-song performance draft automatically, with all five parts as the target.
   Keep unsupported or uncertain passages explicit; a missing part is not a completed part.
 - Revise the draft using the user's listening and rehearsal feedback, retaining the reviewed scope.
+- Accept correction requests by performance part, measure or recording time, and the issue.
+  Update the affected passages and linked score, effect, and guide artifacts together. Reuse
+  unaffected verified work; a shared-timeline change can affect more than one part.
 - Deliver PDF and editable MusicXML scores by default. Include TAB alongside guitar and bass
   notation; use drum notation for drums and melody/rhythm/phrasing notation for vocals.
+- Include a synthetic practice-guide MP3 for each performance part to check notes and rhythm.
+  Identify unresolved passages; these guides do not claim the recording's original instrument tone.
 - Report missing parts and unresolved passages. Do not replace uncertain material silently with
   rests or claim full completion because files were generated.
 - Keep technical validation separate from musical review and actual rehearsal validation.
@@ -182,16 +190,17 @@ Each module should expose a small interface around its confirmed responsibility.
 connects layer analysis, part scores, and effect cues so those decisions do not drift apart.
 This is a responsibility map, not a selected package layout, class hierarchy, or implementation plan.
 
-## Open decisions
+## Per-recording facts and implementation verification
 
 - Installed MiniFreak firmware, available patches, and practical sound-change controls.
 - Mantra's live computer/interface path and how effect changes will be operated.
 - Bass/drum processing resources, if a particular arrangement requires them.
-- Available rehearsal audio and how listening feedback enters musical review.
-- Preferred score-editing tools. PDF and MusicXML delivery with guitar/bass TAB are confirmed;
-  practice MP3s remain useful supporting material rather than a substitute for part scores.
-- Default practice-guide delivery, the correction handoff, and recording choice when no version
-  is specified are the next interview decisions.
+- Available listening and rehearsal evidence, labelled by the parts and passages actually reviewed.
+- Local transcription and rendering capabilities for the confirmed score and guide formats.
+
+These are facts or implementation checks to resolve when needed, not silently assumed product
+decisions. The design interview's twelve policy questions are answered; overall confirmation of
+the shared understanding remains pending in [the interview record](design-interview.md).
 
 ## Deferred features
 

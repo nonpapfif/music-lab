@@ -84,6 +84,19 @@ Guitar:
 - Check actual fingers, barre feasibility, string collisions, and the movement into the next grip.
   Familiar shape names alone do not prove that the fingering is feasible.
 
+Tuning for guitar and bass:
+
+- Prefer standard tuning for the performance part. Try a playable fingering, an octave
+  substitution, or a reassignment that keeps the essential riff, harmony, or bass role. Record any
+  substitution and preserve the song's key.
+- Report the documented original tuning separately from the tuning required to play the
+  arrangement. A low note candidate alone does not establish the original tuning or justify
+  retuning.
+- When Drop D or another down-tuning is needed to retain essential material, identify the
+  affected part and passage, the exact strings and target pitches, and the musical reason.
+  Identify a standard-tuning alternative and its compromise when one is playable. Put a verified
+  required retuning at the start of the part as well as in the arrangement notes.
+
 Keyboard:
 
 - Leave the bass part's low-register role and bass-line movement to the bassist. Avoid doubling

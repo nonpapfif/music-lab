@@ -124,8 +124,9 @@ def engrave(folder: Path, target: Path) -> None:
         raise ValueError('No validated score sections exist')
     score = m21.stream.Score()
     combined_midi = pretty_midi.PrettyMIDI()
-    right = m21.stream.Part(id='right')
-    left = m21.stream.Part(id='left')
+    part_type = m21.stream.PartStaff if folder.name == 'keyboard' else m21.stream.Part
+    right = part_type(id='right')
+    left = part_type(id='left')
     right.partName = folder.name
     left.partName = 'left hand'
     midi_right = pretty_midi.Instrument(0, is_drum=folder.name == 'drums')
@@ -174,6 +175,10 @@ def engrave(folder: Path, target: Path) -> None:
     score.insert(0, right)
     if folder.name == 'keyboard':
         score.insert(0, left)
+        for staff in [right, left]:
+            staff.makeRests(refStreamOrTimeRange=(0, cursor), fillGaps=True, inPlace=True)
+        score.insert(0, m21.layout.StaffGroup(
+            [right, left], name=folder.name, symbol='brace', barTogether=True))
     score.makeNotation(inPlace=True)
     score.write('musicxml', fp=str(target))
     combined_midi.instruments = [midi_right, midi_left]

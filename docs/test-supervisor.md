@@ -36,3 +36,26 @@ test code under a network-denied sandbox with writes limited to the run scratch 
 Additional checks live with the run evidence. Publish the reviewed source and applicable
 checks through the repository branch and pull request workflow. Keep the private run
 artifacts local.
+
+## Real score pilot
+
+Use the mounted external volume for the real pilot directory, dedicated checkout, job logs,
+input excerpts, note candidates, and reports. Pass the mount root as `--score-volume`.
+The launcher requires that mount. Keep the source recording and model installations in place.
+
+Prepare two aligned excerpts with `scripts/prepare_score_pilot.py`. Save primary estimates
+with Tsumugi, use TabCNN as the guitar comparison, and use MuScriptor as the piano comparison.
+Prepare the alternate guitar candidate with `--guitar-alternate` and the existing MuScriptor
+weights. Record source and input hashes before the comparison loop. Use separate calibration
+and holdout windows and keep individual holdout discrepancies out of model prompts.
+
+The pilot matches each note once by exact pitch, onset within 80 ms, and overlapping duration.
+Require at least ten reference notes, 70 percent precision, and 60 percent recall for each part
+in each window. These are pilot criteria for agreement between estimators on aligned stems.
+Listening evidence and full score coverage have their own review requirements.
+
+Astra reviews the original comparison and each revised result. Sol may change the candidate
+selection module in the isolated checkout. The evaluator, audio excerpts, references, and
+thresholds stay fixed throughout the run. A pass requires both parts and the regression suite.
+Preserve failed comparisons and any evidence that shows the current candidate pool cannot
+support the required coverage.

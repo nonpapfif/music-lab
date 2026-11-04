@@ -24,7 +24,7 @@ song request and selected recording
          five-person arrangement
          assignments + reductions + sound/effect cues
                  |
-          five part scores
+          five part scores + practice guides
                  |
        musical and playability review
                  |
@@ -70,6 +70,7 @@ its evidence and artifact requirements have been checked.
 | Performance part | Belongs to one of guitar, keyboard, bass, drums, or vocals. Carries the playable events and references the arrangement's sound/effect cues. |
 | Sound/effect cue | Identifies the performer, passage, purpose, patch/processing choice, and practical change action. States observation versus reproduction choice. |
 | Review | Identifies the exact recording, artifact/arrangement revision, part, passage, method, and finding. File validity and musical findings remain separate. |
+| Correction request | Identifies the part, measure or recording-time passage, and reported issue in the arrangement under review. |
 
 Reuse is conditional on these relationships, not merely on a completed flag or matching filename.
 Changing the reference or an arrangement decision invalidates affected downstream work. It must
@@ -77,6 +78,8 @@ not silently relabel old stems, scores, or effect cues as results for the new re
 
 The existing JSON artifacts remain useful migration inputs. Schema changes require explicit
 implementation work; this proposal does not reinterpret or overwrite saved legacy API state.
+Preserve a supplied reference link/file. For a song-name-only request, prefer an official studio
+recording and resolve material artist/version ambiguity before downstream work.
 
 ## Arrangement rules
 
@@ -113,8 +116,10 @@ automated switching proposal.
 Confirmed deliverables are PDF and editable MusicXML part scores, accompanied by an arrangement
 table and effect guide. Guitar and bass scores include TAB. Device-specific chains and starting
 settings belong in the effect guide; loadable preset-file creation is outside the default scope.
-Practice MP3s are useful review artifacts. Keep MP3-only audio archives separate from
-score/document archives so the existing stem-delivery rule remains clear.
+Each part also receives a synthetic practice-guide MP3 for checking notes and rhythm. It shares
+the part score's arrangement revision and unresolved passages, without claiming the original tone.
+Keep MP3-only audio archives separate from score/document archives so the existing stem-delivery
+rule remains clear.
 
 ## Validation and completion
 
@@ -132,6 +137,9 @@ unreviewed passages, or unknown switching constraints must keep the affected sco
 The agreed first-delivery workflow is an automatically assembled full-song performance draft,
 followed by corrections from listening and rehearsal feedback. Reference transcriptions are
 additional requested work, not a second mandatory score set for every song.
+Correction requests identify the part, measure or recording time, and issue. Update affected
+passages and linked scores, guides, and effect cues together while retaining unaffected verified
+work. Timeline or arrangement changes must invalidate all affected review scope, even across parts.
 
 ## Current implementation and gaps
 

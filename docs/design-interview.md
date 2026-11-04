@@ -1,8 +1,8 @@
 # Design interview
 
-Status: ongoing. Decisions below record the user's answers; implementation waits until the
-design tree has no unresolved branches and the user confirms the shared understanding.
-The requirements and architecture remain the design inputs, not completed runtime features.
+Status: all twelve interview questions answered; awaiting the user's confirmation of the complete
+shared understanding. Implementation has not started. The requirements and architecture remain
+design inputs, not completed runtime features.
 
 ## Established context
 
@@ -38,6 +38,14 @@ The score meaning is also recorded in
 The local-processing decision is recorded in
 [ADR 0002](adr/0002-local-processing-with-zero-default-external-spend.md).
 
+## Round 3: accepted
+
+| ID | Decision |
+| --- | --- |
+| Q10 | Include a synthetic practice-guide MP3 for each performance part to check notes and rhythm, without claiming the recording's original tone. |
+| Q11 | Accept corrections by part, measure or recording time, and issue. Update affected passages and linked score/effect artifacts while retaining unaffected verified work. |
+| Q12 | Preserve a supplied link or file as the reference. For song-name-only requests, prefer an official studio recording and ask only when artist/version selection is materially ambiguous. |
+
 ## Decision tree
 
 ```text
@@ -47,8 +55,8 @@ five-person reproduction
     recording's key preserved; transposition deferred [settled: Q8]
     passage-specific reductions [per recording, within the settled priorities]
   draft then feedback [settled: Q2]
-    practice-guide delivery [frontier: Q10]
-    correction handoff [frontier: Q11]
+    per-part synthetic practice MP3s [settled: Q10]
+    scoped corrections with linked artifact updates [settled: Q11]
   practical device guidance [settled: Q3]
     manually playable sound-change policy [settled: Q9]
     actual controls and routing [per recording; facts before concrete instructions]
@@ -57,19 +65,31 @@ five-person reproduction
   zero default external spend; prefer local processing [settled: Q6]
     nonzero budget and service allocation [only if later explicitly requested]
   selected recording identity [established requirement]
-    default choice when no version is specified [frontier: Q12]
+    preserve supplied reference; official studio default otherwise [settled: Q12]
 ```
 
-## Round 3: unresolved frontier
+## Frontier and final confirmation
 
-These are questions, not accepted defaults:
+The product-policy frontier is empty. Recording-specific facts and implementation capabilities
+still need evidence before concrete execution, and have not been assumed to be available.
 
-- Q10: Include a synthetic practice-guide MP3 for each performance part, intended for checking
-  notes and rhythm rather than claiming to reproduce the original instrument tone?
-- Q11: Accept corrections identified by part, measure or recording time, and the issue; update
-  affected passages and linked score/effect artifacts while preserving valid reviewed work?
-- Q12: Preserve a supplied recording link/version; when only a song name is supplied, prefer an
-  official studio recording and ask only when artist/version selection is materially ambiguous?
+The shared understanding to confirm is:
+
+- A song-analysis request produces a playable five-person arrangement for guitar, keyboard, bass,
+  drums, and vocals, including assignments of additional recording layers.
+- Prefer local work, with zero separately billed external API spend by default.
+- Deliver PDF/MusicXML part scores, guitar/bass TAB, per-part practice MP3s, an arrangement table,
+  and device-specific sound/effect guidance covering vocals as well as instruments.
+- Preserve melody/riffs and groove, then essential harmony, then background texture when reducing
+  layers. Keep the recording's key and use manually playable sound changes.
+- Produce a draft with visible uncertainty, then revise scoped passages from listening/rehearsal
+  feedback. Technical artifact success is distinct from musical review.
+- Preserve supplied recording versions; otherwise prefer an official studio version and resolve
+  material selection ambiguity.
+- Defer transposition, loadable preset-file creation, and MIDI-driven automatic switching.
+
+The user has accepted each item through the interview answers. Confirmation of this combined
+understanding is still required before implementation under the invoked grilling workflow.
 
 ## Facts to establish without asking the user
 

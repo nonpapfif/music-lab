@@ -57,6 +57,16 @@ A provisional five-person arrangement with part scores, sound guidance, and expl
 passages, available for review and rehearsal feedback.
 _Avoid_: Reviewed copy, verified full-song score
 
+**Practice Guide**:
+A synthetic audio rendering of a performance part for checking and practising its notes and rhythm.
+It is distinct from the recording, an extracted stem, and the final performance tone.
+_Avoid_: Original stem, tone reference
+
+**Correction Request**:
+A reported issue tied to a performance part and a measure or recording-time passage.
+It identifies the material that needs review within an existing arrangement.
+_Avoid_: New recording, new arrangement
+
 **Sound Patch**:
 The instrument sound selected to reproduce a musical role, such as piano, brass, or strings.
 A sound patch is distinct from an effect applied to that sound.

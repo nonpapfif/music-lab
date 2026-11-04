@@ -33,15 +33,59 @@ The playable distribution of recording layers among the five performance parts.
 It identifies what is retained, reassigned, substituted, simplified, or omitted.
 _Avoid_: Original transcription, separation
 
+**Performance Economy**:
+Low physical effort and hand movement when choosing among musically appropriate ways to play a
+passage, including the transitions between notes and chords.
+_Avoid_: Fewest written notes, lowest fret number
+
+**Chord Shape**:
+The strings, frets, and finger placement used to play a guitar chord voicing.
+It is distinct from the chord's harmonic name.
+_Avoid_: Chord symbol, arbitrary pitch collection
+
+**Layer Reduction**:
+A documented reassignment, combination, simplification, or omission of recording-layer material
+needed to make the five-person arrangement playable.
+_Avoid_: Separation failure, missing transcription
+
+**Performance Key**:
+The tonal key used by all five performance parts for the same arrangement.
+_Avoid_: Sound patch, guitar tuning
+
 **Part Score**:
-The notation for one performance part on the arrangement's shared musical timeline.
+The notation for one performance part of the five-person arrangement on its shared timeline.
 It includes the playing instructions and cues needed to perform that part.
 _Avoid_: Raw note candidates, stem
+
+**Reference Transcription**:
+Notation of the selected recording's musical material before five-person performance adaptation.
+It is distinct from the arranged part scores delivered by default.
+_Avoid_: Arrangement, part score
+
+**Performance Draft**:
+A provisional five-person arrangement with part scores, sound guidance, and explicit unresolved
+passages, available for review and rehearsal feedback.
+_Avoid_: Reviewed copy, verified full-song score
+
+**Practice Guide**:
+A synthetic audio rendering of a performance part for checking and practising its notes and rhythm.
+It is distinct from the recording, an extracted stem, and the final performance tone.
+_Avoid_: Original stem, tone reference
+
+**Correction Request**:
+A reported issue tied to a performance part and a measure or recording-time passage.
+It identifies the material that needs review within an existing arrangement.
+_Avoid_: New recording, new arrangement
 
 **Sound Patch**:
 The instrument sound selected to reproduce a musical role, such as piano, brass, or strings.
 A sound patch is distinct from an effect applied to that sound.
 _Avoid_: Effect, preset number
+
+**Sound Setup**:
+A proposed device-specific sound or processing chain and starting settings for a performance role.
+It is distinct from a loadable preset file and from verified original production settings.
+_Avoid_: Original preset, effect cue
 
 **Effect Cue**:
 A timed instruction to enable, disable, or change processing on a performance part,

@@ -1,0 +1,151 @@
+# Five-person workflow design
+
+Status: proposed architecture based on the confirmed [requirements](requirements.md).
+No runtime modules or artifact schemas have been migrated by this document.
+Use the terms in [GLOSSARY.md](../GLOSSARY.md).
+
+## Shared arrangement
+
+The central output is one arrangement for five performers. Part scores and sound/effect cues
+must be produced from that same arrangement revision. Neither output independently decides
+who plays a recording layer.
+
+```text
+song request and selected recording
+                 |
+        recording analysis
+        layers + musical timeline
+                 |
+         selected separation
+                 |
+          note estimation
+          candidate events with evidence
+                 |
+         five-person arrangement
+         assignments + reductions + sound/effect cues
+                 |
+          five part scores
+                 |
+       musical and playability review
+                 |
+           scoped delivery
+```
+
+Separation can be skipped for passages with sufficient existing evidence. Failures are attached
+to the affected layer or part so independent work can continue. A missing recording, unverified
+timeline, or account-wide failure must not be hidden by continuing as though the input existed.
+
+## Module responsibilities and interfaces
+
+These are proposed responsibility seams, not implemented functions or a required class hierarchy.
+Keep existing worker scripts where they already provide useful local or external execution.
+
+| Module | What the caller provides | What the caller receives | Responsibility kept inside |
+| --- | --- | --- | --- |
+| Recording | Song request, recording selection, available evidence. | Recording identity, layer map, timeline, sound observations, and unresolved items. | Source/version checks, offsets, evidence provenance, and musical grid uncertainty. |
+| Separation | Recording identity and selected layer targets. | Validated stem references and target-specific outcomes. | Verified reuse, local execution, authorised API fallback, saved remote jobs, and audio validation. |
+| Transcription | Recording or stem evidence, selected layers, and shared timeline. | Note/rhythm candidates with their evidence and unresolved scope. | Available model execution, instrument support checks, timing alignment, and candidate provenance. |
+| Arrangement | Layer/timeline evidence, note estimates, five-performer profile. | One arrangement revision with assignments, reductions, playable events, and sound/effect cues. | Simultaneous playing, voice/range limits, equipment capabilities, sound substitutions, and transitions. |
+| Score | One arrangement revision. | Five part scores with matching cue references. | Part notation, TAB where appropriate, rendering, shared measure labels, and artifact checks. |
+| Review and delivery | Recording, arrangement, part scores, and scoped review evidence. | Review coverage, unresolved items, and deliverable artifact references. | Musical comparison, playability findings, completion assessment, and selected-file packaging. |
+
+A small workflow coordinator schedules these modules and persists progress. It must not duplicate
+their target selection, reuse decisions, or completion rules. A model response is a proposal until
+its evidence and artifact requirements have been checked.
+
+## Records that connect the work
+
+| Record | Relationships and invariant |
+| --- | --- |
+| Recording identity | Selected version, source audio hash, music offset, and gain identify the exact reference. |
+| Timeline | Sections, recording times, meter/tempo information, and measure references share one revision. Unverified grid entries stay visible. |
+| Recording layer | Stable layer identity, evidence, presence, regions, and extraction limitations stay separate from performer assignment. |
+| Stem result | Identifies the recording/input hash, requested layer targets, model/settings, artifact hashes, and review state. |
+| Note estimate | References the recording or stem, layer, timeline, estimator, and passage. Candidate notes stay distinct from reviewed performance events. |
+| Arrangement | References the recording, timeline revision, and layer-map revision. Every important layer has an assignment or a reduction decision. |
+| Performance part | Belongs to one of guitar, keyboard, bass, drums, or vocals. Carries the playable events and references the arrangement's sound/effect cues. |
+| Sound/effect cue | Identifies the performer, passage, purpose, patch/processing choice, and practical change action. States observation versus reproduction choice. |
+| Review | Identifies the exact recording, artifact/arrangement revision, part, passage, method, and finding. File validity and musical findings remain separate. |
+
+Reuse is conditional on these relationships, not merely on a completed flag or matching filename.
+Changing the reference or an arrangement decision invalidates affected downstream work. It must
+not silently relabel old stems, scores, or effect cues as results for the new reference.
+
+The existing JSON artifacts remain useful migration inputs. Schema changes require explicit
+implementation work; this proposal does not reinterpret or overwrite saved legacy API state.
+
+## Arrangement rules
+
+For each passage:
+
+1. Identify which recording layers carry the melody, groove, harmony, and characteristic texture.
+2. Compare the required simultaneous musical events across all five performers.
+3. Assign each essential role to a performer and choose an available sound patch or effect.
+4. Check ranges, hands, voice use, articulation, and switching actions.
+5. Reassign, combine, simplify, or omit a role that cannot be played. Record the reason and result.
+6. Produce the part events and cues together, then review the next passage's transition.
+
+For example, a keyboard player required to play independent piano, brass, and string lines is a
+conflict to resolve. Naming a combined patch is not sufficient evidence of playability.
+MiniFreak capability checks must use the actual patch and voice mode, not a generic workstation's
+split/layer assumptions. Do not add a hidden sixth player or a backing track to resolve a conflict.
+
+Vocal harmonies generated by Mantra are reproduction choices. Their pitches, musical purpose,
+input mode, and practical control must be checked; they are not additional human vocalists or
+evidence that the original backing-vocal tracks were recovered.
+
+## Score and effect delivery
+
+Each part score shows its entrances, rhythms, notes, necessary technique, and sound/effect changes
+on the shared timeline. Effect instructions identify where a change starts and ends, its purpose,
+and who or what performs the switch. Actual controller support remains a prerequisite for any
+automated switching proposal.
+
+Proposed files are PDF part scores and editable score files, accompanied by an arrangement table
+and effect guide. Practice MP3s are useful review artifacts. Keep MP3-only audio archives separate
+from score/document archives so the existing stem-delivery rule remains clear.
+Final file formats remain an open preference in the requirements baseline.
+
+## Validation and completion
+
+| Check | Evidence it provides | What it does not prove |
+| --- | --- | --- |
+| Audio validation | Decodable, dimensionally consistent, finite, non-silent output with known provenance. | Correct separation or instrument identity. |
+| Score validation | Renderable notation, shared references, ranges, timing consistency, and valid cue links. | Correct notes and musical phrasing. |
+| Playability review | Assessed simultaneous events and sound changes against known performer/equipment limits. | A successful rehearsal. |
+| Musical review | Compared specified parts/passages with the recording and identified losses or uncertainty. | Accuracy in unreviewed passages. |
+| Rehearsal feedback | Actual performers' findings about a specified arrangement revision. | Automatic correctness of another revision. |
+
+Automated note candidates and rendered PDFs are useful drafts. Full-song completion requires the
+review coverage and playable assignments defined in the requirements. Missing vocal transcription,
+unreviewed passages, or unknown switching constraints must keep the affected scope partial.
+
+## Current implementation and gaps
+
+- `music_copy.py` is a legacy top-level workflow with source, analysis, separation, score, and
+  effects stages. It does not yet implement this shared five-part arrangement.
+- `scripts/separation_orchestrator.py`, `scripts/mvsep_batch.py`, and the local workers provide
+  useful separation execution and saved-job behavior, with seven audited defects still open.
+- `scripts/audio_worker.py` provides audio features, note candidates for guitar/bass/drums/keys,
+  and experimental engraving. Vocal note transcription is not implemented there.
+- `scripts/transcribe_tabcnn.py` is a separate guitar candidate experiment. It is not a verified
+  full-song score generator or a replacement for arrangement review.
+- Linked skill references currently contain six-person and separation-only assumptions. Updating
+  the canonical iCloud instructions is a separate migration task, governed by this five-person
+  baseline and the user's latest instructions.
+
+## Implementation order
+
+1. Establish recording identity, shared timing, and target-specific outcomes. Turn the seven audit
+   reproductions into appropriate regression checks while repairing the reused execution paths.
+2. Define and validate one five-part arrangement record linking layer assignments, playable events,
+   and sound/effect cues. Keep unverified material explicit.
+3. Connect note-estimation capabilities for each part, including the missing vocal path. Validate
+   short representative passages before making full-song accuracy claims.
+4. Generate all five part scores and the effect guide from the same arrangement revision.
+   Check renderability, musical alignment, and instrument/equipment constraints.
+5. Integrate review coverage and rehearsal feedback, then migrate the entry workflow and canonical
+   skill instructions. Preserve existing artifacts and remote job identities.
+
+No transcription model, new dependency, device preset format, or automatic controller integration
+is selected by this proposal. Those decisions require capability evidence for the relevant step.

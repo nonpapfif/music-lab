@@ -24,40 +24,52 @@ The score meaning is also recorded in
 | Q2 | Assemble a full-song performance draft first, then revise it using listening and rehearsal feedback. |
 | Q3 | Include device-specific effect chains, starting settings, and passage cues. Loadable preset files are outside the default scope. |
 | Q4 | Deliver PDF and MusicXML, with guitar/bass TAB, drum notation, and vocal melody/rhythm/phrasing. |
-| Q5 | External paid work can run automatically within an agreed per-song cap. Minimise that work; the amount is not set. |
+| Q5 | External paid work can run automatically within an agreed per-song cap. Minimise that work; Q6 later sets the default cap to zero. |
+
+## Round 2: accepted with one deferral
+
+| ID | Decision |
+| --- | --- |
+| Q6 | Default per-song separately billed external-processing cap is zero. Prefer local processing for routine work. Report unresolved scope or a proposed paid option without submitting it. |
+| Q7 | When layers conflict, preserve characteristic melody/riffs and groove, then essential harmony, then background pads and decoration. Record reductions. |
+| Q8 | Transposition is not needed in the first version. Preserve the recording's key and leave transposition as a possible future feature. |
+| Q9 | Prefer minimal, manually playable sound changes; consolidate sounds or assignments where necessary. MIDI-driven automatic switching is a later optional extension. |
+
+The local-processing decision is recorded in
+[ADR 0002](adr/0002-local-processing-with-zero-default-external-spend.md).
 
 ## Decision tree
 
 ```text
 five-person reproduction
   arranged part scores [settled: Q1]
-    layer-reduction priorities [frontier: Q7]
-    transposition policy [frontier: Q8]
-    passage-specific reductions and key choices [later: Q7/Q8 + selected recording]
+    layer-reduction priorities [settled: Q7]
+    recording's key preserved; transposition deferred [settled: Q8]
+    passage-specific reductions [per recording, within the settled priorities]
   draft then feedback [settled: Q2]
-    review coverage and correction handoff [later: verified capabilities and arrangement policies]
+    practice-guide delivery [frontier: Q10]
+    correction handoff [frontier: Q11]
   practical device guidance [settled: Q3]
-    sound-change policy [frontier: Q9]
-    device-specific controls and live routing [later: Q9 + environment facts]
+    manually playable sound-change policy [settled: Q9]
+    actual controls and routing [per recording; facts before concrete instructions]
   PDF/MusicXML/TAB [settled: Q4]
-    notation/rendering checks [later: verified capabilities]
-  minimise external paid work [settled preference; Q5 policy accepted]
-    numerical cap and insufficient-local-result action [frontier: Q6]
-    service allocation and spending checks [later: Q6 + verified service costs/capabilities]
+    notation/rendering checks [implementation verification, not a user preference]
+  zero default external spend; prefer local processing [settled: Q6]
+    nonzero budget and service allocation [only if later explicitly requested]
+  selected recording identity [established requirement]
+    default choice when no version is specified [frontier: Q12]
 ```
 
-## Round 2: unresolved frontier
+## Round 3: unresolved frontier
 
 These are questions, not accepted defaults:
 
-- Q6: Start with zero separately billed external API spending, and request a scoped budget change
-  only if a useful unresolved target warrants it, or choose a small nonzero automatic cap?
-- Q7: When five performers cannot preserve every simultaneous layer, prioritise characteristic
-  melody/riffs and groove, then essential harmony, then background texture; document reductions?
-- Q8: Start from the recording's key and propose a shared transposition for all five parts if
-  the vocalist's range requires it; keep the chosen performance key explicit?
-- Q9: Minimise sound changes and place manual changes where the performer can execute them;
-  consolidate sounds if switching would interrupt playing, with automation as later optional work?
+- Q10: Include a synthetic practice-guide MP3 for each performance part, intended for checking
+  notes and rhythm rather than claiming to reproduce the original instrument tone?
+- Q11: Accept corrections identified by part, measure or recording time, and the issue; update
+  affected passages and linked score/effect artifacts while preserving valid reviewed work?
+- Q12: Preserve a supplied recording link/version; when only a song name is supplied, prefer an
+  official studio recording and ask only when artist/version selection is materially ambiguous?
 
 ## Facts to establish without asking the user
 

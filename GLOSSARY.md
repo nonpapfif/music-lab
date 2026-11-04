@@ -33,6 +33,15 @@ The playable distribution of recording layers among the five performance parts.
 It identifies what is retained, reassigned, substituted, simplified, or omitted.
 _Avoid_: Original transcription, separation
 
+**Layer Reduction**:
+A documented reassignment, combination, simplification, or omission of recording-layer material
+needed to make the five-person arrangement playable.
+_Avoid_: Separation failure, missing transcription
+
+**Performance Key**:
+The tonal key used by all five performance parts for the same arrangement.
+_Avoid_: Sound patch, guitar tuning
+
 **Part Score**:
 The notation for one performance part of the five-person arrangement on its shared timeline.
 It includes the playing instructions and cues needed to perform that part.

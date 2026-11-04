@@ -50,10 +50,15 @@ Uncertain passages must be visible in the part score and review notes.
 - Assign their essential musical functions to the five performers using playable substitutions,
   sound patches, and effects as appropriate.
 - Prioritise the song's recognisable melodies, riffs, groove, harmony, and characteristic entrances.
+- When simultaneous layers exceed the five performers' capacity, preserve characteristic
+  melody/riffs and groove first, then essential harmony, then background pads and decoration.
+  Keep the reduction decisions visible.
 - Check simultaneous playing. Stacking sounds does not by itself make independent piano, brass,
   and string parts playable by one keyboard player.
 - Check available hands, playing ranges, instrument changes, polyphony, and time for sound changes.
 - Explain material substitutions, simplifications, and omissions compared with the recording.
+- Keep the recording's key in the first version. Transposition is deferred as a possible future
+  feature; flag range conflicts without silently changing the performance key.
 
 ### Sound and effect guidance
 
@@ -73,6 +78,9 @@ Provide device-specific chains, starting settings, and passage-by-passage on/off
 These settings must fit confirmed equipment and be labelled as reproduction choices that need
 listening checks. Loadable preset-file creation is outside the default deliverable scope.
 Do not invent preset identifiers or assume switching automation exists.
+Minimise sound changes and plan manual changes at playable moments. Consolidate sounds or adjust
+assignments if a change would interrupt playing. MIDI-driven automatic switching is a later
+optional extension, not part of the first version.
 
 ### Confirmed equipment
 
@@ -118,11 +126,15 @@ These are documented capabilities, not a claim that the user's live rig has been
 ### External processing and cost
 
 - Minimise separately billed external processing across separation, transcription, and model APIs.
-- Reuse verified work and prefer local processing before considering external paid work.
-- Once a per-song spending cap is set, external paid work may run automatically within that cap.
-  Stop before exceeding it. Limit external work to the justified targets and passages.
-- The numerical cap is still unresolved. Do not treat the legacy CLI's configured model budget as
-  an agreed budget for the redesign or as coverage of all services.
+- The default per-song separately billed external-processing cap is zero. The user strongly
+  prefers local processing for routine work. Reuse verified work and run local tools first.
+- Do not automatically submit separately billed OpenAI, MVSep, or other service jobs. If local work
+  leaves a useful target unresolved, report the issue and any scoped paid option without submitting
+  it. A later explicit budget change can authorise work within that revised cap.
+- Keep useful local results and identify unresolved scope rather than silently exceeding the cap.
+- Do not treat the legacy CLI's model budget as the redesign's policy or as coverage of all services.
+- Zero additional processing spend does not require offline source discovery. Recording lookup
+  and acquisition still follow the existing authorised source/version workflow.
 
 ## Existing operating constraints to carry forward
 
@@ -178,8 +190,13 @@ This is a responsibility map, not a selected package layout, class hierarchy, or
 - Available rehearsal audio and how listening feedback enters musical review.
 - Preferred score-editing tools. PDF and MusicXML delivery with guitar/bass TAB are confirmed;
   practice MP3s remain useful supporting material rather than a substitute for part scores.
-- Numerical per-song external-processing cap and the default action when local work is insufficient.
-- Layer-reduction priorities, transposition policy, and practical sound-change policy.
+- Default practice-guide delivery, the correction handoff, and recording choice when no version
+  is specified are the next interview decisions.
+
+## Deferred features
+
+- Shared transposition of the five-part arrangement. The first version preserves the recording's key.
+- Loadable device-preset files and MIDI-driven automatic sound switching.
 
 ## Existing runtime backlog
 

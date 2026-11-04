@@ -39,6 +39,10 @@ timeline, or account-wide failure must not be hidden by continuing as though the
 
 These are proposed responsibility seams, not implemented functions or a required class hierarchy.
 Keep existing worker scripts where they already provide useful local or external execution.
+The first-version execution path must respect zero separately billed external-processing spend.
+Existing local workers are reusable; the legacy top-level CLI's mandatory model calls and automatic
+API fallback are not the new default. Do not implement local-only operation merely by setting
+that CLI's model budget to zero.
 
 | Module | What the caller provides | What the caller receives | Responsibility kept inside |
 | --- | --- | --- | --- |
@@ -84,6 +88,11 @@ For each passage:
 4. Check ranges, hands, voice use, articulation, and switching actions.
 5. Reassign, combine, simplify, or omit a role that cannot be played. Record the reason and result.
 6. Produce the part events and cues together, then review the next passage's transition.
+
+Where reduction is needed, retain characteristic melody/riffs and groove, then essential harmony,
+then background pads and decoration. Use manual sound changes at playable moments and consolidate
+sounds or assignments where a change would interrupt playing. Keep the recording's key in the
+first version; transposition and MIDI-driven automatic switching are deferred features.
 
 For example, a keyboard player required to play independent piano, brass, and string lines is a
 conflict to resolve. Naming a combined patch is not sufficient evidence of playability.
@@ -142,6 +151,8 @@ additional requested work, not a second mandatory score set for every song.
 
 1. Establish recording identity, shared timing, and target-specific outcomes. Turn the seven audit
    reproductions into appropriate regression checks while repairing the reused execution paths.
+   Keep separately billed external calls disabled by default across every stage, not only the
+   legacy OpenAI ledger, and preserve useful partial local work.
 2. Define and validate one five-part arrangement record linking layer assignments, playable events,
    and sound/effect cues. Keep unverified material explicit.
 3. Connect note-estimation capabilities for each part, including the missing vocal path. Validate

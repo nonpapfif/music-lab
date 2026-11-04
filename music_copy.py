@@ -373,7 +373,10 @@ def analysis_stage(run: Path, request: dict) -> dict:
                 run / 'logs/analysis.log')
         features = read_json(run / 'features.json')
     result = call_model(run, 'analysis', {'song': request['song'], 'source': source,
-                                         'features': features}, Analysis, web=True)
+                        'features': features,
+                        'instruction': 'Record documented original guitar or bass tuning as '
+                        'source evidence for the relevant track. Low pitch alone does not '
+                        'identify the original tuning.'}, Analysis, web=True)
     data = result.model_dump()
     write_json(run / 'analysis.json', data)
     return data
@@ -484,10 +487,12 @@ def score_stage(run: Path, request: dict) -> dict:
         raise Blocked('No separated audio available for transcription')
     outputs = []
     issues = []
+    analysis_path = run / 'analysis.json'
     for part, source in select_score_inputs(run).items():
         folder = run / 'scores' / part
         folder.mkdir(parents=True, exist_ok=True)
         candidates = folder / 'candidates.json'
+        standard_lowest = 28 if part == 'bass' else 40 if part.startswith('guitar') else None
         try:
             command([sys.executable, str(ROOT / 'scripts/audio_worker.py'), 'transcribe',
                      '--input', str(source), '--output', str(candidates), '--part', part],
@@ -498,16 +503,42 @@ def score_stage(run: Path, request: dict) -> dict:
             duration = inspect_audio(source)['duration_seconds']
             for offset in range(0, int(duration) + 1, 20):
                 target = folder / f'section-{offset:04d}.json'
-                if target.exists():
-                    continue
                 subset = [n for n in notes['notes'] if offset <= n['start_seconds'] < offset + 20]
-                if not subset:
+                if standard_lowest is not None:
+                    lowest = min(
+                        (n for n in subset if 0 <= n['pitch'] < standard_lowest),
+                        key=lambda note: note['pitch'], default=None,
+                    )
+                    if lowest is not None:
+                        issues.append({
+                            'part': part,
+                            'message': f"Candidate MIDI {lowest['pitch']} at "
+                                       f"{lowest['start_seconds']:.2f} s in the prepared audio is "
+                                       'below standard tuning. '
+                                       'This does not establish the original tuning. If the note '
+                                       'is essential at its original octave, document the required '
+                                       'retuning or a playable standard-tuning substitute.',
+                        })
+                if target.exists() or not subset:
                     continue
                 payload = {'part': part, 'offset_seconds': offset, 'duration_seconds': 20,
                            'features': features, 'note_candidates': subset,
                            'instruction': 'Reduce candidates into playable events. '
                            'Use beats relative to this section. Infer no new pitches. '
                            'Guitar remains an aggregate part. Do not call meter verified.'}
+                if standard_lowest is not None:
+                    payload['instruction'] += (
+                        ' Prefer standard tuning. Use a playable standard-tuning fingering '
+                        'or substitution where it preserves the essential musical role. Record '
+                        'any pitch or part substitution in changes. In issues, distinguish '
+                        'documented original tuning from tuning required for faithful performance. '
+                        'If Drop D or another down-tuning is required, name the changed strings, '
+                        'target pitches, affected passage, and reason. Mark uncertain tuning '
+                        'as unverified. '
+                        'This TAB exporter uses standard tuning.'
+                    )
+                    if analysis_path.exists():
+                        payload['source_evidence'] = read_json(analysis_path).get('evidence', [])
                 def validate_arrangement(value):
                     errors = score_errors(value)
                     allowed = {n['pitch'] for n in subset}

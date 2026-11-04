@@ -17,6 +17,24 @@ This baseline supersedes the older six-person lineup, the omission of the vocal 
 separation-only default in the existing project references. Those references describe the legacy
 workflow until the implementation and its skill instructions are updated.
 
+## Delivery priorities
+
+Build the musical capabilities in this order, after establishing the shared recording and timeline:
+
+1. Guitar and keyboard scores, playable layer assignments, and their sound guidance.
+2. Section-specific vocal effect guidance for Mantra.
+3. Bass score and sound guidance.
+4. Vocal melody, rhythm, and phrasing score.
+5. Drums, deferred from the initial implementation.
+
+Use bass evidence while arranging the keyboard, even before the bass score is ready. Vocal
+effect guidance can use the recording, vocal stem, and timeline before vocal notation exists.
+These delivery priorities do not change the musical priorities used to reduce layers.
+
+The first implementation defers drum transcription, notation, practice guides, and drum-specific
+verification. Keep the shared beat and measure checks for the other parts. The full product still
+targets five performers; report a four-part delivery with its actual scope.
+
 ## Confirmed requirements
 
 ### Shared reference and timeline

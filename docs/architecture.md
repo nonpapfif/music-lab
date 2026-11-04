@@ -101,10 +101,11 @@ on the shared timeline. Effect instructions identify where a change starts and e
 and who or what performs the switch. Actual controller support remains a prerequisite for any
 automated switching proposal.
 
-Proposed files are PDF part scores and editable score files, accompanied by an arrangement table
-and effect guide. Practice MP3s are useful review artifacts. Keep MP3-only audio archives separate
-from score/document archives so the existing stem-delivery rule remains clear.
-Final file formats remain an open preference in the requirements baseline.
+Confirmed deliverables are PDF and editable MusicXML part scores, accompanied by an arrangement
+table and effect guide. Guitar and bass scores include TAB. Device-specific chains and starting
+settings belong in the effect guide; loadable preset-file creation is outside the default scope.
+Practice MP3s are useful review artifacts. Keep MP3-only audio archives separate from
+score/document archives so the existing stem-delivery rule remains clear.
 
 ## Validation and completion
 
@@ -119,6 +120,9 @@ Final file formats remain an open preference in the requirements baseline.
 Automated note candidates and rendered PDFs are useful drafts. Full-song completion requires the
 review coverage and playable assignments defined in the requirements. Missing vocal transcription,
 unreviewed passages, or unknown switching constraints must keep the affected scope partial.
+The agreed first-delivery workflow is an automatically assembled full-song performance draft,
+followed by corrections from listening and rehearsal feedback. Reference transcriptions are
+additional requested work, not a second mandatory score set for every song.
 
 ## Current implementation and gaps
 

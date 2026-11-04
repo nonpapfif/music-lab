@@ -34,14 +34,29 @@ It identifies what is retained, reassigned, substituted, simplified, or omitted.
 _Avoid_: Original transcription, separation
 
 **Part Score**:
-The notation for one performance part on the arrangement's shared musical timeline.
+The notation for one performance part of the five-person arrangement on its shared timeline.
 It includes the playing instructions and cues needed to perform that part.
 _Avoid_: Raw note candidates, stem
+
+**Reference Transcription**:
+Notation of the selected recording's musical material before five-person performance adaptation.
+It is distinct from the arranged part scores delivered by default.
+_Avoid_: Arrangement, part score
+
+**Performance Draft**:
+A provisional five-person arrangement with part scores, sound guidance, and explicit unresolved
+passages, available for review and rehearsal feedback.
+_Avoid_: Reviewed copy, verified full-song score
 
 **Sound Patch**:
 The instrument sound selected to reproduce a musical role, such as piano, brass, or strings.
 A sound patch is distinct from an effect applied to that sound.
 _Avoid_: Effect, preset number
+
+**Sound Setup**:
+A proposed device-specific sound or processing chain and starting settings for a performance role.
+It is distinct from a loadable preset file and from verified original production settings.
+_Avoid_: Original preset, effect cue
 
 **Effect Cue**:
 A timed instruction to enable, disable, or change processing on a performance part,

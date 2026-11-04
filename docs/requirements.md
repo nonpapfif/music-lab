@@ -29,6 +29,10 @@ workflow until the implementation and its skill instructions are updated.
 
 ### Five performance parts
 
+The default scores are arranged performance parts for these five people. A reference transcription
+of the original recording's layers is an additional deliverable only when requested. Record the
+differences between the arrangement and the recording.
+
 | Performer | Required part score and guidance |
 | --- | --- |
 | Guitar | Notes and rhythm, usable fingering or TAB where appropriate, technique, and sound/effect cues. |
@@ -65,8 +69,10 @@ For each relevant passage and performance part, state:
 
 Include vocal processing with the same attention as instrumental processing.
 Distinguish sound patches from audio effects. Do not claim exact original studio settings.
-Proposed practical settings must fit confirmed equipment and be labelled as reproduction choices
-that need listening checks. Do not invent preset identifiers or assume switching automation exists.
+Provide device-specific chains, starting settings, and passage-by-passage on/off or change cues.
+These settings must fit confirmed equipment and be labelled as reproduction choices that need
+listening checks. Loadable preset-file creation is outside the default deliverable scope.
+Do not invent preset identifiers or assume switching automation exists.
 
 ### Confirmed equipment
 
@@ -97,12 +103,26 @@ These are documented capabilities, not a claim that the user's live rig has been
 ### Review and delivery
 
 - Deliver five performance parts, an arrangement overview, and sound/effect guidance.
+- First assemble a full-song performance draft automatically, with all five parts as the target.
+  Keep unsupported or uncertain passages explicit; a missing part is not a completed part.
+- Revise the draft using the user's listening and rehearsal feedback, retaining the reviewed scope.
+- Deliver PDF and editable MusicXML scores by default. Include TAB alongside guitar and bass
+  notation; use drum notation for drums and melody/rhythm/phrasing notation for vocals.
 - Report missing parts and unresolved passages. Do not replace uncertain material silently with
   rests or claim full completion because files were generated.
 - Keep technical validation separate from musical review and actual rehearsal validation.
 - Identify which parts and passages have been compared with the recording.
 - Connect each recording layer to its assigned performer, part score, and sound/effect cues.
 - Preserve useful partial results when another part fails.
+
+### External processing and cost
+
+- Minimise separately billed external processing across separation, transcription, and model APIs.
+- Reuse verified work and prefer local processing before considering external paid work.
+- Once a per-song spending cap is set, external paid work may run automatically within that cap.
+  Stop before exceeding it. Limit external work to the justified targets and passages.
+- The numerical cap is still unresolved. Do not treat the legacy CLI's configured model budget as
+  an agreed budget for the redesign or as coverage of all services.
 
 ## Existing operating constraints to carry forward
 
@@ -156,8 +176,10 @@ This is a responsibility map, not a selected package layout, class hierarchy, or
 - Mantra's live computer/interface path and how effect changes will be operated.
 - Bass/drum processing resources, if a particular arrangement requires them.
 - Available rehearsal audio and how listening feedback enters musical review.
-- Preferred score-editing tools and delivery formats. Proposed defaults are PDF part scores,
-  editable score files, and practice MP3s where useful.
+- Preferred score-editing tools. PDF and MusicXML delivery with guitar/bass TAB are confirmed;
+  practice MP3s remain useful supporting material rather than a substitute for part scores.
+- Numerical per-song external-processing cap and the default action when local work is insufficient.
+- Layer-reduction priorities, transposition policy, and practical sound-change policy.
 
 ## Existing runtime backlog
 

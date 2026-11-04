@@ -49,8 +49,8 @@ that CLI's model budget to zero.
 | Recording | Song request, recording selection, available evidence. | Recording identity, layer map, timeline, sound observations, and unresolved items. | Source/version checks, offsets, evidence provenance, and musical grid uncertainty. |
 | Separation | Recording identity and selected layer targets. | Validated stem references and target-specific outcomes. | Verified reuse, local execution, authorised API fallback, saved remote jobs, and audio validation. |
 | Transcription | Recording or stem evidence, selected layers, and shared timeline. | Note/rhythm candidates with their evidence and unresolved scope. | Available model execution, instrument support checks, timing alignment, and candidate provenance. |
-| Arrangement | Layer/timeline evidence, note estimates, five-performer profile. | One arrangement revision with assignments, reductions, playable events, and sound/effect cues. | Simultaneous playing, voice/range limits, equipment capabilities, sound substitutions, and transitions. |
-| Score | One arrangement revision. | Five part scores with matching cue references. | Part notation, TAB where appropriate, rendering, shared measure labels, and artifact checks. |
+| Arrangement | Layer/timeline evidence, note estimates, five-performer profile. | One arrangement revision with assignments, reductions, playable events, and sound/effect cues. | Performance economy, bass/keyboard role checks, simultaneous playing, hand/range limits, sound substitutions, and transitions. |
+| Score | One arrangement revision. | Five part scores with matching cue references. | Part notation, guitar/bass TAB, right-hand-above-left-hand keyboard staves, rendering, shared measure labels, and artifact checks. |
 | Review and delivery | Recording, arrangement, part scores, and scoped review evidence. | Review coverage, unresolved items, and deliverable artifact references. | Musical comparison, playability findings, completion assessment, and selected-file packaging. |
 
 A small workflow coordinator schedules these modules and persists progress. It must not duplicate
@@ -96,6 +96,28 @@ Where reduction is needed, retain characteristic melody/riffs and groove, then e
 then background pads and decoration. Use manual sound changes at playable moments and consolidate
 sounds or assignments where a change would interrupt playing. Keep the recording's key in the
 first version; transposition and MIDI-driven automatic switching are deferred features.
+
+### Economical fingerings and voicings
+
+Choose fingerings and voicings while constructing the arrangement, rather than treating them as
+formatting to add after transcription. Compare musically appropriate alternatives across phrases.
+
+- Guitar feasibility includes a pressed-fret span below three, valid string/fret pitches, actual
+  finger use, and barre feasibility. Prefer familiar chord shapes and less hand travel between
+  adjacent events instead of choosing each grip independently.
+- Keyboard feasibility includes no more than four simultaneous notes per hand and a span no wider
+  than an octave. Prefer one to three notes; treat four as costly. Prefer one-hand playing and
+  justify both-hand passages only where the essential material requires them.
+- Evaluate keyboard and bass assignments together. Avoid taking the bassist's low-register role
+  or duplicating the bass line, without deleting all matching pitch classes from upper harmony.
+- Assess overlapping held notes and transitions. Do not equate one event with one complete hand
+  requirement or use unverified pedal behaviour to bypass a hand constraint.
+- Render keyboard hands as two aligned staves: right above, left below, with rests for unused hands.
+  Preserve the chosen hand assignment rather than inferring hands or staff order from pitch.
+
+Invalid spans and hand-note counts are feasibility failures. Hand travel, common chord shapes,
+compact voicings, and avoiding unnecessary two-hand playing guide the choice among feasible
+arrangements. Keep important musical content or document a reduction when no valid option exists.
 
 For example, a keyboard player required to play independent piano, brass, and string lines is a
 conflict to resolve. Naming a combined patch is not sufficient evidence of playability.
@@ -149,6 +171,10 @@ work. Timeline or arrangement changes must invalidate all affected review scope,
   useful separation execution and saved-job behavior, with seven audited defects still open.
 - `scripts/audio_worker.py` provides audio features, note candidates for guitar/bass/drums/keys,
   and experimental engraving. Vocal note transcription is not implemented there.
+- The legacy validator checks guitar fret span and keyboard hand span/note count, but does not
+  select economical guitar shapes across phrases, prefer sparse one-hand keyboard voicings,
+  or check keyboard/bass role conflicts. Current hand-part insertion is not verified grand-staff
+  layout validation.
 - `scripts/transcribe_tabcnn.py` is a separate guitar candidate experiment. It is not a verified
   full-song score generator or a replacement for arrangement review.
 - Linked skill references currently contain six-person and separation-only assumptions. Updating

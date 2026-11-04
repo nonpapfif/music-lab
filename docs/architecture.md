@@ -145,11 +145,16 @@ rule remains clear.
 
 ## Validation and completion
 
+The [automatic verification plan](automatic-verification.md) defines the proposed review interface,
+independent evidence checks, known-answer tests, and model adoption gates. It reuses installed
+models before adding weights and keeps development supervision separate from per-song correction.
+
 | Check | Evidence it provides | What it does not prove |
 | --- | --- | --- |
 | Audio validation | Decodable, dimensionally consistent, finite, non-silent output with known provenance. | Correct separation or instrument identity. |
 | Score validation | Renderable notation, shared references, ranges, timing consistency, and valid cue links. | Correct notes and musical phrasing. |
 | Playability review | Assessed simultaneous events and sound changes against known performer/equipment limits. | A successful rehearsal. |
+| Automated musical comparison | Scoped pitch, timing, and retained-role evidence with unresolved findings. | Human listening, exact original tone, or accuracy outside measured coverage. |
 | Musical review | Compared specified parts/passages with the recording and identified losses or uncertainty. | Accuracy in unreviewed passages. |
 | Rehearsal feedback | Actual performers' findings about a specified arrangement revision. | Automatic correctness of another revision. |
 
@@ -189,12 +194,15 @@ work. Timeline or arrangement changes must invalidate all affected review scope,
    legacy OpenAI ledger, and preserve useful partial local work.
 2. Define and validate one five-part arrangement record linking layer assignments, playable events,
    and sound/effect cues. Keep unverified material explicit.
-3. Connect note-estimation capabilities for each part, including the missing vocal path. Validate
-   short representative passages before making full-song accuracy claims.
-4. Generate all five part scores and the effect guide from the same arrangement revision.
-   Check renderability, musical alignment, and instrument/equipment constraints.
+3. Follow the [delivery priorities](requirements.md#delivery-priorities). Connect note estimation
+   and review for guitar and keyboard first. Use bass evidence for register and role checks while
+   the bass score is deferred. Validate known-answer tests and short representative passages
+   before making full-song accuracy claims or adding a model.
+4. Generate each in-scope part score and effect guide from the same arrangement revision. Support
+   vocal effects before vocal notation. Check renderability, musical alignment, and equipment
+   constraints. Keep drum deliverables outside the initial scope.
 5. Integrate review coverage and rehearsal feedback, then migrate the entry workflow and canonical
    skill instructions. Preserve existing artifacts and remote job identities.
 
-No transcription model, new dependency, device preset format, or automatic controller integration
+No additional transcription model, dependency, device preset format, or controller implementation
 is selected by this proposal. Those decisions require capability evidence for the relevant step.

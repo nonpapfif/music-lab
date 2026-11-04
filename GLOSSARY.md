@@ -33,6 +33,16 @@ The playable distribution of recording layers among the five performance parts.
 It identifies what is retained, reassigned, substituted, simplified, or omitted.
 _Avoid_: Original transcription, separation
 
+**Performance Economy**:
+Low physical effort and hand movement when choosing among musically appropriate ways to play a
+passage, including the transitions between notes and chords.
+_Avoid_: Fewest written notes, lowest fret number
+
+**Chord Shape**:
+The strings, frets, and finger placement used to play a guitar chord voicing.
+It is distinct from the chord's harmonic name.
+_Avoid_: Chord symbol, arbitrary pitch collection
+
 **Layer Reduction**:
 A documented reassignment, combination, simplification, or omission of recording-layer material
 needed to make the five-person arrangement playable.

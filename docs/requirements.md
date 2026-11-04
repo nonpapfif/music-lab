@@ -47,6 +47,43 @@ differences between the arrangement and the recording.
 Every part must use the same section names, measure references, and recording offsets.
 Uncertain passages must be visible in the part score and review notes.
 
+### Performance economy
+
+Performance economy is a primary score-generation criterion, not just a final range check.
+Preserve the essential musical role while choosing economical fingerings and voicings across
+the passage, including transitions. Do not remove essential melody or chord colour merely to
+reduce the written note count.
+
+Guitar:
+
+- When the same pitch can be played in several places, prefer the string/fret choice that reduces
+  hand travel across the phrase. Judge adjacent notes and chord changes together.
+- Use familiar, commonly played chord shapes as the starting point, including major, minor,
+  seventh, and add9 families. Compare suitable positions and inversions while preserving the
+  required harmony and important melody notes.
+- For one chord grip, the highest minus lowest pressed fret must be less than three. Open strings
+  do not contribute to that fret span. A fret-number difference of three or more is invalid.
+- Check actual fingers, barre feasibility, string collisions, and the movement into the next grip.
+  Familiar shape names alone do not prove that the fingering is feasible.
+
+Keyboard:
+
+- Leave the bass part's low-register role and bass-line movement to the bassist. Avoid doubling
+  that line at unison or in octaves and avoid competing with its register.
+- Choose supporting harmony and other assigned roles in suitable registers. This is not a blanket
+  ban on every shared pitch class in higher-register harmony.
+- Prefer a playable one-hand solution. Use both hands only when essential assigned material
+  cannot reasonably be handled by one hand; state why both are needed.
+- Prefer one to three simultaneous notes per hand. Four-note hand shapes are an exception to
+  minimise and review, not a routine target. Five or more simultaneous notes in one hand are invalid.
+- A hand's simultaneous highest-to-lowest interval must not exceed one octave, or 12 semitones.
+  Ninth-or-wider hand spans are not allowed. Keep voicings compact and minimise unnecessary jumps.
+- Check held notes across overlapping events, not just notes sharing an onset. Do not assume
+  unverified pedal, latch, or arpeggiator behaviour makes an otherwise invalid hand shape playable.
+- Use two aligned keyboard staves with the right hand above and the left hand below. Keep that
+  order and hand assignment throughout; show rests on an unused hand's staff. Do not merge both
+  hands onto one staff or choose staff order from note pitch alone.
+
 ### Reassigning additional layers
 
 - Analyse brass, strings, synths, extra guitars, and other relevant recording layers.
@@ -164,6 +201,9 @@ A package has reached full-song completion only when:
 - Important additional layers have a playable assignment or a documented reduction decision.
 - Simultaneous playing and sound changes have been checked against known performer and
   equipment constraints.
+- Guitar grips and phrase transitions satisfy the fret-span and fingering rules. Keyboard
+  voicings respect the bass role, one-hand preference, hand-note counts, and octave span.
+- Keyboard PDF and MusicXML notation preserve right-hand-above-left-hand staff order.
 - Vocal and instrumental effect cues identify the passage, purpose, and required changes.
 - Required parts and important passages have musical review coverage, with remaining uncertainty
   reported explicitly.

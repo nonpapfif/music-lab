@@ -1,8 +1,8 @@
 # Design interview
 
-Status: all twelve interview questions answered; awaiting the user's confirmation of the complete
-shared understanding. Implementation has not started. The requirements and architecture remain
-design inputs, not completed runtime features.
+Status: all twelve interview questions answered, with additional user-specified performance-economy
+requirements recorded below. Awaiting confirmation of the combined shared understanding.
+Implementation has not started. These documents describe requirements, not completed features.
 
 ## Established context
 
@@ -46,11 +46,31 @@ The local-processing decision is recorded in
 | Q11 | Accept corrections by part, measure or recording time, and issue. Update affected passages and linked score/effect artifacts while retaining unaffected verified work. |
 | Q12 | Preserve a supplied link or file as the reference. For song-name-only requests, prefer an official studio recording and ask only when artist/version selection is materially ambiguous. |
 
+## Additional user requirements: performance economy
+
+These were supplied directly by the user, not proposed defaults:
+
+- Guitar: minimise hand travel for equivalent pitches and across chord changes. Start from
+  familiar major, minor, seventh, add9, and comparable chord shapes.
+- Guitar: a pressed-fret difference of three or more is invalid. Preserve the existing convention
+  that open strings are excluded from that grip-span calculation.
+- Keyboard: avoid the bassist's register and bass-line role. Prefer one hand and sparse voicings;
+  both hands are for essential material that cannot reasonably be covered with one.
+- Keyboard: one to three notes per hand is preferred, four is difficult and exceptional, and
+  five or more is invalid. A simultaneous hand span is limited to one octave; no ninth-or-wider spans.
+- Keyboard notation: right-hand staff above, left-hand staff below, aligned throughout the score.
+
+See [ADR 0003](adr/0003-performance-economy-during-arrangement.md) and the detailed requirements.
+
 ## Decision tree
 
 ```text
 five-person reproduction
   arranged part scores [settled: Q1]
+    performance economy [settled: direct user requirements]
+      economical guitar shapes and transitions [required]
+      sparse keyboard voicings and bass-role separation [required]
+      right-hand-above-left-hand keyboard staves [required]
     layer-reduction priorities [settled: Q7]
     recording's key preserved; transposition deferred [settled: Q8]
     passage-specific reductions [per recording, within the settled priorities]
@@ -82,6 +102,9 @@ The shared understanding to confirm is:
   and device-specific sound/effect guidance covering vocals as well as instruments.
 - Preserve melody/riffs and groove, then essential harmony, then background texture when reducing
   layers. Keep the recording's key and use manually playable sound changes.
+- Prioritise economical guitar fingering and familiar chord shapes. Respect the pressed-fret span
+  below three. Use sparse, compact keyboard voicings that leave the bass role to the bassist,
+  prefer one hand, cap hand spans at an octave, and keep right-hand notation above left-hand notation.
 - Produce a draft with visible uncertainty, then revise scoped passages from listening/rehearsal
   feedback. Technical artifact success is distinct from musical review.
 - Preserve supplied recording versions; otherwise prefer an official studio version and resolve

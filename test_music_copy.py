@@ -59,6 +59,34 @@ class PipelineTests(unittest.TestCase):
         score.events.append(score.events[0].model_copy())
         self.assertTrue(any('Overlapping' in x for x in app.score_errors(score)))
 
+    def test_score_flags_notes_below_standard_tuning_without_claiming_original_tuning(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            app.write_json(run / 'separation.json', {})
+            app.write_json(run / 'extra-stems.json', {'guitar': 'guitar.wav', 'bass': 'bass.wav'})
+            evidence = [{'claim': 'The rhythm guitar uses Drop D', 'basis': 'source',
+                         'url': None, 'time_seconds': None}]
+            app.write_json(run / 'analysis.json', {'evidence': evidence})
+            for part, pitch in (('guitar', 38), ('bass', 28)):
+                folder = run / 'scores' / part
+                folder.mkdir(parents=True)
+                app.write_json(folder / 'candidates.json', {
+                    'notes': [{'pitch': pitch, 'start_seconds': 5}],
+                })
+            with patch.object(app, 'command'), \
+                 patch.object(app, 'inspect_audio', return_value={'duration_seconds': 10}), \
+                 patch.object(app, 'call_model', return_value=arrangement()) as model:
+                result = app.score_stage(run, {})
+            self.assertEqual([issue['part'] for issue in result['issues']], ['guitar'])
+            notice = result['issues'][0]['message']
+            self.assertIn('5.00 s', notice)
+            self.assertIn('MIDI 38', notice)
+            self.assertIn('does not establish the original tuning', notice)
+            payload = model.call_args_list[0].args[2]
+            self.assertIn('Prefer standard tuning', payload['instruction'])
+            self.assertEqual(payload['source_evidence'], evidence)
+            self.assertEqual(app.read_json(run / 'review.json')['issues'], result['issues'])
+
     def test_output_cost_includes_all_generated_tokens(self):
         usage = {'input_tokens': 10_000, 'output_tokens': 2_000,
                  'output_tokens_details': {'reasoning_tokens': 1_500}}

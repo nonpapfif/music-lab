@@ -59,3 +59,7 @@ selection module in the isolated checkout. The evaluator, audio excerpts, refere
 thresholds stay fixed throughout the run. A pass requires both parts and the regression suite.
 Preserve failed comparisons and any evidence that shows the current candidate pool cannot
 support the required coverage.
+
+Astra can replace a conflicting generated check by naming the failed file, recording the conflict,
+and specifying a replacement test. Preserve the retired file and its earlier results. A new
+passing generated check alone does not count as progress on an unchanged comparison failure.

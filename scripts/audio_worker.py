@@ -7,6 +7,11 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from typing import TYPE_CHECKING
+from xml.etree.ElementTree import SubElement
+
+if TYPE_CHECKING:
+    from music21.stream import Part, Score
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -95,22 +100,59 @@ def lily_pitch(midi: int) -> str:
     return names[midi % 12] + ("'" * octave if octave >= 0 else ',' * -octave)
 
 
-def lily_events(events: list[dict], hand: str, length: float) -> str:
+def lily_events(events: list[dict], hand: str, length: float, *, tablature: bool = False) -> str:
     items = []
     cursor = 0.0
-    def emit(pitches: list[int], beats: float) -> str:
+
+    def emit(pitches: list[str], beats: float) -> str:
         ratio = Fraction(beats).limit_denominator(64) / 4
-        pitch = ('<' + ' '.join(lily_pitch(p) for p in pitches) + '>') if pitches else 'r'
+        pitch = '<' + ' '.join(pitches) + '>' if pitches else 'r'
         return f'{pitch}1*{ratio.numerator}/{ratio.denominator}'
+
     for event in sorted((e for e in events if e['hand'] == hand),
                         key=lambda e: e['start_beat']):
         if event['start_beat'] > cursor:
             items.append(emit([], event['start_beat'] - cursor))
-        items.append(emit(event['pitches'], event['duration_beats']))
+        pitches = [lily_pitch(pitch) for pitch in event['pitches']]
+        if tablature and pitches:
+            pitches = [f'{pitch}\\{string}' for pitch, string in
+                       zip(pitches, event['strings'], strict=True)]
+        items.append(emit(pitches, event['duration_beats']))
         cursor = event['start_beat'] + event['duration_beats']
     if cursor < length:
         items.append(emit([], length - cursor))
     return ' '.join(items)
+
+
+def write_tab_musicxml(score: Score, staff: Part, target: Path) -> None:
+    from music21 import chord
+    from music21.musicxml.m21ToXml import ScoreExporter
+
+    positions: dict[str, tuple[int, int]] = {}
+    for event in staff.recurse().notes:
+        notes = event.notes if isinstance(event, chord.Chord) else (event,)
+        for note in notes:
+            note.id = f'tab-{len(positions)}'
+            positions[note.id] = note.editorial.tab_position
+
+    # music21 exports chord-level technical marks on the first note only.
+    # A note split during XML export can use the same position for each fragment.
+    exporter = ScoreExporter(score)
+    root = exporter.parse()
+    exported = set()
+    for note in root.findall('./part/measure/note[pitch]'):
+        note_id = note.attrib.pop('id')
+        string, fret = positions[note_id]
+        exported.add(note_id)
+        notations = note.find('notations')
+        if notations is None:
+            notations = SubElement(note, 'notations')
+        technical = SubElement(notations, 'technical')
+        SubElement(technical, 'string').text = str(string)
+        SubElement(technical, 'fret').text = str(fret)
+    if exported != positions.keys():
+        raise ValueError('MusicXML export lost tablature notes')
+    target.write_bytes(exporter.asBytes())
 
 
 def engrave(folder: Path, target: Path) -> None:
@@ -122,6 +164,8 @@ def engrave(folder: Path, target: Path) -> None:
     paths = sorted(folder.glob('section-*.json'))
     if not paths:
         raise ValueError('No validated score sections exist')
+    guitar = folder.name.startswith('guitar')
+    tablature = guitar or folder.name == 'bass'
     score = m21.stream.Score()
     combined_midi = pretty_midi.PrettyMIDI()
     part_type = m21.stream.PartStaff if folder.name == 'keyboard' else m21.stream.Part
@@ -149,8 +193,13 @@ def engrave(folder: Path, target: Path) -> None:
             pitches = event['pitches']
             if not pitches:
                 continue
-            obj = (m21.note.Note(pitches[0]) if len(pitches) == 1
-                   else m21.chord.Chord(pitches))
+            notes = [m21.note.Note(pitch) for pitch in pitches]
+            if tablature:
+                for note, string, fret in zip(
+                    notes, event['strings'], event['frets'], strict=True,
+                ):
+                    note.editorial.tab_position = (string, fret)
+            obj = notes[0] if len(notes) == 1 else m21.chord.Chord(notes)
             obj.quarterLength = Fraction(event['duration_beats']).limit_denominator(64)
             staff = left if event['hand'] == 'left' else right
             staff.insert(cursor + event['start_beat'], obj)
@@ -165,14 +214,21 @@ def engrave(folder: Path, target: Path) -> None:
         staves = []
         for hand in hands:
             clef = 'bass' if hand == 'left' or folder.name == 'bass' else \
-                '"treble_8"' if folder.name == 'guitar' else 'treble'
+                '"treble_8"' if guitar else 'treble'
             # Free bar layout makes unresolved segment boundaries visible.
             body = lily_events(events, hand, length)
             staves.append(f'\\new Staff {{ \\clef {clef} \\cadenzaOn '
                            f'\\mark \\markup "{caption}" \\tempo 4 = {bpm:g} {body} }}')
+        if tablature:
+            tuning = 'guitar-tuning' if guitar else 'bass-tuning'
+            body = lily_events(events, 'single', length, tablature=True)
+            staves.append(f'\\new TabStaff \\with {{ stringTunings = #{tuning} }} '
+                          f'{{ \\cadenzaOn {body} }}')
         lily.append('\\score { << ' + ' '.join(staves) + ' >> \\layout { } }')
         cursor += length
     score.insert(0, right)
+    if tablature:
+        right.makeRests(refStreamOrTimeRange=(0, cursor), fillGaps=True, inPlace=True)
     if folder.name == 'keyboard':
         score.insert(0, left)
         for staff in [right, left]:
@@ -180,7 +236,10 @@ def engrave(folder: Path, target: Path) -> None:
         score.insert(0, m21.layout.StaffGroup(
             [right, left], name=folder.name, symbol='brace', barTogether=True))
     score.makeNotation(inPlace=True)
-    score.write('musicxml', fp=str(target))
+    if tablature:
+        write_tab_musicxml(score, right, target)
+    else:
+        score.write('musicxml', fp=str(target))
     combined_midi.instruments = [midi_right, midi_left]
     combined_midi.write(str(folder / 'guide.mid'))
     sf.write(folder / 'guide.wav', combined_midi.synthesize(fs=22050), 22050)

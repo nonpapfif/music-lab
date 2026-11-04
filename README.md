@@ -1,38 +1,60 @@
 # Music Copy Lab
 
-The redesign target is a playable song arrangement for five performers: guitar, keyboard, bass,
-drums, and vocals. A request to analyse a song should produce five part scores, assignments for
-additional recording layers, and section-specific instrumental and vocal sound/effect guidance.
+Local recording analysis and performance drafts for guitar, keyboard, bass, and vocals.
+Drum notation is deferred. The default external-processing budget is zero, and run artifacts
+are stored on the mounted Samsung T7 volume configured in `config.json`.
 
-See the [requirements baseline](docs/requirements.md), [proposed architecture](docs/architecture.md),
-and [domain glossary](GLOSSARY.md).
-This is the agreed product direction. The complete workflow has not been implemented yet.
+## Run locally
 
-## Existing runtime
+```sh
+./mcopy run "Artist - Song" --input /path/to/recording.flac --parts guitar keyboard
+./mcopy status RUN_ID
+./mcopy resume RUN_ID
+```
 
-The current tools support recording analysis, selected local stem extraction, MVSep API batches,
-and experimental transcription. The older separation-first default and six-person band references
-describe the legacy workflow rather than the redesigned product.
+The default path prepares the recording, measures audio features, runs installed local
+separation and note models, and produces a playable draft and review records. Use `--start`
+and `--end` to select an excerpt. A supplied `--url` can acquire the recording online.
+Song-name-only discovery needs an explicitly authorized external model call or a recording
+selected through the chat source-finder workflow.
 
-- Reuse verified results, run local separation, and use API fallback only for missing targets
-  within the authorised scope.
-- Select targets from an evidenced instrument map. Treat drums as one performance part.
-- Run orchestration and API batches in `.venv`; local SW, public viperx vocal, and Mega 53
-  models share `environments/msst`.
-- Preserve selected FLAC and MP3 outputs. Remove WAV files only after full FLAC sample validation.
-  The stem-delivery ZIP contract is MP3-only.
-- Separate technical validation from musical review. Unreviewed audio remains `not_reviewed`.
+Use `--run-root /mounted/volume/runs` to select another destination and pass that same option
+on `status` or `resume`. An unavailable `/Volumes` mount stops the run. Explicit temporary
+folders can be used for offline tests. Code and model installations remain in this repository.
 
-Use `music-copy-orchestrator` or `music-stem-extraction` in chat for the existing workflow.
-Standalone skill originals live in the canonical iCloud directory, linked through `.agents/skills`.
-Keep source audio, models, environments, and results inside this project. Credentials belong in
-`~/.config/secrets`.
+Use `--stem guitar=/path/to/guitar.flac` and `--stem keyboard=/path/to/piano.flac` for aligned
+prepared stems. Stems must share the selected recording's timing and duration. Requested
+formats are `musicxml`, `pdf`, `mid`, and `mp3`. PDF requires the installed LilyPond compiler.
+The delivery ZIP contains the selected current artifacts and review metadata.
 
-`run_mvsep.command` launches the current Universe/KICK BACK plan, which reuses 12 existing results.
-Other recordings need their own source, instrument map, extraction plan, and work directory.
-The current runtime still has the seven open issues listed in the requirements baseline.
+Vocal notation is reported as unsupported until a verified vocal note worker is available.
+Machine drafts retain unresolved meter, instrument identity, essential-role, and effect
+observations. A generated PDF or a model agreement score does not establish musical accuracy.
+Read `review.json` for omissions, tuning limits, and the scope that needs listening review.
 
-[Local execution contract](docs/mvsep-local-first.md) |
-[API batch contract](docs/mvsep-workflow.md) |
-[Instrument map](docs/instrument-map.md) |
-[Workflow states and resume](docs/workflow-contract.md)
+## Cost and recovery
+
+OpenAI processing requires both `--allow-paid` and an explicit positive `--budget`.
+MVSep new submissions require an explicit paid-job authorization on its own entry point.
+That job count is independent of the OpenAI dollar budget. Saved remote jobs can be collected
+without authorizing a new submission. A default local run cannot submit paid jobs.
+
+Recovery checks recording identity, model configuration, and artifact hashes. Valid FLAC
+outputs can regenerate missing MP3 files. Unknown remote submissions and inconsistent old
+supervisor evidence require reconciliation before reuse. Preserve earlier run folders.
+
+## Verification
+
+Run `.venv/bin/python -m unittest test_audio_storage test_music_copy test_audio_export
+test_separation_routing test_supervisor test_score_evaluation`. Run
+`test_tabcnn_transcription` with `environments/muscriptor/bin/python`. Set
+`MUSICCOPY_TEST_NATIVE_SANDBOX=1` for native macOS reference-isolation tests outside a parent
+seatbelt sandbox.
+The supervisor records tested source and input identities, uses separate implementation and
+review jobs, and evaluates a frozen final candidate against a separately held-out excerpt.
+See [test supervisor](docs/test-supervisor.md) for operational details.
+
+The [requirements](docs/requirements.md) define the complete five-person target. The current
+local reduction is an auditable starting point for musical review. Further verified layer
+assignments, device-specific sounds, vocal notation, and rehearsal feedback remain part of
+that target. Credentials stay outside this repository in `~/.config/secrets`.

@@ -273,6 +273,14 @@ class Supervisor:
     def run(self) -> None:
         if self.state.exists() and read(self.state)['phase'] in {'complete', 'blocked'}:
             return
+        source_skill = (ROOT / '.agents/skills/music-source-finder/SKILL.md').resolve(strict=True)
+        profile_file = (ROOT / 'docs/band-profile.md').resolve(strict=True)
+        link = self.checkout / '.agents/skills/music-source-finder'
+        if not link.is_symlink():
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(source_skill.parent, target_is_directory=True)
+        if (link / 'SKILL.md').resolve(strict=True) != source_skill:
+            raise RuntimeError('Source skill link changed in the checkout')
         profile = ['(version 1)', '(allow default)', '(deny network*)', '(deny file-write*)',
                    '(allow file-write* (literal "/dev/null"))']
         profile.append(f'(allow file-write* (subpath {json.dumps(str(self.scratch))}))')
@@ -280,6 +288,8 @@ class Supervisor:
         for path in (self.output, ROOT / '.venv', ROOT / 'environments/muscriptor',
                      Path.home() / '.local/share/uv/python'):
             profile.append(f'(allow file-read* (subpath {json.dumps(str(path.resolve()))}))')
+        for path in (source_skill, profile_file):
+            profile.append(f'(allow file-read* (literal {json.dumps(str(path))}))')
         atomic_text(self.output / 'offline.sb', '\n'.join(profile) + '\n')
 
         python = str(ROOT / '.venv/bin/python')

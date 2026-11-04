@@ -4,7 +4,8 @@ The redesign target is a playable song arrangement for five performers: guitar, 
 drums, and vocals. A request to analyse a song should produce five part scores, assignments for
 additional recording layers, and section-specific instrumental and vocal sound/effect guidance.
 
-See the [requirements baseline](docs/requirements.md) and [domain glossary](GLOSSARY.md).
+See the [requirements baseline](docs/requirements.md), [proposed architecture](docs/architecture.md),
+and [domain glossary](GLOSSARY.md).
 This is the agreed product direction. The complete workflow has not been implemented yet.
 
 ## Existing runtime

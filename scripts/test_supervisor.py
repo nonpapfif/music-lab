@@ -98,6 +98,10 @@ def worker(job: Path) -> None:
 
 
 class Supervisor:
+    worker_file = WORKER
+    contract = CONTRACT
+    review_target = 'Both keyboard staff cases and the existing suite must pass.'
+
     def __init__(self, output: Path, checkout: Path, source: str, codex: Path) -> None:
         self.output, self.checkout, self.source, self.codex = output, checkout, source, codex
         self.state = output / 'state.json'
@@ -117,7 +121,9 @@ class Supervisor:
         if self.git('rev-parse', 'HEAD').strip() != self.source:
             raise RuntimeError('Checkout revision changed')
         status = self.git('status', '--porcelain=v1', '-z', '--untracked-files=all')
-        if status not in ('', f' M {WORKER}\0') or (self.checkout / WORKER).is_symlink():
+        if status not in ('', f' M {self.worker_file}\0') or (
+            self.checkout / self.worker_file
+        ).is_symlink():
             raise RuntimeError('Checkout has changes outside the authorized source file')
 
     def phase(self, name: str, **details: object) -> None:
@@ -178,16 +184,31 @@ class Supervisor:
         ]
         for feature in DISABLED_FEATURES:
             argv.extend(['--disable', feature])
-        if self.job(name, [*argv, '-'], CONTRACT + '\n' + prompt, offline=False):
+        if self.job(name, [*argv, '-'], self.contract + '\n' + prompt, offline=False):
             raise RuntimeError(f'{role} failed; see the recorded Codex job')
         result = read(reply)
         if result.keys() != properties.keys():
             raise ValueError(f'Invalid {role} response fields')
         return result
 
+    def passed(self, findings: dict) -> bool:
+        return findings == {'crossed_registers': [], 'idle_left_hand': []}
+
+    def verify(self, name: str, probe: list[str]) -> int:
+        return self.job(name, probe)
+
+    def review(self, name: str, prompt: str) -> dict:
+        return self.model('review', name, prompt + '\n' + self.review_target + '\n'
+                          'For a failure or demonstrated coverage gap, revise and name the next '
+                          'correction and test. Use blocked for an established prerequisite.', {
+                              'decision': {'type': 'string',
+                                           'enum': ['accept', 'revise', 'blocked']},
+                              'summary': TEXT, 'objective': TEXT, 'next_test': TEXT,
+                          })
+
     def cycle(self, prefix: str, original: str, evidence: dict, direction: dict,
               baseline: list[str], probe: list[str], checks: list[Path]) -> dict:
-        source_path = self.checkout / WORKER
+        source_path = self.checkout / self.worker_file
         fixture = (self.checkout / probe[1]).read_text()
         plan = self.model('plan', f'{prefix}-plan',
                           f'Design the next focused test for {direction}.\n'
@@ -220,14 +241,14 @@ class Supervisor:
             compile(extra, str(path), 'exec')
             atomic_text(path, extra + '\n')
             checks.append(path)
-        compile(expected, str(WORKER), 'exec')
+        compile(expected, str(self.worker_file), 'exec')
         self.check_source()
         if source_path.read_text() == original and expected != original:
             atomic_text(source_path, expected)
         if source_path.read_text() != expected:
             raise RuntimeError('Candidate source does not match the reviewed edits')
         self.check_source()
-        verification = self.job(f'{prefix}-verify', probe)
+        verification = self.verify(f'{prefix}-verify', probe)
         regression = self.job(f'{prefix}-regression', baseline)
         extra_exits = [self.job(f'{prefix}-check-{index}', [probe[0], str(path)])
                        for index, path in enumerate(checks, 1)]
@@ -246,22 +267,14 @@ class Supervisor:
         ) if status]
         diagnostics = {name: (self.output / name / 'stderr.log').read_text()[-3000:]
                        for name in failed_jobs}
-        verified = (findings == {'crossed_registers': [], 'idle_left_hand': []}
-                    and verification == 0 and regression == 0 and not any(extra_exits))
+        verified = (self.passed(findings) and verification == 0 and regression == 0
+                    and not any(extra_exits))
         digest = hashlib.sha256(expected.encode()).hexdigest()
-        review = self.model('review', f'{prefix}-review',
-                            f'Independently review this pilot.\nBefore: {evidence}\n'
-                            f'After: {results}\nFailure diagnostics: {diagnostics}\n'
-                            f'Source diff:\n{self.git("diff", "--", str(WORKER))}\n'
-                            f'Additional checks:\n{[path.read_text() for path in checks]}\n'
-                            'Accept only if both staff cases pass and the change preserves '
-                            'other parts and current exports. For a failure or demonstrated '
-                            'coverage gap, revise and name the next correction and test. '
-                            'Use blocked only for a specific prerequisite you can establish.', {
-                                'decision': {'type': 'string',
-                                             'enum': ['accept', 'revise', 'blocked']},
-                                'summary': TEXT, 'objective': TEXT, 'next_test': TEXT,
-                            })
+        review = self.review(f'{prefix}-review',
+                             f'Independently review this pilot.\nBefore: {evidence}\n'
+                             f'After: {results}\nFailure diagnostics: {diagnostics}\n'
+                             f'Source diff:\n{self.git("diff", "--", str(self.worker_file))}\n'
+                             f'Additional checks:\n{[path.read_text() for path in checks]}')
         self.check_source()
         if source_path.read_text() != expected:
             raise RuntimeError('Source changed during review')
@@ -270,9 +283,7 @@ class Supervisor:
                 'results': results, 'diagnostics': diagnostics,
                 'verified': verified, 'review': review}
 
-    def run(self) -> None:
-        if self.state.exists() and read(self.state)['phase'] in {'complete', 'blocked'}:
-            return
+    def prepare_sandbox(self) -> None:
         source_skill = (ROOT / '.agents/skills/music-source-finder/SKILL.md').resolve(strict=True)
         profile_file = (ROOT / 'docs/band-profile.md').resolve(strict=True)
         link = self.checkout / '.agents/skills/music-source-finder'
@@ -292,14 +303,22 @@ class Supervisor:
             profile.append(f'(allow file-read* (literal {json.dumps(str(path))}))')
         atomic_text(self.output / 'offline.sb', '\n'.join(profile) + '\n')
 
+    def existing_tests(self) -> list[str]:
         python = str(ROOT / '.venv/bin/python')
         baseline = [python, '-m', 'unittest', *BASELINE, '-q']
-        probe = [python, 'scripts/check_keyboard_staff.py']
         if self.job('baseline', baseline) or self.job('tabcnn', [
             str(ROOT / 'environments/muscriptor/bin/python'), '-m', 'unittest',
             'test_tabcnn_transcription', '-q',
         ]):
             raise RuntimeError('Existing offline tests failed')
+        return baseline
+
+    def run(self) -> None:
+        if self.state.exists() and read(self.state)['phase'] in {'complete', 'blocked'}:
+            return
+        self.prepare_sandbox()
+        baseline = self.existing_tests()
+        probe = [baseline[0], 'scripts/check_keyboard_staff.py']
         reproduced = self.job('reproduce', probe)
         findings = read(self.output / 'reproduce/stdout.log')
         if findings.keys() != {'crossed_registers', 'idle_left_hand'} or reproduced != int(
@@ -310,7 +329,11 @@ class Supervisor:
                     'additional_exits': []}
         direction = {'objective': 'Enforce the two-staff keyboard MusicXML contract',
                      'next_test': 'Check crossed registers and an idle left hand'}
-        previous = self.git('show', f'{self.source}:{WORKER}')
+        self.run_cycles(evidence, direction, baseline, probe)
+
+    def run_cycles(self, evidence: dict, direction: dict, baseline: list[str],
+                   probe: list[str]) -> None:
+        previous = self.git('show', f'{self.source}:{self.worker_file}')
         checks: list[Path] = []
         seen: set[str] = set()
         for number in count(1):
@@ -324,7 +347,7 @@ class Supervisor:
             direction = result['review']
             decision = direction['decision']
             if decision == 'accept' and result['verified']:
-                candidate = (self.checkout / WORKER).read_bytes()
+                candidate = (self.checkout / self.worker_file).read_bytes()
                 if hashlib.sha256(candidate).hexdigest() != result['candidate_sha256']:
                     raise RuntimeError('Final candidate changed after verification')
                 self.phase('complete', cycle=number, **result)
@@ -345,6 +368,79 @@ class Supervisor:
             evidence = {**result['results'], 'diagnostics': result['diagnostics']}
 
 
+class RealScoreSupervisor(Supervisor):
+    worker_file = Path('scripts/score_pilot_candidate.py')
+    contract = '''
+You are one role in an offline guitar and keyboard transcription verification loop.
+Python supplies evidence and executes tests. Return the requested JSON from the prompt.
+Only scripts/score_pilot_candidate.py can change. Its three arguments are part, primary
+note candidates, and optional alternative note candidates. Keep its callable interface.
+Use only those inputs and generic signal or note rules. Do not encode song- or window-
+specific pitches and times, access benchmark references, or change the acceptance gate.
+Calibration exposes a small mismatch sample; holdout exposes only aggregate results.
+Protect a passing keyboard result while addressing the guitar failures. Passing this
+pilot establishes agreement with independent estimators on these clips. Report musical
+accuracy, playable arrangements, and rehearsal separately. Use English.
+'''
+    review_target = ('Accept only when the frozen comparison passes both parts in both '
+                     'windows, all regressions pass, and the correction uses no benchmark leakage.')
+
+    def passed(self, findings: dict) -> bool:
+        return findings.get('passed') is True
+
+    def verify(self, name: str, probe: list[str]) -> int:
+        manifest_names = ('recording.json', 'alternate-evidence.json')
+        identity_file = self.output / 'input-identity.json'
+        manifest_hashes = {name: hashlib.sha256((self.output / name).read_bytes()).hexdigest()
+                           for name in manifest_names}
+        if identity_file.exists():
+            if read(identity_file) != manifest_hashes:
+                raise RuntimeError('Frozen input manifests changed')
+        else:
+            save(identity_file, manifest_hashes)
+        frozen = read(self.output / 'recording.json')['frozen_inputs_sha256']
+        frozen = {**frozen, **read(self.output / 'alternate-evidence.json')}
+        for name_of_input, expected in frozen.items():
+            path = (self.output / name_of_input).resolve(strict=True)
+            if not path.is_relative_to(self.output / 'inputs'):
+                raise RuntimeError('Frozen input left the run directory')
+            with path.open('rb') as stream:
+                actual = hashlib.file_digest(stream, 'sha256').hexdigest()
+            if actual != expected:
+                raise RuntimeError(f'Frozen evidence changed: {name_of_input}')
+        return self.job(name, [*probe, '--output', str(self.scratch / name)])
+
+    def run(self) -> None:
+        if self.state.exists() and read(self.state)['phase'] in {'complete', 'blocked'}:
+            return
+        self.prepare_sandbox()
+        baseline = self.existing_tests()
+        probe = [baseline[0], 'scripts/check_real_score.py', '--run', str(self.output)]
+        exit_code = self.verify('reproduce', probe)
+        findings = read(self.output / 'reproduce/stdout.log')
+        if exit_code != int(not self.passed(findings)):
+            raise RuntimeError('The real score comparison exit differs from its report')
+        evidence = {'export': findings, 'export_exit': exit_code, 'regression_exit': 0,
+                    'additional_exits': []}
+        direction = self.review('baseline-review',
+                                f'Baseline on real audio:\n{evidence}\n'
+                                'Choose the next repair and a test from this result. '
+                                'An alternate guitar estimator is available to the candidate. '
+                                'Use the unchanged event pool recall to distinguish a filtering '
+                                'problem from a lack of candidate evidence.')
+        if direction['decision'] == 'blocked':
+            self.phase('blocked', reason=direction['summary'], review=direction)
+        elif direction['decision'] == 'accept' and self.passed(findings):
+            self.phase('complete', cycle=0, results=evidence, verified=True, review=direction,
+                       candidate_sha256=hashlib.sha256(
+                           (self.checkout / self.worker_file).read_bytes(),
+                       ).hexdigest())
+        elif direction['decision'] == 'revise' and direction['objective'] and direction['next_test']:
+            self.run_cycles(evidence, direction, baseline, probe)
+        else:
+            raise RuntimeError('Baseline review did not supply an actionable correction and test')
+
+
 def main() -> None:
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -353,6 +449,7 @@ def main() -> None:
     parser.add_argument('--checkout', type=Path)
     parser.add_argument('--source')
     parser.add_argument('--codex', type=Path)
+    parser.add_argument('--score-volume', type=Path)
     args = parser.parse_args()
     if args.worker:
         worker(args.worker)
@@ -361,9 +458,14 @@ def main() -> None:
         parser.error('The output, checkout, source and Codex path are required')
     if args.checkout.resolve() != args.output.resolve() / 'checkout':
         parser.error('Use a dedicated checkout inside the run directory')
+    if args.score_volume:
+        volume = args.score_volume.resolve(strict=True)
+        if not volume.is_mount() or not args.output.resolve().is_relative_to(volume):
+            parser.error('Use a run on the mounted external volume')
     with (args.output / 'supervisor.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        supervisor = Supervisor(args.output, args.checkout, args.source, args.codex)
+        supervisor_type = RealScoreSupervisor if args.score_volume else Supervisor
+        supervisor = supervisor_type(args.output, args.checkout, args.source, args.codex)
         try:
             supervisor.run()
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:

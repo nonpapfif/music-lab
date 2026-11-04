@@ -10,13 +10,15 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 
-import imageio_ffmpeg
 import numpy as np
 import requests
 import soundfile as sf
+
+from separation_model_worker import file_sha256
 
 
 BASE = Path()
@@ -76,14 +78,26 @@ def audio_record(path: Path) -> dict:
     if info.channels != 2 or info.samplerate != 44100 or info.duration > 600:
         raise RuntimeError(f'Unexpected audio format: {path.name}')
     peak = 0.0
+    frames = 0
     for block in sf.blocks(path, blocksize=441000, dtype='float32', always_2d=True):
         if not np.isfinite(block).all():
             raise RuntimeError(f'Non-finite audio: {path.name}')
         peak = max(peak, float(np.max(np.abs(block))))
+        frames += len(block)
+    if frames != info.frames or frames == 0:
+        raise RuntimeError(f'Incomplete audio: {path.name}')
     return {'path': str(path), 'frames': info.frames, 'sample_rate': info.samplerate,
             'channels': info.channels, 'duration_seconds': info.duration,
             'format': info.format, 'subtype': info.subtype, 'peak': peak,
-            'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+            'sha256': file_sha256(path)}
+
+
+def request_sha256(job: dict, track: dict) -> str:
+    identity = {
+        'song': job['song'], 'stem': job['stem'], 'settings': job['settings'],
+        'selected_outputs': job.get('selected_outputs'), 'input_sha256': track['sha256'],
+    }
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
 def prepare() -> None:
@@ -106,6 +120,10 @@ def prepare() -> None:
             path = PLAN_FILE.parent / path
         path = path.resolve()
         record = audio_record(path)
+        if supplied.get('sha256', record['sha256']) != record['sha256']:
+            raise RuntimeError(f'Prepared input has changed: {song}')
+        if any((BASE / song).rglob('*.flac')):
+            raise RuntimeError(f'Existing FLAC files lack a saved batch identity: {song}')
         if record['frames'] <= 0 or record['peak'] >= 1 or path.stat().st_size > 100_000_000:
             raise RuntimeError(f'Input exceeds limits or is empty: {song}')
         if record['format'] not in {'FLAC', 'WAV', 'WAVEX'}:
@@ -137,33 +155,58 @@ def prepare() -> None:
                            for s in selected) or len(set(selected)) != len(selected)):
                 raise RuntimeError('Invalid selected output stems')
             job['selected_outputs'] = selected
+        job['request_sha256'] = request_sha256(job, state['tracks'][song])
         state['jobs'].append(job)
     save(state)
     log('prepared', jobs=len(state['jobs']))
 
 
-def submit(session: requests.Session, token: str, state: dict, job: dict) -> None:
-    if job['status'] == 'submitting':
-        raise RuntimeError('Submission outcome is uncertain; inspect account history before resuming')
-    account = get_json(session, '/app/user', {'api_token': token})
-    if account.get('success') is not True:
-        raise RuntimeError('Account authentication failed')
-    if account.get('data', {}).get('current_queue'):
-        raise RuntimeError('Another job is active on this account; no new submission made')
-    source = Path(state['tracks'][job['song']]['path'])
-    if hashlib.sha256(source.read_bytes()).hexdigest() != state['tracks'][job['song']]['sha256']:
-        raise RuntimeError('Prepared input has changed; no submission made')
-    job.update({'status': 'submitting', 'submission_started_at': now()})
-    save(state)
+def can_submit(state: dict, max_paid_jobs: int) -> bool:
+    used = sum(
+        bool(job.get('submission_started_at') or job.get('hash')
+             or job['status'] in {'submitting', 'rejected', 'downloaded'})
+        for job in state.get('jobs', [])
+    )
+    return used < max_paid_jobs
+
+
+def can_run(state: dict, max_paid_jobs: int) -> bool:
+    jobs = state.get('jobs', [])
+    return any(job.get('hash') and job['status'] != 'downloaded' for job in jobs) or (
+        can_submit(state, max_paid_jobs) and any(job['status'] == 'pending' for job in jobs)
+    )
+
+
+def submit(
+    session: requests.Session, token: str, state: dict, job: dict, max_paid_jobs: int = 0
+) -> None:
+    if job['status'] == 'submitting' or job.get('submission_started_at'):
+        raise RuntimeError('Submission outcome is uncertain; inspect account history')
+    if job['status'] != 'pending' or job.get('hash') or not can_submit(state, max_paid_jobs):
+        raise RuntimeError('No paid MVSep job authorized for submission')
+    track = state['tracks'][job['song']]
+    if not track.get('sha256') or job.get('request_sha256') != request_sha256(job, track):
+        raise RuntimeError('Saved API request lacks matching input and settings identity')
+    source = Path(track['path'])
     try:
         with source.open('rb') as handle:
+            if hashlib.file_digest(handle, 'sha256').hexdigest() != track['sha256']:
+                raise RuntimeError('Prepared input has changed; no submission made')
+            handle.seek(0)
+            account = get_json(session, '/app/user', {'api_token': token})
+            if account.get('success') is not True:
+                raise RuntimeError('Account authentication failed')
+            if account.get('data', {}).get('current_queue'):
+                raise RuntimeError('Another job is active on this account; no new submission made')
+            job.update({'status': 'submitting', 'submission_started_at': now()})
+            save(state)
             response = session.post(
                 API + '/separation/create', data={'api_token': token, **job['settings']},
                 files={'audiofile': (source.name, handle, 'audio/flac')}, timeout=(20, 240),
             )
         result = response.json()
     except (requests.RequestException, ValueError):
-        raise RuntimeError('Submission response uncertain; automatic resubmission disabled') from None
+        raise RuntimeError('Submission response uncertain; resubmission disabled') from None
     if result.get('success') is not True:
         data = result.get('data', {})
         message = data.get('message') if isinstance(data, dict) else None
@@ -178,12 +221,28 @@ def submit(session: requests.Session, token: str, state: dict, job: dict) -> Non
     log('submitted', song=job['song'], stem=job['stem'], hash=job['hash'])
 
 
+def validate_output(path: Path, expected: dict, digest: str | None = None) -> dict:
+    if path.is_symlink():
+        raise RuntimeError(f'Output is not a regular FLAC file: {path.name}')
+    record = audio_record(path)
+    if abs(record['frames'] - expected['frames']) > 441:
+        raise RuntimeError('Output duration does not match input')
+    if record['format'] != 'FLAC' or record['subtype'] != 'PCM_16':
+        raise RuntimeError('Output is not lossless FLAC PCM 16-bit')
+    if record['peak'] == 0:
+        raise RuntimeError('Output is silent')
+    if digest is not None and record['sha256'] != digest:
+        raise RuntimeError('Output content differs from its saved batch record')
+    return record
+
+
 def download(session: requests.Session, state: dict, job: dict, result: dict) -> None:
     folder = BASE / job['song']
     metadata = folder / 'metadata'
     metadata.mkdir(exist_ok=True)
     (metadata / f'{job["stem"]}.json').write_text(json.dumps(result, indent=2) + '\n')
-    outputs = []
+    outputs = {}
+    saved = {item['stem']: item for item in job.get('outputs', [])}
     for item in result['data']['files']:
         original_kind = item['type']
         kind = re.sub(r'[^a-z0-9_-]+', '-', original_kind.lower()).strip('-')
@@ -200,32 +259,35 @@ def download(session: requests.Session, state: dict, job: dict, result: dict) ->
             removed = folder / 'removed'
             removed.mkdir(exist_ok=True)
             target = removed / f'{job["stem"]}_{kind}.flac'
-        if not target.exists():
-            temporary = target.with_suffix('.partial')
-            try:
-                with get(session, item['url']) as response, temporary.open('wb') as handle:
-                    for chunk in response.iter_content(1024 * 1024):
-                        handle.write(chunk)
-            except requests.RequestException:
-                raise RuntimeError('Download interrupted; saved job can be resumed') from None
-            record = audio_record(temporary)
-            expected = state['tracks'][job['song']]
-            if abs(record['frames'] - expected['frames']) > 441:
-                raise RuntimeError('Output duration does not match input')
-            if record['format'] != 'FLAC' or record['subtype'] != 'PCM_16':
-                raise RuntimeError('Output is not lossless FLAC PCM 16-bit')
-            temporary.replace(target)
-            record['path'] = str(target)
+        if kind in outputs:
+            raise RuntimeError('Result contains duplicate output stems')
+        previous = saved.get(kind, {})
+        if target.exists() or target.is_symlink():
+            record = validate_output(target, state['tracks'][job['song']], previous.get('sha256'))
+            if not previous.get('sha256'):
+                raise RuntimeError('Existing FLAC lacks a saved API output identity')
         else:
-            record = audio_record(target)
-        record['stem'] = kind
-        record['original_stem_label'] = original_kind
-        outputs.append(record)
-    if job['stem'] not in {entry['stem'] for entry in outputs}:
+            with tempfile.TemporaryDirectory(prefix='.download-', dir=target.parent) as staging:
+                temporary = Path(staging) / target.name
+                try:
+                    with get(session, item['url']) as response, temporary.open('xb') as handle:
+                        for chunk in response.iter_content(1024 * 1024):
+                            handle.write(chunk)
+                    record = validate_output(temporary, state['tracks'][job['song']])
+                    record.update(path=str(target), stem=kind, original_stem_label=original_kind)
+                    saved[kind] = record
+                    job['outputs'] = list(saved.values())
+                    save(state)
+                    temporary.replace(target)
+                except requests.RequestException:
+                    raise RuntimeError('Download interrupted; saved job can be resumed') from None
+        record.update(stem=kind, original_stem_label=original_kind)
+        outputs[kind] = record
+    if job['stem'] not in outputs:
         raise RuntimeError('Requested target stem is missing from result')
-    if set(job.get('selected_outputs', [])) - {entry['stem'] for entry in outputs}:
+    if set(job.get('selected_outputs', [])) - outputs.keys():
         raise RuntimeError('Selected output stems are missing from result')
-    job.update({'status': 'downloaded', 'downloaded_at': now(), 'outputs': outputs,
+    job.update({'status': 'downloaded', 'downloaded_at': now(), 'outputs': list(outputs.values()),
                 'listening_review': 'not_performed'})
     save(state)
     log('downloaded', song=job['song'], stem=job['stem'])
@@ -240,27 +302,50 @@ def read_token() -> str:
     return token
 
 
-def run() -> None:
-    token = read_token()
-    session = requests.Session()
-    session.headers['User-Agent'] = 'MusicStemWorkflow/1.0'
+def verify_saved_request(job: dict, state: dict) -> None:
+    track = state.get('tracks', {}).get(job.get('song'), {})
+    if (not track.get('sha256') or not isinstance(job.get('settings'), dict)
+            or not job.get('request_sha256')
+            or job['request_sha256'] != request_sha256(job, track)):
+        raise RuntimeError('Saved API job lacks matching input and settings identity')
+
+
+def run(max_paid_jobs: int = 0) -> None:
     with (BASE / 'worker.lock').open('a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError('A batch worker is already running') from None
         state = json.loads(STATE.read_text())
+        if state.get('status') == 'complete':
+            return
+        if not can_run(state, max_paid_jobs):
+            log('no_authorized_paid_jobs')
+            return
+        for job in state['jobs']:
+            if job.get('hash') and job['status'] != 'downloaded':
+                verify_saved_request(job, state)
+        token = ''
         state.update({'status': 'running', 'worker_pid': os.getpid()})
         state.pop('error', None)
         save(state)
         try:
-            for job in state['jobs']:
+            token = read_token()
+            session = requests.Session()
+            session.headers['User-Agent'] = 'MusicStemWorkflow/1.0'
+            jobs = sorted(state['jobs'], key=lambda job: not bool(job.get('hash')))
+            for job in jobs:
                 if job['status'] == 'downloaded':
                     continue
                 if job['status'] in {'rejected', 'failed'}:
                     raise RuntimeError('A job needs review before batch can resume')
                 if not job.get('hash'):
-                    submit(session, token, state, job)
+                    if job['status'] != 'submitting' and not can_submit(state, max_paid_jobs):
+                        state.update({'status': 'budget_blocked', 'worker_pid': None})
+                        save(state)
+                        return
+                    submit(session, token, state, job, max_paid_jobs)
+                verify_saved_request(job, state)
                 started = time.monotonic()
                 previous = None
                 while time.monotonic() - started < 12 * 3600:
@@ -281,26 +366,34 @@ def run() -> None:
                     time.sleep(60)
                 else:
                     raise RuntimeError('Job monitoring timed out; saved hash can be resumed')
-            state['status'] = 'complete'
+            state.update({'status': 'complete', 'worker_pid': None})
             state['completed_at'] = now()
             save(state)
             log('complete', jobs=len(state['jobs']))
         except Exception as error:
-            message = str(error).replace(token, '[REDACTED]') if isinstance(error, RuntimeError) else type(error).__name__
-            state.update({'status': 'stopped', 'error': message})
+            message = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+            if token:
+                message = message.replace(token, '[REDACTED]')
+            state.update({'status': 'stopped', 'error': message, 'worker_pid': None})
             save(state)
             log('stopped', message=message)
             raise SystemExit(1) from None
 
 
-def launch() -> None:
+def launch(max_paid_jobs: int = 0) -> None:
     state = json.loads(STATE.read_text())
     if state.get('status') == 'complete':
         raise RuntimeError('Batch is already complete')
+    if not can_run(state, max_paid_jobs):
+        log('no_authorized_paid_jobs')
+        return
+    for job in state['jobs']:
+        if job.get('hash') and job['status'] != 'downloaded':
+            verify_saved_request(job, state)
     with (BASE / 'worker.log').open('ab', buffering=0) as output:
         worker = subprocess.Popen(
             [sys.executable, '-u', str(Path(__file__).resolve()), 'run',
-             '--work-dir', str(BASE)]
+             '--work-dir', str(BASE), '--max-paid-jobs', str(max_paid_jobs)]
             + (['--key-file', str(KEY_FILE)] if KEY_FILE is not None else []),
             stdin=subprocess.DEVNULL, stdout=output, stderr=output,
             cwd=BASE, start_new_session=True, close_fds=True,
@@ -326,21 +419,20 @@ def status() -> None:
 
 def mp3() -> None:
     state = json.loads(STATE.read_text())
-    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    from separation_orchestrator import make_mp3
+
     for job in state['jobs']:
         if job['status'] != 'downloaded':
             continue
-        for stem in job.get('selected_outputs', [job['stem']]):
-            source = BASE / job['song'] / f'{stem}.flac'
-            target = source.with_suffix('.mp3')
-            if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:
-                temporary = target.with_name(target.stem + '.partial.mp3')
-                subprocess.run([ffmpeg, '-nostdin', '-v', 'error', '-y', '-i', str(source),
-                                '-c:a', 'libmp3lame', '-b:a', '320k', str(temporary)], check=True)
-                subprocess.run([ffmpeg, '-nostdin', '-v', 'error', '-i', str(temporary),
-                                '-f', 'null', '-'], check=True)
-                temporary.replace(target)
-            log('mp3', song=job['song'], stem=stem, path=str(target))
+        for item in job['outputs']:
+            if item['stem'] not in job.get('selected_outputs', [job['stem']]):
+                continue
+            source = Path(item['path'])
+            if not item.get('sha256'):
+                raise RuntimeError('Saved API output lacks its content identity')
+            validate_output(source, state['tracks'][job['song']], item['sha256'])
+            target = make_mp3(source, expected_sha256=item.get('mp3_sha256'))
+            log('mp3', song=job['song'], stem=item['stem'], path=str(target))
 
 
 if __name__ == '__main__':
@@ -349,7 +441,10 @@ if __name__ == '__main__':
     parser.add_argument('--work-dir', required=True, type=Path)
     parser.add_argument('--plan', type=Path)
     parser.add_argument('--key-file', type=Path)
+    parser.add_argument('--max-paid-jobs', type=int, default=0)
     args = parser.parse_args()
+    if args.max_paid_jobs < 0:
+        parser.error('--max-paid-jobs must be nonnegative')
     BASE = args.work_dir.expanduser().resolve()
     STATE = BASE / 'state.json'
     if args.action == 'prepare':
@@ -358,11 +453,11 @@ if __name__ == '__main__':
         PLAN_FILE = args.plan.expanduser().resolve()
     if args.action in {'launch', 'run'}:
         KEY_FILE = args.key_file.expanduser().resolve() if args.key_file else DEFAULT_KEY_FILE
-        if not KEY_FILE.is_file() and not os.environ.get('MVSEP_API_TOKEN', '').strip():
-            parser.error('launch and run require MVSEP_API_TOKEN or --key-file')
     try:
-        {'prepare': prepare, 'launch': launch, 'run': run,
-         'status': status, 'mp3': mp3}[args.action]()
+        if args.action in {'launch', 'run'}:
+            {'launch': launch, 'run': run}[args.action](args.max_paid_jobs)
+        else:
+            {'prepare': prepare, 'status': status, 'mp3': mp3}[args.action]()
     except Exception as error:
         message = str(error) if isinstance(error, RuntimeError) else 'Local operation failed'
         log('error', type=type(error).__name__, message=message)

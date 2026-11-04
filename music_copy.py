@@ -1,26 +1,32 @@
 from __future__ import annotations
 
 import argparse
-import base64
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any, Literal
 from zipfile import ZIP_STORED, ZipFile
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
+
+from local_arrangement import GRID, TUNINGS, active_notes, guitar_grip, reduce_notes
 
 ROOT = Path(__file__).resolve().parent
 STAGES = ('source', 'analysis', 'separation', 'score', 'effects')
-DEFAULT_STAGES = ('source', 'analysis', 'separation')
+DEFAULT_STAGES = STAGES
+SCORE_PARTS = ('guitar', 'keyboard', 'bass', 'vocals')
+SCORE_FORMATS = {'musicxml': 'score.musicxml', 'pdf': 'score.pdf',
+                 'mid': 'guide.mid', 'mp3': 'guide.mp3'}
 SKILLS = {
     'source': 'music-source-finder', 'analysis': 'music-track-analysis',
     'separation': 'music-session-separation', 'score': 'music-score-generation',
@@ -155,6 +161,32 @@ def config() -> dict:
     return read_json(ROOT / 'config.json')
 
 
+def file_hash(path: Path) -> str:
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def fingerprint(data: Any) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def paid(request: dict) -> bool:
+    return request.get('paid_authorized') is True and request.get('budget_usd', 0) > 0
+
+
+def run_root(override: str | None = None) -> Path:
+    root = Path(override or os.environ.get('MCOPY_RUN_ROOT')
+                or config()['run_root']).expanduser().absolute()
+    for location in {root, root.resolve()}:
+        if location.parts[1:2] == ('Volumes',) and (
+            len(location.parts) < 4 or not Path(*location.parts[:3]).is_mount()
+        ):
+            raise Blocked('Run volume is not mounted')
+    if not root.parent.is_dir():
+        raise Blocked('Run root parent is unavailable')
+    return root.resolve()
+
+
 def api_key() -> str:
     key = os.environ.get('OPENAI_API_KEY', '').strip()
     path = Path.home() / '.config/secrets/OPENAI_API_KEY'
@@ -188,13 +220,19 @@ def call_model(
     run: Path, stage: str, payload: dict, schema: type[BaseModel],
     *, web: bool = False, validator=None,
 ) -> BaseModel:
-    from openai import OpenAI
+    from openai import AuthenticationError, OpenAI, PermissionDeniedError
 
+    request = read_json(run / 'request.json')
+    if not paid(request):
+        raise Blocked('Model calls require explicit --allow-paid and a positive budget')
     settings = config()
     ledger_path = run / 'usage.json'
     ledger = read_json(ledger_path) if ledger_path.exists() else {'calls': []}
     route = settings['models'][stage]
-    prompt = skill(stage) + '\n' + (ROOT / 'docs/band-profile.md').read_text()
+    prompt = skill(stage) + (
+        '\nThe following runtime band profile supersedes conflicting skill instructions.\n'
+        + (ROOT / 'docs/performance-profile.md').read_text()
+    )
     prompt += (
         '\nUse only supplied observations and retrieved sources. You cannot hear audio. '
         'Do not invent measurements, verified beats, credits, or listening results. '
@@ -205,16 +243,33 @@ def call_model(
     )
     input_text = json.dumps(payload, ensure_ascii=False)
     signature = hashlib.sha256((stage + input_text).encode()).hexdigest()
-    previous = [x for x in ledger['calls'] if x['signature'] == signature]
-    if any(x['status'] in {'submitting', 'uncertain'} for x in previous):
+    matching_requests = [x for x in ledger['calls'] if x['signature'] == signature]
+    if any(x['status'] in {'submitting', 'uncertain'} for x in matching_requests):
         raise Blocked('Uncertain API submission exists; inspect usage.json before retrying')
-    client = OpenAI(api_key=api_key(), max_retries=0, timeout=180.0)
+    execution_sha256 = fingerprint({
+        'stage': stage, 'input': input_text, 'instructions': prompt,
+        'schema_name': schema.__name__, 'schema': schema.model_json_schema(),
+        'route': route, 'web': web,
+        'max_output_tokens': settings['max_output_tokens'],
+        'max_search_calls': settings['max_search_calls'] if web else 0,
+    })
+    previous = [x for x in matching_requests if x.get('execution_sha256') == execution_sha256]
+    for entry in reversed(previous):
+        if entry.get('status') == 'validated' and 'result' in entry:
+            result = schema.model_validate(entry['result'])
+            if not validator or not validator(result):
+                return result
+    key = api_key()
+    account = hashlib.sha256(key.encode()).hexdigest()
+    if account in ledger.get('blocked_openai_accounts', []):
+        raise Blocked('OpenAI access is blocked for this credential in this run')
+    client = OpenAI(api_key=key, max_retries=0, timeout=180.0)
     errors: list[str] = []
     for attempt in range(len(previous), settings['max_calls_per_stage']):
         model = route['model'] if attempt < 2 else route['escalate']
         if route['model'] == 'gpt-6-luna' and attempt > 0:
             model = route['escalate']
-        effort = route['effort'] if model == route['model'] else 'high'
+        effort = route['effort'] if model == route['model'] else 'medium'
         content = input_text + ('\nValidation errors: ' + json.dumps(errors) if errors else '')
         prices = settings['prices_per_million'][model]
         # UTF-8 bytes bound ordinary text tokens conservatively; reserve tool context too.
@@ -228,9 +283,10 @@ def call_model(
         if web:
             reserve += settings['max_search_calls'] * settings['web_search_call_usd']
         spent = sum(x.get('cost_usd', x.get('reserved_usd', 0)) for x in ledger['calls'])
-        if spent + reserve > read_json(run / 'request.json')['budget_usd']:
+        if spent + reserve > request['budget_usd']:
             raise Blocked('Run budget would be exceeded by the next model call')
-        entry = {'signature': signature, 'stage': stage, 'model': model, 'effort': effort,
+        entry = {'signature': signature, 'execution_sha256': execution_sha256,
+                 'stage': stage, 'model': model, 'effort': effort,
                  'status': 'submitting', 'started_at': now(), 'reserved_usd': reserve}
         ledger['calls'].append(entry)
         write_json(ledger_path, ledger)
@@ -244,6 +300,11 @@ def call_model(
                 tools=[{'type': 'web_search'}] if web else [],
                 **({'max_tool_calls': settings['max_search_calls']} if web else {}),
             )
+        except (AuthenticationError, PermissionDeniedError) as error:
+            entry.update(status='rejected', error_type=type(error).__name__, cost_usd=0)
+            ledger.setdefault('blocked_openai_accounts', []).append(account)
+            write_json(ledger_path, ledger)
+            raise Blocked('OpenAI access rejected for this credential') from None
         except Exception as error:
             # Do not log credentials or automatically resubmit an ambiguous paid request.
             entry.update(status='uncertain', error_type=type(error).__name__)
@@ -264,6 +325,8 @@ def call_model(
         except ValueError as error:
             errors = [str(error)]
         if not errors:
+            entry.update(status='validated', result=result.model_dump(mode='json'))
+            write_json(ledger_path, ledger)
             return result
         entry['validation_errors'] = errors
         write_json(ledger_path, ledger)
@@ -296,6 +359,8 @@ def inspect_audio(path: Path) -> dict:
         peak = max(peak, float(np.abs(block).max()))
         power += float(np.sum(block * block))
         samples += block.size
+    if not samples or samples != info.frames * info.channels or peak <= 1e-7:
+        raise ValueError('Audio is empty, truncated, or silent')
     return {'path': str(path), 'duration_seconds': info.duration,
             'sample_rate': info.samplerate, 'channels': info.channels,
             'peak': peak, 'rms': (power / max(1, samples)) ** 0.5}
@@ -312,6 +377,8 @@ def source_stage(run: Path, request: dict) -> dict:
     else:
         url = request.get('url')
         if not url:
+            if not paid(request):
+                raise Blocked('Supply --input or --url for a zero-cost run')
             report = call_model(run, 'source', {'song': request['song']}, Source, web=True)
             result = report.model_dump()
             if report.ambiguous or not report.url:
@@ -323,8 +390,8 @@ def source_stage(run: Path, request: dict) -> dict:
                       'boundary_verified': False, 'issues': []}
         if not re.fullmatch(r'https://(?:www\.)?(?:youtube\.com/watch\?[^\s]+|youtu\.be/[^\s]+)', url):
             raise Blocked('Only YouTube URLs are accepted by the automatic downloader')
-        download = run / 'source'
-        download.mkdir(exist_ok=True)
+        download = run / 'source' / fingerprint(url)
+        download.mkdir(parents=True, exist_ok=True)
         original_path = download / 'download.wav'
         if not original_path.exists():
             command([sys.executable, '-m', 'yt_dlp', '--no-playlist', '--extract-audio',
@@ -335,12 +402,14 @@ def source_stage(run: Path, request: dict) -> dict:
     target = run / 'source/input.flac'
     target.parent.mkdir(exist_ok=True)
     info = inspect_audio(Path(original))
+    original_hash = file_hash(Path(original))
     start = request.get('start')
     end = request.get('end')
-    if start is not None and start < 0:
-        raise ValueError('Crop start must be nonnegative')
+    if start is not None and not 0 <= start < info['duration_seconds']:
+        raise ValueError('Crop start must be inside source duration')
     if end is not None and not (start or 0) < end <= info['duration_seconds'] + 0.1:
         raise ValueError('Crop end must be after start and inside source duration')
+    temporary = target.with_name('input.tmp.flac')
     args = [ffmpeg(), '-nostdin', '-v', 'error', '-y']
     if start is not None:
         args += ['-ss', str(start)]
@@ -348,11 +417,18 @@ def source_stage(run: Path, request: dict) -> dict:
     if end is not None:
         args += ['-t', str(end - (start or 0))]
     args += ['-af', 'volume=-4dB', '-ar', '44100', '-ac', '2', '-c:a', 'flac',
-             '-sample_fmt', 's32', str(target)]
+             '-sample_fmt', 's32', str(temporary)]
     command(args, run / 'logs/source.log')
+    audio = inspect_audio(temporary)
+    if file_hash(Path(original)) != original_hash:
+        raise Blocked('Source changed during preparation')
+    prepared_hash = file_hash(temporary)
+    temporary.replace(target)
     result.update(file=str(target), original_file=original, start_seconds=start or 0,
                   end_seconds=end or info['duration_seconds'], gain_db=-4,
-                  audio=inspect_audio(target))
+                  original_sha256=original_hash, sha256=prepared_hash,
+                  request_fingerprint=source_request_fingerprint(request),
+                  audio=audio | {'path': str(target)})
     if start is not None and end is not None:
         result['boundary_verified'] = True
         result['status'] = 'completed'
@@ -365,285 +441,485 @@ def source_stage(run: Path, request: dict) -> dict:
 
 
 def analysis_stage(run: Path, request: dict) -> dict:
-    source = read_json(run / 'source.json') if (run / 'source.json').exists() else {}
+    source = current_source(run, request)
     features = {}
     if source.get('file') and Path(source['file']).exists():
         command([sys.executable, str(ROOT / 'scripts/audio_worker.py'), 'features',
                  '--input', source['file'], '--output', str(run / 'features.json')],
                 run / 'logs/analysis.log')
-        features = read_json(run / 'features.json')
+        features = read_json(run / 'features.json') | {'source_sha256': source['sha256']}
+        write_json(run / 'features.json', features)
+    if not source or not features:
+        raise Blocked('Source audio and features are required')
+    if not paid(request):
+        data = {'status': 'partial', 'instruments': [], 'credits': [],
+                'sections': features.get('sections', []), 'source_sha256': source['sha256'],
+                'limitation': 'Measured features only. Instrument identities and meter unverified.'}
+        write_json(run / 'analysis.json', data)
+        return data
     result = call_model(run, 'analysis', {'song': request['song'], 'source': source,
                         'features': features,
                         'instruction': 'Record documented original guitar or bass tuning as '
                         'source evidence for the relevant track. Low pitch alone does not '
                         'identify the original tuning.'}, Analysis, web=True)
-    data = result.model_dump()
+    data = result.model_dump() | {'source_sha256': source['sha256']}
     write_json(run / 'analysis.json', data)
     return data
 
 
-def separation_stage(run: Path, request: dict) -> dict:
-    if not (run / 'source.json').exists():
-        raise Blocked('Source recording unavailable')
+def source_request_fingerprint(request: dict) -> str:
+    return fingerprint({key: request.get(key) for key in ('song', 'input', 'url', 'start', 'end')})
+
+
+def current_source(run: Path, request: dict) -> dict:
     source = read_json(run / 'source.json')
-    if not source.get('file') or not Path(source['file']).exists():
-        raise Blocked('Source audio file unavailable')
-    map_path = run / 'instrument-map.json'
-    if not map_path.is_file():
-        raise Blocked('Analyze the song instrument map before separation')
-    instrument_map = read_json(map_path)
-    targets = sorted({layer['family'] for layer in instrument_map['layers']
-                      if layer['presence'] == 'confirmed'
-                      and layer['family'] in {'vocals', 'drums', 'bass', 'guitar', 'piano'}})
-    if not targets:
-        raise Blocked('No confirmed supported instruments in the song map')
-    names = request['local_models']
-    if not names:
-        analysis = read_json(run / 'analysis.json') if (run / 'analysis.json').exists() else {}
-        plan = call_model(run, 'separation', {'analysis': analysis,
-                          'supported': {'guitar-bsroformer': targets}},
-                          Separation)
-        write_json(run / 'separation-plan.json', plan.model_dump())
-        names = [plan.local_model]
+    prepared = run / 'source/input.flac'
+    if source.get('file') != str(prepared) or prepared.is_symlink() \
+            or prepared.parent.is_symlink() \
+            or source.get('request_fingerprint') != source_request_fingerprint(request) \
+            or source.get('sha256') != file_hash(prepared):
+        raise Blocked('Prepared source is missing or belongs to a different recording revision')
+    original = Path(source['original_file'])
+    if original.exists() and file_hash(original) != source.get('original_sha256'):
+        raise Blocked('Original source changed; prepare the current recording before proceeding')
+    return source
+
+
+def manifest_stems(folder: Path, manifest: dict, source: dict) -> list[str]:
+    paths = []
+    for stem in manifest.get('stems', []):
+        for extension in ('flac', 'mp3'):
+            path = Path(stem[extension])
+            if not path.is_relative_to(folder) or not path.resolve().is_relative_to(folder) \
+                    or path.is_symlink() or file_hash(path) != stem.get(extension + '_sha256'):
+                raise Blocked('Separation stem is missing or differs from its manifest')
+            paths.append(str(path))
+        if abs(stem['duration_seconds'] - source['audio']['duration_seconds']) > 0.25:
+            raise Blocked('Stem duration does not match the source')
+    return paths
+
+
+def separation_stage(run: Path, request: dict) -> dict:
+    source = current_source(run, request)
+    requested = request.get('parts', list(SCORE_PARTS))
+    targets = sorted({{'keyboard': 'piano'}.get(part, part) for part in requested}
+                     | ({'bass'} if 'keyboard' in requested else set()))
+    names = request.get('local_models') or [config()['default_local_model']]
     results = {}
+    registry = ROOT / 'config/separation-models.json'
+    local_model = next(m for m in read_json(registry)['models']
+                       if m['id'] == 'bs-roformer-sw-fixed-installed')
+    model_paths = {Path(asset['path']) for asset in local_model['assets']}
+    model_paths.update(Path(local_model[key]) for key in ('config', 'checkpoint'))
+    python = ROOT / 'environments/msst/bin/python'
     for name in names:
-        folder = run / 'stems' / name
+        if not python.is_file() or any(not path.is_file() for path in model_paths):
+            results[name] = {'status': 'blocked', 'error': 'Local model or environment unavailable'}
+            continue
+        model_identity = {str(path): file_hash(path) for path in sorted(model_paths)}
+        revision = fingerprint([source['sha256'], targets, name, local_model, model_identity])
+        identity = {
+            'input_sha256': source['sha256'],
+            'model_sha256': fingerprint({'settings': local_model, 'assets': model_identity}),
+            'targets': targets,
+        }
+        folder = run / 'stems' / name / revision
         manifest = folder / 'manifest.json'
-        if manifest.exists() and read_json(manifest).get('status') == 'completed':
-            results[name] = read_json(manifest)
-            continue
-        python = ROOT / 'environments/msst/bin/python'
-        if not python.exists():
-            results[name] = {'status': 'blocked', 'error': 'Model environment not installed'}
-            continue
+        try:
+            record = read_json(manifest)
+            if all(record.get(key) == value for key, value in identity.items()) \
+                    and record['status'] == 'completed' and manifest_stems(folder, record, source) \
+                    and {stem['name'] for stem in record['stems']} == set(targets):
+                results[name] = record
+                continue
+        except (OSError, ValueError, KeyError, Blocked):
+            pass
+        failure = None
         try:
             command([str(python), str(ROOT / 'scripts/local_separate.py'),
                      '--model', name, '--input', source['file'], '--output', str(folder),
                      '--targets', *targets],
                     run / 'logs' / f'{name}.log')
-            results[name] = read_json(manifest)
         except RuntimeError as error:
-            results[name] = {'status': 'failed', 'error': str(error)}
-    state = {'status': 'completed' if all(v['status'] == 'completed' for v in results.values())
-             else 'partial', 'models': results}
-    if not any(v['status'] == 'completed' for v in results.values()):
-        state['status'] = 'blocked'
+            failure = str(error)
+        try:
+            record = read_json(manifest)
+            if any(record.get(key) != value for key, value in identity.items()):
+                raise Blocked('Local worker manifest does not match the source, model or targets')
+            valid = []
+            for stem in record.get('stems', []):
+                if stem.get('name') not in targets:
+                    continue
+                try:
+                    manifest_stems(folder, {'stems': [stem]}, source)
+                    valid.append(stem)
+                except (OSError, ValueError, KeyError, Blocked):
+                    continue
+            complete = not failure and {stem['name'] for stem in valid} == set(targets)
+            results[name] = record | {'status': 'completed' if complete else 'partial',
+                                      'stems': valid, 'revision': revision}
+            if failure:
+                results[name]['error'] = failure
+        except (OSError, ValueError, RuntimeError) as error:
+            results[name] = {'status': 'failed', 'error': failure or str(error)}
+    state = {'status': 'completed' if results and all(
+        v['status'] == 'completed' for v in results.values()) else 'partial',
+        'models': results, 'source_sha256': source['sha256'],
+        'limitation': 'Local separation model estimates. Instrument presence is unverified.'}
     write_json(run / 'separation.json', state)
     return state
 
 
-def score_errors(score: Arrangement) -> list[str]:
+def score_errors(score: Arrangement, expected_part: str | None = None) -> list[str]:
     errors = []
-    if score.bpm <= 0 or not re.fullmatch(r'[1-9]\d*/(?:2|4|8|16)', score.meter):
+    if score.part not in SCORE_PARTS[:3] or (expected_part and expected_part != score.part):
+        return ['Unsupported or mismatched arrangement part']
+    if not math.isfinite(score.bpm) or score.bpm <= 0 or not re.fullmatch(
+        r'[1-9]\d*/(?:2|4|8|16)', score.meter
+    ):
         errors.append('Invalid tempo or meter')
     if not score.events:
         errors.append('No playable note events; retain this section as untranscribed')
+    tuning = TUNINGS.get(score.part)
+    events = []
     for index, event in enumerate(score.events):
-        if event.start_beat < 0 or event.duration_beats <= 0:
+        if not (math.isfinite(event.start_beat) and math.isfinite(event.duration_beats)
+                and event.start_beat >= 0 and event.duration_beats > 0):
             errors.append(f'Event {index}: invalid timing')
-        if any(p < 0 or p > 127 for p in event.pitches):
-            errors.append(f'Event {index}: MIDI pitch outside range')
-        if score.part == 'bass' and any(p < 28 for p in event.pitches):
-            errors.append(f'Event {index}: below four-string bass E1')
-        if score.part.startswith('guitar') or score.part == 'bass':
-            tuning = [40, 45, 50, 55, 59, 64] if score.part.startswith('guitar') else [28, 33, 38, 43]
+        if not event.pitches or any(p < 0 or p > 127 for p in event.pitches):
+            errors.append(f'Event {index}: invalid MIDI pitches')
+        if tuning:
+            if event.hand != 'single':
+                errors.append(f'Event {index}: non-keyboard hand must be single')
             if not len(event.pitches) == len(event.strings) == len(event.frets):
                 errors.append(f'Event {index}: missing TAB assignment')
-                continue
-            if len(set(event.strings)) != len(event.strings):
-                errors.append(f'Event {index}: simultaneous notes on same string')
-            fretted = [f for f in event.frets if f > 0]
-            if score.part.startswith('guitar') and any(f > 21 or f < 0 for f in event.frets):
-                errors.append(f'Event {index}: outside 21 frets')
-            if fretted and max(fretted) - min(fretted) >= 3:
-                errors.append(f'Event {index}: fret span must be less than 3')
-            if len(set(fretted)) > 4:
-                errors.append(f'Event {index}: exceeds four fretting fingers')
             for pitch, string, fret in zip(event.pitches, event.strings, event.frets):
-                if not 1 <= string <= len(tuning) or fret < 0:
-                    errors.append(f'Event {index}: invalid string/fret')
-                elif tuning[-string] + fret != pitch:
+                if not 1 <= string <= len(tuning):
+                    errors.append(f'Event {index}: invalid string')
+                elif not 0 <= fret <= 21:
+                    errors.append(f'Event {index}: outside 21 frets')
+                elif tuning[string - 1] + fret != pitch:
                     errors.append(f'Event {index}: TAB pitch mismatch')
-        if score.part == 'keyboard':
-            if event.hand == 'single':
-                errors.append(f'Event {index}: keyboard hand not assigned')
-            if len(event.pitches) > 4 or (event.pitches and
-                                         max(event.pitches) - min(event.pitches) > 12):
-                errors.append(f'Event {index}: keyboard hand span or note count exceeded')
-    # Test overlapping events, not just chords written at one onset.
-    for hand in ['left', 'right', 'single']:
-        events = [e for e in score.events if e.hand == hand]
-        for event in events:
-            active = [e for e in events if e.start_beat <= event.start_beat
-                      < e.start_beat + e.duration_beats]
-            if len(active) > 1 and score.part in {'bass', 'guitar', 'keyboard'}:
-                errors.append(f'Overlapping {hand} events require consolidated fingering')
-                break
+            if score.part == 'bass' and any(p < 28 for p in event.pitches):
+                errors.append(f'Event {index}: below four-string bass E1')
+        elif event.hand == 'single' or event.strings or event.frets:
+            errors.append(f'Event {index}: keyboard requires hand and empty TAB fields')
+        events.append(event.model_dump())
+    held: list[dict] = []
+    for event in sorted(events, key=lambda event: event['start_beat']):
+        held = active_notes(held, event['start_beat']) + [event]
+        if tuning:
+            strings = [string for note in held for string in note['strings']]
+            frets = [fret for note in held for fret in note['frets']]
+            if len(set(strings)) != len(strings):
+                errors.append('Overlapping notes on the same string')
+            if not guitar_grip(frets):
+                errors.append('Active fret span must be less than 3 and use at most four fingers')
+        else:
+            pitches = [p for note in held if note['hand'] == event['hand'] for p in note['pitches']]
+            if len(set(pitches)) != len(pitches):
+                errors.append('Overlapping notes repeat a pitch in one hand')
+            if len(pitches) > 4 or (pitches and max(pitches) - min(pitches) > 12):
+                errors.append('Keyboard hand span or note count exceeded')
+        if len(errors) >= 30:
+            break
     return errors[:30]
 
 
-def score_stage(run: Path, request: dict) -> dict:
-    if not (run / 'separation.json').exists():
-        raise Blocked('No separated audio available for transcription')
-    outputs = []
-    issues = []
-    analysis_path = run / 'analysis.json'
-    for part, source in select_score_inputs(run).items():
-        folder = run / 'scores' / part
-        folder.mkdir(parents=True, exist_ok=True)
-        candidates = folder / 'candidates.json'
-        standard_lowest = 28 if part == 'bass' else 40 if part.startswith('guitar') else None
-        try:
-            command([sys.executable, str(ROOT / 'scripts/audio_worker.py'), 'transcribe',
-                     '--input', str(source), '--output', str(candidates), '--part', part],
-                    run / 'logs' / f'transcribe-{part}.log')
-            notes = read_json(candidates)
-            features = read_json(run / 'features.json') if (run / 'features.json').exists() else {}
-            # Bound model input and cost by reviewing short time windows independently.
-            duration = inspect_audio(source)['duration_seconds']
-            for offset in range(0, int(duration) + 1, 20):
-                target = folder / f'section-{offset:04d}.json'
-                subset = [n for n in notes['notes'] if offset <= n['start_seconds'] < offset + 20]
-                if standard_lowest is not None:
-                    lowest = min(
-                        (n for n in subset if 0 <= n['pitch'] < standard_lowest),
-                        key=lambda note: note['pitch'], default=None,
-                    )
-                    if lowest is not None:
-                        issues.append({
-                            'part': part,
-                            'message': f"Candidate MIDI {lowest['pitch']} at "
-                                       f"{lowest['start_seconds']:.2f} s in the prepared audio is "
-                                       'below standard tuning. '
-                                       'This does not establish the original tuning. If the note '
-                                       'is essential at its original octave, document the required '
-                                       'retuning or a playable standard-tuning substitute.',
-                        })
-                if target.exists() or not subset:
+def score_evidence_errors(
+    score: Arrangement, part: str, notes: list[dict], duration: float,
+) -> list[str]:
+    errors = score_errors(score, part)
+    if errors:
+        return errors
+    notes_by_pitch: dict[int, list[dict]] = {}
+    for note in notes:
+        notes_by_pitch.setdefault(note['pitch'], []).append(note)
+    grid_seconds = GRID * 60 / score.bpm
+    padded_duration = math.ceil(duration / grid_seconds) * grid_seconds
+    for event in score.events:
+        onset = event.start_beat * 60 / score.bpm
+        end = (event.start_beat + event.duration_beats) * 60 / score.bpm
+        if end > padded_duration + 1e-7:
+            errors.append('Event crosses the recording boundary')
+        for pitch in event.pitches:
+            candidates = notes_by_pitch.get(pitch, [])
+            if part in TUNINGS and pitch - 12 < min(TUNINGS[part]):
+                candidates = candidates + notes_by_pitch.get(pitch - 12, [])
+            if not any(abs(n['start_seconds'] - onset) <= max(0.08, grid_seconds)
+                       and abs(min(n['end_seconds'], duration) - end) <= max(0.1, grid_seconds)
+                       for n in candidates):
+                errors.append(f'{onset:.3f} s MIDI {pitch}: pitch, attack and release evidence required')
+        if len(errors) >= 30:
+            break
+    return errors[:30]
+
+
+def select_score_inputs(run: Path, request: dict | None = None) -> dict[str, Path]:
+    request = request or {}
+    source = current_source(run, request)
+    paths = {}
+    if (run / 'separation.json').is_file():
+        separation = read_json(run / 'separation.json')
+        if separation.get('source_sha256') == source['sha256']:
+            for record in separation.get('models', {}).values():
+                if record.get('status') not in {'completed', 'partial'}:
                     continue
-                payload = {'part': part, 'offset_seconds': offset, 'duration_seconds': 20,
-                           'features': features, 'note_candidates': subset,
-                           'instruction': 'Reduce candidates into playable events. '
-                           'Use beats relative to this section. Infer no new pitches. '
-                           'Guitar remains an aggregate part. Do not call meter verified.'}
-                if standard_lowest is not None:
-                    payload['instruction'] += (
-                        ' Prefer standard tuning. Use a playable standard-tuning fingering '
-                        'or substitution where it preserves the essential musical role. Record '
-                        'any pitch or part substitution in changes. In issues, distinguish '
-                        'documented original tuning from tuning required for faithful performance. '
-                        'If Drop D or another down-tuning is required, name the changed strings, '
-                        'target pitches, affected passage, and reason. Mark uncertain tuning '
-                        'as unverified. '
-                        'This TAB exporter uses standard tuning.'
-                    )
-                    if analysis_path.exists():
-                        payload['source_evidence'] = read_json(analysis_path).get('evidence', [])
-                def validate_arrangement(value):
-                    errors = score_errors(value)
-                    allowed = {n['pitch'] for n in subset}
-                    for event in value.events:
-                        for pitch in event.pitches:
-                            if pitch not in allowed and pitch - 12 not in allowed \
-                                    and pitch + 12 not in allowed:
-                                errors.append('Pitch has no candidate evidence')
-                    return errors
-                score = call_model(run, 'score', payload, Arrangement,
-                                   validator=validate_arrangement)
-                write_json(target, score.model_dump() | {'source_offset_seconds': offset})
+                for stem in record['stems']:
+                    path = Path(stem['flac'])
+                    part = {'piano': 'keyboard'}.get(stem['name'], stem['name'])
+                    if path.is_file() and not path.is_symlink() \
+                            and path.resolve().is_relative_to(run / 'stems') \
+                            and file_hash(path) == stem.get('flac_sha256'):
+                        paths[part] = path
+    paths.update({part: Path(path) for part, path in request.get('stems', {}).items()})
+    wanted = set(request.get('parts', SCORE_PARTS)) - {'vocals'}
+    if 'keyboard' in wanted:
+        wanted.add('bass')  # Use bass candidates for keyboard even without a bass deliverable.
+    return {part: paths.get(part, Path(source['file'])) for part in SCORE_PARTS if part in wanted}
+
+
+def score_stage(run: Path, request: dict) -> dict:
+    source = current_source(run, request)
+    duration = source['audio']['duration_seconds']
+    wanted = request.get('parts', list(SCORE_PARTS))
+    formats = request.get('formats', list(SCORE_FORMATS))
+    issues = [{'part': 'vocals', 'message': 'Vocal notation is unsupported'}] \
+        if 'vocals' in wanted else []
+    features_path = run / 'features.json'
+    features = read_json(features_path) if features_path.is_file() else {}
+    estimate = features.get('estimated_bpm', 0) if features.get(
+        'source_sha256') == source['sha256'] else 0
+    bpm = float(estimate) if math.isfinite(estimate) and 30 <= estimate <= 300 else 120.0
+    tempo_basis = 'unverified beat estimate' if estimate == bpm else '120 BPM display grid'
+    grid_seconds = GRID * 60 / bpm
+    notation_duration = math.ceil(duration / grid_seconds) * grid_seconds
+    inputs = select_score_inputs(run, request)
+    candidates = {}
+    input_hashes = {}
+    for part, path in inputs.items():
+        try:
+            info = inspect_audio(path)
+            if abs(info['duration_seconds'] - duration) > 0.25:
+                raise Blocked('Stem must use the prepared source timeline and duration')
+            identity = file_hash(path)
+            input_hashes[part] = identity
+            notes_path = run / 'candidates' / part / f'{identity}.json'
+            notes_path.parent.mkdir(parents=True, exist_ok=True)
+            command([sys.executable, str(ROOT / 'scripts/audio_worker.py'), 'transcribe',
+                     '--input', str(path), '--output', str(notes_path), '--part', part],
+                    run / 'logs' / f'transcribe-{part}.log')
+            if file_hash(path) != identity:
+                raise Blocked('Transcription input changed during processing')
+            candidates[part] = read_json(notes_path)['notes']
+        except (OSError, KeyError, ValueError, RuntimeError) as error:
+            issues.append({'part': part, 'message': str(error)})
+    artifacts = []
+    parts = {}
+    revision = fingerprint([source['sha256'], input_hashes, candidates, wanted, formats, bpm,
+                            file_hash(Path(__file__)), file_hash(ROOT / 'local_arrangement.py'),
+                            file_hash(ROOT / 'scripts/audio_worker.py')])
+    for part in wanted:
+        if part not in candidates:
+            continue
+        notes = candidates[part]
+        events, changes = reduce_notes(part, notes, candidates.get('bass', []), bpm, duration)
+        score = Arrangement(
+            part=part, bpm=bpm, meter='4/4', events=events, status='partial',
+            summary='Local performance draft. Note roles and meter are unverified.',
+            changes=changes, evidence=[], issues=[], patch_notes=[],
+        )
+        errors = score_evidence_errors(score, part, notes, duration)
+        if errors:
+            issues.append({'part': part, 'message': '; '.join(errors[:3])})
+            continue
+        folder = run / 'scores' / part / revision
+        paths = [folder / SCORE_FORMATS[name] for name in formats]
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            write_json(folder / 'section-0000.json', score.model_dump() | {
+                'source_offset_seconds': 0, 'duration_seconds': notation_duration,
+                'source_duration_seconds': duration,
+            })
+            write_json(folder / 'score-manifest.json', {
+                'revision': revision, 'part': part, 'sections': ['section-0000.json'],
+                'formats': formats,
+            })
+            for path in paths:
+                path.unlink(missing_ok=True)
             command([sys.executable, str(ROOT / 'scripts/audio_worker.py'), 'engrave',
                      '--input', str(folder), '--output', str(folder / 'score.musicxml')],
                     run / 'logs' / f'engrave-{part}.log')
-            outputs.append(str(folder / 'score.musicxml'))
-        except (Blocked, RuntimeError, ValueError) as error:
+            if any(not path.is_file() or path.is_symlink() or not path.stat().st_size
+                   for path in paths):
+                raise Blocked('Requested score outputs missing')
+            artifacts.extend(str(path) for path in paths)
+            parts[part] = {
+                'input_sha256': input_hashes[part],
+                'input_kind': 'full_mix' if inputs[part] == Path(source['file']) else 'stem',
+                'role': {'guitar': 'guitar candidate line and harmony',
+                         'keyboard': 'upper-register supporting harmony',
+                         'bass': 'bass candidate line'}[part],
+                'candidate_count': len(notes), 'retained_events': len(events),
+                'omissions': changes, 'essential_roles_verified': False,
+                'tuning': 'standard' if part in TUNINGS else None,
+            }
+        except (OSError, ValueError, RuntimeError) as error:
             issues.append({'part': part, 'message': str(error)})
-    result = {'status': 'partial' if outputs else 'blocked', 'artifacts': outputs,
+    result = {'status': 'partial' if artifacts else 'blocked', 'artifacts': artifacts,
+              'source_sha256': source['sha256'], 'revision': revision, 'parts': parts,
+              'timeline': {'source_offset_seconds': source['start_seconds'],
+                           'duration_seconds': duration, 'notation_duration_seconds': notation_duration,
+                           'quantization_quarter_beats': GRID, 'bpm': bpm,
+                           'tempo_basis': tempo_basis,
+                           'meter': '4/4', 'meter_verified': False},
               'issues': issues, 'review': 'unverified_reduction',
-              'limitation': 'Aggregate guitar; two-player allocation requires review. '
-                            'Meter, transitions and fingering need musical review.'}
+              'limitation': 'Machine note candidates and conservative playable reductions. '
+                            'Phrase roles, tuning of the recording, patch choices and original '
+                            'meter require musical review.'}
     write_json(run / 'review.json', result)
     return result
 
 
-def select_score_inputs(run: Path) -> dict[str, Path]:
-    data = read_json(run / 'separation.json')
-    result = {}
-    for model in ['guitar-bsroformer']:
-        record = data.get('models', {}).get(model, {})
-        if record.get('status') != 'completed':
-            continue
-        for stem in record.get('stems', []):
-            name = stem['name']
-            part = {'piano': 'keyboard', 'guitar': 'guitar', 'bass': 'bass',
-                    'drums': 'drums'}.get(name)
-            if part and part not in result:
-                result[part] = Path(stem['flac'])
-    # Reuse explicit dedicated stems when available; do not relabel the other stem.
-    extras = run / 'extra-stems.json'
-    if extras.exists():
-        result.update({k: Path(v) for k, v in read_json(extras).items()})
-    return result
-
-
 def effects_stage(run: Path, request: dict) -> dict:
-    source = read_json(run / 'source.json') if (run / 'source.json').exists() else {}
-    if not source.get('file'):
-        raise Blocked('Audio evidence unavailable')
+    source = current_source(run, request)
     features = read_json(run / 'features.json') if (run / 'features.json').exists() else {}
-    if not features:
-        raise Blocked('Measured audio features unavailable')
+    if features.get('source_sha256') != source['sha256']:
+        raise Blocked('Measured audio features unavailable for the current source')
+    review = read_json(run / 'review.json') if (run / 'review.json').is_file() else {}
+    if review.get('source_sha256') != source['sha256'] or 'score' not in (
+        request.get('stages') or DEFAULT_STAGES
+    ):
+        review = {}
+    if not paid(request):
+        data = {'status': 'partial', 'source_sha256': source['sha256'],
+                'score_revision': review.get('revision'), 'timeline': review.get('timeline'),
+                'listening_verified': False,
+                'sections': [
+                    {'start_seconds': item['start_seconds'],
+                     'end_seconds': min(item['start_seconds'] + 10, features['duration_seconds']),
+                     'measurement': {'mix_rms': item['rms'],
+                                     'mix_spectral_centroid_hz': item['spectral_centroid_hz']},
+                     'status': 'effect_review_required'}
+                    for item in features['sections']
+                ],
+                'limitation': 'Mix measurements do not identify part-specific effects or patches.'}
+        write_json(run / 'effects.json', data)
+        return data
     analysis = read_json(run / 'analysis.json') if (run / 'analysis.json').exists() else {}
+    if analysis.get('source_sha256') != source['sha256']:
+        analysis = {}
     result = call_model(run, 'effects', {'features': features, 'analysis': analysis,
+                        'arrangement': {key: review.get(key) for key in ('timeline', 'parts')},
                         'limitation': 'No direct audio listening tool is configured. '
                         'Only evidence-supported hypotheses are permitted. '
                         'Do not estimate equipment, knob settings, or exact effect chains.'}, Effects)
     data = result.model_dump()
     data['status'] = 'partial'
     data['listening_verified'] = False
+    data['source_sha256'] = source['sha256']
+    data['score_revision'] = review.get('revision')
     write_json(run / 'effects.json', data)
     return data
 
 
-def package(run: Path) -> str:
+def checked_artifact(run: Path, relative: str) -> Path:
+    name = Path(relative)
+    allowed = {'source.json', 'analysis.json', 'separation.json', 'review.json', 'effects.json'}
+    valid_score = (
+        len(name.parts) == 4 and name.parts[0] == 'scores'
+        and name.parts[1] in SCORE_PARTS[:3]
+        and re.fullmatch(r'[a-f0-9]{64}', name.parts[2])
+        and name.name in {*SCORE_FORMATS.values(), 'section-0000.json', 'score-manifest.json'}
+    )
+    valid_stem = (
+        len(name.parts) >= 4 and name.parts[0] == 'stems'
+        and name.parts[1] in config()['local_models'] and name.suffix == '.mp3'
+    )
+    if name.is_absolute() or any(x.startswith('.') for x in name.parts) or not (
+        relative in allowed or valid_score or valid_stem
+    ):
+        raise Blocked('Invalid delivery artifact path')
+    path = run / name
+    if not path.is_file() or any(parent.is_symlink() for parent in (path, *path.parents)
+                                 if parent != run.parent and parent.is_relative_to(run)):
+        raise Blocked('Delivery artifact is missing or uses a symbolic link')
+    return path
+
+
+def stage_delivery(run: Path, stage: str, result: dict) -> dict[str, str]:
+    metadata = {'source': 'source.json', 'analysis': 'analysis.json',
+                'separation': 'separation.json', 'score': 'review.json',
+                'effects': 'effects.json'}[stage]
+    paths = [metadata] if (run / metadata).is_file() else []
+    if stage == 'score':
+        for artifact in result.get('artifacts', []):
+            path = Path(artifact).relative_to(run)
+            paths.extend(str(item) for item in (
+                path, path.parent / 'score-manifest.json', path.parent / 'section-0000.json',
+            ))
+    elif stage == 'separation':
+        paths.extend(str(Path(stem['mp3']).relative_to(run))
+                     for model in result.get('models', {}).values()
+                     if model.get('status') in {'completed', 'partial'} for stem in model['stems'])
+    return {name: file_hash(checked_artifact(run, name)) for name in sorted(set(paths))}
+
+
+def package(run: Path, artifacts: dict[str, str] | None = None) -> str:
+    if artifacts is None:
+        artifacts = {}
     out = run / 'delivery.zip'
-    with ZipFile(out, 'w', ZIP_STORED) as archive:
-        for path in sorted(run.rglob('*')):
-            if not path.is_file() or path == out:
-                continue
-            relative = path.relative_to(run)
-            if relative.parts[0] in {'responses', 'logs', 'source'} or path.name.startswith('.'):
-                continue
-            if path.suffix.lower() in {'.json', '.mp3', '.pdf', '.mid', '.musicxml', '.txt'}:
+    manifest = {'schema_version': 1, 'artifacts': artifacts}
+    with tempfile.NamedTemporaryFile(dir=run, suffix='.zip', delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        with ZipFile(temporary, 'w', ZIP_STORED) as archive:
+            archive.writestr('delivery-manifest.json', json.dumps(manifest, indent=2) + '\n')
+            for relative, digest in sorted(artifacts.items()):
+                path = checked_artifact(run, relative)
+                if file_hash(path) != digest:
+                    raise Blocked('Delivery artifact changed after stage validation')
                 archive.write(path, relative)
-    with ZipFile(out) as archive:
-        if archive.testzip() is not None:
-            raise RuntimeError('Delivery archive failed CRC check')
+        with ZipFile(temporary) as archive:
+            if archive.testzip() is not None:
+                raise RuntimeError('Delivery archive failed CRC check')
+            for relative, digest in artifacts.items():
+                with archive.open(relative) as member:
+                    if hashlib.file_digest(member, 'sha256').hexdigest() != digest:
+                        raise Blocked('Delivery artifact changed during packaging')
+        temporary.replace(out)
+        write_json(run / 'delivery-manifest.json', manifest)
+    finally:
+        temporary.unlink(missing_ok=True)
     return str(out)
 
 
 def execute(run: Path) -> dict:
-    request = read_json(run / 'request.json')
     state_path = run / 'workflow.json'
-    state = read_json(state_path)
     with run_lock(run):
-        if not state['stages'].get('orchestrator', {}).get('status') == 'completed':
-            try:
-                plan = call_model(run, 'orchestrator', {'request': request}, Plan)
-                write_json(run / 'plan.json', plan.model_dump())
-                state['stages']['orchestrator'] = {'status': plan.status}
-            except Blocked as error:
-                state['stages']['orchestrator'] = {'status': 'blocked', 'message': str(error)}
-            write_json(state_path, state)
+        request = read_json(run / 'request.json')
+        state = read_json(state_path)
+        stages = request.get('stages') or DEFAULT_STAGES
+        state['stages'].pop('orchestrator', None)
+        state.pop('delivery', None)
+        artifacts = {}
         for stage in STAGES:
-            if state['stages'].get(stage, {}).get('status') == 'completed':
-                continue
-            if stage not in (request.get('stages') or DEFAULT_STAGES):
+            previous = state['stages'].get(stage, {})
+            if stage not in stages:
                 state['stages'][stage] = {'status': 'skipped', 'reason': 'Not requested'}
                 continue
+            if stage == 'source' and previous.get('status') in {'completed', 'partial'}:
+                try:
+                    source = current_source(run, request)
+                    artifacts.update(stage_delivery(run, stage, source))
+                    continue
+                except (OSError, KeyError, ValueError, Blocked):
+                    pass
             state['stages'][stage] = {'status': 'running', 'started_at': now()}
             write_json(state_path, state)
             try:
                 result = globals()[f'{stage}_stage'](run, request)
+                artifacts.update(stage_delivery(run, stage, result))
                 state['stages'][stage] = {'status': result['status'], 'finished_at': now()}
             except Blocked as error:
                 state['stages'][stage] = {'status': 'blocked', 'message': str(error)}
@@ -655,23 +931,36 @@ def execute(run: Path) -> dict:
         state['status'] = 'completed' if all(x['status'] in {'completed', 'skipped'}
                                            for x in state['stages'].values()) else 'partial'
         state['finished_at'] = now()
-        write_json(state_path, state)
-        state['delivery'] = package(run)
+        try:
+            state['delivery'] = package(run, artifacts)
+        except (OSError, RuntimeError) as error:
+            state.update(status='partial', delivery=None, delivery_error=str(error))
         write_json(state_path, state)
     return state
 
 
 def initialize(args) -> Path:
+    if args.input and args.url:
+        raise ValueError('Specify one reference using --input or --url')
+    budget = args.budget if args.budget is not None else config()['default_budget_usd']
+    if not math.isfinite(budget) or budget < 0:
+        raise ValueError('Budget must be finite and nonnegative')
+    stems = {}
+    for spec in getattr(args, 'stem', []) or []:
+        part, _, path = spec.partition('=')
+        if part not in SCORE_PARTS[:3] or not path or part in stems:
+            raise ValueError('Use one --stem PART=PATH per guitar, keyboard, or bass part')
+        stems[part] = str(Path(path).expanduser().resolve())
     digest = hashlib.sha256((args.song + now()).encode()).hexdigest()[:10]
-    run = ROOT / 'runs' / digest
+    run = run_root(getattr(args, 'run_root', None)) / digest
     run.mkdir(parents=True)
     request = {'song': args.song, 'input': str(Path(args.input).expanduser().resolve())
                if args.input else None, 'url': args.url, 'start': args.start, 'end': args.end,
-               'budget_usd': args.budget if args.budget is not None
-               else config()['default_budget_usd'], 'local_models': args.models or [],
-               'stages': args.stages or list(DEFAULT_STAGES)}
-    if request['budget_usd'] < 0:
-        raise ValueError('Budget must be nonnegative')
+               'budget_usd': budget, 'paid_authorized': getattr(args, 'allow_paid', False),
+               'local_models': args.models or [], 'stages': args.stages or list(DEFAULT_STAGES),
+               'parts': list(dict.fromkeys(getattr(args, 'parts', None) or SCORE_PARTS)),
+               'formats': list(dict.fromkeys(getattr(args, 'formats', None) or SCORE_FORMATS)),
+               'stems': stems}
     write_json(run / 'request.json', request)
     write_json(run / 'workflow.json', {'status': 'pending', 'created_at': now(), 'stages': {}})
     return run
@@ -687,12 +976,18 @@ def main() -> None:
     start.add_argument('--start', type=float)
     start.add_argument('--end', type=float)
     start.add_argument('--budget', type=float)
+    start.add_argument('--allow-paid', action='store_true')
+    start.add_argument('--run-root')
+    start.add_argument('--parts', nargs='+', choices=SCORE_PARTS)
+    start.add_argument('--formats', nargs='+', choices=tuple(SCORE_FORMATS))
+    start.add_argument('--stem', action='append', metavar='PART=PATH')
     start.add_argument('--models', nargs='+', choices=config()['local_models'])
     start.add_argument('--stages', nargs='+', choices=STAGES)
     start.add_argument('--background', action='store_true')
     for name in ['resume', 'status', 'worker']:
         sub = commands.add_parser(name)
         sub.add_argument('run_id')
+        sub.add_argument('--run-root')
     commands.add_parser('doctor')
     args = parser.parse_args()
     if args.action == 'doctor':
@@ -710,7 +1005,7 @@ def main() -> None:
         if args.background:
             with (run / 'worker.log').open('a') as log:
                 process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
-                                            'worker', run.name], stdin=subprocess.DEVNULL,
+                                            'worker', run.name, '--run-root', str(run.parent)], stdin=subprocess.DEVNULL,
                                            stdout=log, stderr=subprocess.STDOUT,
                                            start_new_session=True)
             print(json.dumps({'run_id': run.name, 'pid': process.pid, 'path': str(run)}))
@@ -718,7 +1013,9 @@ def main() -> None:
     else:
         if not re.fullmatch(r'[a-f0-9]{10}', args.run_id):
             raise ValueError('Invalid run identifier')
-        run = ROOT / 'runs' / args.run_id
+        run = run_root(args.run_root) / args.run_id
+        if run.is_symlink() or not run.is_dir():
+            raise Blocked('Run directory unavailable')
         if args.action == 'status':
             print(json.dumps(read_json(run / 'workflow.json'), ensure_ascii=False, indent=2))
             return

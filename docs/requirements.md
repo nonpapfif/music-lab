@@ -1,0 +1,170 @@
+# Five-person song reproduction
+
+Status: requirements baseline for the redesign. The existing runtime does not yet implement
+the complete workflow below.
+
+## Product goal
+
+When the user asks to analyse a song, produce the part scores, playable arrangement, and
+section-specific sound and effect guidance needed for five people to reproduce it as closely
+as practical.
+
+The performers are one guitarist, one keyboard player, one bassist, one drummer, and one vocalist.
+Scores, arrangement, and effects are included in the default request. They are no longer optional
+follow-up stages for this target workflow.
+
+This baseline supersedes the older six-person lineup, the omission of the vocal score, and the
+separation-only default in the existing project references. Those references describe the legacy
+workflow until the implementation and its skill instructions are updated.
+
+## Confirmed requirements
+
+### Shared reference and timeline
+
+- Use one selected recording version throughout analysis, separation, arrangement, and review.
+- Identify its musical sections and establish a shared time and measure reference for all parts.
+- Retain uncertainty about tempo, meter, boundaries, or layer identity until evidence resolves it.
+- Keep recording layers separate from performance parts. Brass or strings in the recording do not
+  imply additional performers in the arrangement.
+
+### Five performance parts
+
+| Performer | Required part score and guidance |
+| --- | --- |
+| Guitar | Notes and rhythm, usable fingering or TAB where appropriate, technique, and sound/effect cues. |
+| Keyboard | Notes and rhythm for both hands, sound patches, voice allocation, and playable sound changes. |
+| Bass | Notes and rhythm, fingering or TAB where useful, articulation, and sound/effect cues. |
+| Drums | Drum notation, groove, fills, dynamics, and any sound or processing cues needed. |
+| Vocals | Melody and rhythm, entrances, phrasing, supported breath marks, and vocal effect cues. |
+
+Every part must use the same section names, measure references, and recording offsets.
+Uncertain passages must be visible in the part score and review notes.
+
+### Reassigning additional layers
+
+- Analyse brass, strings, synths, extra guitars, and other relevant recording layers.
+- Assign their essential musical functions to the five performers using playable substitutions,
+  sound patches, and effects as appropriate.
+- Prioritise the song's recognisable melodies, riffs, groove, harmony, and characteristic entrances.
+- Check simultaneous playing. Stacking sounds does not by itself make independent piano, brass,
+  and string parts playable by one keyboard player.
+- Check available hands, playing ranges, instrument changes, polyphony, and time for sound changes.
+- Explain material substitutions, simplifications, and omissions compared with the recording.
+
+### Sound and effect guidance
+
+For each relevant passage and performance part, state:
+
+1. The section and recording time, plus measure references once verified.
+2. The musical role and recording layers being reproduced.
+3. The instrument sound or sound patch required.
+4. The playing technique and effect type, including a dry or no-change indication where useful.
+5. The effect's musical purpose and when to enable, disable, or change it.
+6. The transition to the next passage and the practical switching action.
+7. What was observed in the recording and what is a reproduction choice.
+
+Include vocal processing with the same attention as instrumental processing.
+Distinguish sound patches from audio effects. Do not claim exact original studio settings.
+Proposed practical settings must fit confirmed equipment and be labelled as reproduction choices
+that need listening checks. Do not invent preset identifiers or assume switching automation exists.
+
+### Confirmed equipment
+
+| Performance part | Equipment confirmed by the user |
+| --- | --- |
+| Guitar | Fender Miyavi Telecaster, Super-Vee Maverick 6-saddle bridge, Neural DSP Quad Cortex. |
+| Keyboard | Arturia MiniFreak. |
+| Bass | Kazuki Arai Bass. No dedicated effects processor confirmed. |
+| Drums | Drums. Kit and trigger/sample equipment not specified. |
+| Vocals | Neural DSP Mantra. Microphone, interface, computer routing, and switching not specified. |
+
+Device capabilities checked against official documentation on 2026-11-04:
+
+- MiniFreak is a six-voice polyphonic synthesizer. Plan sound roles within the selected patch
+  and voice mode. Independent multi-part splits and unrestricted sound layering must not be
+  assumed. The user's installed firmware and actual patches still need verification.
+  [Arturia specifications](https://www.arturia.com/products/hardware-synths/minifreak/details).
+- Mantra is computer software with standalone and plugin operation; it does not run as a
+  Quad Cortex device plugin. Keep the vocal and guitar processing assignments distinct.
+  [Mantra product information](https://neuraldsp.com/plugins/mantra).
+- Mantra's Tracking mode is intended for live use. Its input mode affects feature availability:
+  Tune, Harmonies, and Doubler are disabled for stereo input. Choose the vocal input mode and
+  confirm the audio path before relying on those functions in a performance part.
+  [Mantra manual](https://neuraldsp.com/manual/mantra).
+
+These are documented capabilities, not a claim that the user's live rig has been tested.
+
+### Review and delivery
+
+- Deliver five performance parts, an arrangement overview, and sound/effect guidance.
+- Report missing parts and unresolved passages. Do not replace uncertain material silently with
+  rests or claim full completion because files were generated.
+- Keep technical validation separate from musical review and actual rehearsal validation.
+- Identify which parts and passages have been compared with the recording.
+- Connect each recording layer to its assigned performer, part score, and sound/effect cues.
+- Preserve useful partial results when another part fails.
+
+## Existing operating constraints to carry forward
+
+- Reuse verified inputs and results before creating new ones.
+- Use local separation first; external API work stays within the authorised scope.
+- Keep code, environments, models, audio, and run artifacts under the project directory.
+- Keep credentials outside the project in the central secret store.
+- Keep standalone skill originals in the canonical iCloud directory and use directory symlinks.
+- Preserve source audio, models, existing results, and provenance during the redesign.
+- Carry forward the established live-performance constraint of no backing tracks.
+  Record any later change explicitly; do not assume loopers, sequencers, or automated playback.
+- Do not allocate the same physical processor to incompatible simultaneous uses.
+
+## Completion criteria
+
+A package has reached full-song completion only when:
+
+- All five performers have usable part scores on the same musical timeline.
+- Important additional layers have a playable assignment or a documented reduction decision.
+- Simultaneous playing and sound changes have been checked against known performer and
+  equipment constraints.
+- Vocal and instrumental effect cues identify the passage, purpose, and required changes.
+- Required parts and important passages have musical review coverage, with remaining uncertainty
+  reported explicitly.
+
+An unresolved required part, important unreviewed passage, or unverified playing constraint makes
+the package partial. Deliver useful partial work with a clear account of the reviewed scope.
+Technical artifact checks, musical review, and actual rehearsal results remain separate.
+
+## Proposed structure for the next design discussion
+
+```text
+selected recording
+  -> recording layers and shared musical timeline
+  -> five-person arrangement
+  -> five part scores and sound/effect cues
+  -> reference comparison and playability review
+  -> delivery with review coverage
+```
+
+Separation and automatic note estimation support this workflow. They are intermediate tools,
+not completion criteria.
+
+Each module should expose a small interface around its confirmed responsibility. The arrangement
+connects layer analysis, part scores, and effect cues so those decisions do not drift apart.
+This is a responsibility map, not a selected package layout, class hierarchy, or implementation plan.
+
+## Open decisions
+
+- Installed MiniFreak firmware, available patches, and practical sound-change controls.
+- Mantra's live computer/interface path and how effect changes will be operated.
+- Bass/drum processing resources, if a particular arrangement requires them.
+- Available rehearsal audio and how listening feedback enters musical review.
+- Preferred score-editing tools and delivery formats. Proposed defaults are PDF part scores,
+  editable score files, and practice MP3s where useful.
+
+## Existing runtime backlog
+
+The audit at `runs/audit-2026-11-04/report_ko.txt` identified seven reproduced problems:
+input identity across API fallback/resume, continued requests after authentication failure,
+successful local targets repeated in fallback, silent API outputs accepted, incomplete validation
+of existing API files, stale delivery links after re-export, and non-MP3 content in MP3-only ZIPs.
+
+These remain open. They inform the redesign's verification criteria and are not fixed by this
+requirements change.

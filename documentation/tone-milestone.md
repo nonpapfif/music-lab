@@ -39,3 +39,9 @@ the patch name and changed settings.
 The independent Astra review must approve the exact source and evidence hashes. A scoped fix
 starts with preserved failure evidence and a new frozen run after validation. Listening approval
 and hardware transfer are separate milestones.
+
+The delivery checks also require a measured support table with a runnable command, portable
+reconstruction from a copied output folder, and one fixed two-attribute generation attempt.
+That attempt must preserve its outcome even when the combined conditions are unsupported.
+The user authorized local Git history for code, tests, recipes, and documentation. Raw presets,
+generated audio, and run evidence remain local and excluded from Git.

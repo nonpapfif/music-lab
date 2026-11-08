@@ -1,18 +1,37 @@
 # Generate a tone from a short description
 
-The parser handles a limited Korean and English vocabulary for bass, lead, pluck, and pad.
-Supported attributes are relative brightness, attack speed, release length, and reverb presence.
-It records conflicts, unsupported text, and ambiguity. A recognized term still needs
-directional evidence from the matching family and a separate final render.
+The parser matches a fixed Korean and English vocabulary for bass, lead, pluck, and pad.
+It flags unsupported spans, conflicting requests, ambiguous families, and unresolved negation.
+Recognized terms still need directional evidence from the matching family and a separate final render.
+
+## Measured directions
+
+The local [calibration report](../outputs/tone-run-20261108t172550z/calibration.json) records
+192 successful renders. The table includes only directions whose three-repeat ranges separated
+from the dry baseline at both tested pitches.
+
+| Family | Brightness | Attack | Release | Reverb |
+| --- | --- | --- | --- | --- |
+| Bass | Brighter or darker | Slower | Longer or shorter | Add reverb |
+| Lead | Brighter or darker | Slower | Longer or shorter | Add reverb |
+| Pluck | Brighter | Slower | Inconclusive | Add reverb |
+| Pad | Brighter or darker | Faster or slower | Longer or shorter | Add reverb |
+
+The parser recognizes `dry`, but this run supports only adding reverb from a dry baseline.
+The available directions are relative to one baseline per family at two MIDI pitches and one
+velocity. Brightness uses spectral centroid, attack uses the RMS rise time, release uses the
+post-note-off decay, and reverb uses tail energy. The results describe this plugin and protocol.
+Absolute targets, other settings or notes, and subjective sound matching are outside the evidence.
 
 ## Run a request
 
-Use the plan and `calibration.json` from a completed calibration stage. Use a new output path.
+Use a new output path. This command uses the local measured run. For a fresh checkout,
+generate calibration using the [supervisor guide](tone-supervisor.md).
 
 ```sh
 uv run python -m minifreak_lab.tone generate \
-  --plan outputs/tone-run-RUN_ID/plan/plan.json \
-  --calibration outputs/tone-run-RUN_ID/calibration.json \
+  --plan outputs/tone-run-20261108t172550z/plan/plan.json \
+  --calibration outputs/tone-run-20261108t172550z/calibration.json \
   --prompt 'dark bass' \
   --out outputs/my-dark-bass
 ```
@@ -32,6 +51,15 @@ See the [calibration protocol](tone-milestone.md) and the [supervisor guide](ton
 
 The `generated` status covers the measured requirements and mechanical reload checks. Listening
 approval, standalone import of that specific archive, and hardware transfer require separate checks.
+
+## Local examples
+
+The run produced measured drafts for [dark bass](../outputs/tone-run-20261108t172550z/tones/bass/manifest.json),
+[longer-release lead](../outputs/tone-run-20261108t172550z/tones/lead/manifest.json),
+[slower-attack pluck](../outputs/tone-run-20261108t172550z/tones/pluck/manifest.json), and
+[shorter-release pad](../outputs/tone-run-20261108t172550z/tones/pad/manifest.json).
+A separate [dark, slow-attack bass draft](../outputs/tone-additional-acceptance-20261109/compound-bass/manifest.json)
+passed both measured directions at both pitches. These local results are outside Git.
 
 ## Language boundary
 

@@ -21,6 +21,23 @@ Use a new output path for each build. The draft includes a VST3 state, a WAV pre
 with the source hash, requested changes, and reload checks. Recipe values are normalized preset
 values from 0 to 1. Listening approval is a separate step.
 
+## Generate a tone from a description
+
+From the project root, use the measured local run and a new output path.
+
+```sh
+uv run python -m minifreak_lab.tone generate \
+  --plan outputs/tone-run-20261108t172550z/plan/plan.json \
+  --calibration outputs/tone-run-20261108t172550z/calibration.json \
+  --prompt 'dark bass' \
+  --out outputs/my-dark-bass
+```
+
+The calibration files are local. To create them on a fresh checkout, regenerate the library
+below and follow the [supervisor guide](documentation/tone-supervisor.md).
+The [tone guide](documentation/natural-language-tone.md) lists the supported directions,
+parser limits, and sample outputs.
+
 ## Regenerate the local library
 
 ```sh
@@ -36,15 +53,6 @@ The audit validates the factory presets against the installed plugin. The conver
 editable JSON with local template references. The map compares settings and opens locally in a
 browser. See the [audit record](documentation/factory-audit-2026-11-09.md) and the
 [JSON and distance guide](documentation/readable-presets-and-distances.md).
-
-## Tone requests
-
-The experimental parser accepts a limited Korean and English vocabulary for bass, lead, pluck,
-and pad. It tracks requests for brightness, attack, release, and reverb. Generation needs
-calibration for the requested direction and a new render that satisfies the request at two pitches.
-Ambiguous or unsupported requests produce diagnostics. See the
-[tone guide](documentation/natural-language-tone.md), [calibration protocol](documentation/tone-milestone.md),
-and [supervisor guide](documentation/tone-supervisor.md).
 
 ## Validation
 

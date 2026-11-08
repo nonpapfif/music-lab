@@ -1,0 +1,33 @@
+{
+  "families": {
+    "bass": ["bass", "베이스"],
+    "lead": ["lead", "리드"],
+    "pluck": ["pluck", "플럭", "플러크"],
+    "pad": ["pad", "패드"]
+  },
+  "axes": {
+    "brightness": {
+      "higher": ["bright", "brighter", "밝은", "밝게", "밝지", "밝고"],
+      "lower": ["dark", "darker", "어두운", "어둡게", "어둡지", "어둡고"]
+    },
+    "onset": {
+      "higher": ["slower attack", "slow attack", "slow onset", "느린 어택", "어택이 느린"],
+      "lower": ["faster attack", "fast attack", "fast onset", "빠른 어택", "어택이 빠른"]
+    },
+    "release": {
+      "higher": ["longer release", "long release", "긴 릴리즈", "긴 릴리스", "릴리즈가 긴"],
+      "lower": ["shorter release", "short release", "짧은 릴리즈", "짧은 릴리스", "릴리즈가 짧은"]
+    },
+    "effect_tail": {
+      "higher": ["more reverb", "with reverb", "reverb", "리버브", "리버브를 넣은", "잔향을 더한"],
+      "lower": ["dry", "without reverb", "no reverb", "리버브 없는", "잔향 없는", "드라이"]
+    }
+  },
+  "prefix_negations": ["not", "no"],
+  "suffix_negations": ["않은", "않게", "않고", "않은데", "아닌", "말고", "없이"],
+  "negation_stems": ["밝지", "어둡지"],
+  "connectors": [
+    "a", "an", "the", "and", "with", "but", "make", "me", "please", "tone", "sound",
+    "like", "더", "좀", "그리고", "톤", "소리", "만들어줘", "원해", "부탁해"
+  ]
+}

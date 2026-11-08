@@ -1,0 +1,9 @@
+[
+  {"prompt": "밝지 않은 베이스", "status": "needs_clarification", "negation": "밝지 않은"},
+  {"prompt": "밝고 어두운 리드", "status": "needs_clarification", "conflict": "brightness"},
+  {"prompt": "pad-like bass", "status": "needs_clarification", "conflict": "family"},
+  {"prompt": "따뜻한 패드", "status": "unsupported_measurement", "unknown": "따뜻한"},
+  {"prompt": "a dark analog bass", "status": "unsupported_measurement", "unknown": "analog"},
+  {"prompt": "not bright but darker bass", "status": "parsed", "negation": "not bright"},
+  {"prompt": "dark and not dark bass", "status": "needs_clarification", "conflict": "brightness"}
+]

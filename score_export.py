@@ -1,0 +1,113 @@
+"""Rehearsal package orchestration and stage-specific export errors."""
+
+from pathlib import Path
+
+from arrangement_domain import Record
+from notation import PdfEngraver, Tracks, score_xml
+from playback import midi, write_guides
+from score_clock import ScoreClock
+from tablature import tab_pdf, tab_xml
+
+__all__ = ["export", "midi", "score_xml"]
+
+
+class ExportError(RuntimeError):
+    def __init__(self, artifact: Path, cause: Exception):
+        self.artifact = artifact
+        super().__init__(f"Rehearsal export {artifact.name}: {cause}")
+
+
+def cue_sheet(source: Record, decisions: list[Record]) -> str:
+    lines = [
+        "# Rehearsal cues",
+        "",
+        "Effects are source evidence or estimates. Verify by ear.",
+        "The guide uses dry synthesized instruments.",
+        "",
+    ]
+    previous: dict[str, str] = {}
+    effects_in_use: dict[tuple[str, str], tuple[int, str]] = {}
+    for row in decisions:
+        if row["status"] != "assigned":
+            continue
+        who, instrument = row["player"], row["instrument"]
+        bar = row["bar"]
+        if previous.get(who) != instrument:
+            gear = f" ({row['equipment']})" if row.get("equipment") else ""
+            lines.append(f"- Bar {bar}: {who} — play {instrument}{gear}.")
+            previous[who] = instrument
+        fx = row.get("effects")
+        if isinstance(fx, dict):
+            for key, effect, unit in [
+                ("delay_candidate_ms", "delay", "ms"),
+                ("amplitude_modulation_hz", "modulation", "Hz"),
+                ("decay_20db_seconds", "reverb", "s decay"),
+            ]:
+                value = fx.get(key)
+                if value is None:
+                    continue
+                device = row.get("processor") or instrument
+                if effect in row.get("available_effects", []):
+                    earlier = effects_in_use.get((who, effect))
+                    if earlier and (earlier[0] != bar - 1 or earlier[1] != device):
+                        lines.append(
+                            f"- After bar {earlier[0]}: {who} — bypass {effect} on {earlier[1]}."
+                        )
+                    action = "Set" if earlier == (bar - 1, device) else "Engage"
+                    lines.append(
+                        f"- Bar {bar}: {who} — optional live cue: {action} {effect} on "
+                        f"{device}; try {value} {unit} and verify against the recording."
+                    )
+                    effects_in_use[who, effect] = (bar, device)
+                else:
+                    lines.append(
+                        f"- Bar {bar}: {who} — possible {effect} ({value} {unit}). "
+                        "Play the written attacks dry; this setup has no declared equivalent."
+                    )
+        elif fx:
+            cues = ", ".join(str(item) for item in fx)
+            lines.append(f"- Bar {bar}: {who} — source cue: {cues}.")
+    for (who, effect), (last, device) in effects_in_use.items():
+        lines.append(f"- After bar {last}: {who} — bypass {effect} on {device}.")
+    if source.get("tracks"):
+        lines.extend(["", "See source track evidence for modulation/reverb uncertainty."])
+    return "\n".join(lines) + "\n"
+
+
+def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path) -> list[Record]:
+    part_dir = output / "parts"
+    part_dir.mkdir(exist_ok=True)
+    target = output / "score.musicxml"
+    try:
+        engraver = PdfEngraver()
+        scores = [(output / "score", tracks)]
+        scores.extend((part_dir / f"P{i}", [track]) for i, track in enumerate(tracks, 1))
+        clock = ScoreClock.from_source(source, len(tracks[0][1]))
+        for prefix, selected in scores:
+            target = prefix.with_suffix(".musicxml")
+            xml = score_xml(
+                source["title"],
+                source["tempo"],
+                selected,
+                decisions,
+                source,
+                part_only=prefix.parent == part_dir,
+            )
+            target.write_bytes(xml)
+            target = prefix.with_suffix(".pdf")
+            engraver.render(xml, target)
+            player = selected[0][0]
+            if prefix.parent == part_dir and player["instrument"] in {"guitar", "bass"}:
+                target = prefix.with_suffix(".tab.musicxml")
+                target.write_bytes(tab_xml(xml, player["instrument"]))
+                target = prefix.with_suffix(".tab.pdf")
+                tab_pdf(source, player, decisions, clock, target)
+        target = output / "guide.mid"
+        target.write_bytes(midi(source["tempo"], tracks, decisions, source))
+        target = output / "guide.wav"
+        practice = write_guides(target, clock, tracks, decisions)
+        target = output / "cues.md"
+        target.write_text(cue_sheet(source, decisions))
+        return practice
+    except Exception as exc:
+        raise ExportError(target, exc) from exc

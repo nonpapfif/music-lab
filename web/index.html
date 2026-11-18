@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="theme-color" content="#192824">
+		<title>Rearrange · Band studio</title>
+		<link rel="stylesheet" href="/studio.css">
+		<script type="module" src="/app.js"></script>
+	</head>
+	<body>
+		<header>
+			<a class="brand" href="/" aria-label="Rearrange home"
+				><svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
+					<g stroke="currentColor" stroke-width="4" stroke-linecap="round">
+						<path d="M5 17v6m7-14v22m8-27v32m8-25v18m7-13v8"/>
+					</g>
+				</svg>
+				Rearrange</a
+			><span class="local">Local studio</span>
+		</header>
+		<main>
+			<section class="hero">
+				<div>
+					<h1>Arrangement studio</h1>
+					<p>Shape a reference recording into playable parts for your band.</p>
+				</div>
+				<div class="session">
+					<label for="history">Session library</label>
+					<select id="history">
+						<option value="">New session</option>
+					</select>
+				</div>
+			</section>
+			<div class="layout">
+				<aside>
+					<h2>Source session</h2>
+					<form id="upload">
+						<label class="drop" for="mix">
+							<span class="upload-icon" aria-hidden="true">↑</span><strong
+								id="file-name"
+								>Choose recording</strong
+							><small>Audio file · up to 256 MiB total</small>
+							<input
+								required
+								type="file"
+								accept="audio/*,.webm,.mp4"
+								name="audio"
+								id="mix"
+							>
+						</label>
+						<details>
+							<summary>Analysis settings &amp; stems</summary>
+							<div class="fields">
+								<label>
+									Tempo (BPM)
+									<input
+										name="bpm"
+										type="number"
+										min="4"
+										max="300"
+										step="any"
+										placeholder="Detect"
+									>
+								</label>
+								<label>
+									First downbeat (s)
+									<input
+										type="number"
+										name="first_downbeat"
+										min="0"
+										step="any"
+										placeholder="Detect"
+									>
+								</label>
+								<label>
+									Beats per bar
+									<input name="meter" type="number" min="1" max="16" value="4">
+								</label>
+							</div>
+							<label>
+								Analysis backend
+								<select name="backend">
+									<option value="auto">Auto (available local models)</option>
+									<option value="dsp">Local DSP (dominant line)</option>
+									<option value="demucs">Demucs</option>
+									<option value="demucs-6s">Demucs (six stems)</option>
+								</select>
+							</label>
+							<button id="reanalyze" type="button" hidden>
+								Reanalyze current recording
+							</button>
+							<div id="stems"></div>
+							<button id="add-stem" type="button" class="text-button">
+								+ Add aligned stem
+							</button>
+						</details>
+						<button id="analyze" class="primary" type="submit">
+							Analyze recording
+						</button>
+					</form>
+					<div class="divider">
+						<span>or</span>
+					</div>
+					<button id="demo" class="secondary">Open demo session</button>
+					<section id="listen" hidden>
+						<h2>Listening desk</h2>
+						<label>
+							Track<select id="track"></select>
+						</label>
+						<audio controls id="player" preload="metadata"></audio>
+					</section>
+				</aside>
+				<section class="desk">
+					<div class="tabs" aria-label="Workspace views">
+						<button class="tab selected" data-view="lineup" aria-pressed="true">
+							Lineup
+						</button>
+						<button class="tab" data-view="evidence" aria-pressed="false">
+							Source review
+						</button>
+						<button class="tab" data-view="exports" aria-pressed="false">
+							Scores &amp; guides
+						</button>
+					</div>
+					<div id="status" role="status" aria-live="polite">
+						Choose a reference or open the demo to begin.
+					</div>
+					<a id="audit-link" target="_blank" rel="noopener" hidden
+						>View session audit</a
+					>
+					<button id="retry" hidden>Retry source analysis</button>
+					<section id="lineup" class="view">
+						<div class="heading">
+							<div>
+								<h2>Band lineup</h2>
+							</div>
+							<label>
+								Starting lineup<select id="preset"></select>
+							</label>
+						</div>
+						<label>
+							Lineup name
+							<input id="lineup-name" maxlength="100">
+						</label>
+						<div id="players"></div>
+						<div class="actions">
+							<button id="add-player" class="secondary">+ Add performer</button>
+							<button id="save-profile" class="text-button">
+								Save lineup preset
+							</button>
+						</div>
+						<button id="render" class="primary" disabled>
+							Generate arrangement →
+						</button>
+					</section>
+					<section id="evidence" class="view" hidden>
+						<h2>Source review</h2>
+						<div id="source-summary"></div>
+						<label>
+							Section
+							<select id="section">
+								<option value="all">All sections</option>
+							</select>
+						</label>
+						<label>
+							Review filter
+							<select id="filter">
+								<option value="all">All phrases</option>
+								<option value="uncertain">Uncertain or missing</option>
+							</select>
+						</label>
+						<div id="phrases"></div>
+					</section>
+					<section id="exports" class="view" hidden>
+						<h2>Scores &amp; guides</h2>
+						<div id="materials"></div>
+					</section>
+				</section>
+			</div>
+		</main>
+	</body>
+</html>

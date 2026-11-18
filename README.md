@@ -1,58 +1,119 @@
 # Rearrange
 
-Turn a short reference passage into performer parts, a concert-pitch MusicXML score
-and a multi-track MIDI practice guide. The example is an original eight-bar passage
-called *Window Steps*. Its notes were entered by hand.
+A local rehearsal studio for turning a reference recording into an editable band arrangement.
+Import a mix or a mix with aligned stems, review the evidence against the recording, then try
+several lineups. Each version retains its full score, separate performer charts, practice audio,
+MIDI, rehearsal cues and phrase-by-phrase decisions.
 
-## Run locally
+## Start the studio
 
-Use Python 3.9 or newer. All commands run from the repository root and use the
-standard library.
+Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats. From this checkout:
 
 ```sh
-python3 rearrange.py examples/passage.json examples/two-guitars.json out/two-guitars
-python3 rearrange.py examples/passage.json examples/two-keys.json out/two-keys
-python3 -m unittest discover -s tests -v
+uv sync --locked --python 3.12 --extra separation
+uv run --locked --extra separation python -m acoustic.setup_model
+uv run --locked --extra separation python -m studio serve
 ```
 
-Each output directory contains:
+Open <http://127.0.0.1:8765>. The bundled browser interface needs no build step. The server
+listens on loopback. Use one server process per library. Set `--data /path/to/library` or
+`--port 8766` if needed. Default sessions live in `runs/`. No cloud service or API key is used.
 
-- `score.musicxml` — one labeled staff per performer, in concert pitch.
-- `guide.mid` — one track per performer, using General MIDI guitar or piano sounds.
-- `review.json` — the source evidence, player profile and a decision for each phrase.
+The optional separation extra installs CPU Demucs, Torch, Torchaudio and ONNX Runtime. The
+setup command downloads and verifies the Basic Pitch checkpoint. Demucs may download its
+checkpoint the first time a selected model runs. Default model storage is `models/`.
+To use only the bundled demo, supplied stems or spectral estimates:
 
-Running the command again overwrites these three output files.
+```sh
+uv sync --locked --python 3.12
+uv run --locked python -m studio serve
+```
 
-## Read the example
+## Arrange and rehearse
 
-The two-guitar lineup gives the opening melody to Guitar 1, the pulse to Guitar 2
-and the harmony to Keys. In the two-keyboard lineup, Keys 1 plays the melody,
-Guitar plays the pulse and Keys 2 plays the harmony. The second-bar harmony has
-no reference notes. The score marks bar 2 once above the top staff and the review
-records `missing_evidence`. In bar 4 the harmony has an explicit whole bar of rest.
-Bars 5–8 return to the three-part texture and close on C.
+1. Open **Demo session** for the original eight-bar *Window Steps*, or select **Choose recording**.
+   The demo uses hand-entered notes and a locally synthesized reference. Uploaded audio is
+   analyzed. Add optional aligned stems with unique names such as `bass`, `vocals` or `guitar`.
+2. Choose a backend in **Analysis settings & stems**. Auto prefers supplied stems, then installed
+   Demucs, then a spectral mix estimate. A cached six-source checkpoint enables guitar and piano
+   estimates. Choose **Demucs (six stems)** to request it explicitly. DSP on a mix estimates
+   a dominant line. WAV/AIFF/FLAC use libsndfile; common compressed inputs also use FFmpeg.
+   The web upload limit is 256 MiB including multipart overhead, with at most eight stems.
+3. Review sections, track levels and uncertain phrases under **Source review**. Audition the
+   original bar or choose any available stem in **Listening desk**. Enter one grid step per
+   space, MIDI pitches joined with `+` for a chord, `-` for rest or `?` for a missing phrase.
+   Changed steps retain their original notes and analysis provenance. Set a first downbeat in
+   source seconds, tempo or meter before importing, or reanalyze the current recording with
+   corrected settings. This starts a new analysis revision and keeps prior arrangements.
+4. Choose a lineup, edit the players and their supported roles, or save a custom browser preset.
+   Profiles support 1–16 performers, skill 1–5, MIDI range 12–127, simultaneous note limits and
+   instrument switches with available rest bars. Opt in to simultaneous backing vocals and enter
+   that performer's vocal range and skill. See `profiles/` for examples. Browser drafts
+   persist on this browser origin. The service retains submitted profiles and source revisions.
+5. Generate an arrangement. Open full or individual PDFs to print, import MusicXML into notation
+   software or practice with the synthesized guide. Guitar and bass charts also include TAB.
+   Each player also gets a FLAC solo guide and a minus-one mix.
+   Read the arrangement decisions and effect cues. Select another lineup and generate again
+   from the same evidence without running separation or transcription again.
 
-## Working model
+The demo provides a known example. Audio-derived notes, downbeats, instrumentation, chord/key
+labels and effect candidates need listening review. Relative energy is a level measurement and
+can include bleed. Model source labels can group several instruments. Confident allocation to a
+performer does not confirm how parts were played on the recording.
+[Audio methods, model provenance and limitations](docs/audio.md).
 
-Each source phrase has an ID, bar number, role, minimum skill level, required flag
-and four quarter-note cells in 4/4. A cell contains MIDI pitches from 12 to 127.
-Multiple pitches sound together. An empty cell is a known rest. A null cell list
-means that the entire phrase lacks evidence.
+## Command line
 
-A profile sets each player's instrument, supported roles, skill level, pitch
-range and simultaneous note limit. Skill levels run from 1 to 5. Use integer
-tempos from 4 to 300 BPM and JSON booleans for the required flag. One performer can take one whole phrase per
-bar. Assignment maximizes the number of required phrases covered first, then
-total phrases covered. Input order provides deterministic tie resolution.
+```sh
+uv run --locked --extra separation python -m studio run reference.wav runs --profile six-piece
+uv run --locked python -m studio run reference.flac runs --backend dsp --bpm 104 \
+  --meter 4 --first-downbeat 0.24 --stem bass=bass.flac --profile profiles/five-piece.json
+uv run --locked python -m studio serve --data runs
+```
 
-The review distinguishes an assigned phrase, an explicit source rest, missing
-evidence, absence of a capable player and a capable player being busy. Unassigned
-parts are silent in both exports. Missing evidence and omitted required phrases also appear above the first staff
-at the affected bar. The MIDI guide contains sounding notes only. The guide preserves
-the source pitches, timing and chords. The model does not assess guitar fingerings,
-transcribe audio, identify effects or model instrument changes.
+The command prints the session ID, revised source and arrangement directory. A failed run exits
+nonzero. Existing sessions remain in the library. To arrange a hand-authored passage directly:
 
+```sh
+uv run --locked python rearrange.py examples/passage.json examples/two-guitars.json out/example
+```
 
-Keep private source files in `inputs/`, local models in `models/` and generated
-arrangements in `out/` or `outputs/`. These directories, local environment files
-and the project virtual environment are ignored by Git.
+## Components and handoffs
+
+| Component | Responsibility and output |
+| --- | --- |
+| `studio.py`, `studio_server.py` | CLI and loopback HTTP presenters. Parse files/forms and send typed commands to the shared service. HTTP exposes only registered local media and artifacts, with byte ranges for audio. |
+| `studio_service.StudioService` | Application facade. Receives a `Recording` and `AnalysisOptions` or a revision-bound `ArrangementRequest`. Returns a job with a session ID and completion future. |
+| `session_store.RunRepository` | File repository. Allocates opaque session IDs, publishes a manifest via atomic replacement and resolves registered artifact names. Each analysis or variant uses a separate folder. |
+| `session_store.JobExecutor` | Bounded worker pool. Two running jobs and four total admitted jobs. Prevents parallel updates to one session and rejects stale revisions. Interrupted imports can be retried. |
+| `audit_log.AuditLog` | Append-only JSONL audit per library, including timestamps, session/correlation IDs, phase, revision, backend and sanitized errors and causes. See `audit.jsonl` or the failed session's audit link. |
+| `workflow.py`, `studio_demo.py` | Analyze or synthesize reference evidence. Apply scoped edits to a new revision and hand the result and lineup to the renderer. Original analysis and older variants retain their artifacts. |
+| `audio_analysis.py`, `acoustic/` | Analysis facade and pluggable separation/transcription strategies. Return timed bar/phrase evidence, model outputs and media provenance. |
+| `engine.py`, allocation and notation modules | Validate source and profile, plan playable performer assignments and export concert-pitch scores, TAB, PDF, MIDI, synthesized practice WAV and effect cues. |
+| `frontend/`, `web/` | TypeScript views and committed browser assets. The browser edits performers and phrases, auditions media and reads versioned results. |
+
+## Development and tests
+
+Install Node.js 22 or later and npm to change the frontend. Run from the repository root:
+
+```sh
+uv sync --locked --python 3.12
+npm ci
+make check
+```
+
+This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks, compilation and Node
+tests. Regenerate the committed browser JavaScript with `npm run build`. To run the real browser
+scenario, install Playwright Chromium or choose an installed Google Chrome:
+
+```sh
+uv run --locked playwright install chromium
+make browser-check
+# For an existing Chrome installation
+make browser-check BROWSER_ARGS='--channel chrome'
+```
+
+The browser check starts a temporary local service, edits a phrase, reloads the draft, renders two
+lineups, downloads a PDF and checks the mobile layout. It uploads a second source, auditions a bar
+and reruns analysis with a corrected downbeat. Model checkpoints, libraries, outputs and
+environment files are excluded from version control.

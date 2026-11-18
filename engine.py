@@ -1,0 +1,36 @@
+"""Public arrangement facade shared by the CLI and interactive application."""
+
+import json
+from pathlib import Path
+
+from allocation import arrange, parts
+from arrangement_domain import Record
+from score_export import export, midi, score_xml
+
+__all__ = ["arrange", "midi", "parts", "render_arrangement", "score_xml"]
+
+
+def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
+    decisions = arrange(source, profile)
+    tracks = list(parts(source, profile, decisions))
+    report = {"source": source, "profile": profile, "decisions": decisions}
+    switching = any(player.get("alternates") for player in profile["players"])
+    report["allocation"] = {
+        "method": "whole-song binary optimization"
+        if switching
+        else "independent-bar dynamic programming",
+        "status": "optimal for modeled constraints",
+        "priorities": [
+            "required phrase count",
+            "sum of covered weights (1 + importance)",
+            "source instrument fit and simplification cost",
+            "role continuity and primary instrument preference"
+            if switching
+            else "previous role owner preference",
+        ],
+        "switch_handling": "A different instrument requires the configured number of idle bars.",
+    }
+    output.mkdir(parents=True, exist_ok=True)
+    report["practice_tracks"] = export(source, tracks, decisions, output)
+    (output / "review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    return report

@@ -97,8 +97,12 @@ export function variantCard(
 				else {
 					const data = (await r.json()) as { decisions: Decision[] };
 					const counts = new Map<string, number>();
-					for (const d of data.decisions)
+					const seen = new Set<string>();
+					for (const d of data.decisions) {
+						if (seen.has(d.phrase)) continue;
+						seen.add(d.phrase);
 						counts.set(d.status, (counts.get(d.status) ?? 0) + 1);
+					}
 					detail.append(
 						el(
 							"p",

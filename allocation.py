@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
 from arrangement_domain import Cells, Performer, Record, grid, performing_parts, validate
+from guitar_voicing import split_guitar_voices
 from percussion_parts import performed_bars, share_percussion
 from playability import Choice, maintain_holds, realize, sings_lead, source_family, source_name
 
@@ -217,7 +218,7 @@ def arrange(source: Record, profile: Record) -> list[Record]:
             row["shared_percussion"] = shared[row["phrase"]]
             row["reason"] = "Combined with source percussion on one playable drum staff."
     maintain_holds(decisions)
-    return decisions
+    return split_guitar_voices(source, roster, decisions)
 
 
 def parts(

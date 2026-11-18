@@ -293,6 +293,7 @@ def score_xml(
                 )
         last_tempo = None
         last_source = None
+        last_voicing = None
         flats = False
         for number, bar in enumerate(bars, 1):
             measure = ET.SubElement(part, "measure", number=str(number))
@@ -388,6 +389,10 @@ def score_xml(
             ):
                 annotate(measure, f"Arranged from: {source_name}")
             last_source = source_name
+            voicing = assignment.get("arranged_voice") if assignment else None
+            if voicing and voicing != last_voicing:
+                annotate(measure, f"{voicing.title()} live voicing of one guitar source")
+            last_voicing = voicing
             effects = assignment.get("effects") if assignment else None
             if isinstance(effects, list) and effects:
                 annotate(measure, "Source cue: " + ", ".join(map(str, effects)))

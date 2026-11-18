@@ -1,5 +1,10 @@
 #!/bin/zsh
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-exec .venv/bin/python -u scripts/separation_orchestrator.py launch \
-  --plan config/separation-local-first.json
+python=${MCOPY_PYTHON:-${MCOPY_ASSETS_ROOT:-$PWD}/environments/musiccopy/bin/python}
+if [[ ! -x "$python" ]]; then
+  printf 'Music Copy Python is unavailable at %s. Set MCOPY_PYTHON.\n' "$python" >&2
+  exit 1
+fi
+exec "$python" -u -m musiccopy.separation.separation_orchestrator launch \
+  --plan config/separation-local-first.json "$@"

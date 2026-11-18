@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import math
 import os
 import shutil
@@ -82,14 +83,14 @@ def archive(path: Path, destination: Path) -> Path:
     return destination
 
 
-def decode(path: Path) -> Audio:
+def decode(path: Path, *, side: bool = False) -> Audio:
     try:
-        return _decode(path)
+        return _decode(path, side=side)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         raise AudioStageError("decode", path, exc) from exc
 
 
-def _decode(path: Path) -> Audio:
+def _decode(path: Path, *, side: bool = False) -> Audio:
     try:
         raw, rate = sf.read(path, always_2d=True, dtype="float32")
     except sf.LibsndfileError:
@@ -103,20 +104,33 @@ def _decode(path: Path) -> Audio:
                 str(path),
                 "-map",
                 "0:a:0",
-                "-ac",
-                "1",
+                *([] if side else ["-ac", "1"]),
                 "-ar",
                 str(RATE),
+                "-c:a",
+                "pcm_f32le",
                 "-f",
-                "f32le",
+                "wav" if side else "f32le",
                 "-",
             ],
             capture_output=True,
             check=True,
         )
-        raw = np.frombuffer(result.stdout, dtype="<f4").reshape(-1, 1)
-        rate = RATE
-    mono = raw.mean(axis=1, dtype=np.float64)
+        if side:
+            # Preserve the input stream's channel count in the WAV header. A
+            # surround downmix could otherwise masquerade as a stereo source.
+            raw, rate = sf.read(io.BytesIO(result.stdout), always_2d=True, dtype="float32")
+        else:
+            raw = np.frombuffer(result.stdout, dtype="<f4").reshape(-1, 1)
+            rate = RATE
+    if side:
+        mono = (
+            (raw[:, 0].astype(np.float64) - raw[:, -1]) * 0.5
+            if raw.shape[1] == 2
+            else np.zeros(len(raw))
+        )
+    else:
+        mono = raw.mean(axis=1, dtype=np.float64)
     if not len(mono) or not np.isfinite(mono).all():
         raise ValueError(f"Empty or nonfinite audio in {path}")
     if rate != RATE:

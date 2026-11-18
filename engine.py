@@ -13,7 +13,7 @@ __all__ = ["arrange", "midi", "parts", "render_arrangement", "score_xml"]
 def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
     decisions = arrange(source, profile)
     tracks = list(parts(source, profile, decisions))
-    report = {"source": source, "profile": profile, "decisions": decisions}
+    report: Record = {"source": source, "profile": profile, "decisions": decisions}
     switching = any(player.get("alternates") for player in profile["players"])
     report["allocation"] = {
         "method": "whole-song binary optimization"
@@ -22,6 +22,7 @@ def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
         "status": "optimal for modeled constraints",
         "priorities": [
             "required phrase count",
+            "source lead vocal retained on a vocal setup",
             "sum of covered weights (1 + importance)",
             "source instrument fit and simplification cost",
             "role continuity and primary instrument preference"
@@ -30,6 +31,10 @@ def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
         ],
         "switch_handling": "A different instrument requires the configured number of idle bars.",
     }
+    if any("arranged_voice" in row for row in decisions):
+        assigned = [r for r in decisions if r["status"] == "assigned"]
+        report["allocation"]["assigned_source_phrases"] = len({r["phrase"] for r in assigned})
+        report["allocation"]["assigned_performer_phrases"] = len(assigned)
     output.mkdir(parents=True, exist_ok=True)
     report["practice_tracks"] = export(source, tracks, decisions, output)
     (output / "review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")

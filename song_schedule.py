@@ -9,7 +9,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
 
 from arrangement_domain import Performer, Record
-from playability import Choice
+from playability import Choice, sings_lead
 
 
 @dataclass(frozen=True)
@@ -84,6 +84,10 @@ def schedule(
     links = count - len(candidates)
     objectives = [
         np.array([float(phrases[c.phrase_index]["required"]) for c in candidates] + [0.0] * links),
+        np.array(
+            [float(sings_lead(phrases[c.phrase_index], c.choice)) for c in candidates]
+            + [0.0] * links
+        ),
         np.array(
             [1.0 + phrases[c.phrase_index].get("importance", 1) for c in candidates] + [0.0] * links
         ),

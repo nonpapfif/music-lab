@@ -5,6 +5,8 @@ from typing import Any, ClassVar
 
 import mido  # type: ignore[import-untyped]
 
+from playability import source_family
+
 from .note_model import NoteSpan
 
 
@@ -45,7 +47,8 @@ class SourceMidiWriter:
         raw = result["model_notes"]
         spans = [NoteSpan(**n) for n in raw] if raw else self._quantized(result["events"])
         kind = "raw_model_spans" if raw else "quantized_source_candidates"
-        percussion = name.lower() in {"drums", "percussion"}
+        family = source_family(name) or name
+        percussion = family == "drums"
         channel = 9 if percussion else 0
         midi = mido.MidiFile(type=0, ticks_per_beat=960)
         track = mido.MidiTrack()
@@ -56,7 +59,7 @@ class SourceMidiWriter:
         if not percussion:
             track.append(
                 mido.Message(
-                    "program_change", channel=channel, program=self.programs.get(name.lower(), 0)
+                    "program_change", channel=channel, program=self.programs.get(family, 0)
                 )
             )
         ticks_per_second = midi.ticks_per_beat * 1_000_000 / micros

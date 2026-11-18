@@ -504,14 +504,22 @@ class Supervisor:
                 'verified': verified, 'review': review}
 
     def prepare_sandbox(self) -> None:
-        source_skill = (ROOT / '.agents/skills/music-source-finder/SKILL.md').resolve(strict=True)
         profile_file = (ROOT / 'docs/band-profile.md').resolve(strict=True)
-        link = self.checkout / '.agents/skills/music-source-finder'
-        if not link.is_symlink():
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(source_skill.parent, target_is_directory=True)
-        if (link / 'SKILL.md').resolve(strict=True) != source_skill:
-            raise RuntimeError('Source skill link changed in the checkout')
+        skill_files = {
+            'music-copy-orchestrator': 'references/source-acquisition.md',
+            'music-track-analysis': 'SKILL.md',
+        }
+        readable_files = [profile_file]
+        for name, relative_file in skill_files.items():
+            skill_dir = (ROOT / '.agents/skills' / name).resolve(strict=True)
+            skill_file = (skill_dir / relative_file).resolve(strict=True)
+            link = self.checkout / '.agents/skills' / name
+            if not link.is_symlink():
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(skill_dir, target_is_directory=True)
+            if (link / relative_file).resolve(strict=True) != skill_file:
+                raise RuntimeError(f'Skill file link changed in the checkout: {name}')
+            readable_files.append(skill_file)
         profile = ['(version 1)', '(allow default)', '(deny network*)', '(deny file-write*)',
                    '(allow file-write* (literal "/dev/null"))']
         profile.append(f'(allow file-write* (subpath {json.dumps(str(self.scratch))}))')
@@ -521,7 +529,7 @@ class Supervisor:
             profile.append(f'(allow file-read* (subpath {json.dumps(str(path.resolve()))}))')
         if isinstance(self, RealScoreSupervisor):
             profile.append(f'(deny file-read* (subpath {json.dumps(str(self.output / "inputs"))}))')
-        for path in (source_skill, profile_file):
+        for path in readable_files:
             profile.append(f'(allow file-read* (literal {json.dumps(str(path))}))')
         atomic_text(self.output / 'offline.sb', '\n'.join(profile) + '\n')
 

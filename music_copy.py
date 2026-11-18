@@ -28,9 +28,12 @@ SCORE_PARTS = ('guitar', 'keyboard', 'bass', 'vocals')
 SCORE_FORMATS = {'musicxml': 'score.musicxml', 'pdf': 'score.pdf',
                  'mid': 'guide.mid', 'mp3': 'guide.mp3'}
 SKILLS = {
-    'source': 'music-source-finder', 'analysis': 'music-track-analysis',
-    'separation': 'music-session-separation', 'score': 'music-score-generation',
-    'effects': 'music-effects-analysis', 'orchestrator': 'music-copy-orchestrator',
+    'source': 'music-copy-orchestrator/references/source-acquisition.md',
+    'analysis': 'music-track-analysis/SKILL.md',
+    'separation': 'music-copy-orchestrator/references/separation.md',
+    'score': 'music-score-generation/SKILL.md',
+    'effects': 'music-track-analysis/references/performance-effects.md',
+    'orchestrator': 'music-copy-orchestrator/SKILL.md',
 }
 
 
@@ -198,7 +201,7 @@ def api_key() -> str:
 
 
 def skill(stage: str) -> str:
-    return (ROOT / '.agents/skills' / SKILLS[stage] / 'SKILL.md').read_text()
+    return (ROOT / '.agents/skills' / SKILLS[stage]).read_text()
 
 
 def spend(usage: dict, model: str, settings: dict, searches: int = 0) -> float:
@@ -994,8 +997,8 @@ def main() -> None:
         print(json.dumps({'root': str(ROOT), 'openai_key_configured': bool(
             os.environ.get('OPENAI_API_KEY')
             or (Path.home() / '.config/secrets/OPENAI_API_KEY').is_file()),
-            'skills': {s: (ROOT / '.agents/skills' / n / 'SKILL.md').is_file()
-                       for s, n in SKILLS.items()},
+            'skills': {stage: (ROOT / '.agents/skills' / path).is_file()
+                       for stage, path in SKILLS.items()},
             'model_environments': {n: (ROOT / 'environments/msst/bin/python').exists()
                                    for n in config()['local_models']},
             'transcriber': (ROOT / 'vendor/tsumugi').exists()}, indent=2))

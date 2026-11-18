@@ -1,3 +1,4 @@
-# MVSep API 배치 계약
+# MVSep API batch contract
 
-[등록된 스킬의 API 계약 정본](</Users/elsholtzia/Library/Mobile Documents/com~apple~CloudDocs/Codex/Skills/music-session-separation/references/mvsep-workflow.md>)을 사용해.
+Use the [MVSep API contract](../.agents/skills/music-copy-orchestrator/references/mvsep-workflow.md)
+in the installed Music Copy Orchestrator skill.

@@ -6,11 +6,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from rearrange_studio import service as studio_service
-from rearrange_studio.server import create_app
+from rearrange_studio.server import create_app, serve_file
 from rearrange_studio.service import ArrangementRequest, Edit, StudioService
 from rearrange_studio.store import read
 from rearrange_studio.workflow import presets
 from studio import main
+
+
+def test_historical_server_imports_use_studio_implementation() -> None:
+    from studio_server import create_app as previous_create_app
+    from studio_server import serve_file as previous_serve_file
+
+    assert previous_create_app is create_app
+    assert previous_serve_file is serve_file
 
 
 def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None:

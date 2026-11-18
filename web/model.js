@@ -1,0 +1,31 @@
+export function formatCells(cells) {
+    return cells === null
+        ? "?"
+        : cells.map((c) => (c.length ? c.join("+") : "-")).join(" ");
+}
+export function parseCells(input, size) {
+    if (input.trim() === "?")
+        return null;
+    const steps = input.trim().split(/\s+/);
+    if (steps.length !== size)
+        throw Error(`Enter ${size} steps, or ? for missing evidence.`);
+    return steps.map((s) => {
+        if (s === "-")
+            return [];
+        const tokens = s.split("+");
+        const notes = tokens.map(Number);
+        if (tokens.some((n) => !/^\d+$/.test(n)) ||
+            notes.some((n) => n < 12 || n > 127) ||
+            new Set(notes).size !== notes.length)
+            throw Error("Use distinct MIDI pitches from 12 to 127.");
+        return notes;
+    });
+}
+export function uncertain(p) {
+    return (p.review_required ||
+        p.cells === null ||
+        (p.confidence !== undefined && p.confidence < 0.65));
+}
+export function time(value) {
+    return `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, "0")}`;
+}

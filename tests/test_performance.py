@@ -481,3 +481,201 @@ def test_engraved_spans_preserve_partial_chord_ties_and_rearticulation() -> None
     ]
     song = mido.MidiFile(file=io.BytesIO(midi(104, tracks, rows, source)))
     assert [m.note for m in song if m.type == "note_on"] == [60, 64, 67, 60, 67]
+
+
+def test_protected_attack_clock_and_bass_fingering() -> None:
+    roster = profile("six-two-guitars")
+    data = [
+        ("vox", "melody", "vocals", [[65], [64], [65], [64]]),
+        ("kit", "drums", "drums", [[36, 42], [42], [38, 42], [42]]),
+        ("riff", "hook", "guitar", [[60], [60], [62], [60]]),
+        ("low", "bass", "bass", [[29, 53], [29], [31], [29]]),
+    ]
+    source: Record = {
+        "title": "Syncopated ensemble",
+        "tempo": 132,
+        "steps_per_beat": 4,
+        "phrases": [
+            {**phrase(name, 1, notes + [[]] * 12, role), "instrument": family, "level": 5}
+            for name, role, family, notes in data
+        ],
+    }
+    rows = arrange(source, roster)
+    tracks = list(parts(source, roster, rows))
+    song = mido.MidiFile(file=io.BytesIO(midi(132, tracks, rows, source)))
+    for row, (_, _, family, notes) in zip(rows, data):
+        assert row["instrument"] == family
+        expected = [[29], [29], [31], [29]] if family == "bass" else notes
+        track = next(t for t in song.tracks if t.name == row["player"])
+        attacks = []
+        tick = 0
+        for message in track:
+            tick += message.time
+            if message.type == "note_on":
+                attacks.append((tick, message.note))
+        assert attacks == [
+            (i * song.ticks_per_beat // 4, n) for i, pitches in enumerate(expected) for n in pitches
+        ]
+    from notation import score_xml
+
+    score = ET.fromstring(score_xml(source["title"], 132, tracks, rows, source))
+    drum_notes = score.findall("part[last()]/measure/note[instrument]")
+    mapping = {
+        m.get("id"): int(m.findtext("midi-unpitched", "0")) - 1
+        for m in score.findall(".//midi-instrument")
+    }
+    assert [mapping[n.find("instrument").get("id")] for n in drum_notes] == [36, 42, 42, 38, 42, 42]  # type: ignore[union-attr]
+
+
+def test_residual_keys_rest_and_backing_singer_coverage() -> None:
+    roster = profile("six-two-guitars")
+    guitar_rest = {**phrase("g-rest", 1, [[]] * 4, "pulse"), "instrument": "guitar"}
+    secondary = {
+        **phrase("second", 1, [[67]] * 4, "backing"),
+        "instrument": "vocal harmony candidate",
+        "required": False,
+    }
+    source = {
+        "title": "Strings interlude",
+        "tempo": 160,
+        "phrases": [
+            guitar_rest,
+            {
+                **phrase("quiet-piano", 1, [[], [], [], [70]], "harmony"),
+                "instrument": "piano",
+                "required": False,
+                "importance": 0.2,
+            },
+            {
+                **phrase("strings", 1, [[60, 67]] * 4, "harmony"),
+                "instrument": "other_2",
+                "importance": 0.8,
+            },
+            {**phrase("lead", 1, [[72]] * 4), "instrument": "vocals"},
+            secondary,
+        ],
+    }
+    for singing in (False, True):
+        if singing:
+            roster["players"][2].update(
+                can_sing_backing=True, backing_range=[48, 72], backing_level=3
+            )
+        rows = {r["phrase"]: r for r in arrange(source, roster)}
+        assert all(r["instrument"] != "guitar" for r in rows.values())
+        assert (
+            rows["strings"]["instrument"] == "keys" and rows["strings"]["cells"] == [[60, 67]] * 4
+        )
+        assert rows["lead"]["player"] == "Vocals"
+        assert rows["second"]["owner"] == ("Guitar 2" if singing else None)
+
+
+def test_supplied_marks_and_estimates_reach_score_and_player_sheets(tmp_path: Path) -> None:
+    guitar = profile("six-two-guitars")["players"][1]
+    vocals = profile("six-two-guitars")["players"][0]
+    lyric = {
+        **phrase("line", 1, [[70], [69], [], []]),
+        "instrument": "vocals",
+        "lyrics": ["Sing", "on", None, None],
+    }
+    source = {
+        "title": "Chart markings",
+        "tempo": 120,
+        "phrases": [
+            lyric,
+            {
+                **phrase("color", 1, [[58], [], [60], []], "pulse"),
+                "instrument": "guitar",
+                "effects": ["Wah pedal"],
+            },
+            {
+                **phrase("last", 2, [[60], [60], [60], [60]], "pulse"),
+                "continuations": [[], [60], [60], [60]],
+                "instrument": "guitar",
+            },
+        ],
+        "key": "Bb minor",
+        "key_candidate": "F major",
+        "sections": [{"start_bar": 1, "name": "Intro"}, {"start_bar": 2, "name": "Coda"}],
+        "roadmap": [{"bar": 2, "label": "Second ending"}],
+        "fermatas": [{"bar": 2, "step": 3}],
+        "chords": [
+            {"bar": 1, "symbol": "Bbm"},
+            {"bar": 1, "step": 2, "symbol": "F/C"},
+            {"bar": 2, "symbol": "G(no3)"},
+        ],
+        "chord_candidates": [{"start": 0.0, "end": 2.0, "symbol": "D#m", "track": "other"}],
+    }
+    render_arrangement(source, {"name": "Duo", "players": [guitar, vocals]}, tmp_path)
+    for target in ["score", "parts/P1", "parts/P1.tab", "parts/P2"]:
+        root = ET.parse(tmp_path / (target + ".musicxml"))
+        assert root.findtext(".//key/fifths") == "-5"
+        assert root.findtext(".//harmony/bass/bass-step") == "C"
+        assert root.findtext(".//harmony/offset") == "2"
+        assert root.findtext(".//harmony/degree/degree-type") == "subtract"
+        assert root.find(".//fermata") is not None
+        assert [r.text for r in root.findall(".//rehearsal")] == [
+            "R1 Intro",
+            "R2 Coda",
+            "Second ending",
+        ]
+        assert root.find(".//repeat") is None
+        if target != "parts/P2":
+            assert "Source cue: Wah pedal" in [r.text for r in root.findall(".//words")]
+    assert [n.text for n in ET.parse(tmp_path / "parts/P2.musicxml").findall(".//lyric/text")] == [
+        "Sing",
+        "on",
+    ]
+    tab_text = PdfReader(tmp_path / "parts/P1.tab.pdf").pages[0].extract_text()
+    for cue in ["R2 Coda", "F/C", "fermata", "Wah pedal", "Second ending"]:
+        assert cue in tab_text
+    from notation import score_xml
+
+    source.pop("chords")
+    source.pop("key")
+    source.pop("fermatas")
+    source.pop("roadmap")
+    roster = {"name": "Duo", "players": [guitar, vocals]}
+    rows = arrange(source, roster)
+    score = ET.fromstring(
+        score_xml("Estimated", 120, list(parts(source, roster, rows)), rows, source)
+    )
+    assert score.findtext(".//key/fifths") == "-1"
+    assert score.find(".//harmony[@type='implied']/kind[@text='m?']") is not None
+    assert "Estimated key: F major" in [r.text for r in score.findall(".//words")]
+    assert score.find(".//fermata") is None
+
+
+def test_cue_sheet_names_local_fermatas_without_repeating_ensemble_holds() -> None:
+    from score_export import cue_sheet
+
+    source = {
+        "title": "Holds",
+        "tempo": 120,
+        "phrases": [{**phrase("line", 1, [[60]] * 4), "fermatas": [1, 3]}],
+        "fermatas": [{"bar": 1, "step": 3}],
+    }
+    row = {
+        "status": "assigned",
+        "bar": 1,
+        "phrase": "line",
+        "player": "Lead",
+        "instrument": "guitar",
+    }
+    sheet = cue_sheet(source, [row], [])
+    assert "Bar 1: Lead — step 2: fermata" in sheet
+    assert sheet.count("step 4: fermata") == 1
+    assert "Lead — step 4: fermata" not in sheet
+
+
+def test_named_guitar_sources_keep_identity_and_tacets() -> None:
+    roster = profile("six-two-guitars")
+    roster["players"] = roster["players"][1:3]
+    material = [
+        {**phrase("second", 1, [[55], [], [57], []], "pulse"), "instrument": "guitar_2"},
+        {**phrase("first", 1, [[62], [64], [], []], "pulse"), "instrument": "guitar_1"},
+        {**phrase("first-rest", 2, [[]] * 4, "pulse"), "instrument": "guitar_1"},
+        {**phrase("second-continues", 2, [[57], [], [57], []], "pulse"), "instrument": "guitar_2"},
+        {**phrase("color", 2, [[69]] * 4, "harmony"), "instrument": "other", "required": False},
+    ]
+    rows = arrange({"title": "Two guitar tracks", "tempo": 112, "phrases": material}, roster)
+    assert [r["player"] for r in rows] == ["Guitar 2", "Guitar 1", None, "Guitar 2", None]

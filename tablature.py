@@ -7,6 +7,7 @@ from xml.etree import ElementTree as ET
 from arrangement_domain import Record
 from notation import element
 from score_clock import ScoreClock
+from score_markings import ScoreMarkings
 
 
 def tab_xml(score: bytes, instrument: str) -> bytes:
@@ -37,16 +38,28 @@ def tab_xml(score: bytes, instrument: str) -> bytes:
                     measure.remove(note)
                     continue
                 for child in list(note):
-                    if child.tag in {"chord", "pitch", "tie", "notations"}:
+                    if child.tag in {"chord", "pitch", "tie"}:
                         note.remove(child)
+                    elif child.tag == "notations":
+                        for marking in list(child):
+                            if marking.tag != "fermata":
+                                child.remove(marking)
+                        if not len(child):
+                            note.remove(child)
                 note.insert(0, ET.Element("rest"))
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
 def tab_pdf(
-    source: Record, player: Record, decisions: list[Record], clock: ScoreClock, destination: Path
+    source: Record,
+    player: Record,
+    decisions: list[Record],
+    clock: ScoreClock,
+    destination: Path,
+    staff_xml: bytes,
 ) -> None:
     from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
+    from reportlab.lib.utils import simpleSplit  # type: ignore[import-untyped]
     from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
 
     rows = {r["bar"]: r for r in decisions if r["player"] == player["id"]}
@@ -56,9 +69,39 @@ def tab_pdf(
     )
     cv: Any = Canvas(str(destination), pagesize=A4)
     cv.setTitle(f"{source['title']} - {player['id']} TAB")
-    per_page = 8
-    total = len(clock.cell_lengths)
-    for first in range(0, total, per_page):
+    marks = ScoreMarkings(source, clock)
+    measures = ET.fromstring(staff_xml).findall("part/measure")
+    phrases = {p["id"]: p for p in source["phrases"]}
+    pages: list[list[tuple[int, list[str], float]]] = [[]]
+    y = height - 100
+    for index, measure in enumerate(measures):
+        number = index + 1
+        labels = list(marks.sections.get(number, []))
+        key_text = marks.key_label(number)
+        if key_text:
+            labels.append(key_text)
+        labels.extend(
+            f"Step {c.step + 1}: {c.symbol}{'?' if c.estimated else ''}"
+            for c in marks.chords.get(number, [])
+        )
+        labels.extend(
+            w.text
+            for w in measure.findall("direction/direction-type/words")
+            if w.text and w.text != key_text
+        )
+        row = rows.get(number)
+        fermatas = marks.fermatas.get(number, set())
+        if row:
+            fermatas = fermatas | set(phrases[row["phrase"]].get("fermatas", []))
+        labels.extend(f"Step {step + 1}: fermata" for step in sorted(fermatas))
+        cue_lines = simpleSplit("  |  ".join(labels), "Helvetica", 8, width - 115) if labels else []
+        block = 80 + max(0, len(cue_lines) - 1) * 10
+        if y - block < 24 and pages[-1]:
+            pages.append([])
+            y = height - 100
+        pages[-1].append((index, cue_lines, y))
+        y -= block
+    for page_number, page in enumerate(pages, 1):
         cv.setFont("Helvetica-Bold", 15)
         cv.drawString(36, height - 32, source["title"])
         cv.setFont("Helvetica", 10)
@@ -70,13 +113,16 @@ def tab_pdf(
             height - 68,
             "Grid columns show timing. Dash = rest; parentheses = held fret.",
         )
-        for index in range(first, min(first + per_page, total)):
+        for index, cue_lines, title_y in page:
             row = rows.get(index + 1)
-            y = height - 103 - (index - first) * 86
+            y = title_y - max(0, len(cue_lines) - 1) * 10
             cv.setFont("Helvetica-Bold", 9)
-            cv.drawString(36, y + 11, f"Bar {index + 1}")
+            cv.drawString(36, title_y + 11, f"Bar {index + 1}")
+            cv.setFont("Helvetica", 8)
+            for line, words in enumerate(cue_lines):
+                cv.drawString(89, title_y + 11 - line * 10, words)
             if row and row["instrument"] != player["instrument"]:
-                cv.drawString(100, y + 11, f"Switch to {row['instrument']} - see staff part")
+                cv.drawString(58, y - 4, f"Play {row['instrument']} - see staff part")
                 continue
             x0 = 58
             right = width - 36
@@ -105,8 +151,6 @@ def tab_pdf(
                     cv.setFont("Helvetica-Bold", 9)
                     cv.drawCentredString(x, yy - 3, f"({fret})" if held else str(fret))
         cv.setFont("Helvetica", 9)
-        cv.drawRightString(
-            width - 36, 24, f"{first // per_page + 1} / {(total + per_page - 1) // per_page}"
-        )
+        cv.drawRightString(width - 36, 24, f"{page_number} / {len(pages)}")
         cv.showPage()
     cv.save()

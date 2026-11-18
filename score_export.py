@@ -5,8 +5,10 @@ from pathlib import Path
 from arrangement_domain import Record
 from live_effects import EffectCue, measured_cues
 from notation import PdfEngraver, Tracks, score_xml
+from playability import source_family
 from playback import midi, write_guides
 from score_clock import ScoreClock
+from score_markings import ScoreMarkings
 from tablature import tab_pdf, tab_xml
 
 __all__ = ["export", "midi", "score_xml"]
@@ -37,10 +39,38 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
         ),
         "",
     ]
+    phrase_fermatas = {p["id"]: set(p.get("fermatas", [])) for p in source.get("phrases", [])}
+    shared_fermatas: dict[int, set[int]] = {}
+    if source.get("phrases"):
+        count = max(len(source.get("timeline", [])), max(p["bar"] for p in source["phrases"]))
+        marks = ScoreMarkings(source, ScoreClock.from_source(source, count))
+        shared_fermatas = marks.fermatas
+        for bar in sorted(
+            marks.sections.keys()
+            | marks.chords.keys()
+            | marks.fermatas.keys()
+            | marks.key_changes.keys()
+        ):
+            words = list(marks.sections.get(bar, []))
+            key_text = marks.key_label(bar)
+            if key_text:
+                words.append(key_text)
+            words.extend(
+                f"step {c.step + 1}: {c.symbol}" + (" (estimate)" if c.estimated else "")
+                for c in marks.chords.get(bar, [])
+            )
+            words.extend(f"step {i + 1}: fermata" for i in sorted(marks.fermatas.get(bar, [])))
+            lines.append(f"- Bar {bar}: " + " / ".join(words))
     previous: dict[str, str] = {}
     effects_in_use: dict[tuple[str, str], tuple[int, str]] = {}
     for row in decisions:
         if row["status"] != "assigned":
+            if (
+                row["status"] in {"no_capable_player", "player_busy"}
+                and row.get("base_role") == "backing"
+                and source_family(row.get("source_instrument")) == "vocals"
+            ):
+                lines.append(f"- Bar {row['bar']}: unassigned backing vocal. {row['reason']}")
             continue
         who, instrument = row["player"], row["instrument"]
         bar = row["bar"]
@@ -48,6 +78,9 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
             gear = f" ({row['equipment']})" if row.get("equipment") else ""
             lines.append(f"- Bar {bar}: {who} — play {instrument}{gear}.")
             previous[who] = instrument
+        local = phrase_fermatas.get(row["phrase"], set()) - shared_fermatas.get(bar, set())
+        for step in sorted(local):
+            lines.append(f"- Bar {bar}: {who} — step {step + 1}: fermata.")
         fx = row.get("effects")
         if isinstance(fx, dict):
             for cue in by_part.get((who, bar), []):
@@ -106,7 +139,7 @@ def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path
                 target = prefix.with_suffix(".tab.musicxml")
                 target.write_bytes(tab_xml(xml, player["instrument"]))
                 target = prefix.with_suffix(".tab.pdf")
-                tab_pdf(source, player, decisions, clock, target)
+                tab_pdf(source, player, decisions, clock, target, xml)
         target = output / "guide.mid"
         target.write_bytes(midi(source["tempo"], tracks, decisions, source))
         target = output / "guide.wav"

@@ -4,10 +4,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
 from arrangement_domain import Cells, Performer, Record, grid, performing_parts, validate
-from playability import Choice, maintain_holds, realize
+from percussion_parts import performed_bars, share_percussion
+from playability import Choice, maintain_holds, realize, sings_lead, source_family, source_name
 
 Resource = tuple[str, str]
-Score = tuple[int, float, int]
+Score = tuple[int, int, float, int]
 Assignment = tuple[Score, list[Choice | None]]
 
 
@@ -16,7 +17,9 @@ class EnsembleState:
     last_played: dict[str, tuple[int, str]] = field(default_factory=dict)
     role_owner: dict[str, str] = field(default_factory=dict)
 
-    def candidates(self, phrase: Record, roster: list[Performer], steps: int) -> list[Choice]:
+    def candidates(
+        self, phrase: Record, roster: list[Performer], steps: int, rests: dict[str, set[int]]
+    ) -> list[Choice]:
         if not phrase["cells"] or not any(phrase["cells"]):
             return []
         options: list[Choice] = []
@@ -29,7 +32,20 @@ class EnsembleState:
                     and phrase["bar"] - prior[0] - 1 < player.switch_rest_bars
                 ):
                     continue
-                option = realize(phrase, player, setup, steps)
+                # A residual accompaniment may contain synth/strings even when the piano rests.
+                residual_keys = source_family(
+                    phrase.get("instrument")
+                ) == "other" and setup.instrument in {
+                    "keys",
+                    "synth",
+                }
+                silence = set() if residual_keys else rests.get(setup.instrument, set())
+                if (
+                    source_name(player.name) != setup.instrument
+                    and source_family(player.name) == setup.instrument
+                ):
+                    silence = silence | rests.get(source_name(player.name), set())
+                option = realize(phrase, player, setup, steps, silence)
                 if option:
                     if self.role_owner.get(phrase["role"]) == player.name:
                         option = replace(option, quality=option.quality + 2)
@@ -41,9 +57,29 @@ class EnsembleState:
         self.role_owner[phrase["role"]] = choice.player
 
 
+def source_rests(phrases: list[Record]) -> dict[str, set[int]]:
+    """Protect cells where every available source for an instrument specifies a rest."""
+    rests: dict[str, set[int]] = {}
+    for phrase in phrases:
+        family = source_family(phrase.get("instrument"))
+        if not family:
+            continue
+        cells = phrase["cells"] or []
+        states = phrase.get("cell_states") or ["rest" if not c else "pitched" for c in cells]
+        silent = {
+            i for i, (cell, state) in enumerate(zip(cells, states)) if not cell and state == "rest"
+        }
+        # Withhold substitutions when separation could not attribute audible
+        # material. Its source status stays unknown in the decision ledger.
+        silent.update(phrase.get("unattributed_steps", []))
+        for key in {family, source_name(phrase["instrument"])}:
+            rests[key] = rests.get(key, silent) & silent
+    return rests
+
+
 def select_bar(phrases: list[Record], options: list[list[Choice]]) -> list[Choice | None]:
     """Optimize required coverage, importance and realization quality within a single bar."""
-    states: dict[frozenset[Resource], Assignment] = {frozenset(): ((0, 0, 0), [])}
+    states: dict[frozenset[Resource], Assignment] = {frozenset(): ((0, 0, 0, 0), [])}
     for phrase, candidates in zip(phrases, options):
         next_states: dict[frozenset[Resource], Assignment] = {}
         for used, (score, selections) in states.items():
@@ -58,8 +94,9 @@ def select_bar(phrases: list[Record], options: list[list[Choice]]) -> list[Choic
                         continue
                     value = (
                         score[0] + int(phrase["required"]),
-                        score[1] + 1 + phrase.get("importance", 1),
-                        score[2] + candidate.quality,
+                        score[1] + int(sings_lead(phrase, candidate)),
+                        score[2] + 1 + phrase.get("importance", 1),
+                        score[3] + candidate.quality,
                     )
                 taken = used | resources
                 if taken not in next_states or value > next_states[taken][0]:
@@ -82,6 +119,12 @@ def decision(phrase: Record, choice: Choice | None, options: list[Choice]) -> Re
         status, reason = "missing_evidence", "No reliable pitches in active source cells."
     elif not any(cells):
         status, reason = "source_rest", "Source contains explicit rests."
+    elif (
+        phrase.get("base_role", phrase["role"]) == "backing"
+        and source_family(phrase.get("instrument")) == "vocals"
+    ):
+        status = "player_busy" if options else "no_capable_player"
+        reason = "No free vocal setup can sing this backing line within its declared limits."
     elif options:
         status, reason = (
             "player_busy",
@@ -130,6 +173,8 @@ def arrange(source: Record, profile: Record) -> list[Record]:
             bar = phrase["bar"]
             if bar > len(clock.cell_lengths):
                 raise ValueError(f"{phrase['id']}: bar lies beyond the recorded timeline")
+            if any(step >= len(clock.cell_lengths[bar - 1]) for step in phrase.get("fermatas", [])):
+                raise ValueError(f"{phrase['id']}: fermata lies beyond the recorded bar")
             if phrase["cells"] and any(phrase["cells"][len(clock.cell_lengths[bar - 1]) :]):
                 raise ValueError(f"{phrase['id']}: pitches extend beyond the recorded bar")
     _, steps = grid(source)
@@ -138,26 +183,39 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     by_bar: dict[int, list[Record]] = {}
     for phrase in source["phrases"]:
         by_bar.setdefault(phrase["bar"], []).append(phrase)
+    rests = {bar: source_rests(group) for bar, group in by_bar.items()}
     state = EnsembleState()
     decisions = []
+    one_drummer = sum(any(s.instrument == "drums" for s in p.setups) for p in roster) == 1
+    shared: dict[str, list[str]] = {}
     if any(len(p.setups) > 1 for p in roster):
         from song_schedule import schedule
 
         timeline = [p for _, group in sorted(by_bar.items()) for p in group]
-        all_options = [state.candidates(p, roster, steps) for p in timeline]
+        all_options = [state.candidates(p, roster, steps, rests[p["bar"]]) for p in timeline]
         selections = schedule(timeline, all_options, roster)
+        if one_drummer:
+            shared = share_percussion(timeline, selections, all_options)
         for phrase, selection, candidates in zip(timeline, selections, all_options):
             decisions.append(decision(phrase, selection, candidates))
     else:
         for _, phrases in sorted(by_bar.items()):
-            options = [state.candidates(phrase, roster, steps) for phrase in phrases]
-            for phrase, choice, candidates in zip(phrases, select_bar(phrases, options), options):
+            options = [
+                state.candidates(phrase, roster, steps, rests[phrase["bar"]]) for phrase in phrases
+            ]
+            selected = select_bar(phrases, options)
+            if one_drummer:
+                shared.update(share_percussion(phrases, selected, options))
+            for phrase, choice, candidates in zip(phrases, selected, options):
                 decisions.append(decision(phrase, choice, candidates))
                 if choice:
                     state.remember(phrase, choice)
     owners = {item["id"]: item.get("owner", item["id"]) for item in performers}
     for row in decisions:
         row["owner"] = owners.get(row["player"])
+        if row["phrase"] in shared:
+            row["shared_percussion"] = shared[row["phrase"]]
+            row["reason"] = "Combined with source percussion on one playable drum staff."
     maintain_holds(decisions)
     return decisions
 
@@ -167,7 +225,7 @@ def parts(
 ) -> Iterator[tuple[Record, list[Cells]]]:
     beats, steps = grid(source)
     count = max(max(p["bar"] for p in source["phrases"]), len(source.get("timeline", [])))
-    by_player = {(r["player"], r["bar"]): r for r in decisions if r["status"] == "assigned"}
+    by_player = performed_bars(decisions)
     for player in performing_parts(profile):
         bars = []
         for bar in range(1, count + 1):

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from arrangement_domain import Cells, Record
+from percussion_parts import performed_bars
 from score_clock import ScoreClock
 
 Tracks = list[tuple[Record, list[Cells]]]
@@ -19,21 +20,25 @@ class NoteEvent:
 def sounding_events(
     player: Record, bars: list[Cells], decisions: list[Record], clock: ScoreClock
 ) -> list[NoteEvent]:
-    rows = {r["bar"]: r for r in decisions if r["player"] == player["id"]}
+    rows = performed_bars(decisions)
     active: dict[int, tuple[int, str]] = {}
     events: list[NoteEvent] = []
     step = 0
     previous_role = None
     previous_source = None
     for index, bar in enumerate(bars):
-        row = rows.get(index + 1)
+        row = rows.get((player["id"], index + 1))
         instrument = row["instrument"] if row else player["instrument"]
         ties = row.get("continuations") if row else None
         role = row.get("base_role", row["role"]) if row else None
         source = row.get("source_instrument") if row else None
         for position, cell in enumerate(bar[: len(clock.cell_lengths[index])]):
             continuation = set(ties[position]) if ties else set()
-            if position == 0 and (role != previous_role or source != previous_source):
+            if (
+                instrument != "drums"
+                and position == 0
+                and (role != previous_role or source != previous_source)
+            ):
                 continuation.clear()
             for n, (start, sound) in list(active.items()):
                 if n not in cell or n not in continuation or sound != instrument:

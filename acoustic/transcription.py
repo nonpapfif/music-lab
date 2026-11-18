@@ -5,10 +5,14 @@ from typing import Any
 
 import numpy as np
 
+from playability import source_family, source_name
+
 from .difficulty import assess_difficulty
 from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
+from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .note_grid import NearestNoteGrid
 from .note_model import NoteModel
+from .percussion import percussion_grid
 
 PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
 
@@ -48,8 +52,18 @@ def _continuations(x: Audio, start: float, notes: list[int], previous: list[int]
 
 
 class GridTranscriber:
-    def __init__(self, model: NoteModel | None = None):
+    def __init__(
+        self,
+        model: NoteModel | None = None,
+        *,
+        mix: Audio | None = None,
+        vocal_side: Audio | None = None,
+        ambiguous_bass: dict[int, dict[str, float]] | None = None,
+    ):
         self.model = model
+        self.mix = mix
+        self.vocal_side = vocal_side
+        self.ambiguous_bass = ambiguous_bass or {}
 
     def transcribe(
         self,
@@ -60,12 +74,20 @@ class GridTranscriber:
         beats_per_bar: int,
         steps_per_beat: int = 2,
     ) -> dict[str, Any]:
+        mix = self.mix if origin.endswith("_estimate") else None
+        vocal_side = self.vocal_side
         hist = np.zeros(12)
         phrases: list[dict[str, Any]] = []
         chords: list[dict[str, Any]] = []
         uncertain: list[dict[str, Any]] = []
-        role = ROLES.get(name.lower(), "melody" if name == "mix" else "harmony")
-        specialist = self.model if name.lower() in PITCHED_MODEL_TRACKS else None
+        family = source_family(name) or name
+        backing_stem = family == "vocals" and source_name(name).startswith("backing")
+        role = (
+            "backing"
+            if backing_stem
+            else ROLES.get(family, "melody" if family == "mix" else "harmony")
+        )
+        specialist = self.model if family in PITCHED_MODEL_TRACKS else None
         spans = specialist.predict(x) if specialist else []
         grid = (
             NearestNoteGrid(
@@ -74,6 +96,15 @@ class GridTranscriber:
             if specialist
             else None
         )
+        starts_all = [t for bar in timeline for t in bar["cell_starts"]]
+        vocal = family == "vocals"
+        voices = vocal_grid(x, starts_all, timeline[-1]["end"]) if vocal else {}
+        spatial = (
+            spatial_harmonies(x, vocal_side, voices, timeline[-1]["end"])
+            if vocal and vocal_side is not None
+            else {}
+        )
+        drums = percussion_grid(x, starts_all) if role == "drums" else {}
         spectral_candidates: list[dict[str, Any]] = []
         fx = _effects(x)
         energy: list[float] = []
@@ -92,35 +123,51 @@ class GridTranscriber:
             strengths: list[float] = []
             secondary: list[list[int]] = []
             missing = 0
+            suppressed = 0
+            unattributed_steps: list[int] = []
+            attribution = self.ambiguous_bass.get(bar["bar"])
+            quiet_bar = False
+            if mix is not None:
+                mix_level = _db(mix[round(start * RATE) : round(end * RATE)])
+                quiet_bar = energy[-1] < -50 and energy[-1] < mix_level - 35
             starts = bar["cell_starts"]
             holds: list[list[int]] = []
             states: list[str] = []
             for a, b in zip(starts, [*starts[1:], end]):
                 window = x[round(a * RATE) : round(b * RATE)]
+                notes: list[int]
                 additional: list[int] = []
                 model_cell = grid.cells[a] if grid else None
                 method = "drum_transient" if role == "drums" else "spectral_peaks"
-                if role == "drums" and len(window) > RATE * 0.04 and _rms(window) > 0.001:
-                    # Each onset is classified by low/mid/high frequency energy.
-                    envelope = abs(window)
-                    peak = int(np.argmax(envelope))
-                    if peak > RATE * 0.09 or np.max(envelope) < 2 * _rms(window):
-                        notes, strength = [], 0.0
-                    else:
-                        spec = abs(np.fft.rfft(window * np.hanning(len(window)))) ** 2
-                        hz = np.fft.rfftfreq(len(window), 1 / RATE)
-                        bands = [
-                            spec[hz < 150].sum(),
-                            spec[(hz >= 150) & (hz < 3500)].sum(),
-                            spec[hz >= 3500].sum(),
-                        ]
-                        notes, strength = [[36, 38, 42][int(np.argmax(bands))]], 0.55
-                elif role == "drums":
-                    notes, strength = [], 0.0
-                else:
-                    notes, strength = _tones(
-                        window, 24 if role == "bass" else 35, 68 if role == "bass" else 102
+                weak = quiet_bar
+                if mix is not None and not weak:
+                    stem_db = _db(window)
+                    weak = (
+                        stem_db < -50 and stem_db < _db(mix[round(a * RATE) : round(b * RATE)]) - 35
                     )
+                if (weak or attribution) and _rms(window) > 0.00003:
+                    unattributed_steps.append(len(cells))
+                if attribution:
+                    notes, strength = [], 0.0
+                elif weak:
+                    notes, strength = [], 0.0
+                    suppressed += 1
+                elif role == "drums":
+                    notes = drums[a]
+                    strength = 0.55 if notes else 0.0
+                elif vocal:
+                    pitches, strength = voices[a]
+                    notes, additional = pitches[:1], pitches[1:]
+                    if a in spatial:
+                        lead, harmony, strength = spatial[a]
+                        notes, additional = [lead], [harmony]
+                    method = "vocal_harmonic_series"
+                else:
+                    if role == "bass":
+                        notes, strength = harmonic_voices(window, 23, 72)
+                        notes = notes[:1]
+                    else:
+                        notes, strength = _tones(window, 35, 102)
                     if model_cell is not None:
                         model_notes = list(model_cell.scores)
                         shared = set(notes) & set(model_notes)
@@ -136,8 +183,11 @@ class GridTranscriber:
                                 }
                             )
                         notes = sorted(model_notes)
+                        if role == "bass" and shared and strength >= 0.45:
+                            fundamental = min(shared)
+                            notes = [n for n in notes if n <= fundamental or (n - fundamental) % 12]
                         strength = (
-                            float(np.mean(list(model_cell.scores.values()))) if notes else 0.0
+                            float(np.mean([model_cell.scores[n] for n in notes])) if notes else 0.0
                         )
                         method = (
                             "basic_pitch_with_spectral_agreement"
@@ -148,19 +198,24 @@ class GridTranscriber:
                         chord = _chord(notes)
                         if chord and name == "mix":
                             chords.append({"start": a, "end": b, "symbol": chord, "track": name})
-                        if name.lower() in {"vocals", "vocal", "voice"} and strength >= 0.65:
-                            additional = [
-                                n for n in notes[1:] if (n - notes[0]) % 12 in {3, 4, 7, 8, 9}
-                            ]
                         notes = notes[:1]
                 if model_cell is not None:
                     held = [n for n in notes if n not in model_cell.attacks and n in previous]
                 else:
                     held = _continuations(x, a, notes, previous) if role != "drums" else []
+                    if vocal and notes == previous and strength < 0.55:
+                        # A breath or vowel release may briefly reset the envelope.
+                        # A weak pitch estimate alone cannot establish a new syllable.
+                        held = notes
                 previous = notes
                 holds.append(held)
                 states.append(
-                    "pitched" if notes else "unknown" if _rms(window) >= 0.0006 else "rest"
+                    "pitched"
+                    if notes
+                    else "unknown"
+                    if (unattributed_steps and unattributed_steps[-1] == len(cells))
+                    or _rms(window) >= 0.0006
+                    else "rest"
                 )
                 if notes:
                     strengths.append(strength)
@@ -180,13 +235,35 @@ class GridTranscriber:
                         chord = _chord(notes)
                         if chord:
                             chords.append({"start": a, "end": b, "symbol": chord, "track": name})
-                elif _rms(window) >= 0.0006:
+                elif not weak and _rms(window) >= 0.0006:
                     missing += 1
-                secondary.append(additional[:1])
+                secondary.append(additional[:1] if vocal and not backing_stem else [])
                 cells.append(notes)
             cells.extend([[] for _ in range(steps_per_beat * beats_per_bar - len(cells))])
             holds.extend([[] for _ in range(len(cells) - len(holds))])
             states.extend(["padding"] * (len(cells) - len(states)))
+            if attribution:
+                uncertain.append(
+                    {
+                        "track": name,
+                        "bar": bar["bar"],
+                        "start": start,
+                        "end": end,
+                        "reason": "estimated low bass overlaps accompaniment; instrument unresolved",
+                        "measurements": attribution,
+                    }
+                )
+            if suppressed:
+                uncertain.append(
+                    {
+                        "track": name,
+                        "bar": bar["bar"],
+                        "start": start,
+                        "end": end,
+                        "reason": "stem too quiet relative to aligned mix for attribution",
+                        "count": suppressed,
+                    }
+                )
             if missing:
                 uncertain.append(
                     {
@@ -218,6 +295,9 @@ class GridTranscriber:
                 }
             )
 
+            if unattributed_steps:
+                phrases[-1]["unattributed_steps"] = unattributed_steps
+
             # Adjacent windows must agree before exposing a tentative second voice.
             backing = [
                 cell
@@ -243,11 +323,21 @@ class GridTranscriber:
                         "confidence": 0.42,
                         "cells": backing,
                         "continuations": [
-                            [n for n in c if i and n in backing[i - 1] and holds[i]]
+                            [
+                                n
+                                for n in c
+                                if i
+                                and n in backing[i - 1]
+                                and _continuations(x, starts[i], [n], [n])
+                            ]
                             for i, c in enumerate(backing)
                         ],
                         "cell_states": ["pitched" if c else "unknown" for c in backing],
-                        "evidence": f"Persistent simultaneous pitch in {name}, {start:.3f}-{end:.3f}s; leakage possible",
+                        "evidence": (
+                            f"Persistent center/side pitch contrast in {name}, {start:.3f}-{end:.3f}s; stereo effects possible"
+                            if any(a in spatial for a in starts)
+                            else f"Persistent simultaneous pitch in {name}, {start:.3f}-{end:.3f}s; leakage possible"
+                        ),
                     }
                 )
 

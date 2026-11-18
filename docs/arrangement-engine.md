@@ -65,8 +65,12 @@ bass players also keep bass attacks. When a double stop is physically impossible
 retains its lower note. The review flags protected rhythms above the player's declared level.
 A backing vocal from a named vocal source needs a vocal setup. The lead singer retains the lead
 when both voices overlap. To sing a harmony at the same time, enable backing vocals on an
-instrumentalist who can sing that line. The extra staff belongs to that musician. A grouped
-guitar track remains one source. Parts borrowed from another source identify it on the score.
+instrumentalist who can sing that line. The extra staff belongs to that musician. A single guitar source can supply two live guitar parts where a sustained voice and
+independent attacks overlap at least twice, or where three distinct simultaneous dyads exhibit
+repeated contrary motion or one voice moving against a repeated pitch. Only already-admitted notes are distributed, and
+notes tied across a barline remain with their original performer. An idle, capable guitarist
+must have an available setup. Both ledger rows retain the source phrase ID and identify their
+live voicing. Numbered or separately supplied guitar parts retain their independent identities. Parts borrowed from another source identify it on the score.
 Cells explicitly at rest across the instrument's sources are protected. A quiet piano stem
 alone does not rule out playing a residual strings or synth part on keys.
 

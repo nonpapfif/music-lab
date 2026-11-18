@@ -1,0 +1,99 @@
+"""Command-line entry point for local listening, analysis, and arrangement."""
+
+import argparse
+import json
+import sys
+import uuid
+from contextlib import ExitStack
+from pathlib import Path
+
+from musiccopy.runtime import COMMANDS, launch
+from rearrange_studio.audit import safe_message
+from rearrange_studio.service import AnalysisOptions, ArrangementRequest, Recording, StudioService
+from rearrange_studio.store import ROOT, read
+from rearrange_studio.workflow import presets
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in COMMANDS:
+        try:
+            return launch(argv[0], argv[1:])
+        except OSError as error:
+            print(safe_message(error), file=sys.stderr)
+            return 1
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    server = sub.add_parser("serve", help="Launch the loopback studio")
+    server.add_argument("--port", type=int, default=8765)
+    server.add_argument("--data", type=Path, default=ROOT / "runs")
+    pipeline = sub.add_parser("run", help="Analyze a recording and render the first lineup")
+    pipeline.add_argument("audio", type=Path)
+    pipeline.add_argument("output", type=Path, help="Session library directory")
+    pipeline.add_argument("--profile", default="six-piece")
+    pipeline.add_argument("--first-downbeat", type=float, help="First downbeat in source seconds")
+    pipeline.add_argument("--steps-per-beat", type=int, choices=(1, 2, 4), default=2)
+    pipeline.add_argument("--bpm", type=float)
+    pipeline.add_argument("--meter", type=int, default=4)
+    pipeline.add_argument(
+        "--backend", choices=("dsp", "auto", "demucs", "demucs-6s"), default="auto"
+    )
+    pipeline.add_argument("--stem", action="append", default=[], metavar="NAME=PATH")
+    for name, (_, help_text) in COMMANDS.items():
+        sub.add_parser(name, help=help_text)
+    args = parser.parse_args(argv)
+    if args.command == "serve":
+        import uvicorn
+
+        from rearrange_studio.server import create_app
+
+        uvicorn.run(create_app(args.data), host="127.0.0.1", port=args.port)
+        return 0
+    service = StudioService(args.output)
+    key = uuid.uuid4().hex
+    try:
+        profile = presets().get(args.profile) or read(Path(args.profile))
+        with ExitStack() as files:
+            stems = []
+            for entry in args.stem:
+                name, separator, path = entry.partition("=")
+                if not separator:
+                    raise ValueError("Each stem needs NAME=PATH.")
+                stem = Path(path)
+                stems.append((name, Recording(stem.name, files.enter_context(stem.open("rb")))))
+            recording = Recording(args.audio.name, files.enter_context(args.audio.open("rb")))
+            job = service.import_audio(
+                recording,
+                stems,
+                AnalysisOptions(
+                    args.backend, args.meter, args.bpm, args.first_downbeat, args.steps_per_beat
+                ),
+            )
+        key = job.key
+        job.future.result()
+        state = service.jobs.state(key)
+        if state["status"] != "ready":
+            raise ValueError(state["error"])
+        job = service.render(key, ArrangementRequest(state["revision"], profile, []))
+        job.future.result()
+        state = service.jobs.state(key)
+        if state["status"] != "ready":
+            raise ValueError(state["error"])
+        folder = service.repo.folder(key)
+        print(
+            json.dumps(
+                {
+                    "session": key,
+                    "source": str(folder / state["source"]),
+                    "arrangement": str(folder / state["arrangements"][-1]["id"]),
+                }
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 - log errors at the command boundary
+        service.audit.record(key, "cli", "failed", backend=args.backend, error=exc)
+        print(safe_message(exc), file=sys.stderr)
+        return 1
+    finally:
+        service.jobs.close()
+    return 0

@@ -1,60 +1,158 @@
-# Music Copy Lab
+# Rearrange
 
-Local recording analysis and performance drafts for guitar, keyboard, bass, and vocals.
-Drum notation is deferred. The default external-processing budget is zero, and run artifacts
-are stored on the mounted Samsung T7 volume configured in `config.json`.
+A local rehearsal studio for turning a reference recording into an editable band arrangement.
+Import a mix or a mix with aligned stems, review the evidence against the recording, then try
+several lineups. Each version retains its full score, separate performer charts, practice audio,
+MIDI, rehearsal cues and phrase-by-phrase decisions.
 
-## Run locally
+## Start the studio
+
+Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats.
+
+If this checkout already has a MusicCopyLab `.venv`, select a separate environment for Studio
+before the first `uv sync` or `uv run`. Keep these variables set for Studio commands in that checkout:
 
 ```sh
-./mcopy run "Artist - Song" --input /path/to/recording.flac --parts guitar keyboard
-./mcopy status RUN_ID
-./mcopy resume RUN_ID
+export UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"
+export MCOPY_PYTHON="$PWD/.venv/bin/python"
 ```
 
-The default path prepares the recording, measures audio features, runs installed local
-separation and note models, and produces a playable draft and review records. Use `--start`
-and `--end` to select an excerpt. A supplied `--url` can acquire the recording online.
-Song-name-only discovery needs an explicitly authorized external model call or a recording
-selected through the chat source-finder workflow.
+From the repository root:
 
-Use `--run-root /mounted/volume/runs` to select another destination and pass that same option
-on `status` or `resume`. An unavailable `/Volumes` mount stops the run. Explicit temporary
-folders can be used for offline tests. Code and model installations remain in this repository.
+```sh
+uv sync --locked --python 3.12 --extra separation
+uv run --locked --extra separation python -m acoustic.setup_model
+uv run --locked --extra separation python -m studio serve
+```
 
-Use `--stem guitar=/path/to/guitar.flac` and `--stem keyboard=/path/to/piano.flac` for aligned
-prepared stems. Stems must share the selected recording's timing and duration. Requested
-formats are `musicxml`, `pdf`, `mid`, and `mp3`. PDF requires the installed LilyPond compiler.
-The delivery ZIP contains the selected current artifacts and review metadata.
+Open <http://127.0.0.1:8765>. The bundled browser interface needs no build step. The server
+listens on loopback. Use one server process per library. Set `--data /path/to/library` or
+`--port 8766` if needed. Default sessions live in `runs/`. No cloud service or API key is used.
 
-Vocal notation is reported as unsupported until a verified vocal note worker is available.
-Machine drafts retain unresolved meter, instrument identity, essential-role, and effect
-observations. A generated PDF or a model agreement score does not establish musical accuracy.
-Read `review.json` for omissions, tuning limits, and the scope that needs listening review.
+The optional separation extra installs CPU Demucs, Torch, Torchaudio and ONNX Runtime. The
+setup command downloads and verifies the Basic Pitch checkpoint. Demucs may download its
+checkpoint the first time a selected model runs. Default model storage is `models/`.
+To use only the bundled demo, supplied stems or spectral estimates:
 
-## Cost and recovery
+```sh
+uv sync --locked --python 3.12
+uv run --locked python -m studio serve
+```
 
-OpenAI processing requires both `--allow-paid` and an explicit positive `--budget`.
-MVSep new submissions require an explicit paid-job authorization on its own entry point.
-That job count is independent of the OpenAI dollar budget. Saved remote jobs can be collected
-without authorizing a new submission. A default local run cannot submit paid jobs.
+## Arrange and rehearse
 
-Recovery checks recording identity, model configuration, and artifact hashes. Valid FLAC
-outputs can regenerate missing MP3 files. Unknown remote submissions and inconsistent old
-supervisor evidence require reconciliation before reuse. Preserve earlier run folders.
+1. Open **Demo session** for the original eight-bar *Window Steps*, or select **Choose recording**.
+   The demo uses hand-entered notes and a locally synthesized reference. Uploaded audio is
+   analyzed. Add optional aligned stems with unique names such as `bass`, `vocals` or `guitar`.
+2. Choose a backend in **Analysis settings & stems**. Auto prefers supplied stems, then installed
+   Demucs, then a spectral mix estimate. A cached six-source checkpoint enables guitar and piano
+   estimates. Choose **Demucs (six stems)** to request it explicitly. DSP on a mix estimates
+   a dominant line. WAV/AIFF/FLAC use libsndfile; common compressed inputs also use FFmpeg.
+   The web upload limit is 256 MiB including multipart overhead, with at most eight stems.
+3. Review sections, track levels and uncertain phrases under **Source review**. Audition the
+   original bar or choose any available stem in **Listening desk**. Enter one grid step per
+   space. Choose one, two or four steps per beat when analyzing (two by default). Download
+   each track’s raw/model or quantized source MIDI under **Source transcription MIDI**. Enter MIDI pitches joined with `+` for a chord, `-` for rest or `?` for a missing phrase.
+   Changed steps retain their original notes and analysis provenance. Set a first downbeat in
+   source seconds, tempo or meter before importing, or reanalyze the current recording with
+   corrected settings. This starts a new analysis revision and keeps prior arrangements.
+4. Choose a lineup, edit the players and their supported roles, or save a custom browser preset.
+   Profiles support 1–16 performers, skill 1–5, MIDI range 12–127, simultaneous note limits and
+   instrument switches with available rest bars. Opt in to simultaneous backing vocals and enter
+   that performer's vocal range and skill. See `profiles/` for examples. Browser drafts
+   persist on this browser origin. The service retains submitted profiles and source revisions.
+5. Generate an arrangement. Open full or individual PDFs to print, import MusicXML into notation
+   software or practice with the synthesized guide. Guitar and bass charts also include TAB.
+   Each player also gets a FLAC solo guide and a minus-one mix.
+   Read the arrangement decisions and effect cues. Select another lineup and generate again
+   from the same evidence without running separation or transcription again.
 
-## Verification
+The demo provides a known example. Audio-derived notes, downbeats, instrumentation, chord/key
+labels and effect candidates need listening review. Relative energy is a level measurement and
+can include bleed. Model source labels can group several instruments. Confident allocation to a
+performer does not confirm how parts were played on the recording.
+[Audio methods, model provenance and limitations](docs/audio.md).
 
-Run `.venv/bin/python -m unittest test_audio_storage test_music_copy test_audio_export
-test_separation_routing test_supervisor test_score_evaluation`. Run
-`test_tabcnn_transcription` with `environments/muscriptor/bin/python`. Set
-`MUSICCOPY_TEST_NATIVE_SANDBOX=1` for native macOS reference-isolation tests outside a parent
-seatbelt sandbox.
-The supervisor records tested source and input identities, uses separate implementation and
-review jobs, and evaluates a frozen final candidate against a separately held-out excerpt.
-See [test supervisor](docs/test-supervisor.md) for operational details.
+## Command line
 
-The [requirements](docs/requirements.md) define the complete five-person target. The current
-local reduction is an auditable starting point for musical review. Further verified layer
-assignments, device-specific sounds, vocal notation, and rehearsal feedback remain part of
-that target. Credentials stay outside this repository in `~/.config/secrets`.
+```sh
+uv run --locked --extra separation python -m studio run reference.wav runs --profile six-piece
+uv run --locked python -m studio run reference.flac runs --backend dsp --bpm 104 \
+  --meter 4 --steps-per-beat 2 --first-downbeat 0.24 --stem bass=bass.flac --profile profiles/five-piece.json
+uv run --locked python -m studio serve --data runs
+```
+
+The command prints the session ID, revised source and arrangement directory. A failed run exits
+nonzero. Existing sessions remain in the library. To arrange a hand-authored passage directly:
+
+```sh
+uv run --locked python rearrange.py examples/passage.json examples/two-guitars.json out/example
+```
+
+Direct CLI failures append a record to `audit.jsonl` in the parent of the requested output
+directory (for example, `out/audit.jsonl`). The error includes the job ID for that attempt.
+
+The dry mix is `guide.wav`. When a measured cue matches a declared performer effect,
+`guide-effects.wav` auditions the same arrangement and timing with that live approximation.
+The cue sheet identifies the device, measurement and bypass point. Personal FLACs stay dry.
+
+## Music Copy workflows
+
+Use the Studio CLI to prepare or resume a recording, run a local-first stem plan, and verify
+score candidates. The Music Copy runtime has its own Python environment and checkpoints.
+
+```sh
+uv run --locked python -m studio copy run "Artist - Song" \
+  --input /path/to/reference.flac --run-root /path/to/copy-runs
+uv run --locked python -m studio copy status RUN_ID --run-root /path/to/copy-runs
+uv run --locked python -m studio separation check --plan /path/to/separation.json
+uv run --locked python -m studio verify --help
+uv run --locked python -m studio supervise --help
+```
+
+Studio can import the prepared `source/input.flac` and aligned FLAC stems from the same run.
+Select them in the browser's recording and stems fields or pass each stem as `--stem NAME=PATH`
+to `studio run`. The user-supplied stem labels and hashes are recorded in Studio's analysis
+evidence. See [Music Copy setup and commands](docs/music-copy.md).
+
+## Components and handoffs
+
+| Component | Responsibility and output |
+| --- | --- |
+| `rearrange_studio/cli.py`, `rearrange_studio/server.py` | CLI and loopback HTTP presenters. Parse files/forms and send typed commands to the shared service. HTTP exposes only registered local media and artifacts, with byte ranges for audio. |
+| `rearrange_studio.service.StudioService` | Application facade. Receives a `Recording` and `AnalysisOptions` or a revision-bound `ArrangementRequest`. Returns a job with a session ID and completion future. |
+| `rearrange_studio.store.RunRepository` | File repository. Allocates opaque session IDs, publishes a manifest via atomic replacement and resolves registered artifact names. Each analysis or variant uses a separate folder. |
+| `rearrange_studio.store.JobExecutor` | Bounded worker pool. Two running jobs and four total admitted jobs. Prevents parallel updates to one session and rejects stale revisions. Interrupted imports can be retried. |
+| `rearrange_studio.audit.AuditLog` | Append-only JSONL audit per library, including timestamps, session/correlation IDs, phase, revision, backend and sanitized errors and causes. See `audit.jsonl` or the failed session's audit link. |
+| `rearrange_studio/workflow.py`, `rearrange_studio/demo.py` | Analyze or synthesize reference evidence. Apply scoped edits to a new revision and hand the result and lineup to the renderer. Original analysis and older variants retain their artifacts. |
+| `acoustic/` | Analysis facade and pluggable separation/transcription strategies. Return timed bar/phrase evidence, model outputs and media provenance. |
+| `arrangement/`, `arrangement/score/` | Validate source and profile, plan playable performer assignments and export concert-pitch scores, TAB, PDF, MIDI, synthesized practice WAV and effect cues. |
+| `musiccopy/` | Music Copy pipeline, separation, transcription, and score verification. Each workflow emits its own run records and artifacts. |
+| `frontend/`, `web/` | TypeScript views and committed browser assets. The browser edits performers and phrases, auditions media and reads versioned results. |
+
+## Development and tests
+
+Install Node.js 22 or later and npm to change the frontend. Run from the repository root:
+
+```sh
+uv sync --locked --python 3.12
+npm ci
+make check
+```
+
+This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks, compilation and Node
+tests, including the Music Copy regression suite. Regenerate the committed browser JavaScript with `npm run build`. To run the real browser
+scenario, install Playwright Chromium or choose an installed Google Chrome:
+
+```sh
+uv run --locked playwright install chromium
+make browser-check
+# For an existing Chrome installation
+make browser-check BROWSER_ARGS='--channel chrome'
+make browser-check BROWSER_ARGS='--executable-path "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"'
+```
+
+The browser check starts a temporary local service, edits a phrase, reloads the draft, renders two
+lineups, downloads a PDF and checks the mobile layout. It uploads a second source, auditions a bar
+and reruns analysis with a corrected downbeat. Model checkpoints, libraries, outputs and
+environment files are excluded from version control.

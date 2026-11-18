@@ -1,0 +1,77 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from rearrange import arrange, midi, parts, score_xml
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def load(name):
+    return json.loads((EXAMPLES / f"{name}.json").read_text())
+
+
+class ArrangementTest(unittest.TestCase):
+    def test_profiles(self):
+        source = load("passage")
+        for name, lead in (("two-guitars", "Guitar 1"), ("two-keys", "Keys 1")):
+            profile = load(name)
+            rows = arrange(source, profile)
+            indexed = {row["phrase"]: row for row in rows}
+            self.assertEqual(indexed["opening"]["player"], lead)
+            self.assertEqual(indexed["tail"]["status"], "missing_evidence")
+            self.assertTrue(all(r["status"] == "assigned" for r in rows if r["required"]))
+            tracks = list(parts(source, profile, rows))
+            xml = ET.fromstring(score_xml(source["title"], source["tempo"], tracks, rows))
+            self.assertEqual(len(xml.findall("part")), 3)
+            self.assertEqual(len(xml.findall("part/measure")), 24)
+            words = xml.findall(".//direction-type/words")
+            self.assertEqual([word.text for word in words], ["Unverified: harmony (tail)"])
+            self.assertIsNotNone(xml.find("part/measure[@number='2']/direction"))
+            self.assertEqual(indexed["harmony-4"]["status"], "source_rest")
+            for measure in xml.findall("part/measure"):
+                self.assertEqual(sum(note.find("chord") is None
+                                     for note in measure.findall("note")), 4)
+            self.assertEqual(midi(source["tempo"], tracks)[:14],
+                             bytes.fromhex("4d54686400000006000100030060"))
+
+    def test_required_priority_and_uncertainty(self):
+        source = load("passage")
+        profile = load("two-guitars")
+        profile["players"] = [profile["players"][2]]
+        color = next(p for p in source["phrases"] if p["id"] == "color")
+        source["phrases"].remove(color)
+        source["phrases"].insert(0, color)
+        source["phrases"].append(dict(color, id="silence", cells=[[], [], [], []]))
+        rows = arrange(source, profile)
+        statuses = {row["phrase"]: row["status"] for row in rows}
+        tracks = list(parts(source, profile, rows))
+        xml = ET.fromstring(score_xml(source["title"], source["tempo"], tracks, rows))
+        words = xml.findall("part/measure[@number='1']/direction/direction-type/words")
+        self.assertEqual([w.text for w in words], ["Required phrase omitted: pulse (pulse)"])
+        self.assertEqual(statuses["opening"], "assigned")
+        self.assertEqual(statuses["color"], "player_busy")
+        self.assertEqual(statuses["pulse"], "no_capable_player")
+        self.assertEqual(statuses["silence"], "source_rest")
+
+
+    def test_invalid_input_cli(self):
+        for field, value in (("required", "false"), ("cells", [[11], [], [], []]),
+                             ("level", True), ("cells", [[{}], [], [], []])):
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as tmp:
+                source = load("passage")
+                source["phrases"][0][field] = value
+                path = Path(tmp) / "source.json"
+                path.write_text(json.dumps(source))
+                result = subprocess.run(
+                    [sys.executable, str(EXAMPLES.parent / "rearrange.py"), str(path),
+                     str(EXAMPLES / "two-keys.json"), str(Path(tmp) / "out")],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(source["phrases"][0]["id"], result.stderr)
+                self.assertNotIn("Traceback", result.stderr)

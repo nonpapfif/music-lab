@@ -1,0 +1,8 @@
+{
+  "name": "Two guitars and keys",
+  "players": [
+    {"id":"Guitar 1","instrument":"guitar","roles":["melody"],"level":2,"range":[52,81],"polyphony":1},
+    {"id":"Guitar 2","instrument":"guitar","roles":["pulse"],"level":1,"range":[40,72],"polyphony":1},
+    {"id":"Keys","instrument":"keys","roles":["harmony","melody"],"level":2,"range":[48,84],"polyphony":4}
+  ]
+}

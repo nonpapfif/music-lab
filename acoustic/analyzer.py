@@ -8,7 +8,11 @@ from typing import Any
 
 import numpy as np
 
-from .features import RATE, _db, _key, _rms, mix_support
+from playability import source_family, source_name
+
+from .attribution import ambiguous_bass_bars
+from .features import RATE, Audio, _db, _key, _rms, mix_support
+from .harmony_map import apply_harmony_map
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
 from .note_model import MODEL, BasicPitch
 from .rhythm import _grid, source_timeline
@@ -74,7 +78,7 @@ class AudioAnalyzer:
         chords: list[dict[str, Any]] = []
         uncertain: list[dict[str, Any]] = []
 
-        eligible = any(t.name.lower() in PITCHED_MODEL_TRACKS for t in tracks)
+        eligible = any(source_family(t.name) in PITCHED_MODEL_TRACKS for t in tracks)
         if self.transcriber:
             model_status = "custom_transcriber"
         elif backend == "dsp":
@@ -87,15 +91,37 @@ class AudioAnalyzer:
             model_status = "runtime_absent"
         else:
             model_status = "ready"
-        transcriber = self.transcriber or GridTranscriber(
-            BasicPitch(MODEL) if model_status == "ready" else None
-        )
+        model = BasicPitch(MODEL) if model_status == "ready" else None
         residual = mix.copy()
+        comparison_tracks = {t.name: t for t in tracks if t.origin.endswith("_estimate")}
+        comparisons: dict[str, Audio] = {}
         for track in tracks:
             name, dest, origin = track.name, track.path, track.origin
-            x = mix if origin == "unseparated_mix" else decode(dest)
+            x = mix if origin == "unseparated_mix" else comparisons.pop(name, None)
+            if x is None:
+                x = decode(dest)
             if abs(len(x) - len(mix)) > 0.10 * RATE:
                 raise ValueError(f"Stem {name} has different duration; supply time-aligned audio")
+            bass_evidence = {}
+            if (
+                name == "bass"
+                and self.transcriber is None
+                and {"bass", "drums", "other"}.issubset(comparison_tracks)
+            ):
+                comparisons.update(
+                    {n: decode(comparison_tracks[n].path) for n in ("other", "drums")}
+                )
+                bass_evidence = ambiguous_bass_bars(
+                    x, comparisons["other"], comparisons["drums"], timeline
+                )
+            transcriber = self.transcriber or GridTranscriber(
+                model,
+                mix=mix if origin.endswith("_estimate") else None,
+                ambiguous_bass=bass_evidence,
+                vocal_side=decode(dest, side=True)
+                if source_family(name) == "vocals" and not source_name(name).startswith("backing")
+                else None,
+            )
             result = transcriber.transcribe(
                 name, origin, x, timeline, beats_per_bar, steps_per_beat
             )
@@ -169,5 +195,6 @@ class AudioAnalyzer:
                 "Backing vocals require identifiable stem evidence; mix cannot establish voices.",
             ],
         }
+        apply_harmony_map(source)
         (output / "source.json").write_text(json.dumps(source, indent=2, allow_nan=False) + "\n")
         return source

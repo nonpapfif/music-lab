@@ -74,8 +74,13 @@ export function variantCard(v, index, prefix, play) {
                 else {
                     const data = (await r.json());
                     const counts = new Map();
-                    for (const d of data.decisions)
+                    const seen = new Set();
+                    for (const d of data.decisions) {
+                        if (seen.has(d.phrase))
+                            continue;
+                        seen.add(d.phrase);
                         counts.set(d.status, (counts.get(d.status) ?? 0) + 1);
+                    }
                     detail.append(el("p", [...counts]
                         .map(([k, n]) => `${k.replaceAll("_", " ")}: ${n}`)
                         .join(" · ")));

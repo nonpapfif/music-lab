@@ -4,7 +4,7 @@ Call `audio_analysis.analyze_audio(mix_path, output_dir, bpm=None, beats_per_bar
 stems=None, backend="auto", first_downbeat=None)`. The return value is also saved as `output_dir/source.json`.
 Supply a fresh output directory for each job. The mix and supplied tracks are copied there.
 WAV, AIFF, FLAC and other libsndfile formats are decoded locally. Other supported formats use
-the local FFmpeg executable. Analysis uses mono audio at 22,050 Hz. Archived audio retains its
+the local FFmpeg executable. Analysis uses a 22,050 Hz mono mixdown. Stereo vocal tracks also supply a side channel. Archived audio retains its
 original channel count, rate and format.
 
 ## Backends
@@ -39,8 +39,9 @@ With a verified model and a backend other than `dsp`, bass, piano, guitar, keys,
 and grouped accompaniment use note and onset activations. The local decoder detects sustained
 activation and splits repeated attacks. `tracks[].model_notes` retains the pre-quantization
 pitch, start, end and score. Nearest-boundary quantization maps its attacks and releases to
-the original recording's grid. A short span occupies at least one real cell. All model pitches
-are retained before performer assignment. Spectral-only pitches remain in
+the original recording's grid. A short span occupies at least one real cell. The raw model
+MIDI and spans retain all detections. On the playable grid, a bass fundamental supported
+by harmonic analysis can suppress a competing model octave. Non-octave ensemble notes survive. Spectral-only pitches remain in
 `tracks[].spectral_candidates` for review. Repeated same-pitch attacks mapped to one cell
 appear in `grid_collisions`; the raw MIDI preserves each attack.
 Vocals, drums and unseparated mixes use the DSP transcription path.
@@ -50,10 +51,13 @@ Vocals, drums and unseparated mixes use the DSP transcription path.
 - `acoustic.media` archives and decodes files. A `SeparationStrategy` returns
   `EvidenceTrack` records containing the name, media path and origin. A custom strategy can be
   injected into `AudioAnalyzer`. Decode and model errors retain the stage and chained exception.
-- `acoustic.rhythm` uses spectral flux autocorrelation to rank tempo candidates. The grid
-  follows local peaks. A supplied BPM fixes the spacing. Weak rhythmic evidence produces an
+- `acoustic.rhythm` ranks spectral flux peaks between 55 and 300 BPM and compares low-register
+  accents at half and double the pulse. Longer recurring intervals refine a steady clock.
+  A less stable performance uses local onset alignment. A supplied BPM fixes the spacing.
+  Weak rhythmic evidence produces an
   explicitly labeled 120 BPM editing grid. First activity, onset phase and repeating low-register
-  accents generate a ranked first-downbeat candidate. Weak or conflicting evidence sets
+  accents generate a ranked first-downbeat candidate. A distinct opening attack after lead-in
+  can anchor the grid when subsequent accents leave meter phase ambiguous. Weak or conflicting evidence sets
   `first_downbeat.uncertain`. Set `first_downbeat` to an original timestamp in seconds to
   override the bar phase. Prior audio stays in timestamped pickup or preroll bars; bar numbering
   includes the prefix. Unequal final cells end at the original source duration.
@@ -61,11 +65,25 @@ Vocals, drums and unseparated mixes use the DSP transcription path.
   envelope and waveform measurements. Confidence scores are heuristic.
 - `acoustic.transcription.GridTranscriber` accepts one mono track and an existing grid.
   It returns bar phrases, quantized source events, per-bar RMS in dBFS, uncertain bars and
-  effect measurements. Pitch estimation compares spectral peaks in grid-cell windows.
+  effect measurements. Bass and vocal evidence uses harmonic series. Vocal pitches must persist
+  across overlapping frames, and a second line needs support beyond the lead's harmonics.
+  A separate stereo center/side check can identify an octave candidate when the two notes
+  have different spatial gain and phase behavior. Panning, echoes and separation artifacts
+  can still obscure attribution. Numbered sources retain their own labels and use their
+  instrument family's backend and role.
   Use `steps_per_beat=1` for quarter notes, the default 2 for eighth notes, and 4 for
   sixteenth-note riffs. Short cells provide less evidence for low pitches.
-  A drum stem uses transient timing and broad spectral bands to distinguish three GM sounds.
+  A drum stem maps independent low, body and high spectral attacks to kick, snare and
+  hi-hat candidates. They can share a grid cell. Simultaneous rises in several high bands
+  can suggest a new attack over a sustained cymbal. The three proxies leave cymbal type,
+  sticking and densely overlapping hits uncertain.
 - `acoustic.analyzer.AudioAnalyzer` coordinates those services. It measures proposed pitch energy in the mix, stem-sum residual, and relative bar energy.
+  For automatic separator estimates, quiet signals far below the aligned mix can be withheld
+  from the playable grid. A low-passed bass estimate that shares phase with strong
+  accompaniment during a quiet drum passage can also remain unattributed across consecutive
+  bars. The evidence includes the measurements. `unattributed_steps` protects those cells
+  from replacement while their source status remains unknown. Supplied stems keep their own
+  pitch evidence at low relative levels.
   `acoustic.structure` ranks within-song recurrence, contour, activity and level. It lowers
   exact duplicate voices. `acoustic.section_features` compares bar chroma, rhythmic attacks
   and track activity. Local self-similarity changes propose segment boundaries. Approximate
@@ -112,7 +130,7 @@ quantized attacks across pitched tracks. The raw model metric counts duplicate p
 from different tracks. Beat error compares index-aligned onsets and reports both beat counts.
 The benchmark does not measure instrumentation, vocal timbre, human playability or listening quality.
 
-On the original 24-note keyboard-and-kick fixture, quantized F1 for the default eighth-note
+In a previous revision of the original 24-note keyboard-and-kick fixture, quantized F1 for the default eighth-note
 grid was 1.0000 for the supplied keyboard, 0.8000 for unseparated DSP, 0.9412 for four-source
 and 0.8571 for six-source separation. Earlier overlap-based scores on the two separated paths
 were 0.9600 and 0.8727. Repeating with `--steps-per-beat 4` gave 1.0000, 0.8000, 0.9057
@@ -156,7 +174,7 @@ direction, bend contour, score readability or source separation from a full band
 
 The 12 recordings contain 1,567 reference notes across 368.53 seconds. Raw estimates
 matched 1,308 of 1,735 predictions (precision 0.7539, recall 0.8347, F1 0.7922).
-Nearest-boundary score-grid results follow.
+The table records the previous revision’s nearest-boundary score-grid results.
 
 | Grid | Estimated | Matched | Precision | Recall | F1 | Previous overlap-based F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

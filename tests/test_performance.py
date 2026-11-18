@@ -444,6 +444,7 @@ def test_engraved_spans_preserve_partial_chord_ties_and_rearticulation() -> None
 
     roster = profile("two-keys")
     roster["players"] = [roster["players"][2]]
+    roster["players"][0]["level"] = 3
     chord = [60, 64]
     notes = [chord] * 8 + [[60, 67]] * 8
     first = phrase("sustain", 1, notes, "harmony")

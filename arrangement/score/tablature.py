@@ -1,0 +1,156 @@
+"""Export the allocator's verified string/fret pairs as individual tab parts."""
+
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree as ET
+
+from arrangement.domain import Record
+from arrangement.score.clock import ScoreClock
+from arrangement.score.markings import ScoreMarkings
+from arrangement.score.notation import element
+
+
+def tab_xml(score: bytes, instrument: str) -> bytes:
+    root = ET.fromstring(score)
+    name = root.find("part-list/score-part/part-name")
+    assert name is not None
+    name.text = f"{name.text} TAB"
+    attrs = root.find("part/measure/attributes")
+    assert attrs is not None
+    clef = attrs.find("clef")
+    assert clef is not None
+    clef.clear()
+    element(clef, "sign", "TAB")
+    element(clef, "line", 5 if instrument == "guitar" else 3)
+    details = ET.SubElement(attrs, "staff-details")
+    tuning = [("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]
+    if instrument == "bass":
+        tuning = [("E", 1), ("A", 1), ("D", 2), ("G", 2)]
+    element(details, "staff-lines", len(tuning))
+    for index, (step, octave) in enumerate(tuning, 1):
+        string = ET.SubElement(details, "staff-tuning", line=str(index))
+        element(string, "tuning-step", step)
+        element(string, "tuning-octave", octave)
+    for measure in root.findall("part/measure"):
+        for note in measure.findall("note"):
+            if note.find("pitch") is not None and note.find("notations/technical/string") is None:
+                if note.find("chord") is not None:
+                    measure.remove(note)
+                    continue
+                for child in list(note):
+                    if child.tag in {"chord", "pitch", "tie"}:
+                        note.remove(child)
+                    elif child.tag == "notations":
+                        for marking in list(child):
+                            if marking.tag != "fermata":
+                                child.remove(marking)
+                        if not len(child):
+                            note.remove(child)
+                note.insert(0, ET.Element("rest"))
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def tab_pdf(
+    source: Record,
+    player: Record,
+    decisions: list[Record],
+    clock: ScoreClock,
+    destination: Path,
+    staff_xml: bytes,
+) -> None:
+    from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
+    from reportlab.lib.utils import simpleSplit  # type: ignore[import-untyped]
+    from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
+
+    rows = {r["bar"]: r for r in decisions if r["player"] == player["id"]}
+    width, height = A4
+    strings = (
+        ["e", "B", "G", "D", "A", "E"] if player["instrument"] == "guitar" else ["G", "D", "A", "E"]
+    )
+    cv: Any = Canvas(str(destination), pagesize=A4)
+    cv.setTitle(f"{source['title']} - {player['id']} TAB")
+    marks = ScoreMarkings(source, clock)
+    measures = ET.fromstring(staff_xml).findall("part/measure")
+    phrases = {p["id"]: p for p in source["phrases"]}
+    pages: list[list[tuple[int, list[str], float]]] = [[]]
+    y = height - 100
+    for index, measure in enumerate(measures):
+        number = index + 1
+        labels = list(marks.sections.get(number, []))
+        key_text = marks.key_label(number)
+        if key_text:
+            labels.append(key_text)
+        labels.extend(
+            f"Step {c.step + 1}: {c.symbol}{'?' if c.estimated else ''}"
+            for c in marks.chords.get(number, [])
+        )
+        labels.extend(
+            w.text
+            for w in measure.findall("direction/direction-type/words")
+            if w.text and w.text != key_text
+        )
+        row = rows.get(number)
+        fermatas = marks.fermatas.get(number, set())
+        if row:
+            fermatas = fermatas | set(phrases[row["phrase"]].get("fermatas", []))
+        labels.extend(f"Step {step + 1}: fermata" for step in sorted(fermatas))
+        cue_lines = simpleSplit("  |  ".join(labels), "Helvetica", 8, width - 115) if labels else []
+        block = 80 + max(0, len(cue_lines) - 1) * 10
+        if y - block < 24 and pages[-1]:
+            pages.append([])
+            y = height - 100
+        pages[-1].append((index, cue_lines, y))
+        y -= block
+    for page_number, page in enumerate(pages, 1):
+        cv.setFont("Helvetica-Bold", 15)
+        cv.drawString(36, height - 32, source["title"])
+        cv.setFont("Helvetica", 10)
+        cv.drawString(
+            36, height - 51, f"{player['id']} TAB  |  {source['tempo']} BPM  |  {clock.beats}/4"
+        )
+        cv.drawString(
+            36,
+            height - 68,
+            "Grid columns show timing. Dash = rest; parentheses = held fret.",
+        )
+        for index, cue_lines, title_y in page:
+            row = rows.get(index + 1)
+            y = title_y - max(0, len(cue_lines) - 1) * 10
+            cv.setFont("Helvetica-Bold", 9)
+            cv.drawString(36, title_y + 11, f"Bar {index + 1}")
+            cv.setFont("Helvetica", 8)
+            for line, words in enumerate(cue_lines):
+                cv.drawString(89, title_y + 11 - line * 10, words)
+            if row and row["instrument"] != player["instrument"]:
+                cv.drawString(58, y - 4, f"Play {row['instrument']} - see staff part")
+                continue
+            x0 = 58
+            right = width - 36
+            for i, name in enumerate(strings):
+                yy = y - i * 8
+                cv.setFont("Helvetica", 8)
+                cv.drawString(41, yy - 3, name)
+                cv.line(x0, yy, right, yy)
+            count = len(clock.cell_lengths[index])
+            for step in range(count):
+                x = x0 + (step + 0.5) * (right - x0) / count
+                shapes = row["technique"][step]["string_fret"] if row else []
+                if not shapes:
+                    cv.drawCentredString(x, y + 6, "-")
+                for note_index, (number, fret) in enumerate(shapes):
+                    pitch = row["cells"][step][note_index] if row else None
+                    held = (
+                        row is not None
+                        and row["continuations"]
+                        and pitch in row["continuations"][step]
+                    )
+                    yy = y - 8 * (number - 1)
+                    cv.setFillColorRGB(1, 1, 1)
+                    cv.rect(x - 6, yy - 4, 12, 8, stroke=0, fill=1)
+                    cv.setFillColorRGB(0, 0, 0)
+                    cv.setFont("Helvetica-Bold", 9)
+                    cv.drawCentredString(x, yy - 3, f"({fret})" if held else str(fret))
+        cv.setFont("Helvetica", 9)
+        cv.drawRightString(width - 36, 24, f"{page_number} / {len(pages)}")
+        cv.showPage()
+    cv.save()

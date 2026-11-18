@@ -14,19 +14,19 @@
         "vocals",
         "other"
       ],
-      "model_dir": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/msst-6",
+      "model_dir": "models/separation/msst-6",
       "assets": [
         {
           "url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/viperx/model_bs_roformer_ep_317_sdr_12.9755.yaml",
-          "path": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.yaml"
+          "path": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.yaml"
         },
         {
           "url": "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
-          "path": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+          "path": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.ckpt"
         }
       ],
-      "config": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.yaml",
-      "checkpoint": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+      "config": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.yaml",
+      "checkpoint": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
       "device": "mps"
     },
     {
@@ -44,20 +44,20 @@
         "piano",
         "other"
       ],
-      "model_dir": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/guitar-bsroformer",
+      "model_dir": "models/separation/guitar-bsroformer",
       "assets": [
         {
-          "path": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
+          "path": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
           "url": "https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/main/BS-Rofo-SW-Fixed.yaml"
         },
         {
-          "path": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt",
+          "path": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt",
           "url": "https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/main/BS-Rofo-SW-Fixed.ckpt"
         }
       ],
       "device": "mps",
-      "config": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
-      "checkpoint": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt"
+      "config": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
+      "checkpoint": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt"
     },
     {
       "id": "mvsep-mega-53",
@@ -121,19 +121,19 @@
         "wind-chimes",
         "woodwind"
       ],
-      "model_dir": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/mvsep-mega-53",
+      "model_dir": "models/separation/mvsep-mega-53",
       "assets": [
         {
           "url": "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems.yaml",
-          "path": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems.yaml"
+          "path": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems.yaml"
         },
         {
           "url": "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt",
-          "path": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
+          "path": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
         }
       ],
-      "config": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems.yaml",
-      "checkpoint": "/Users/elsholtzia/Music/MusicCopyLab/models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt",
+      "config": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems.yaml",
+      "checkpoint": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt",
       "device": "mps",
       "excluded_output_stems": [
         "hh",

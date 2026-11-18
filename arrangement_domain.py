@@ -99,6 +99,18 @@ def validate(source: Record, profile: Record) -> None:
                 or len(set(cell)) != len(cell)
             ):
                 raise ValueError(f"{phrase_id}: each cell needs distinct integer pitches 12-127")
+        lyrics = phrase.get("lyrics")
+        if lyrics is not None and (
+            not isinstance(lyrics, list)
+            or len(lyrics) != len(cells)
+            or any(syllable is not None and not label(syllable) for syllable in lyrics)
+        ):
+            raise ValueError(f"{phrase_id}: lyrics must be one syllable or null per cell")
+        fermatas = phrase.get("fermatas", [])
+        if not isinstance(fermatas, list) or any(
+            not integer(step, 0, len(cells) - 1) for step in fermatas
+        ):
+            raise ValueError(f"{phrase_id}: fermatas must list zero-based grid steps")
         held = phrase.get("continuations")
         if held is not None and (
             not isinstance(held, list)
@@ -198,6 +210,7 @@ def backing_setup(player: Record) -> Record:
         "level": player.get("backing_level"),
         "polyphony": 1,
         "owner": player["id"],
+        "simplify": player.get("simplify", False),
         "can_sing_backing": False,
     }
 

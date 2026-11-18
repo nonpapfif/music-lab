@@ -43,15 +43,24 @@ def midi(
             elapsed += duration
             boundaries.append(round(elapsed * ticks * 1_000_000 / tempo_us))
     song = mido.MidiFile(type=1, ticks_per_beat=ticks)
-    next_pitched = 0
     melodic_channels = [*range(9), *range(10, 16)]
+    pitched_counts: dict[int, int] = {}
+    drum_ports: set[int] = set()
     for index, (player, bars) in enumerate(tracks):
-        can_play_pitch = player["instrument"] != "drums" or any(
-            alt["instrument"] != "drums" for alt in player.get("alternates", [])
-        )
-        port, channel_index = divmod(next_pitched, 15) if can_play_pitch else (0, 0)
-        channel = melodic_channels[channel_index] if can_play_pitch else 9
-        next_pitched += int(can_play_pitch)
+        sounds = {
+            player["instrument"],
+            *(alt["instrument"] for alt in player.get("alternates", [])),
+        }
+        pitched = bool(sounds - {"drums"})
+        drums = "drums" in sounds
+        port = 0
+        while (drums and port in drum_ports) or (pitched and pitched_counts.get(port, 0) >= 15):
+            port += 1
+        channel = melodic_channels[pitched_counts.get(port, 0)] if pitched else 9
+        if pitched:
+            pitched_counts[port] = pitched_counts.get(port, 0) + 1
+        if drums:
+            drum_ports.add(port)
         track = mido.MidiTrack()
         song.tracks.append(track)
         track.append(mido.MetaMessage("track_name", name=player["id"]))

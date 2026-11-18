@@ -1,5 +1,6 @@
 """Instrument-specific voicing, fingering and skill adjustments."""
 
+import re
 from dataclasses import dataclass
 
 from arrangement_domain import Cells, InstrumentSetup, Performer, Record
@@ -55,8 +56,16 @@ def hand_split(
     return None
 
 
+def drum_limbs_fit(notes: set[int]) -> bool:
+    kicks = notes & {35, 36}
+    hands = notes - kicks - {44}
+    return len(kicks) <= 1 and len(hands) <= 2 and not (46 in notes and notes & {42, 44})
+
+
 def technique(notes: list[int], setup: InstrumentSetup) -> Record | None:
     instrument = setup.instrument
+    if instrument == "drums":
+        return {} if drum_limbs_fit(set(notes)) else None
     if instrument in ("bass", "guitar"):
         tuning = (28, 33, 38, 43) if instrument == "bass" else (40, 45, 50, 55, 59, 64)
         shape = fret_assignment(notes, tuning, 3 if setup.level < 3 else 5)
@@ -77,6 +86,10 @@ SOURCE_FAMILIES = {
     "electric guitar": "guitar",
     "acoustic guitar": "guitar",
     "guitars": "guitar",
+    "vocal harmony candidate": "vocals",
+    "backing vocals": "vocals",
+    "backing": "vocals",
+    "percussion": "drums",
     "vocal": "vocals",
     "voice": "vocals",
     "lead vocals": "vocals",
@@ -89,10 +102,14 @@ SOURCE_FAMILIES = {
 }
 
 
+def source_name(name: str) -> str:
+    return " ".join(name.lower().replace("_", " ").replace("-", " ").split())
+
+
 def source_family(instrument: object) -> str | None:
     if not isinstance(instrument, str):
         return None
-    name = " ".join(instrument.lower().replace("_", " ").replace("-", " ").split())
+    name = re.sub(r" \d+$", "", source_name(instrument))
     return SOURCE_FAMILIES.get(name, name)
 
 
@@ -107,12 +124,36 @@ class Choice:
     continuations: Cells
 
 
-def realize(phrase: Record, player: Performer, setup: InstrumentSetup, steps: int) -> Choice | None:
+def sings_lead(phrase: Record, choice: Choice) -> bool:
+    return (
+        phrase.get("base_role", phrase["role"]) in {"melody", "hook"}
+        and source_family(phrase.get("instrument")) == "vocals"
+        and choice.setup.instrument == "vocals"
+    )
+
+
+def realize(
+    phrase: Record, player: Performer, setup: InstrumentSetup, steps: int, rests: set[int]
+) -> Choice | None:
     base_role = phrase.get("base_role", phrase["role"])
-    if phrase["role"] not in setup.roles and base_role not in setup.roles:
+    drum_role = base_role in {"drums", "percussion"}
+    if not (
+        phrase["role"] in setup.roles
+        or base_role in setup.roles
+        or (drum_role and "drums" in setup.roles)
+    ):
         return None
-    if (base_role == "drums") != (setup.instrument == "drums"):
+    if drum_role != (setup.instrument == "drums"):
         return None
+    family = source_family(phrase.get("instrument"))
+    if family == "vocals" and base_role == "backing" and setup.instrument != "vocals":
+        return None
+    protected = (
+        phrase["role"] == "hook"
+        or drum_role
+        or family == "vocals"
+        or (base_role == "bass" and setup.level >= 3)
+    )
     flexible = setup.simplify
     lower_skill = phrase["level"] > setup.level
     if lower_skill and not flexible:
@@ -127,6 +168,9 @@ def realize(phrase: Record, player: Performer, setup: InstrumentSetup, steps: in
         notes: list[int] = []
         origins: dict[int, set[int]] = {}
         held = set(phrase["continuations"][index]) if phrase.get("continuations") else set()
+        if index in rests and source_notes:
+            changes.add("source instrument rest preserved")
+            source_notes = []
         for source_note in source_notes:
             n = source_note
             if not low <= n <= high:
@@ -141,12 +185,12 @@ def realize(phrase: Record, player: Performer, setup: InstrumentSetup, steps: in
             if n not in notes:
                 notes.append(n)
         beat = index // steps
-        if lower_skill and steps > 1 and beat == last_attack_beat:
+        if lower_skill and not protected and steps > 1 and beat == last_attack_beat:
             kept = [n for n in notes if origins[n] <= held and n in cells[-1]]
             if kept != notes:
                 changes.add("secondary attacks removed")
                 notes = kept
-        if lower_skill and index:
+        if (lower_skill or rests) and index:
             notes = [n for n in notes if not origins[n] <= held or n in cells[-1]]
         limit = setup.polyphony
         if lower_skill and phrase["role"] == "harmony":
@@ -155,17 +199,26 @@ def realize(phrase: Record, player: Performer, setup: InstrumentSetup, steps: in
             if len(notes) <= 1 or not flexible:
                 return None
             ordered = sorted(notes)
-            drop = ordered[1] if len(notes) > 2 else ordered[0]
+            if drum_role:
+                drop = max(notes, key=lambda n: (n not in {35, 36, 38, 40}, n))
+            elif base_role == "bass":
+                drop = ordered[-1]
+            else:
+                drop = ordered[1] if len(notes) > 2 else ordered[0]
             notes.remove(drop)
-            changes.add("chord reduced")
+            changes.add("simultaneous drum hits reduced" if drum_role else "chord reduced")
         realized_holds.append([n for n in notes if origins[n] <= held])
         if any(not origins[n] <= held for n in notes):
             last_attack_beat = beat
         cells.append(notes)
         shapes.append(shape)
+    if protected and lower_skill:
+        changes.add("source rhythm retained above player level")
     if not any(cells) or (lower_skill and not changes):
         return None
-    quality = 5 * (source_family(phrase.get("instrument")) == setup.instrument) - 3 * len(changes)
+    quality = 5 * (family == setup.instrument) - 3 * len(changes)
+    if source_name(str(phrase.get("instrument") or "")) == source_name(player.name):
+        quality += 2
     if (
         base_role == "melody"
         and source_family(phrase.get("instrument")) == setup.instrument == "vocals"
@@ -178,7 +231,7 @@ def realize(phrase: Record, player: Performer, setup: InstrumentSetup, steps: in
 
 def maintain_holds(rows: list[Record]) -> None:
     """Keep held pitches on their original string or hand, or record an explicit new attack."""
-    previous: dict[str, tuple[int, str, str, dict[int, int]]] = {}
+    previous: dict[tuple[str, str | None], tuple[int, str, str, str | None, dict[int, int]]] = {}
     for row in rows:
         if row["status"] != "assigned":
             continue
@@ -188,12 +241,26 @@ def maintain_holds(rows: list[Record]) -> None:
             row["instrument"],
             row.get("base_role") or row["role"],
         )
-        prior_bar, prior_sound, prior_role, last = previous.get(player, (-1, "", "", {}))
-        if prior_bar != bar - 1 or prior_sound != instrument or prior_role != role:
+        source = row.get("source_instrument")
+        staff = (player, source if instrument == "drums" else None)
+        prior_bar, prior_sound, prior_role, prior_source, last = previous.get(
+            staff, (-1, "", "", None, {})
+        )
+        if (
+            prior_bar != bar - 1
+            or prior_sound != instrument
+            or prior_role != role
+            or source != prior_source
+        ):
             last = {}
         for step, (notes, shape) in enumerate(zip(row["cells"], row["technique"])):
             holds = row["continuations"][step] if row["continuations"] else []
-            fixed = {n: last[n] for n in holds if n in last}
+            if any(n not in last for n in holds):
+                holds[:] = [n for n in holds if n in last]
+                change = "held note rearticulated on entering the part"
+                if change not in row["changes"]:
+                    row["changes"].append(change)
+            fixed = {n: last[n] for n in holds}
             if "string_fret" in shape:
                 tuning = (28, 33, 38, 43) if instrument == "bass" else (40, 45, 50, 55, 59, 64)
                 if fixed:
@@ -217,4 +284,4 @@ def maintain_holds(rows: list[Record]) -> None:
             if moved and "held note rearticulated for a position change" not in row["changes"]:
                 row["changes"].append("held note rearticulated for a position change")
             last = positions
-        previous[player] = (bar, instrument, role, last)
+        previous[staff] = (bar, instrument, role, source, last)

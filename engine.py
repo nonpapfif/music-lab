@@ -22,6 +22,7 @@ def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
         "status": "optimal for modeled constraints",
         "priorities": [
             "required phrase count",
+            "source lead vocal retained on a vocal setup",
             "sum of covered weights (1 + importance)",
             "source instrument fit and simplification cost",
             "role continuity and primary instrument preference"

@@ -1,0 +1,46 @@
+{
+  "Mantra": [
+    [
+      "작은 스튜디오처럼 살짝 울리고 고음이 귀를 찌르지 않게.",
+      {
+        "space": "room",
+        "echo": null,
+        "brightness": "dark",
+        "weight": null
+      }
+    ]
+  ],
+  "QC": [
+    [
+      "앰프는 소리가 부서지지 않고 맑았으면 해. 저음은 풍성하게.",
+      {
+        "gain": "clean",
+        "brightness": null,
+        "weight": "full",
+        "space": null,
+        "echo": null
+      }
+    ],
+    [
+      "살짝 까슬한 엣지만 있고 리프 끝에 반사 없이 같은 음이 다시 들렸으면 해.",
+      {
+        "gain": "light",
+        "brightness": null,
+        "weight": null,
+        "space": "dry",
+        "echo": "on"
+      }
+    ]
+  ],
+  "MiniFreak": [
+    [
+      "앞에 나서는 솔로 소리. 짧게 사라지고 고음은 반짝였으면 해.",
+      {
+        "timbre": "lead",
+        "brightness": "bright",
+        "attack": null,
+        "release": "short"
+      }
+    ]
+  ]
+}

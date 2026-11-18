@@ -1,0 +1,15 @@
+{
+  "instructions": [
+    "# Quad Cortex 설정",
+    "Cortex Control에서 빈 프리셋을 열고 In 1과 Multi Out을 연결하세요.",
+    "아래 순서로 블록을 넣으세요. 숫자는 노브의 상대 위치예요. 최솟값을 0, 최댓값을 10으로 적었어요. 값이 없는 항목은 기본값을 사용하세요.",
+    "실기에서 이름을 확인한 항목은 아래에 표시했어요. 나머지 블록은 Cortex Control에서 항목과 범위를 확인하세요.",
+    "빈 슬롯에 저장하세요. Quad Cortex에서 다시 열어 소리와 출력 레벨을 확인하세요.",
+    "앰프와 캐비닛은 클린, 약한 크런치, 크런치, 하이게인용 조합에서 골라요."
+  ],
+  "sheet_tone": "시트 톤",
+  "official_name": "공식 카탈로그",
+  "observed_mics": "실기 마이크 Dynamic 57 / Ribbon 160",
+  "observed_controls": "Cortex Control 조작 항목 확인",
+  "saved_recalled": "실기에서 {setlist} {slot}의 {preset}를 저장하고 다른 슬롯으로 이동한 뒤 다시 열었어요. {input} → {output}, 블록과 값, 앰프 OUTPUT 약 {amp_output_approx:g}을 확인했어요. 소리는 확인 전이에요."
+}

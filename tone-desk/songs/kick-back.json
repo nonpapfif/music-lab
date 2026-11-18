@@ -1,0 +1,63 @@
+{
+  "title": "KICK BACK",
+  "source": "MusicCopyLab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK",
+  "vocal_bank": "Mantra - KICK BACK and Universe Reference/kick-back",
+  "second_stems": {
+    "guitar": "MusicCopyLab/runs/kick-back-fresh-20261020-024349/by-part/KICK_BACK/guitar/bs-roformer-sw-fixed-installed.flac",
+    "organ": "MusicCopyLab/runs/kick-back-fresh-20261020-024349/by-part/KICK_BACK/organ/mvsep-mega-53.flac",
+    "strings": "MusicCopyLab/runs/strings-bowed-repair-20261020/by-part/KICK_BACK/strings/mvsep-mega-53.flac"
+  },
+  "guitar_template": "/Library/Audio/Presets/Neural DSP/Archetype Nolly X/Neural DSP/Raw Crunch.xml",
+  "guitar": {
+    "riff": {
+      "name": "KB 01 Riff",
+      "settings": {"selectedAmp":"1","selectedCab":"1","crunchGain":"0.40","crunchMid":"0.60","crunchBass":"0.44","crunchTreble":"0.48","crunchPresence":"0.35","gateThreshold":"-58","outputGain":"-3"}
+    },
+    "chorus": {
+      "name": "KB 02 Chorus",
+      "settings": {"selectedAmp":"2","selectedCab":"2","rhythmGain":"0.39","rhythmMid":"0.63","rhythmBass":"0.44","rhythmTreble":"0.53","rhythmPresence":"0.42","gateThreshold":"-56","outputGain":"-4"}
+    },
+    "return": {
+      "name": "KB 03 Return",
+      "settings": {"selectedAmp":"1","selectedCab":"1","crunchGain":"0.56","crunchMid":"0.65","crunchBass":"0.42","crunchTreble":"0.50","crunchPresence":"0.38","overdrive1Active":"true","overdrive1Drive":"0.18","overdrive1Level":"0.65","gateThreshold":"-58","outputGain":"-4"}
+    }
+  },
+  "synth": {
+    "organ": {
+      "name": "KB Rock Organ",
+      "source": "/Library/Arturia/Presets/MiniFreak V/Factory/Factory/Chapel Organ",
+      "note": 65,
+      "settings": {"Env_Attack":0.04,"Env_Release":0.17,"Vcf_Cutoff":0.61,"FX3_Enable":0.0}
+    },
+    "strings": {
+      "name": "KB Bridge Strings",
+      "source": "/Library/Arturia/Presets/MiniFreak V/Factory/Factory/On The Edge",
+      "note": 68,
+      "settings": {"Env_Attack":0.30,"Env_Release":0.36,"Vcf_Cutoff":0.68,"FX3_Enable":0.0}
+    }
+  },
+  "cues": [
+    [0,"인트로",null,null,"riff"],
+    [9.5,"첫 구호","01-intro-chant",null,"riff"],
+    [19.4,"1절 앞","02-verse-1",null,"riff"],
+    [28.3,"1절 겹침 후보","03-verse-1-late",null,"riff"],
+    [33,"1절 리드 복귀","02-verse-1",null,"riff"],
+    [37.6,"프리코러스","04-pre-chorus",null,"riff"],
+    [45,"프리코러스 끝","04a-pre-chorus-ending",null,"return"],
+    [51.8,"첫 후렴","05-chorus-1-lead","15-chorus-backing","chorus"],
+    [66.3,"후렴 구호","06-chorus-1-chant",null,"chorus"],
+    [75.5,"구호 반복","07-refrain-reprise",null,"riff"],
+    [85.1,"2절","08-verse-2",null,"riff"],
+    [94.3,"2절 전조 1","08a-verse-2-d",null,"riff"],
+    [98,"2절 전조 2","08b-verse-2-eb",null,"riff"],
+    [104.4,"브리지 앞","09-bridge",null,"riff"],
+    [113.8,"브리지 중간","09-bridge",null,"riff"],
+    [122.4,"브리지 기타 복귀","09a-bridge-ending",null,"return"],
+    [134,"마지막 후렴","10-chorus-2-lead","15-chorus-backing","chorus"],
+    [148.7,"후렴 구호","11-chorus-2-chant",null,"chorus"],
+    [157.7,"후렴 뒤 리드","12-post-chorus-lead","16-post-response","return"],
+    [172.2,"응답 뒤 구호","13-post-chant",null,"chorus"],
+    [181.3,"아웃트로","14-outro-chant",null,"riff"],
+    [190.4,"엔딩 애드리브","17-ending-ad-lib",null,"return"]
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "보컬 잔향 끄기": ["no_vocal_reverb", true],
+  "기타 게인 낮게": ["guitar_gain", -0.12],
+  "기타 게인 높게": ["guitar_gain", 0.12],
+  "신스 밝게": ["synth_cutoff", 0.12],
+  "신스 어둡게": ["synth_cutoff", -0.12]
+}

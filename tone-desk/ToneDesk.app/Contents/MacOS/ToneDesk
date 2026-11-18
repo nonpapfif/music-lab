@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -eu
+tool_dir=${0:A:h:h:h:h}
+exec "${tool_dir}/run-python" "${tool_dir}/studio_app.py" "$@"

@@ -12,10 +12,10 @@ or records a confirmed blocker. Repeated evidence stops the loop for inspection.
 ## Run and inspect
 
 Create a dedicated Git checkout at `runs/test-supervisor/<run-id>/checkout` from the approved
-revision. Use the existing `.venv` and `environments/muscriptor` Python interpreters. Verify
+revision. Use the [Music Copy interpreter and assets directory](music-copy.md#runtime-and-assets). Verify
 the configured model and effort pairs with the installed Codex CLI before launch.
 
-Start `scripts/test_supervisor.py` with `--output` set to the run directory, `--checkout`
+Start `python -m studio supervise` with `--output` set to the run directory, `--checkout`
 set to its checkout, `--source` set to the approved Git SHA, and `--codex` set to the CLI
 path. A per-user launchd job can keep the controller independent of the chat. One lock
 protects each run. The controller records the approved revision, controller checksum, input
@@ -36,8 +36,8 @@ run from an approved source and input set after checking the old run's workers h
 
 ## Scope and publication
 
-The export pilot allows edits to `scripts/audio_worker.py` in the dedicated checkout. The
-real pilot allows edits to `scripts/score_pilot_candidate.py`. Model roles receive source
+The export pilot allows edits to `musiccopy/transcription/audio_worker.py` in the dedicated checkout. The
+real pilot allows edits to `musiccopy/verification/score_pilot_candidate.py`. Model roles receive source
 and test evidence through standard input. The model launcher disables tool features and
 applies a macOS file policy to the model CLI. It can read the checkout and use its own
 schema and reply directory. It cannot read other files in the run, including inputs,
@@ -53,7 +53,7 @@ the run. Adding a passing check alone does not resolve an unchanged comparison f
 ## Real score pilot
 
 Use the mounted external volume for the real pilot directory and pass its root as
-`--score-volume`. Prepare two aligned excerpts with `scripts/prepare_score_pilot.py`.
+`--score-volume`. Prepare two aligned excerpts with `python -m musiccopy.verification.prepare_score_pilot` in the Music Copy interpreter.
 The primary estimator is Tsumugi. TabCNN provides the guitar comparison and MuScriptor
 provides the piano comparison. The optional `--guitar-alternate` pass adds MuScriptor
 guitar candidates. The preparation commands record checksums before the run.

@@ -1,0 +1,51 @@
+{
+  "name": "Guitar and two keys",
+  "players": [
+    {
+      "id": "Guitar",
+      "instrument": "guitar",
+      "roles": [
+        "pulse",
+        "backing"
+      ],
+      "level": 1,
+      "range": [
+        40,
+        72
+      ],
+      "polyphony": 1,
+      "simplify": true
+    },
+    {
+      "id": "Keys 1",
+      "instrument": "keys",
+      "roles": [
+        "melody",
+        "hook",
+        "backing"
+      ],
+      "level": 2,
+      "range": [
+        60,
+        84
+      ],
+      "polyphony": 1,
+      "simplify": true
+    },
+    {
+      "id": "Keys 2",
+      "instrument": "keys",
+      "roles": [
+        "harmony",
+        "backing"
+      ],
+      "level": 1,
+      "range": [
+        48,
+        72
+      ],
+      "polyphony": 4,
+      "simplify": true
+    }
+  ]
+}

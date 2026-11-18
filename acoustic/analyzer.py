@@ -1,5 +1,6 @@
 """Orchestrate local source acquisition, timing, transcription and evidence export."""
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -11,8 +12,9 @@ from .features import RATE, _db, _key, _rms, mix_support
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
 from .note_model import MODEL, BasicPitch
 from .rhythm import _grid, source_timeline
+from .source_midi import SourceMidiWriter
 from .structure import rank_phrases, section_candidates
-from .transcription import GridTranscriber
+from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
 
 
 class AudioAnalyzer:
@@ -31,6 +33,7 @@ class AudioAnalyzer:
         *,
         bpm: float | None = None,
         beats_per_bar: int = 4,
+        steps_per_beat: int = 2,
         stems: dict[str, Path] | None = None,
         backend: str = "auto",
         first_downbeat: float | None = None,
@@ -41,6 +44,8 @@ class AudioAnalyzer:
             raise ValueError("bpm must be in 4..300")
         if type(beats_per_bar) is not int or not 1 <= beats_per_bar <= 16:
             raise ValueError("beats_per_bar must be in 1..16")
+        if type(steps_per_beat) is not int or steps_per_beat not in {1, 2, 4}:
+            raise ValueError("steps_per_beat must be 1, 2 or 4")
         output.mkdir(parents=True, exist_ok=True)
         folder = output / "audio"
         folder.mkdir(exist_ok=True)
@@ -59,7 +64,7 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
-        timeline = source_timeline(mix, beats, tempo, beats_per_bar, downbeat)
+        timeline = source_timeline(mix, beats, tempo, beats_per_bar, downbeat, steps_per_beat)
         energies = [
             _db(mix[round(bar["start"] * RATE) : round(bar["end"] * RATE)]) for bar in timeline
         ]
@@ -69,8 +74,21 @@ class AudioAnalyzer:
         chords: list[dict[str, Any]] = []
         uncertain: list[dict[str, Any]] = []
 
+        eligible = any(t.name.lower() in PITCHED_MODEL_TRACKS for t in tracks)
+        if self.transcriber:
+            model_status = "custom_transcriber"
+        elif backend == "dsp":
+            model_status = "dsp_requested"
+        elif not eligible:
+            model_status = "no_eligible_instrument"
+        elif not MODEL.is_file():
+            model_status = "checkpoint_absent"
+        elif importlib.util.find_spec("onnxruntime") is None:
+            model_status = "runtime_absent"
+        else:
+            model_status = "ready"
         transcriber = self.transcriber or GridTranscriber(
-            BasicPitch() if backend != "dsp" and MODEL.is_file() else None
+            BasicPitch(MODEL) if model_status == "ready" else None
         )
         residual = mix.copy()
         for track in tracks:
@@ -78,7 +96,9 @@ class AudioAnalyzer:
             x = mix if origin == "unseparated_mix" else decode(dest)
             if abs(len(x) - len(mix)) > 0.10 * RATE:
                 raise ValueError(f"Stem {name} has different duration; supply time-aligned audio")
-            result = transcriber.transcribe(name, origin, x, timeline, beats_per_bar)
+            result = transcriber.transcribe(
+                name, origin, x, timeline, beats_per_bar, steps_per_beat
+            )
             for phrase in result["phrases"]:
                 index = phrase["bar"] - 1
                 phrase["bar_rms_dbfs"] = result["energy"][index]
@@ -93,16 +113,22 @@ class AudioAnalyzer:
                 residual[:n] -= x[:n]
             mix_support(mix, events)
             mix_db = _db(mix[:n])
+            midi_path = folder / f"{name}-source.mid"
+            midi_kind = SourceMidiWriter().write(midi_path, name, tempo, result, seconds)
             manifest.append(
                 {
                     "name": name,
                     "path": dest.relative_to(output).as_posix(),
                     "origin": origin,
+                    "midi_path": midi_path.relative_to(output).as_posix(),
+                    "midi_kind": midi_kind,
                     "sha256": _digest(dest),
                     "bar_rms_dbfs": energy,
                     "events": events,
                     "passage_effects": result["passage_effects"],
                     "model_notes": result["model_notes"],
+                    "spectral_candidates": result["spectral_candidates"],
+                    "grid_collisions": result["grid_collisions"],
                     "transcription_backend": result["transcription_backend"],
                     "effects": fx,
                     "mix_relative_rms_db": round(_db(x[:n]) - mix_db, 2),
@@ -114,7 +140,7 @@ class AudioAnalyzer:
             "title": path.stem,
             "tempo": round(tempo),
             "beats_per_bar": beats_per_bar,
-            "steps_per_beat": 2,
+            "steps_per_beat": steps_per_beat,
             "timeline": timeline,
             "sections": sections,
             "phrases": phrases,
@@ -129,6 +155,7 @@ class AudioAnalyzer:
             else None,
             "analysis_sample_rate": RATE,
             "requested_backend": backend,
+            "note_model_status": model_status,
             "tempo_candidates": candidates,
             "first_downbeat": downbeat,
             "tempo_source": clock,

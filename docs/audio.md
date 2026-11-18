@@ -1,6 +1,6 @@
 # Local audio analysis
 
-Call `audio_analysis.analyze_audio(mix_path, output_dir, bpm=None, beats_per_bar=4,
+Call `audio_analysis.analyze_audio(mix_path, output_dir, bpm=None, beats_per_bar=4, steps_per_beat=2,
 stems=None, backend="auto", first_downbeat=None)`. The return value is also saved as `output_dir/source.json`.
 Supply a fresh output directory for each job. The mix and supplied tracks are copied there.
 WAV, AIFF, FLAC and other libsndfile formats are decoded locally. Other supported formats use
@@ -38,7 +38,11 @@ The 22.05 kHz overlapping inference windows and output tensor names follow
 With a verified model and a backend other than `dsp`, bass, piano, guitar, keys, synth
 and grouped accompaniment use note and onset activations. The local decoder detects sustained
 activation and splits repeated attacks. `tracks[].model_notes` retains the pre-quantization
-pitch, start, end and score. Spectral agreement and model abstentions are labeled per event.
+pitch, start, end and score. Nearest-boundary quantization maps its attacks and releases to
+the original recording's grid. A short span occupies at least one real cell. All model pitches
+are retained before performer assignment. Spectral-only pitches remain in
+`tracks[].spectral_candidates` for review. Repeated same-pitch attacks mapped to one cell
+appear in `grid_collisions`; the raw MIDI preserves each attack.
 Vocals, drums and unseparated mixes use the DSP transcription path.
 
 ## Component handoffs
@@ -57,7 +61,9 @@ Vocals, drums and unseparated mixes use the DSP transcription path.
   envelope and waveform measurements. Confidence scores are heuristic.
 - `acoustic.transcription.GridTranscriber` accepts one mono track and an existing grid.
   It returns bar phrases, quantized source events, per-bar RMS in dBFS, uncertain bars and
-  effect measurements. Pitch estimation compares spectral peaks in half-beat windows.
+  effect measurements. Pitch estimation compares spectral peaks in grid-cell windows.
+  Use `steps_per_beat=1` for quarter notes, the default 2 for eighth notes, and 4 for
+  sixteenth-note riffs. Short cells provide less evidence for low pitches.
   A drum stem uses transient timing and broad spectral bands to distinguish three GM sounds.
 - `acoustic.analyzer.AudioAnalyzer` coordinates those services. It measures proposed pitch energy in the mix, stem-sum residual, and relative bar energy.
   `acoustic.structure` ranks within-song recurrence, contour, activity and level. It lowers
@@ -66,6 +72,16 @@ Vocals, drums and unseparated mixes use the DSP transcription path.
   recurring sections and excerpts include the matching bar index and distance. Uniform or
   nonrepeating material may yield no recurring passage; labels remain candidates. Its output feeds
   the arrangement engine, which handles player assignments independently.
+
+## Source MIDI
+
+Every analyzed track includes a relative `midi_path` and a `midi_kind`. Files labeled
+`raw_model_spans` use the note model's unquantized starts and ends. Files labeled
+`quantized_source_candidates` use the estimated grid events, merge confirmed continuations
+and preserve repeated attacks. Both use original recording seconds including lead-in and
+trailing silence. MIDI uses the source's nominal BPM at 960 ticks per beat. Variable timing
+is encoded directly in note timestamps. Drums use General MIDI channel 10. Velocity is a
+fixed guide value. These transcriptions precede player assignment and simplification.
 
 ## Reading the evidence
 
@@ -96,11 +112,12 @@ quantized attacks across pitched tracks. The raw model metric counts duplicate p
 from different tracks. Beat error compares index-aligned onsets and reports both beat counts.
 The benchmark does not measure instrumentation, vocal timbre, human playability or listening quality.
 
-On the original fixture with 24 note attacks and 16 beats, a local Apple silicon CPU run gave
-quantized pitch-and-onset F1 of 1.0000 for supplied keyboard, 0.8000 for unseparated DSP,
-0.9600 for the four-source model and 0.8727 for six-source separation. The raw Basic Pitch
-onset error on the supplied keyboard was 26.02 ms. Mean beat error was 8.18 ms. These
-numbers describe this fixture only.
+On the original 24-note keyboard-and-kick fixture, quantized F1 for the default eighth-note
+grid was 1.0000 for the supplied keyboard, 0.8000 for unseparated DSP, 0.9412 for four-source
+and 0.8571 for six-source separation. Earlier overlap-based scores on the two separated paths
+were 0.9600 and 0.8727. Repeating with `--steps-per-beat 4` gave 1.0000, 0.8000, 0.9057
+and 0.8136 respectively. Raw Basic Pitch onset error on the supplied keyboard was 26.02 ms;
+mean beat error was 8.18 ms. These numbers describe this fixture only.
 
 Importance uses recurrence, range, activity, attacks and within-bar loudness. Confidence
 remains an independent estimate of transcription reliability. Active unresolved lead, bass
@@ -112,7 +129,18 @@ A silent rest carries zero importance.
 Place the unmodified `01.wav` through `12.wav` and their matching JAMS files from
 [EGSet12 record 11406378](https://zenodo.org/records/11406378) in a directory.
 Run `uv run --extra separation python -m acoustic.setup_model`, then run
-`uv run --extra separation python -m checks.guitar_accuracy DATA_DIR --output metrics.json`.
+both comparisons on the same recordings:
+
+```sh
+uv run --extra separation python -m checks.guitar_accuracy DATA_DIR --output eighths.json
+uv run --extra separation python -m checks.guitar_accuracy DATA_DIR --steps-per-beat 4 --output sixteenths.json
+```
+
+Each JSON records `steps_per_beat` (1, 2 or 4). The default is 2. Compare
+`micro.quantized` and per-track scores. Four cells per beat allow faster changes to occupy
+distinct cells. Shorter windows can reduce low-note evidence or split a strum across cells.
+The raw model spans are independent of this setting. A change in F1 describes the tested
+pitch/onset criterion; it cannot establish whether the finer score is easier to play.
 The check verifies all 24 official MD5 digests before inference. Each file is a real solo
 guitar performance supplied as an aligned guitar track. The analyzer estimates tempo,
 bar phase, raw notes and score-grid attacks with its defaults. The benchmark reads
@@ -126,8 +154,25 @@ Micro F1 pools the 12 counts before division. Individual strum attacks can diver
 half-beat notation grid. The test does not measure string/fret selection, duration, strum
 direction, bend contour, score readability or source separation from a full band.
 
-In one Apple silicon CPU run, the 12 recordings contained 1,567 reference notes across
-368.53 seconds. End-to-end measurement took 6.109 seconds. Raw estimates matched 1,308 of
-1,735 predictions (precision 0.7539, recall 0.8347, F1 0.7922). Score-grid attacks matched
-846 of 1,788 predictions (precision 0.4732, recall 0.5399, F1 0.5043). These results use
-default settings without fitting the system to these recordings.
+The 12 recordings contain 1,567 reference notes across 368.53 seconds. Raw estimates
+matched 1,308 of 1,735 predictions (precision 0.7539, recall 0.8347, F1 0.7922).
+Nearest-boundary score-grid results follow.
+
+| Grid | Estimated | Matched | Precision | Recall | F1 | Previous overlap-based F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Eighths | 1,633 | 966 | 0.5915 | 0.6165 | 0.6038 | 0.5043 |
+| Sixteenths | 1,716 | 1,148 | 0.6690 | 0.7326 | 0.6994 | 0.4652 |
+
+The eighth-note score declined by 0.0096 on track 07. Sixteenth-note scores improved on all
+12 recordings. The same public corpus was used to compare revisions. Generalization to unseen
+performances needs independent evaluation.
+
+Phrase difficulty uses simultaneous pitches, attacks per second, rapid register changes and
+offbeat attacks. Percussion pitch numbers identify drum sounds and do not contribute to the
+register-change score. `difficulty_evidence` records the inputs. Register changes are a proxy
+for difficulty; actual fingerings or hand positions need instrument-specific arrangement checks.
+
+The optional note model loads only for an eligible pitched track when the verified checkpoint
+and ONNX Runtime are available. `note_model_status` records whether DSP was requested, the
+track was ineligible, or the checkpoint or runtime was absent. A selected but corrupt model
+raises an error.

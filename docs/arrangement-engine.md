@@ -34,7 +34,11 @@ individual decisions, allocation method and guide paths.
   mix-minus FLACs. A singing instrumentalist's practice files combine both their parts. The
   sixteenth pitched MIDI channel uses a second port.
 - `score_export` coordinates adapters and attaches the artifact name to rendering failures.
-  `cues.md` names evidence-backed effect candidates and optional actions for declared equipment.
+  `live_effects` builds the measured cues shared by `cues.md` and the optional
+  `guide-effects.wav`. Declared delay, amplitude modulation and reverb capabilities can audition
+  local tap delay, tremolo and decaying reflections on their assigned parts. Processing ends at
+  each bypass or setup/parameter change. The mix uses the dry gain with a 97% amplitude ceiling.
+  The augmented mix approximates live effects. Original hardware settings remain unknown.
 
 ## Limits and checks
 

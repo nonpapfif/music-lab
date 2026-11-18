@@ -41,7 +41,8 @@ uv run --locked python -m studio serve
    The web upload limit is 256 MiB including multipart overhead, with at most eight stems.
 3. Review sections, track levels and uncertain phrases under **Source review**. Audition the
    original bar or choose any available stem in **Listening desk**. Enter one grid step per
-   space, MIDI pitches joined with `+` for a chord, `-` for rest or `?` for a missing phrase.
+   space. Choose one, two or four steps per beat when analyzing (two by default). Download
+   each track’s raw/model or quantized source MIDI under **Source transcription MIDI**. Enter MIDI pitches joined with `+` for a chord, `-` for rest or `?` for a missing phrase.
    Changed steps retain their original notes and analysis provenance. Set a first downbeat in
    source seconds, tempo or meter before importing, or reanalyze the current recording with
    corrected settings. This starts a new analysis revision and keeps prior arrangements.
@@ -67,7 +68,7 @@ performer does not confirm how parts were played on the recording.
 ```sh
 uv run --locked --extra separation python -m studio run reference.wav runs --profile six-piece
 uv run --locked python -m studio run reference.flac runs --backend dsp --bpm 104 \
-  --meter 4 --first-downbeat 0.24 --stem bass=bass.flac --profile profiles/five-piece.json
+  --meter 4 --steps-per-beat 2 --first-downbeat 0.24 --stem bass=bass.flac --profile profiles/five-piece.json
 uv run --locked python -m studio serve --data runs
 ```
 
@@ -77,6 +78,13 @@ nonzero. Existing sessions remain in the library. To arrange a hand-authored pas
 ```sh
 uv run --locked python rearrange.py examples/passage.json examples/two-guitars.json out/example
 ```
+
+Direct CLI failures append a record to `audit.jsonl` in the parent of the requested output
+directory (for example, `out/audit.jsonl`). The error includes the job ID for that attempt.
+
+The dry mix is `guide.wav`. When a measured cue matches a declared performer effect,
+`guide-effects.wav` auditions the same arrangement and timing with that live approximation.
+The cue sheet identifies the device, measurement and bypass point. Personal FLACs stay dry.
 
 ## Components and handoffs
 
@@ -111,6 +119,7 @@ uv run --locked playwright install chromium
 make browser-check
 # For an existing Chrome installation
 make browser-check BROWSER_ARGS='--channel chrome'
+make browser-check BROWSER_ARGS='--executable-path "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"'
 ```
 
 The browser check starts a temporary local service, edits a phrase, reloads the draft, renders two

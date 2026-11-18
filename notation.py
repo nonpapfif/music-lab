@@ -24,6 +24,42 @@ def annotate(measure: ET.Element, text: str) -> None:
     element(ET.SubElement(direction, "direction-type"), "words", text)
 
 
+def rhythmic_spans(
+    bar: Cells,
+    steps: int,
+    offset: int,
+    ties: dict[tuple[int, int], list[str]],
+    durations: list[int],
+    fingering: dict[tuple[int, int], list[int]] | None,
+    partial: bool,
+) -> list[tuple[int, int, str]]:
+    """Group beat-aligned rests or a fully held voicing without crossing attacks or barlines."""
+    if not any(bar) and not partial:
+        return [(0, len(bar), "whole")]
+    note_types = {16: "whole", 8: "half", 4: "quarter", 2: "eighth", 1: "16th"}
+    spans = []
+    start = 0
+    while start < len(bar):
+        end = start + 1
+        while not partial and end < len(bar) and bar[end] == bar[start]:
+            if durations[end] != durations[start] or any(
+                "stop" not in ties.get((offset + end, n), [])
+                or (
+                    fingering
+                    and fingering.get((offset + end, n)) != fingering.get((offset + start, n))
+                )
+                for n in bar[end]
+            ):
+                break
+            end += 1
+        size = 1
+        while size * 2 <= end - start and size * 2 <= 4 * steps and start % (size * 2) == 0:
+            size *= 2
+        spans.append((start, size, note_types[size * 4 // steps]))
+        start += size
+    return spans
+
+
 def bar_notes(
     measure: ET.Element,
     bar: Cells,
@@ -31,16 +67,22 @@ def bar_notes(
     instrument: str,
     offset: int,
     ties: dict[tuple[int, int], list[str]],
+    durations: list[int],
     staff: int | None = None,
     fingering: dict[tuple[int, int], list[int]] | None = None,
 ) -> None:
-    for position, cell in enumerate(bar, offset):
-        for j, n in enumerate(cell or [None]):
+    partial = measure.get("implicit") == "yes"
+    for start, length, note_type in rhythmic_spans(
+        bar, steps, offset, ties, durations, fingering, partial
+    ):
+        position = offset + start
+        for j, n in enumerate(bar[start] or [None]):
             note = ET.SubElement(measure, "note")
             if j:
                 ET.SubElement(note, "chord")
             if n is None:
-                ET.SubElement(note, "rest")
+                attributes = {"measure": "yes"} if length == len(bar) and not partial else {}
+                ET.SubElement(note, "rest", attributes)
             elif instrument == "drums":
                 unpitched = ET.SubElement(note, "unpitched")
                 drum_position = {
@@ -61,13 +103,18 @@ def bar_notes(
                 if len(name) == 2:
                     element(pitch, "alter", 1)
                 element(pitch, "octave", n // 12 - 1)
-            element(note, "duration", 1)
-            types = ties.get((position, n), []) if n is not None else []
+            element(note, "duration", sum(durations[start : start + length]))
+            types = []
+            if n is not None:
+                if "stop" in ties.get((position, n), []):
+                    types.append("stop")
+                if "start" in ties.get((position + length - 1, n), []):
+                    types.append("start")
             for kind in types:
                 ET.SubElement(note, "tie", type=kind)
             if staff is not None:
                 element(note, "voice", staff)
-            element(note, "type", {1: "quarter", 2: "eighth", 4: "16th"}[steps])
+            element(note, "type", note_type)
             if instrument == "drums" and n in (42, 46, 49, 51):
                 element(note, "notehead", "x")
             if staff is not None:
@@ -95,6 +142,7 @@ def score_xml(
     clock = ScoreClock.from_source(src, len(tracks[0][1]))
     markers: dict[int, list[str]] = {}
     selected_names = {player["id"] for player, _ in tracks}
+    divisions = 9600 if src.get("timeline") else clock.steps
     compact = bool(src.get("tracks")) or len(tracks[0][1]) > 16
     sections = {
         section.get("start_bar"): section.get("name") for section in src.get("sections", [])
@@ -148,7 +196,7 @@ def score_xml(
                 ET.SubElement(measure, "print", {"new-page" if page_break else "new-system": "yes"})
             if number == 1:
                 attrs = ET.SubElement(measure, "attributes")
-                element(attrs, "divisions", clock.steps)
+                element(attrs, "divisions", divisions)
                 time = ET.SubElement(attrs, "time")
                 element(time, "beats", clock.beats)
                 element(time, "beat-type", 4)
@@ -165,22 +213,35 @@ def score_xml(
                     element(lower_clef, "sign", "F")
                     element(lower_clef, "line", 4)
             times = clock.cell_lengths[number - 1]
-            if len(times) < clock.beats * clock.steps:
+            durations = [divisions // clock.steps] * len(times)
+            partial = len(times) < clock.beats * clock.steps
+            if partial:
+                cumulative = 0.0
+                boundary = 0
+                for i, seconds in enumerate(times):
+                    cumulative += seconds * tempo / 60
+                    next_boundary = max(boundary + 1, round(cumulative * divisions))
+                    durations[i] = next_boundary - boundary
+                    boundary = next_boundary
                 measure.set("implicit", "yes")
             if index == 1:
                 for beat in range(len(times)):
-                    us = clock.microseconds_per_beat(number - 1, beat)
+                    us = (
+                        round(60_000_000 / tempo)
+                        if partial
+                        else clock.microseconds_per_beat(number - 1, beat)
+                    )
                     if number == 1 and beat == 0:
                         direction = ET.SubElement(measure, "direction", placement="above")
                         metronome = ET.SubElement(
                             ET.SubElement(direction, "direction-type"), "metronome"
                         )
                         element(metronome, "beat-unit", "quarter")
-                        element(metronome, "per-minute", round(60_000_000 / us, 1))
+                        element(metronome, "per-minute", round(float(tempo), 1))
                     if last_tempo != us:
                         sound = ET.SubElement(measure, "sound", tempo=str(60_000_000 / us))
                         if beat:
-                            element(sound, "offset", beat)
+                            element(sound, "offset", sum(durations[:beat]))
                         last_tempo = us
             if index == 1:
                 labels = markers.get(number, [])
@@ -200,9 +261,9 @@ def score_xml(
             if grand:
                 left = [shapes[i]["hands"][0] if shapes else [] for i in range(len(active))]
                 right = [shapes[i]["hands"][1] if shapes else [] for i in range(len(active))]
-                bar_notes(measure, right, clock.steps, instrument, offset, ties, staff=1)
-                element(ET.SubElement(measure, "backup"), "duration", len(active))
-                bar_notes(measure, left, clock.steps, instrument, offset, ties, staff=2)
+                bar_notes(measure, right, clock.steps, instrument, offset, ties, durations, staff=1)
+                element(ET.SubElement(measure, "backup"), "duration", sum(durations))
+                bar_notes(measure, left, clock.steps, instrument, offset, ties, durations, staff=2)
             else:
                 fingers = (
                     {
@@ -220,6 +281,7 @@ def score_xml(
                     instrument,
                     offset,
                     ties,
+                    durations,
                     fingering=fingers if len(tracks) == 1 else None,
                 )
             offset += len(times)

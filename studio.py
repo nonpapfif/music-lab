@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.add_argument("output", type=Path, help="Session library directory")
     pipeline.add_argument("--profile", default="six-piece")
     pipeline.add_argument("--first-downbeat", type=float, help="First downbeat in source seconds")
+    pipeline.add_argument("--steps-per-beat", type=int, choices=(1, 2, 4), default=2)
     pipeline.add_argument("--bpm", type=float)
     pipeline.add_argument("--meter", type=int, default=4)
     pipeline.add_argument(
@@ -54,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
             job = service.import_audio(
                 recording,
                 stems,
-                AnalysisOptions(args.backend, args.meter, args.bpm, args.first_downbeat),
+                AnalysisOptions(
+                    args.backend, args.meter, args.bpm, args.first_downbeat, args.steps_per_beat
+                ),
             )
         key = job.key
         job.future.result()

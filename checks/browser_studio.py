@@ -5,16 +5,23 @@ import socket
 import threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
+import studio_service
+from session_store import Data
 from studio_server import create_app
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--channel", help="Installed browser channel, e.g. chrome")
+    browser_choice = parser.add_mutually_exclusive_group()
+    browser_choice.add_argument(
+        "--executable-path", type=Path, help="Path to a Chromium browser executable"
+    )
+    browser_choice.add_argument("--channel", help="Installed browser channel, e.g. chrome")
     args = parser.parse_args()
     with TemporaryDirectory() as temp, socket.socket() as endpoint:
         endpoint.bind(("127.0.0.1", 0))
@@ -25,11 +32,35 @@ def main() -> None:
         host.start()
         try:
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(channel=args.channel)
+                browser = playwright.chromium.launch(
+                    channel=args.channel, executable_path=args.executable_path
+                )
                 page = browser.new_page(viewport={"width": 1280, "height": 850})
                 failures: list[str] = []
                 page.on("pageerror", lambda error: failures.append(str(error)))
                 page.goto(f"http://127.0.0.1:{port}")
+                guides = page.evaluate("""async () => {
+                    const {variantCard} = await import('/materials.js');
+                    const seen = [];
+                    const buttons = (files) => {
+                        const card = variantCard({id:'take',name:'Band',files},1,'/session',
+                            (name,url) => seen.push(url));
+                        const group = [...card.querySelectorAll('.artifact-group')]
+                            .find(item => item.querySelector('h4').textContent === 'Practice guide');
+                        return [...group.querySelectorAll('button')].map(b => {
+                            b.click(); return b.textContent;
+                        });
+                    };
+                    return {dry: buttons(['guide.wav']), both: buttons(['guide.wav',
+                        'guide-effects.wav']), seen};
+                }""")
+                assert guides["dry"] == ["Play dry guide"]
+                assert guides["both"] == ["Play dry guide", "Play guide with effects"]
+                assert guides["seen"] == [
+                    "/session/variants/take/guide.wav",
+                    "/session/variants/take/guide.wav",
+                    "/session/variants/take/guide-effects.wav",
+                ]
                 page.get_by_role("button", name="Open demo session").click()
                 expect(page.locator("#render")).to_be_enabled(timeout=30000)
                 page.locator("#preset").select_option("two-guitars")
@@ -40,7 +71,26 @@ def main() -> None:
                 page.reload()
                 expect(page.locator("#render")).to_be_enabled(timeout=15000)
                 expect(page.locator("#preset")).to_have_value("two-guitars")
-                page.locator("#render").click()
+                gate = threading.Event()
+                arrange = studio_service.arrange
+
+                def gated_render(
+                    folder: Path, state: Data, profile: Data, source: Data | None = None
+                ) -> Data:
+                    if not gate.wait(15):
+                        raise RuntimeError("Timed out waiting for browser edit-lock verification")
+                    return arrange(folder, state, profile, source)
+
+                with patch.object(studio_service, "arrange", gated_render):
+                    try:
+                        page.locator("#render").click()
+                        page.get_by_role("button", name="Source review").click()
+                        page.locator("#filter").select_option("uncertain")
+                        page.locator(".phrase summary").first.click()
+                        expect(page.get_by_label("Notes by step", exact=False)).to_be_disabled()
+                        expect(page.get_by_label("Required phrase")).to_be_disabled()
+                    finally:
+                        gate.set()
                 expect(page.get_by_role("link", name="score.pdf", exact=True)).to_be_visible(
                     timeout=60000
                 )
@@ -51,8 +101,22 @@ def main() -> None:
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 page.get_by_role("button", name="Lineup", exact=True).click()
                 page.locator("#preset").select_option("two-keys")
+                page.locator(".player summary").first.click()
+                page.get_by_label("Can sing backing while playing").first.check()
                 page.locator("#render").click()
                 expect(page.locator(".variant")).to_have_count(2, timeout=60000)
+                singer = (
+                    page.locator(".variant")
+                    .first.locator(".artifact-group")
+                    .filter(has=page.get_by_role("heading", name="Guitar", exact=True))
+                )
+                expect(
+                    singer.get_by_role("link", name="Guitar (backing vocals) · parts/P4.pdf")
+                ).to_be_visible()
+                expect(
+                    singer.get_by_role("link", name="practice/P1-minus-one.flac")
+                ).to_be_visible()
+                expect(page.get_by_role("heading", name="Performer 4")).to_have_count(0)
                 demo_key = page.locator("#history").input_value()
                 reference = app.state.sessions.repo.artifact(demo_key, "Reference")
                 page.locator("#mix").set_input_files(str(reference))
@@ -64,6 +128,10 @@ def main() -> None:
                 expect(page.locator("#history")).not_to_have_value(demo_key, timeout=15000)
                 page.get_by_role("button", name="Source review").click()
                 expect(page.locator("#source-summary")).to_contain_text("0.125 s", timeout=30000)
+                page.get_by_text("Source transcription MIDI · revision 1").click()
+                with page.expect_download() as source_download:
+                    page.locator('a[href*="/midi/mix"]').click()
+                assert source_download.value.suggested_filename.endswith(".mid")
                 page.locator("#filter").select_option("all")
                 page.locator(".phrase summary").first.click()
                 page.locator(".phrase").first.get_by_role(
@@ -71,6 +139,7 @@ def main() -> None:
                 ).click()
                 page.wait_for_function("document.getElementById('player').currentTime > 0.125")
                 page.locator("input[name=first_downbeat]").fill("0.25")
+                page.locator("select[name=steps_per_beat]").select_option("4")
                 page.locator("#reanalyze").click()
                 expect(page.locator("#source-summary")).to_contain_text("0.250 s", timeout=30000)
                 assert not failures, failures

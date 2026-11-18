@@ -21,11 +21,14 @@ export function variantCard(v, index, prefix, play) {
     const groups = new Map();
     for (const file of v.files) {
         const part = /^(?:parts|practice)\/P(\d+)[.-]/.exec(file);
+        const staff = file.startsWith("parts/") && part ? v.staves?.[`P${part[1]}`] : undefined;
         const label = part
-            ? (v.players?.[Number(part[1]) - 1] ?? `Performer ${part[1]}`)
+            ? (staff?.owner ??
+                v.players?.[Number(part[1]) - 1] ??
+                `Performer ${part[1]}`)
             : file.startsWith("score.")
                 ? "Full score"
-                : file.startsWith("guide.")
+                : file.startsWith("guide.") || file === "guide-effects.wav"
                     ? "Practice guide"
                     : file === "cues.md"
                         ? "Rehearsal cues & effects"
@@ -38,16 +41,20 @@ export function variantCard(v, index, prefix, play) {
             groups.set(label, group);
         }
         const url = base + file.split("/").map(encodeURIComponent).join("/");
-        const link = el("a", file);
+        const link = el("a", staff && staff.name !== staff.owner ? `${staff.name} · ${file}` : file);
         link.href = `${url}?download=true`;
         link.download = "";
         group.append(link);
         if (file.endsWith(".pdf"))
             group.append(printable(url));
         if (file.endsWith(".wav") || file.endsWith(".flac"))
-            group.append(button(file.includes("-minus-one")
-                ? "Play without this performer"
-                : "Play guide", () => play(`Guide ${index} · ${file}`, url)));
+            group.append(button(file === "guide-effects.wav"
+                ? "Play guide with effects"
+                : file === "guide.wav"
+                    ? "Play dry guide"
+                    : file.includes("-minus-one")
+                        ? "Play without this performer"
+                        : "Play guide", () => play(`Guide ${index} · ${file}`, url)));
         if (!["review.json", "cues.md"].includes(file))
             continue;
         const detail = el("details");

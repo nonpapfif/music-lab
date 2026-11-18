@@ -5,8 +5,12 @@ from typing import Any
 
 import numpy as np
 
+from .difficulty import assess_difficulty
 from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
-from .note_model import NoteCursor, NoteModel
+from .note_grid import NearestNoteGrid
+from .note_model import NoteModel
+
+PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
 
 ROLES = {
     "vocals": "melody",
@@ -48,20 +52,29 @@ class GridTranscriber:
         self.model = model
 
     def transcribe(
-        self, name: str, origin: str, x: Audio, timeline: list[dict[str, Any]], beats_per_bar: int
+        self,
+        name: str,
+        origin: str,
+        x: Audio,
+        timeline: list[dict[str, Any]],
+        beats_per_bar: int,
+        steps_per_beat: int = 2,
     ) -> dict[str, Any]:
         hist = np.zeros(12)
         phrases: list[dict[str, Any]] = []
         chords: list[dict[str, Any]] = []
         uncertain: list[dict[str, Any]] = []
         role = ROLES.get(name.lower(), "melody" if name == "mix" else "harmony")
-        specialist = (
-            self.model
-            if name.lower() in {"piano", "keys", "guitar", "bass", "synth", "other"}
+        specialist = self.model if name.lower() in PITCHED_MODEL_TRACKS else None
+        spans = specialist.predict(x) if specialist else []
+        grid = (
+            NearestNoteGrid(
+                [s for bar in timeline for s in bar["cell_starts"]], timeline[-1]["end"], spans
+            )
+            if specialist
             else None
         )
-        spans = specialist.predict(x) if specialist else []
-        cursor = NoteCursor(spans)
+        spectral_candidates: list[dict[str, Any]] = []
         fx = _effects(x)
         energy: list[float] = []
         events: list[dict[str, Any]] = []
@@ -85,7 +98,7 @@ class GridTranscriber:
             for a, b in zip(starts, [*starts[1:], end]):
                 window = x[round(a * RATE) : round(b * RATE)]
                 additional: list[int] = []
-                selected = cursor.cell(a, b)
+                model_cell = grid.cells[a] if grid else None
                 method = "drum_transient" if role == "drums" else "spectral_peaks"
                 if role == "drums" and len(window) > RATE * 0.04 and _rms(window) > 0.001:
                     # Each onset is classified by low/mid/high frequency energy.
@@ -108,29 +121,30 @@ class GridTranscriber:
                     notes, strength = _tones(
                         window, 24 if role == "bass" else 35, 68 if role == "bass" else 102
                     )
-                    if specialist:
-                        model_notes = [
-                            n.pitch for n in selected if role != "bass" or 24 <= n.pitch <= 68
-                        ]
-                        if model_notes:
-                            shared = [n for n in notes if n in model_notes]
-                            candidates = [*shared, *model_notes]
-                            if strength >= 0.75:
-                                candidates.extend(notes)
-                            notes = list(dict.fromkeys(candidates))[:4]
-                            strength = min(
-                                0.94,
-                                float(np.mean([n.score for n in selected]))
-                                + (0.2 if shared else 0),
+                    if model_cell is not None:
+                        model_notes = list(model_cell.scores)
+                        shared = set(notes) & set(model_notes)
+                        extra = [n for n in notes if n not in model_cell.scores]
+                        if extra:
+                            spectral_candidates.append(
+                                {
+                                    "start": a,
+                                    "end": b,
+                                    "pitches": extra,
+                                    "spectral_score": strength,
+                                    "reason": "absent_from_model_grid",
+                                }
                             )
-                            method = (
-                                "basic_pitch_with_spectral_agreement"
-                                if shared
-                                else "basic_pitch_candidate"
-                            )
-                        else:
-                            method = "spectral_only_model_abstained"
-                    if role in {"melody", "bass", "hook"}:
+                        notes = sorted(model_notes)
+                        strength = (
+                            float(np.mean(list(model_cell.scores.values()))) if notes else 0.0
+                        )
+                        method = (
+                            "basic_pitch_with_spectral_agreement"
+                            if shared
+                            else "basic_pitch_candidate"
+                        )
+                    elif role in {"melody", "bass", "hook"}:
                         chord = _chord(notes)
                         if chord and name == "mix":
                             chords.append({"start": a, "end": b, "symbol": chord, "track": name})
@@ -139,17 +153,10 @@ class GridTranscriber:
                                 n for n in notes[1:] if (n - notes[0]) % 12 in {3, 4, 7, 8, 9}
                             ]
                         notes = notes[:1]
-                held = _continuations(x, a, notes, previous) if role != "drums" else []
-                if specialist and selected:
-                    held = [
-                        n
-                        for n in notes
-                        if n in previous
-                        and (
-                            any(m.pitch == n and m.start < a - 0.045 for m in selected)
-                            or (n in held and all(m.pitch != n for m in selected))
-                        )
-                    ]
+                if model_cell is not None:
+                    held = [n for n in notes if n not in model_cell.attacks and n in previous]
+                else:
+                    held = _continuations(x, a, notes, previous) if role != "drums" else []
                 previous = notes
                 holds.append(held)
                 states.append(
@@ -177,7 +184,7 @@ class GridTranscriber:
                     missing += 1
                 secondary.append(additional[:1])
                 cells.append(notes)
-            cells.extend([[] for _ in range(2 * beats_per_bar - len(cells))])
+            cells.extend([[] for _ in range(steps_per_beat * beats_per_bar - len(cells))])
             holds.extend([[] for _ in range(len(cells) - len(holds))])
             states.extend(["padding"] * (len(cells) - len(states)))
             if missing:
@@ -191,12 +198,14 @@ class GridTranscriber:
                         "count": missing,
                     }
                 )
+            level, difficulty = assess_difficulty(cells, holds, starts, end, bar["beats"], role)
             phrases.append(
                 {
                     "id": f"{name}-{bar['bar']}",
                     "bar": bar["bar"],
                     "role": role,
-                    "level": max(1, max(map(len, cells))),
+                    "level": level,
+                    "difficulty_evidence": difficulty,
                     "required": role in {"melody", "bass", "drums"},
                     "cells": None if missing and not strengths else cells,
                     "confidence": round(float(np.mean(strengths)), 3) if strengths else 0.0,
@@ -242,6 +251,11 @@ class GridTranscriber:
                     }
                 )
 
+                candidate = phrases[-1]
+                candidate["level"], candidate["difficulty_evidence"] = assess_difficulty(
+                    backing, candidate["continuations"], starts, end, bar["beats"], "backing"
+                )
+
         return {
             "phrases": phrases,
             "chords": chords,
@@ -251,6 +265,8 @@ class GridTranscriber:
             "effects": fx,
             "events": events,
             "passage_effects": local_effects,
+            "spectral_candidates": spectral_candidates,
+            "grid_collisions": grid.collisions if grid else [],
             "model_notes": [asdict(span) for span in spans],
             "transcription_backend": "basic_pitch_onnx_and_spectrum" if specialist else "dsp",
         }

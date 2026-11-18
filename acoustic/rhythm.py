@@ -136,7 +136,12 @@ def _prefix_grid(start: float, end: float, step: float) -> list[float]:
 
 
 def source_timeline(
-    x: Audio, beats: list[float], tempo: float, meter: int, info: dict[str, Any]
+    x: Audio,
+    beats: list[float],
+    tempo: float,
+    meter: int,
+    info: dict[str, Any],
+    steps_per_beat: int = 2,
 ) -> list[dict[str, Any]]:
     spacing = 60 / tempo
     seconds = len(x) / RATE
@@ -153,7 +158,7 @@ def source_timeline(
                     "start": float(start),
                     "end": float(end),
                     "beats": _prefix_grid(start, end, spacing),
-                    "cell_starts": _prefix_grid(start, end, spacing / 2),
+                    "cell_starts": _prefix_grid(start, end, spacing / steps_per_beat),
                 }
             )
     intervals = np.diff(beats)
@@ -166,8 +171,10 @@ def source_timeline(
                 intervals[j] if j < len(intervals) else intervals[-1] if len(intervals) else spacing
             )
             starts.append(t)
-            if t + step / 2 < end - 1e-7:
-                starts.append(float(t + step / 2))
+            for subdivision in range(1, steps_per_beat):
+                cell = t + step * subdivision / steps_per_beat
+                if cell < end - 1e-7:
+                    starts.append(float(cell))
         timeline.append(
             {
                 "bar": len(timeline) + 1,

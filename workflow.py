@@ -25,16 +25,35 @@ def artifact_directory(folder: Path) -> Iterator[Path]:
             shutil.rmtree(path)
 
 
+class Staff(TypedDict):
+    owner: str
+    name: str
+
+
+def staff_map(profile: Data) -> dict[str, Staff]:
+    from arrangement_domain import performing_parts
+
+    return {
+        f"P{i}": Staff(owner=p.get("owner") or p["id"], name=p["id"])
+        for i, p in enumerate(performing_parts(profile), 1)
+    }
+
+
 class Variant(TypedDict):
     id: str
     name: str
     files: list[str]
     players: list[str]
+    staves: dict[str, Staff]
     source_revision: int
     analysis_id: str
 
 
-def apply_edit(phrase: Data, cells: list[list[int]] | None, size: int) -> None:
+def apply_edit(phrase: Data, cells: list[list[int]] | None, size: int, audible: int) -> None:
+    if cells and any(cells[audible:]):
+        raise ValueError(
+            f"Bar {phrase['bar']} has only {audible} audible grid steps. Leave padding empty."
+        )
     previous = phrase["cells"]
     if previous == cells:
         return
@@ -48,8 +67,12 @@ def apply_edit(phrase: Data, cells: list[list[int]] | None, size: int) -> None:
         set(phrase.get("musician_edited_steps", [])) | set(changed)
     )
     states = []
-    holds = []
+    holds: list[list[int]] = []
     for i in range(size):
+        if i >= audible:
+            states.append("padding")
+            holds.append([])
+            continue
         notes = cells[i] if cells is not None else []
         fallback = "unknown" if cells is None else "pitched" if notes else "rest"
         states.append(
@@ -68,28 +91,52 @@ def presets() -> dict[str, Data]:
     return {p.stem: read(p) for p in sorted((ROOT / "profiles").glob("*.json"))}
 
 
-def arrange(folder: Path, state: Data, profile: Data, edits: list[Data]) -> Data:
-    from engine import render_arrangement
+def reviewed_source(folder: Path, state: Data, edits: list[Data]) -> Data:
+    from score_clock import ScoreClock
 
     source = read(folder / state["source"])
     phrases = {(p["bar"], p["id"]): p for p in source["phrases"]}
+    size = source.get("beats_per_bar", 4) * source.get("steps_per_beat", 1)
+    clock = (
+        ScoreClock.from_source(
+            source, max(len(source.get("timeline", [])), max(p["bar"] for p in source["phrases"]))
+        )
+        if edits
+        else None
+    )
     for edit in edits:
-        phrase = phrases[(edit["bar"], edit["id"])]
+        if (
+            not isinstance(edit, dict)
+            or not isinstance(edit.get("id"), str)
+            or type(edit.get("bar")) is not int
+        ):
+            raise ValueError("Expected an edit with a phrase ID and bar.")
+        phrase = phrases.get((edit["bar"], edit["id"]))
+        if phrase is None or "cells" not in edit or "required" not in edit:
+            raise ValueError("Unknown or incomplete phrase edit.")
         cells = edit["cells"]
         if cells is not None and (
-            len(cells) != source.get("beats_per_bar", 4) * source.get("steps_per_beat", 1)
+            not isinstance(cells, list)
+            or len(cells) != size
             or any(
-                not isinstance(c, list)
-                or len(c) > 32
-                or any(type(n) is not int or not 0 <= n <= 127 for n in c)
+                not isinstance(c, list) or any(type(n) is not int or not 12 <= n <= 127 for n in c)
                 for c in cells
             )
         ):
             raise ValueError("Each step must contain valid MIDI pitches.")
         if type(edit["required"]) is not bool:
             raise ValueError("Required must be true or false.")
-        apply_edit(phrase, cells, source.get("beats_per_bar", 4) * source.get("steps_per_beat", 1))
+        if clock:
+            apply_edit(phrase, cells, size, len(clock.cell_lengths[phrase["bar"] - 1]))
         phrase["required"] = edit["required"]
+    return source
+
+
+def arrange(folder: Path, state: Data, profile: Data, source: Data | None = None) -> Data:
+    from engine import render_arrangement
+
+    if source is None:
+        source = read(folder / state["source"])
     if not isinstance(profile.get("players"), list) or not 1 <= len(profile["players"]) <= 16:
         raise ValueError("A lineup needs 1 to 16 performers.")
     with artifact_directory(folder) as path:
@@ -98,7 +145,9 @@ def arrange(folder: Path, state: Data, profile: Data, edits: list[Data]) -> Data
         if "mix_path" in source:
             source["mix_path"] = os.path.relpath(old / source["mix_path"], path)
         for track in source.get("tracks", []):
-            track["path"] = os.path.relpath(old / track["path"], path)
+            for field in ("path", "midi_path"):
+                if track.get(field):
+                    track[field] = os.path.relpath(old / track[field], path)
         render_arrangement(source, profile, path)
         save(path / "source.json", source)
         save(path / "profile.json", profile)
@@ -108,6 +157,7 @@ def arrange(folder: Path, state: Data, profile: Data, edits: list[Data]) -> Data
             "name": profile["name"],
             "files": files,
             "players": [p["id"] for p in profile["players"]],
+            "staves": staff_map(profile),
             "source_revision": state["revision"],
             "analysis_id": state["analysis_id"],
         }
@@ -133,6 +183,7 @@ def analyze(folder: Path, state: Data) -> Data:
                 path,
                 bpm=state["bpm"],
                 first_downbeat=state.get("first_downbeat"),
+                steps_per_beat=state.get("steps_per_beat", 2),
                 beats_per_bar=state["meter"],
                 stems=stems,
                 backend=state["backend"],
@@ -143,9 +194,16 @@ def analyze(folder: Path, state: Data) -> Data:
             for item in source.get("tracks", []):
                 if item["path"] != source["mix_path"]:
                     media[item["name"]] = f"{path.name}/{item['path']}"
+        midi = {
+            t["name"]: {"path": t["midi_path"], "kind": t.get("midi_kind", "candidate")}
+            for t in source.get("tracks", [])
+            if t.get("midi_path")
+        }
+        archive = {"id": path.name, "revision": state["revision"] + 1, "midi": midi}
         return {
             "source": f"{path.name}/source.json",
             "analysis_id": path.name,
+            "analyses": [*state.get("analyses", []), archive],
             "original_source": f"{path.name}/source.json",
             "media": media,
             "title": source["title"],

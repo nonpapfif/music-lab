@@ -92,22 +92,3 @@ class BasicPitch:
                         )
                     )
         return sorted(spans, key=lambda n: n.start)
-
-
-class NoteCursor:
-    """Query monotonically increasing source cells without scanning all previous events."""
-
-    def __init__(self, spans: list[NoteSpan]):
-        self.spans = spans
-        self.index = 0
-        self.active: list[NoteSpan] = []
-
-    def cell(self, start: float, end: float) -> list[NoteSpan]:
-        while self.index < len(self.spans) and self.spans[self.index].start < end:
-            self.active.append(self.spans[self.index])
-            self.index += 1
-        self.active = [note for note in self.active if note.end > start]
-        selected = [
-            n for n in self.active if min(end, n.end) - max(start, n.start) >= 0.30 * (end - start)
-        ]
-        return sorted(selected, key=lambda n: -n.score)

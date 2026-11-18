@@ -15,3 +15,9 @@ test("uncertainty filtering keeps missing and low-confidence rows", () => {
 	assert.equal(uncertain({ cells: [[]], confidence: 0.9 }), false);
 	assert.equal(time(65.5), "1:05.5");
 });
+
+test("partial bars accept audible steps and refuse pitches in silent padding", () => {
+	assert.deepEqual(parseCells("60 -", 4, 2), [[60], [], [], []]);
+	assert.deepEqual(parseCells("- - - -", 4, 2), [[], [], [], []]);
+	assert.throws(() => parseCells("- - 60 -", 4, 2), /padding/);
+});

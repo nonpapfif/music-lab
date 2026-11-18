@@ -84,6 +84,10 @@ function busy() {
 	);
 }
 function controls() {
+	for (const control of element("phrases").querySelectorAll<HTMLInputElement>(
+		"input",
+	))
+		control.disabled = busy();
 	element<HTMLButtonElement>("reanalyze").hidden = !session?.inputs;
 	element<HTMLButtonElement>("reanalyze").disabled = busy();
 	render.disabled = busy() || !session?.document || invalid.size > 0;
@@ -241,6 +245,21 @@ function review() {
 		),
 	);
 	sourceSummary(source, summary, prefix());
+	for (const archive of [...(session?.analyses ?? [])].reverse()) {
+		if (!Object.keys(archive.midi).length) continue;
+		const details = el("details");
+		details.append(
+			el("summary", `Source transcription MIDI · revision ${archive.revision}`),
+		);
+		for (const [name, file] of Object.entries(archive.midi)) {
+			const p = el("p"),
+				a = el("a", `${name} · ${file.kind.replaceAll("_", " ")}`);
+			a.href = `${prefix()}/analysis/${archive.id}/midi/${encodeURIComponent(name)}`;
+			p.append(a);
+			details.append(p);
+		}
+		summary.append(details);
+	}
 	const picker = element<HTMLSelectElement>("section");
 	const section = sectionOptions(source, picker, picker.value);
 	if (section) summary.append(el("p", sectionDetail(source, picker.value)));
@@ -266,20 +285,25 @@ function review() {
 				`${p.role} · ${p.cells === null ? "missing evidence" : p.confidence === undefined ? "unrated" : `${Math.round(p.confidence * 100)}% confidence`}`,
 			),
 		);
+		const bar = source.timeline.find((b) => b.bar === p.bar);
+		const full = source.beats_per_bar * source.steps_per_beat;
+		const audible =
+			bar?.cell_starts?.length ??
+			(bar?.beats ? bar.beats.length * source.steps_per_beat : full);
 		const notes = el("input");
+		notes.disabled = busy();
 		notes.value = drafts.get(p.id) ?? formatCells(item.cells);
 		const required = el("input");
 		required.type = "checkbox";
+		required.disabled = busy();
 		required.checked = item.required;
 		const issue = el("p");
 		issue.setAttribute("role", "status");
 		const record = () => {
+			if (busy()) return;
 			drafts.set(p.id, notes.value);
 			try {
-				const cells = parseCells(
-					notes.value,
-					source.beats_per_bar * source.steps_per_beat,
-				);
+				const cells = parseCells(notes.value, full, audible);
 				edits.set(p.id, {
 					id: p.id,
 					bar: p.bar,
@@ -321,7 +345,13 @@ function review() {
 			);
 		const fx = measurements(p.effects);
 		if (fx) row.append(el("p", fx));
-		const bar = source.timeline.find((b) => b.bar === p.bar);
+		if (audible < full)
+			row.append(
+				el(
+					"small",
+					`Partial bar · enter ${audible} audible steps. Trailing steps are silent padding.`,
+				),
+			);
 		if (bar)
 			row.append(
 				button(
@@ -398,7 +428,13 @@ async function refresh(key: string) {
 	const rendered = session?.status === "rendering" && data.status === "ready";
 	session = data;
 	if (fresh && data.inputs) {
-		for (const k of ["backend", "bpm", "meter", "first_downbeat"] as const) {
+		for (const k of [
+			"backend",
+			"bpm",
+			"meter",
+			"first_downbeat",
+			"steps_per_beat",
+		] as const) {
 			const input = form.elements.namedItem(k);
 			if (
 				input instanceof HTMLInputElement ||
@@ -513,6 +549,7 @@ element("reanalyze").onclick = () =>
 				meter: options.get("meter"),
 				bpm: options.get("bpm"),
 				first_downbeat: options.get("first_downbeat"),
+				steps_per_beat: options.get("steps_per_beat"),
 			}),
 		});
 		await refresh(active);

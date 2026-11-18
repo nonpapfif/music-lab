@@ -58,6 +58,8 @@ function busy() {
         ["queued", "rendering", "analyzing"].includes(session?.status ?? ""));
 }
 function controls() {
+    for (const control of element("phrases").querySelectorAll("input"))
+        control.disabled = busy();
     element("reanalyze").hidden = !session?.inputs;
     element("reanalyze").disabled = busy();
     render.disabled = busy() || !session?.document || invalid.size > 0;
@@ -199,6 +201,19 @@ function review() {
     }
     summary.append(el("p", `${source.tempo} BPM · ${source.beats_per_bar} beats per bar · ${source.timeline.length} bars · ${source.phrases.filter(uncertain).length} uncertain phrases`));
     sourceSummary(source, summary, prefix());
+    for (const archive of [...(session?.analyses ?? [])].reverse()) {
+        if (!Object.keys(archive.midi).length)
+            continue;
+        const details = el("details");
+        details.append(el("summary", `Source transcription MIDI · revision ${archive.revision}`));
+        for (const [name, file] of Object.entries(archive.midi)) {
+            const p = el("p"), a = el("a", `${name} · ${file.kind.replaceAll("_", " ")}`);
+            a.href = `${prefix()}/analysis/${archive.id}/midi/${encodeURIComponent(name)}`;
+            p.append(a);
+            details.append(p);
+        }
+        summary.append(details);
+    }
     const picker = element("section");
     const section = sectionOptions(source, picker, picker.value);
     if (section)
@@ -217,17 +232,25 @@ function review() {
         row.className = "phrase";
         const header = el("summary", `Bar ${p.bar} · ${p.id}`);
         header.append(el("small", `${p.role} · ${p.cells === null ? "missing evidence" : p.confidence === undefined ? "unrated" : `${Math.round(p.confidence * 100)}% confidence`}`));
+        const bar = source.timeline.find((b) => b.bar === p.bar);
+        const full = source.beats_per_bar * source.steps_per_beat;
+        const audible = bar?.cell_starts?.length ??
+            (bar?.beats ? bar.beats.length * source.steps_per_beat : full);
         const notes = el("input");
+        notes.disabled = busy();
         notes.value = drafts.get(p.id) ?? formatCells(item.cells);
         const required = el("input");
         required.type = "checkbox";
+        required.disabled = busy();
         required.checked = item.required;
         const issue = el("p");
         issue.setAttribute("role", "status");
         const record = () => {
+            if (busy())
+                return;
             drafts.set(p.id, notes.value);
             try {
-                const cells = parseCells(notes.value, source.beats_per_bar * source.steps_per_beat);
+                const cells = parseCells(notes.value, full, audible);
                 edits.set(p.id, {
                     id: p.id,
                     bar: p.bar,
@@ -256,7 +279,8 @@ function review() {
         const fx = measurements(p.effects);
         if (fx)
             row.append(el("p", fx));
-        const bar = source.timeline.find((b) => b.bar === p.bar);
+        if (audible < full)
+            row.append(el("small", `Partial bar · enter ${audible} audible steps. Trailing steps are silent padding.`));
         if (bar)
             row.append(button(`Listen ${time(bar.start)}–${time(bar.end)}`, () => void audition(bar.start, bar.end)));
         list.append(row);
@@ -313,7 +337,13 @@ async function refresh(key) {
     const rendered = session?.status === "rendering" && data.status === "ready";
     session = data;
     if (fresh && data.inputs) {
-        for (const k of ["backend", "bpm", "meter", "first_downbeat"]) {
+        for (const k of [
+            "backend",
+            "bpm",
+            "meter",
+            "first_downbeat",
+            "steps_per_beat",
+        ]) {
             const input = form.elements.namedItem(k);
             if (input instanceof HTMLInputElement ||
                 input instanceof HTMLSelectElement)
@@ -426,6 +456,7 @@ element("reanalyze").onclick = () => void action(async () => {
             meter: options.get("meter"),
             bpm: options.get("bpm"),
             first_downbeat: options.get("first_downbeat"),
+            steps_per_beat: options.get("steps_per_beat"),
         }),
     });
     await refresh(active);

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import math
 import time
@@ -49,12 +50,14 @@ def pool(rows: list[dict[str, Any]], key: str) -> dict[str, Any]:
     }
 
 
-def evaluate(data: Path) -> dict[str, Any]:
+def evaluate(data: Path, *, steps_per_beat: int = 2) -> dict[str, Any]:
     started = time.perf_counter()
     if not MODEL.is_file():
         raise FileNotFoundError(
             "Install the verified Basic Pitch model with python -m acoustic.setup_model"
         )
+    if importlib.util.find_spec("onnxruntime") is None:
+        raise RuntimeError("Install the separation extra to evaluate the Basic Pitch runtime")
     checksums = json.loads(Path(__file__).with_name("egset12_checksums.json").read_text())
     for name, digest in checksums.items():
         with (data / name).open("rb") as stream:
@@ -67,7 +70,9 @@ def evaluate(data: Path) -> dict[str, Any]:
             name = f"{i:02d}"
             wav = data / f"{name}.wav"
             begin = time.perf_counter()
-            doc = analyze_audio(wav, Path(temp) / name, stems={"guitar": wav})
+            doc = analyze_audio(
+                wav, Path(temp) / name, stems={"guitar": wav}, steps_per_beat=steps_per_beat
+            )
             track = doc["tracks"][0]
             raw = [Attack(note["pitch"], note["start"]) for note in track["model_notes"]]
             quantized = [
@@ -90,6 +95,7 @@ def evaluate(data: Path) -> dict[str, Any]:
             )
     return {
         "dataset": "EGSet12",
+        "steps_per_beat": steps_per_beat,
         "record": "https://zenodo.org/records/11406378",
         "verified_input_files": len(checksums),
         "model_sha256": SHA256,
@@ -105,8 +111,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data_dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--steps-per-beat", type=int, choices=(1, 2, 4), default=2)
     args = parser.parse_args()
-    result = evaluate(args.data_dir)
+    result = evaluate(args.data_dir, steps_per_beat=args.steps_per_beat)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     print(json.dumps(result["micro"], indent=2))

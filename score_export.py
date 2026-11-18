@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from arrangement_domain import Record
+from live_effects import EffectCue, measured_cues
 from notation import PdfEngraver, Tracks, score_xml
 from playback import midi, write_guides
 from score_clock import ScoreClock
@@ -17,12 +18,23 @@ class ExportError(RuntimeError):
         super().__init__(f"Rehearsal export {artifact.name}: {cause}")
 
 
-def cue_sheet(source: Record, decisions: list[Record]) -> str:
+def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | None = None) -> str:
+    if cues is None:
+        cues = measured_cues(decisions)
+    by_part: dict[tuple[str, int], list[EffectCue]] = {}
+    for cue in cues:
+        by_part.setdefault((cue.player, cue.bar), []).append(cue)
     lines = [
         "# Rehearsal cues",
         "",
         "Effects are source evidence or estimates. Verify by ear.",
-        "The guide uses dry synthesized instruments.",
+        "guide.wav and the practice tracks contain dry synthesized instruments.",
+        (
+            "guide-effects.wav auditions local live approximations of the optional cues. "
+            "The original hardware presets are unknown."
+            if any(c.device for c in cues)
+            else "No effect audition was generated: no measured cue matches a declared capability."
+        ),
         "",
     ]
     previous: dict[str, str] = {}
@@ -38,16 +50,9 @@ def cue_sheet(source: Record, decisions: list[Record]) -> str:
             previous[who] = instrument
         fx = row.get("effects")
         if isinstance(fx, dict):
-            for key, effect, unit in [
-                ("delay_candidate_ms", "delay", "ms"),
-                ("amplitude_modulation_hz", "modulation", "Hz"),
-                ("decay_20db_seconds", "reverb", "s decay"),
-            ]:
-                value = fx.get(key)
-                if value is None:
-                    continue
-                device = row.get("processor") or instrument
-                if effect in row.get("available_effects", []):
+            for cue in by_part.get((who, bar), []):
+                effect, value, unit, device = cue.effect, cue.value, cue.unit, cue.device
+                if device:
                     earlier = effects_in_use.get((who, effect))
                     if earlier and (earlier[0] != bar - 1 or earlier[1] != device):
                         lines.append(
@@ -65,8 +70,8 @@ def cue_sheet(source: Record, decisions: list[Record]) -> str:
                         "Play the written attacks dry; this setup has no declared equivalent."
                     )
         elif fx:
-            cues = ", ".join(str(item) for item in fx)
-            lines.append(f"- Bar {bar}: {who} — source cue: {cues}.")
+            description = ", ".join(str(item) for item in fx)
+            lines.append(f"- Bar {bar}: {who} — source cue: {description}.")
     for (who, effect), (last, device) in effects_in_use.items():
         lines.append(f"- After bar {last}: {who} — bypass {effect} on {device}.")
     if source.get("tracks"):
@@ -105,9 +110,10 @@ def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path
         target = output / "guide.mid"
         target.write_bytes(midi(source["tempo"], tracks, decisions, source))
         target = output / "guide.wav"
-        practice = write_guides(target, clock, tracks, decisions)
+        cues = measured_cues(decisions)
+        practice = write_guides(target, clock, tracks, decisions, cues)
         target = output / "cues.md"
-        target.write_text(cue_sheet(source, decisions))
+        target.write_text(cue_sheet(source, decisions, cues))
         return practice
     except Exception as exc:
         raise ExportError(target, exc) from exc

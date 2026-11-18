@@ -29,7 +29,7 @@ def sounding_events(
         row = rows.get(index + 1)
         instrument = row["instrument"] if row else player["instrument"]
         ties = row.get("continuations") if row else None
-        role = row["role"] if row else None
+        role = row.get("base_role", row["role"]) if row else None
         source = row.get("source_instrument") if row else None
         for position, cell in enumerate(bar[: len(clock.cell_lengths[index])]):
             continuation = set(ties[position]) if ties else set()

@@ -36,7 +36,12 @@ class ArrangementTest(unittest.TestCase):
             self.assertEqual(indexed["harmony-4"]["status"], "source_rest")
             for measure in xml.findall("part/measure"):
                 self.assertEqual(
-                    sum(note.find("chord") is None for note in measure.findall("note")), 4
+                    sum(
+                        int(note.findtext("duration", "0"))
+                        for note in measure.findall("note")
+                        if note.find("chord") is None
+                    ),
+                    4,
                 )
             self.assertEqual(
                 midi(source["tempo"], tracks)[:14], bytes.fromhex("4d54686400000006000100030060")
@@ -88,3 +93,47 @@ class ArrangementTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(source["phrases"][0]["id"], result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
+
+    def test_cli_failures_share_audit_outside_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            source = directory / "source.json"
+            profile = directory / "profile.json"
+            output = directory / "artifacts"
+            for phase in (
+                "read_source",
+                "read_profile",
+                "validate_arrangement",
+                "render_arrangement",
+            ):
+                if phase == "read_profile":
+                    source.write_text((EXAMPLES / "passage.json").read_text())
+                    profile.write_text("{")
+                if phase == "validate_arrangement":
+                    profile.write_text("{}")
+                if phase == "render_arrangement":
+                    profile.write_text((EXAMPLES / "two-keys.json").read_text())
+                    output.write_text("occupied")
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(EXAMPLES.parent / "rearrange.py"),
+                        str(source),
+                        str(profile),
+                        str(output),
+                    ],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                records = [
+                    json.loads(line)
+                    for line in (directory / "audit.jsonl").read_text().splitlines()
+                ]
+                self.assertEqual(records[-1]["operation"], phase)
+                self.assertEqual(records[-1]["status"], "failed")
+                self.assertIn(records[-1]["job"], result.stderr)
+                self.assertNotIn(str(directory), records[-1]["message"])
+                self.assertFalse(output.is_dir())
+            self.assertEqual(len({r["job"] for r in records}), 4)

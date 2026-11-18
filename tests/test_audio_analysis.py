@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import mido  # type: ignore[import-untyped]
 import numpy as np
 import pytest
 import soundfile as sf  # type: ignore[import-untyped]
@@ -283,3 +284,136 @@ def test_structural_boundaries_with_ornament_and_changing_holds(tmp_path: Path) 
     assert {1, 5, 9, 13}.issubset(boundaries)
     assert len(sections) <= 6
     assert any(p["evidence"]["similar_passages"] for p in sections)
+
+
+def test_sixteenth_motif_and_quantized_source_midi(tmp_path: Path) -> None:
+    expected = [60, 64, 67, 65, 62, 69, 67, 64]
+    # Keep an exact integer sample boundary while retaining a 120 BPM source clock.
+    x = np.concatenate([tone(n, 0.125) for n in expected])
+    path = tmp_path / "motion.wav"
+    sf.write(path, x, RATE)
+    fine = analyze_audio(
+        path,
+        tmp_path / "fine",
+        backend="dsp",
+        bpm=120,
+        first_downbeat=0,
+        steps_per_beat=4,
+        stems={"guitar": path},
+    )
+    coarse = analyze_audio(
+        path,
+        tmp_path / "coarse",
+        backend="dsp",
+        bpm=120,
+        first_downbeat=0,
+        steps_per_beat=2,
+        stems={"guitar": path},
+    )
+    track = fine["tracks"][0]
+    assert [c[0] for c in fine["phrases"][0]["cells"][:8]] == expected
+    assert len(coarse["timeline"][0]["cell_starts"]) == 4
+    assert len(fine["timeline"][0]["cell_starts"]) == 8
+    assert track["midi_kind"] == "quantized_source_candidates"
+    midi = mido.MidiFile(tmp_path / "fine" / track["midi_path"])
+    clock = 0.0
+    attacks = []
+    for msg in midi:
+        clock += msg.time
+        if msg.type == "note_on" and msg.velocity:
+            attacks.append((msg.note, clock))
+    assert [n for n, _ in attacks] == expected
+    assert [t for _, t in attacks] == pytest.approx([i * 0.125 for i in range(8)], abs=0.001)
+
+
+def test_raw_source_midi_preserves_offgrid_onset(tmp_path: Path) -> None:
+    from acoustic.note_model import MODEL
+
+    if not MODEL.is_file():
+        pytest.skip("Requires verified Basic Pitch checkpoint")
+    pytest.importorskip("onnxruntime")
+    path = tmp_path / "pluck.wav"
+    x = np.r_[np.zeros(round(0.18 * RATE)), tone(64, 0.6), np.zeros(round(0.23 * RATE))]
+    sf.write(path, x, RATE)
+    doc = analyze_audio(path, tmp_path / "out", stems={"guitar": path}, bpm=120, first_downbeat=0)
+    track = doc["tracks"][0]
+    assert track["midi_kind"] == "raw_model_spans"
+    note = next(n for n in track["model_notes"] if n["pitch"] == 64)
+    midi = mido.MidiFile(tmp_path / "out" / track["midi_path"])
+    clock = 0.0
+    events = []
+    for msg in midi:
+        clock += msg.time
+        if msg.type in {"note_on", "note_off"} and msg.note == 64:
+            events.append(clock)
+    assert events == pytest.approx([note["start"], note["end"]], abs=0.001)
+    assert midi.length == pytest.approx(len(x) / RATE, abs=0.001)
+
+
+def test_drum_source_midi_uses_gm_channel(tmp_path: Path) -> None:
+    path = tmp_path / "kick.wav"
+    t = np.arange(round(0.25 * RATE)) / RATE
+    x = np.r_[0.6 * np.sin(2 * np.pi * 62 * t) * np.exp(-t * 40), np.zeros(round(0.25 * RATE))]
+    sf.write(path, x, RATE)
+    doc = analyze_audio(
+        path,
+        tmp_path / "out",
+        stems={"drums": path},
+        bpm=120,
+        first_downbeat=0,
+        backend="dsp",
+        steps_per_beat=1,
+    )
+    midi = mido.MidiFile(tmp_path / "out" / doc["tracks"][0]["midi_path"])
+    assert [(m.channel, m.note) for m in midi if m.type == "note_on"] == [(9, 36)]
+
+
+def test_busy_bass_requires_skill_and_changes_live_arrangement(tmp_path: Path) -> None:
+    from engine import arrange
+
+    path = tmp_path / "bass.wav"
+    jumps = np.concatenate([tone(n, 0.125) for n in [40, 52] * 4])
+    x = np.r_[tone(40, 1.0), jumps]
+    sf.write(path, x, RATE)
+    doc = analyze_audio(
+        path, tmp_path / "out", backend="dsp", bpm=240, first_downbeat=0, stems={"bass": path}
+    )
+    easy, hard = doc["phrases"]
+    assert easy["level"] == 1
+    assert hard["level"] >= 4 and hard["difficulty_evidence"]["quick_register_shifts"] >= 6
+    template = {
+        "id": "Bass",
+        "instrument": "bass",
+        "roles": ["bass"],
+        "range": [28, 72],
+        "polyphony": 1,
+        "simplify": True,
+    }
+    novice = arrange(doc, {"name": "Novice", "players": [{**template, "level": 1}]})
+    expert = arrange(doc, {"name": "Expert", "players": [{**template, "level": 5}]})
+    assert expert[1]["status"] == "assigned" and expert[1]["cells"] == hard["cells"]
+    assert novice[1]["status"] == "assigned" and novice[1]["cells"] != hard["cells"]
+    assert sum(bool(c) for c in novice[1]["cells"]) < sum(bool(c) for c in hard["cells"])
+
+
+def test_optional_runtime_selected_only_for_eligible_track(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from acoustic import analyzer
+
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.write_bytes(b"bad weights")
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    monkeypatch.setattr(analyzer.importlib.util, "find_spec", lambda name: None)
+    path = tmp_path / "voice.wav"
+    sf.write(path, tone(60, 1.0), RATE)
+    d = analyze_audio(path, tmp_path / "baseline", stems={"guitar": path}, bpm=120)
+    assert (
+        d["note_model_status"] == "runtime_absent"
+        and d["tracks"][0]["transcription_backend"] == "dsp"
+    )
+    monkeypatch.setattr(analyzer.importlib.util, "find_spec", lambda name: object())
+    d = analyze_audio(path, tmp_path / "voice", stems={"vocals": path}, bpm=120)
+    assert d["note_model_status"] == "no_eligible_instrument"
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        analyze_audio(path, tmp_path / "invalid", stems={"guitar": path}, bpm=120)

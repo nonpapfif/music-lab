@@ -62,8 +62,19 @@ def test_queue_and_duplicate_rejection(tmp_path: Path, monkeypatch: pytest.Monke
     try:
         with pytest.raises(RuntimeError):
             service.retry(jobs[0].key)
+        before = set(tmp_path.iterdir())
         with pytest.raises(RuntimeError, match="queue"):
             service.demo()
+        from io import BytesIO
+
+        from studio_service import AnalysisOptions, Recording
+
+        stream = BytesIO(b"unread upload")
+        with pytest.raises(RuntimeError, match="queue"):
+            service.import_audio(Recording("reference.wav", stream), [], AnalysisOptions())
+        assert stream.tell() == 0
+        assert set(tmp_path.iterdir()) == before
+        assert len(service.library()) == 4
     finally:
         gate.set()
         service.jobs.close()
@@ -125,7 +136,9 @@ def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> No
         old_source = service.repo.artifact(job.key, "source.json", variant["id"])
         old_audio = (old_source.parent / read(old_source)["mix_path"]).resolve()
         assert old_audio.is_file()
-        service.reanalyze(job.key, 2, AnalysisOptions("dsp", 3, 100, 0.3)).future.result(timeout=30)
+        service.reanalyze(job.key, 2, AnalysisOptions("dsp", 3, 100, 0.3, 4)).future.result(
+            timeout=30
+        )
         second = service.detail(job.key)
         assert second["revision"] == 3, second["error"]
         assert second["analysis_id"] != state["analysis_id"]
@@ -134,6 +147,14 @@ def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> No
         assert service.repo.artifact(job.key, "source.json", variant["id"]) == old_source
         assert old_audio.is_file()
         assert second["arrangements"] == first["arrangements"]
+        assert second["document"]["steps_per_beat"] == 4
+        assert len(second["analyses"]) == 2
+        for archived in second["analyses"]:
+            midi = service.repo.analysis_file(job.key, archived["id"], "mix")
+            assert midi.read_bytes().startswith(b"MThd")
+        with pytest.raises(KeyError):
+            service.repo.analysis_file(job.key, first["analysis_id"], "../session.json")
+        assert (old_source.parent / read(old_source)["tracks"][0]["midi_path"]).resolve().is_file()
     finally:
         service.jobs.close()
 
@@ -161,3 +182,109 @@ def test_chained_stage_failure_records_cause_and_retry(
     service.retry(job.key).future.result(timeout=20)
     assert service.jobs.state(job.key)["revision"] == 1
     service.jobs.close()
+
+
+@pytest.mark.parametrize("failure", ["audit", "state", "submit"])
+def test_failed_job_admission_can_be_retried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    from unittest.mock import Mock
+
+    service = StudioService(tmp_path)
+    job = service.demo()
+    job.future.result(timeout=20)
+    request = ArrangementRequest(1, presets()["two-keys"], [])
+    owner, attr = {
+        "audit": (service.audit, "record"),
+        "state": (service.repo, "update"),
+        "submit": (service.jobs.workers, "submit"),
+    }[failure]
+    with monkeypatch.context() as swap:
+        swap.setattr(owner, attr, Mock(side_effect=OSError("Storage unavailable")))
+        with pytest.raises(OSError, match="Storage unavailable"):
+            service.render(job.key, request)
+    assert not service.jobs.active
+    assert not service.jobs.reserved
+    service.render(job.key, request).future.result(timeout=60)
+    assert service.detail(job.key)["revision"] == 2
+    service.jobs.close()
+
+
+def test_partial_bar_rejects_padded_notes_and_audits(tmp_path: Path) -> None:
+    from session_store import save
+
+    app = create_app(tmp_path)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        service = app.state.sessions
+        job = service.demo()
+        job.future.result(timeout=20)
+        state = service.detail(job.key)
+        path = service.repo.folder(job.key) / state["source"]
+        source = read(path)
+        source["timeline"][-1]["cell_starts"] = [source["timeline"][-1]["start"]]
+        source["phrases"] = [p for p in source["phrases"] if p["bar"] != 8] + [
+            {
+                "id": "tail",
+                "bar": 8,
+                "required": True,
+                "role": "melody",
+                "level": 1,
+                "cells": [[], [], [], []],
+                "cell_states": ["rest", "padding", "padding", "padding"],
+            }
+        ]
+        save(path, source)
+        original = path.read_bytes()
+        payload = {
+            "revision": 1,
+            "profile": presets()["two-keys"],
+            "edits": [{"bar": 8, "id": "tail", "required": True, "cells": [[], [], [], [60]]}],
+        }
+        rejected = client.post(f"/api/runs/{job.key}/arrange", json=payload)
+        assert rejected.status_code == 422 and "padding" in rejected.json()["detail"]
+        assert path.read_bytes() == original and service.detail(job.key)["revision"] == 1
+        assert any("padding" in str(event["message"]) for event in service.audit.events(job.key))
+        from workflow import apply_edit
+
+        phrase = source["phrases"][-1]
+        apply_edit(phrase, [[60], [], [], []], 4, 1)
+        assert phrase["cell_states"] == ["pitched", "padding", "padding", "padding"]
+
+
+def test_backing_staff_and_practice_manifest_preserve_same_owner(tmp_path: Path) -> None:
+    from session_store import save
+
+    service = StudioService(tmp_path)
+    try:
+        job = service.demo()
+        job.future.result(timeout=20)
+        state = service.detail(job.key)
+        folder = service.repo.folder(job.key)
+        source = read(folder / state["source"])
+        source["phrases"].append(
+            {
+                **source["phrases"][0],
+                "id": "support",
+                "role": "backing",
+                "cells": [[60], [], [], []],
+            }
+        )
+        save(folder / state["source"], source)
+        profile = presets()["two-keys"]
+        profile["players"][0].update(can_sing_backing=True, backing_range=[48, 72], backing_level=3)
+        service.render(job.key, ArrangementRequest(1, profile, [])).future.result(timeout=60)
+        variant = service.detail(job.key)["arrangements"][0]
+        owner = profile["players"][0]["id"]
+        assert variant["staves"]["P4"] == {"owner": owner, "name": f"{owner} (backing vocals)"}
+        report = read(service.repo.artifact(job.key, "review.json", variant["id"]))
+        assert {
+            r["phrase"] for r in report["decisions"] if r["owner"] == owner and r["bar"] == 1
+        } >= {"support", "pulse"}
+        assert len(report["practice_tracks"]) == len(variant["players"]) == 3
+        old = service.repo.state(job.key)
+        del old["arrangements"][0]["staves"]
+        save(folder / "session.json", old)
+        assert service.detail(job.key)["arrangements"][0]["staves"] == variant["staves"]
+        assert "staves" not in service.repo.state(job.key)["arrangements"][0]
+    finally:
+        service.jobs.close()

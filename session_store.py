@@ -5,8 +5,9 @@ import os
 import re
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -53,8 +54,7 @@ class RunRepository:
             raise KeyError("Session not found")
         return self.root / key
 
-    def create(self, title: str) -> tuple[Path, Data]:
-        key = uuid.uuid4().hex
+    def create(self, title: str, key: str) -> tuple[Path, Data]:
         folder = self.root / key
         folder.mkdir()
         state = {
@@ -71,6 +71,32 @@ class RunRepository:
 
     def state(self, key: str) -> Data:
         return read(self.folder(key) / "session.json")
+
+    def analysis_file(self, key: str, analysis_id: str | None, track: str | None = None) -> Path:
+        state = self.state(key)
+        chosen = analysis_id or state.get("analysis_id")
+        if not chosen or not ID.fullmatch(chosen):
+            raise KeyError("Unknown analysis")
+        archives = {entry["id"]: entry for entry in state.get("analyses", [])}
+        allowed = (
+            {v.get("analysis_id") for v in state["arrangements"]}
+            | {state.get("analysis_id")}
+            | set(archives)
+        )
+        if chosen not in allowed:
+            raise KeyError("Unknown analysis")
+        folder = self.folder(key) / chosen
+        if track is None:
+            relative = "source.json"
+        else:
+            try:
+                relative = archives[chosen]["midi"][track]["path"]
+            except KeyError as exc:
+                raise KeyError("Unknown source MIDI") from exc
+        path = (folder / relative).resolve()
+        if not path.is_relative_to(folder) or not path.is_file():
+            raise KeyError("Missing source artifact")
+        return path
 
     def artifact(self, key: str, name: str, variant: str | None = None) -> Path:
         state = self.state(key)
@@ -104,16 +130,37 @@ class JobExecutor:
         self.repository = repository
         self.audit = audit
         self.active: set[str] = set()
+        self.reserved: set[str] = set()
         self.workers = ThreadPoolExecutor(max_workers=2)
         self.lock = threading.RLock()
 
     def close(self) -> None:
         self.workers.shutdown(wait=True)
 
+    def check_capacity(self) -> None:
+        if len(self.active) + len(self.reserved) >= 4:
+            raise RuntimeError("Processing queue is full. Try again shortly.")
+
+    @contextmanager
+    def admission(self) -> Iterator[str]:
+        key = uuid.uuid4().hex
+        with self.lock:
+            self.check_capacity()
+            self.reserved.add(key)
+        try:
+            yield key
+        finally:
+            with self.lock:
+                self.reserved.discard(key)
+
     def state(self, key: str) -> Data:
         with self.lock:
             state = self.repository.state(key)
-            if state["status"] in {"analyzing", "rendering", "queued"} and key not in self.active:
+            if (
+                state["status"] in {"analyzing", "rendering", "queued"}
+                and key not in self.active
+                and key not in self.reserved
+            ):
                 state.update(
                     status="interrupted", error="Processing was interrupted. Retry the job."
                 )
@@ -126,18 +173,9 @@ class JobExecutor:
         work: Callable[[], Data],
         expected: int | None = None,
         backend: str | None = None,
+        admission: str | None = None,
     ) -> Future[None]:
         key = folder.name
-        with self.lock:
-            state = read(folder / "session.json")
-            if key in self.active or (expected is not None and expected != state["revision"]):
-                raise RuntimeError("Session changed. Reload it before editing.")
-            if len(self.active) >= 4:
-                raise RuntimeError("Processing queue is full. Try again shortly.")
-            backend = backend or state.get("backend")
-            self.active.add(key)
-            self.audit.record(key, phase, "started", revision=state["revision"], backend=backend)
-            self.repository.update(folder, status=phase, error=None)
 
         def execute() -> None:
             failure: Exception | None = None
@@ -168,4 +206,35 @@ class JobExecutor:
                 finally:
                     self.active.discard(key)
 
-        return self.workers.submit(execute)
+        with self.lock:
+            state = self.repository.state(key)
+            if key in self.active or (expected is not None and expected != state["revision"]):
+                raise RuntimeError("Session changed. Reload it before editing.")
+            if admission is None:
+                if key in self.reserved:
+                    raise RuntimeError("This session is still being imported.")
+                self.check_capacity()
+            elif admission != key or admission not in self.reserved:
+                raise RuntimeError("Invalid admission.")
+            backend = backend or state.get("backend")
+            self.active.add(key)
+            self.reserved.discard(key)
+            try:
+                self.audit.record(
+                    key, phase, "started", revision=state["revision"], backend=backend
+                )
+                self.repository.update(folder, status=phase, error=None)
+                return self.workers.submit(execute)
+            except Exception as exc:
+                self.active.discard(key)
+                try:
+                    self.repository.update(folder, status="failed", error=safe_message(exc))
+                except OSError as storage_error:
+                    exc.add_note(f"Could not persist failure: {safe_message(storage_error)}")
+                try:
+                    self.audit.record(
+                        key, phase, "failed", revision=state["revision"], backend=backend, error=exc
+                    )
+                except OSError as audit_error:
+                    exc.add_note(f"Could not record audit: {safe_message(audit_error)}")
+                raise

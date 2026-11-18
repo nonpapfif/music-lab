@@ -104,12 +104,8 @@ def decision(phrase: Record, choice: Choice | None, options: list[Choice]) -> Re
         "processor": choice.setup.processor if choice else None,
         "player_level": choice.setup.level if choice else None,
         "source_instrument": phrase.get("instrument"),
-        "continuations": [
-            [n for n in notes if any((n - held) % 12 == 0 for held in held_notes)]
-            for notes, held_notes in zip(choice.cells, phrase.get("continuations") or [])
-        ]
-        if choice
-        else [],
+        "continuations": choice.continuations if choice else [],
+        "base_role": phrase.get("base_role", phrase["role"]),
         "cells": choice.cells if choice else cells,
         "player": choice.player if choice else None,
         "instrument": choice.setup.instrument if choice else None,
@@ -126,6 +122,16 @@ def decision(phrase: Record, choice: Choice | None, options: list[Choice]) -> Re
 
 def arrange(source: Record, profile: Record) -> list[Record]:
     validate(source, profile)
+    if source.get("timeline"):
+        from score_clock import ScoreClock
+
+        clock = ScoreClock.from_source(source, len(source["timeline"]))
+        for phrase in source["phrases"]:
+            bar = phrase["bar"]
+            if bar > len(clock.cell_lengths):
+                raise ValueError(f"{phrase['id']}: bar lies beyond the recorded timeline")
+            if phrase["cells"] and any(phrase["cells"][len(clock.cell_lengths[bar - 1]) :]):
+                raise ValueError(f"{phrase['id']}: pitches extend beyond the recorded bar")
     _, steps = grid(source)
     performers = performing_parts(profile)
     roster = [Performer.from_record(item) for item in performers]

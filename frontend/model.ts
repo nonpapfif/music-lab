@@ -42,7 +42,13 @@ export interface Document {
 	tempo: number;
 	beats_per_bar: number;
 	steps_per_beat: number;
-	timeline: { bar: number; start: number; end: number }[];
+	timeline: {
+		bar: number;
+		start: number;
+		end: number;
+		cell_starts?: number[];
+		beats?: number[];
+	}[];
 	phrases: Phrase[];
 	limitations?: string[];
 	key_candidate?: unknown;
@@ -75,6 +81,7 @@ export interface Variant {
 	name: string;
 	files: string[];
 	players?: string[];
+	staves?: Record<string, { owner: string; name: string }>;
 	source_revision?: number;
 	analysis_id?: string;
 }
@@ -92,6 +99,12 @@ export interface Session {
 	bpm?: number;
 	first_downbeat?: number;
 	meter?: number;
+	steps_per_beat?: number;
+	analyses?: {
+		id: string;
+		revision: number;
+		midi: Record<string, { kind: string; path: string }>;
+	}[];
 	demo?: boolean;
 }
 export function formatCells(cells: number[][] | null): string {
@@ -99,11 +112,20 @@ export function formatCells(cells: number[][] | null): string {
 		? "?"
 		: cells.map((c) => (c.length ? c.join("+") : "-")).join(" ");
 }
-export function parseCells(input: string, size: number): number[][] | null {
+export function parseCells(
+	input: string,
+	size: number,
+	audible = size,
+): number[][] | null {
 	if (input.trim() === "?") return null;
 	const steps = input.trim().split(/\s+/);
-	if (steps.length !== size)
+	if (steps.length !== size && steps.length !== audible)
 		throw Error(`Enter ${size} steps, or ? for missing evidence.`);
+	if (steps.slice(audible).some((step) => step !== "-"))
+		throw Error(
+			`Only the first ${audible} steps sound in this bar. Leave padding empty.`,
+		);
+	while (steps.length < size) steps.push("-");
 	return steps.map((s) => {
 		if (s === "-") return [];
 		const tokens = s.split("+");

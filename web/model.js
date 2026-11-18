@@ -3,12 +3,16 @@ export function formatCells(cells) {
         ? "?"
         : cells.map((c) => (c.length ? c.join("+") : "-")).join(" ");
 }
-export function parseCells(input, size) {
+export function parseCells(input, size, audible = size) {
     if (input.trim() === "?")
         return null;
     const steps = input.trim().split(/\s+/);
-    if (steps.length !== size)
+    if (steps.length !== size && steps.length !== audible)
         throw Error(`Enter ${size} steps, or ? for missing evidence.`);
+    if (steps.slice(audible).some((step) => step !== "-"))
+        throw Error(`Only the first ${audible} steps sound in this bar. Leave padding empty.`);
+    while (steps.length < size)
+        steps.push("-");
     return steps.map((s) => {
         if (s === "-")
             return [];

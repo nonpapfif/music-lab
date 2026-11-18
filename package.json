@@ -6,7 +6,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test tests/frontend.test.mjs",
-    "lint": "biome lint frontend tests/frontend.test.mjs"
+    "lint": "biome lint frontend tests/frontend.test.mjs checks/frontend_build.mjs",
+    "check:build": "node checks/frontend_build.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.7",

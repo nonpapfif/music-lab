@@ -1,15 +1,14 @@
 .PHONY: check browser-check
 
 check:
-	uv run --locked ruff check .
-	uv run --locked ruff format --check .
-	uv run --locked mypy .
-	uv run --locked pytest -q
+	uv run --no-sync ruff check .
+	uv run --no-sync ruff format --check .
+	uv run --no-sync mypy .
+	uv run --no-sync pytest -q
 	npm run lint
 	npm run typecheck
-	npm run build
+	npm run check:build
 	npm test
-	git diff --exit-code -- web/*.js
 
 browser-check:
-	uv run --locked python -m checks.browser_studio $(BROWSER_ARGS)
+	uv run --no-sync python -m checks.browser_studio $(BROWSER_ARGS)

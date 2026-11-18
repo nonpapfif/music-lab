@@ -125,28 +125,31 @@ def create_app(root: Path) -> FastAPI:
 
     @app.post("/api/runs", status_code=202)
     async def upload(request: Request) -> Data:
-        async with request.form(max_files=9, max_fields=6) as form:
-            reference = form.get("audio")
-            if not isinstance(reference, FormFile):
-                raise HTTPException(422, "Choose a reference recording.")
-            options = AnalysisOptions(
-                str(form.get("backend", "auto")),
-                int(str(form.get("meter", "4"))),
-                float(str(form["bpm"])) if form.get("bpm") else None,
-                float(str(form["first_downbeat"])) if form.get("first_downbeat") else None,
-            )
-            stems = [
-                (name[5:], Recording(item.filename or "", item.file))
-                for name, item in form.multi_items()
-                if isinstance(item, FormFile) and name.startswith("stem.")
-            ]
-            job = await run_in_threadpool(
-                sessions.import_audio,
-                Recording(reference.filename or "", reference.file),
-                stems,
-                options,
-            )
-            return {"id": job.key}
+        with sessions.jobs.admission() as key:
+            async with request.form(max_files=9, max_fields=6) as form:
+                reference = form.get("audio")
+                if not isinstance(reference, FormFile):
+                    raise HTTPException(422, "Choose a reference recording.")
+                options = AnalysisOptions(
+                    str(form.get("backend", "auto")),
+                    int(str(form.get("meter", "4"))),
+                    float(str(form["bpm"])) if form.get("bpm") else None,
+                    float(str(form["first_downbeat"])) if form.get("first_downbeat") else None,
+                    int(str(form.get("steps_per_beat", 2))),
+                )
+                stems = [
+                    (name[5:], Recording(item.filename or "", item.file))
+                    for name, item in form.multi_items()
+                    if isinstance(item, FormFile) and name.startswith("stem.")
+                ]
+                job = await run_in_threadpool(
+                    sessions.import_reserved,
+                    key,
+                    Recording(reference.filename or "", reference.file),
+                    stems,
+                    options,
+                )
+                return {"id": job.key}
 
     @app.get("/api/runs/{key}")
     def session(key: str) -> Data:
@@ -164,17 +167,11 @@ def create_app(root: Path) -> FastAPI:
 
     @app.get("/api/runs/{key}/original")
     def original(key: str, analysis_id: str | None = None) -> FileResponse:
-        state = sessions.jobs.state(key)
-        if analysis_id is not None:
-            allowed = {v.get("analysis_id") for v in state["arrangements"]} | {
-                state.get("analysis_id")
-            }
-            if not re.fullmatch("[0-9a-f]{32}", analysis_id) or analysis_id not in allowed:
-                raise KeyError("Unknown analysis")
-            return serve_file(sessions.repo.folder(key) / analysis_id / "source.json", True)
-        if not state.get("original_source"):
-            raise KeyError("Source not ready")
-        return serve_file(sessions.repo.folder(key) / state["original_source"], True)
+        return serve_file(sessions.repo.analysis_file(key, analysis_id), True)
+
+    @app.get("/api/runs/{key}/analysis/{analysis_id}/midi/{track}")
+    def source_midi(key: str, analysis_id: str, track: str) -> FileResponse:
+        return serve_file(sessions.repo.analysis_file(key, analysis_id, track), True)
 
     @app.post("/api/runs/{key}/reanalyze", status_code=202)
     def reanalyze(key: str, payload: Data) -> Data:
@@ -187,6 +184,7 @@ def create_app(root: Path) -> FastAPI:
             float(str(payload["first_downbeat"]))
             if payload.get("first_downbeat") not in (None, "")
             else None,
+            int(str(payload.get("steps_per_beat", 2))),
         )
         return {"id": sessions.reanalyze(key, payload["revision"], options).key}
 

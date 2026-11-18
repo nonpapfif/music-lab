@@ -10,7 +10,7 @@ from typing import BinaryIO, TypedDict
 
 from audit_log import AuditLog, safe_message
 from session_store import MAX_BYTES, Data, JobExecutor, RunRepository, SessionSummary, read
-from workflow import analyze, arrange
+from workflow import analyze, arrange, reviewed_source, staff_map
 
 AUDIO = {
     ".wav",
@@ -41,10 +41,13 @@ class AnalysisOptions:
     bpm: float | None = None
 
     first_downbeat: float | None = None
+    steps_per_beat: int = 2
 
     def validate(self) -> None:
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
             raise ValueError("Invalid backend or meter.")
+        if self.steps_per_beat not in (1, 2, 4):
+            raise ValueError("Choose 1, 2 or 4 steps per beat.")
         if self.bpm is not None and not 4 <= self.bpm <= 300:
             raise ValueError("Tempo must be between 4 and 300.")
         if self.first_downbeat is not None and (
@@ -86,18 +89,30 @@ class StudioService:
         work: Callable[[], Data],
         revision: int,
         backend: str | None = None,
+        admission: str | None = None,
     ) -> Job:
-        return Job(directory.name, self.jobs.run(directory, stage, work, revision, backend))
+        return Job(
+            directory.name, self.jobs.run(directory, stage, work, revision, backend, admission)
+        )
 
     def demo(self) -> Job:
-        directory, _ = self.repo.create("Window Steps")
-        state = self.repo.update(directory, demo=True, backend="authored")
-        return self.submit(directory, "analyzing", lambda: analyze(directory, state), 0)
+        with self.jobs.admission() as key:
+            directory, _ = self.repo.create("Window Steps", key)
+            state = self.repo.update(directory, demo=True, backend="authored")
+            return self.submit(
+                directory, "analyzing", lambda: analyze(directory, state), 0, admission=key
+            )
 
     def import_audio(
         self, mix: Recording, stems: list[tuple[str, Recording]], options: AnalysisOptions
     ) -> Job:
-        directory, _ = self.repo.create(Path(mix.name).stem[:120])
+        with self.jobs.admission() as key:
+            return self.import_reserved(key, mix, stems, options)
+
+    def import_reserved(
+        self, key: str, mix: Recording, stems: list[tuple[str, Recording]], options: AnalysisOptions
+    ) -> Job:
+        directory, _ = self.repo.create(Path(mix.name).stem[:120], key)
         remaining = MAX_BYTES
 
         def copy_recording(file: Recording, slug: str) -> str:
@@ -131,14 +146,20 @@ class StudioService:
                 bpm=options.bpm,
                 meter=options.meter,
                 first_downbeat=options.first_downbeat,
+                steps_per_beat=options.steps_per_beat,
             )
         except (ValueError, OSError) as exc:
+            for staged in directory.iterdir():
+                if staged.name != "session.json" and staged.is_file():
+                    staged.unlink()
             self.audit.record(
                 directory.name, "import", "failed", backend=options.backend, error=exc
             )
             self.repo.update(directory, status="failed", error=safe_message(exc))
             raise
-        return self.submit(directory, "analyzing", lambda: analyze(directory, state), 0)
+        return self.submit(
+            directory, "analyzing", lambda: analyze(directory, state), 0, admission=key
+        )
 
     def retry(self, key: str) -> Job:
         directory = self.repo.folder(key)
@@ -160,6 +181,7 @@ class StudioService:
             "meter": options.meter,
             "bpm": options.bpm,
             "first_downbeat": options.first_downbeat,
+            "steps_per_beat": options.steps_per_beat,
         }
 
         def work() -> Data:
@@ -172,10 +194,15 @@ class StudioService:
         state = self.jobs.state(key)
         if not state.get("source") or request.revision != state["revision"]:
             raise RuntimeError("The source revision changed. Reload the session.")
+        source = (
+            reviewed_source(directory, state, [dict(e) for e in request.edits])
+            if request.edits
+            else None
+        )
         return self.submit(
             directory,
             "rendering",
-            lambda: arrange(directory, state, request.profile, [dict(e) for e in request.edits]),
+            lambda: arrange(directory, state, request.profile, source),
             request.revision,
         )
 
@@ -183,6 +210,10 @@ class StudioService:
         state = self.jobs.state(key)
         if "source" in state:
             state["document"] = read(self.repo.folder(key) / state["source"])
+        for variant in state["arrangements"]:
+            if "staves" not in variant and "profile.json" in variant["files"]:
+                profile = read(self.repo.artifact(key, "profile.json", variant["id"]))
+                variant["staves"] = staff_map(profile)
         return state
 
     def library(self) -> list[SessionSummary]:

@@ -12,6 +12,7 @@ import soundfile as sf  # type: ignore[import-untyped]
 from numpy.typing import NDArray
 
 from arrangement_domain import PROGRAM, Record
+from live_effects import EffectCue, add_player_effects
 from performance import Tracks, sounding_events
 from score_clock import ScoreClock
 
@@ -33,7 +34,14 @@ def midi(
     source: Record | None = None,
 ) -> bytes:
     clock = ScoreClock.from_source(source or {"tempo": tempo}, len(tracks[0][1]))
-    ticks = 96
+    ticks = 9600 if source and source.get("timeline") else 96
+    tempo_us = round(60_000_000 / tempo)
+    boundaries = [0]
+    elapsed = 0.0
+    for lengths in clock.cell_lengths:
+        for duration in lengths:
+            elapsed += duration
+            boundaries.append(round(elapsed * ticks * 1_000_000 / tempo_us))
     song = mido.MidiFile(type=1, ticks_per_beat=ticks)
     next_pitched = 0
     melodic_channels = [*range(9), *range(10, 16)]
@@ -81,27 +89,15 @@ def midi(
                     ),
                 ]
             )
-        last_tempo = None
-        bar_start = 0
-        for bar, lengths in enumerate(clock.cell_lengths):
-            for beat in range(len(lengths)):
-                tempo_us = clock.microseconds_per_beat(bar, beat)
-                if index == 0 and tempo_us != last_tempo:
-                    scheduled.append(
-                        (
-                            bar_start + beat,
-                            2,
-                            mido.MetaMessage("set_tempo", tempo=tempo_us),
-                        )
-                    )
-                last_tempo = tempo_us
-            bar_start += len(lengths)
-        scheduled.append((bar_start, 4, mido.MetaMessage("end_of_track")))
-        previous_step = 0
+        if index == 0:
+            scheduled.append((0, 2, mido.MetaMessage("set_tempo", tempo=tempo_us)))
+        scheduled.append((len(boundaries) - 1, 4, mido.MetaMessage("end_of_track")))
+        previous_tick = 0
         for step, _, msg in sorted(scheduled, key=lambda item: (item[0], item[1])):
-            msg.time = (step - previous_step) * (ticks // clock.steps)
+            tick = boundaries[step]
+            msg.time = tick - previous_tick
             track.append(msg)
-            previous_step = step
+            previous_tick = tick
     stream = io.BytesIO()
     song.charset = "utf-8"
     song.save(file=stream)
@@ -136,7 +132,11 @@ def tone(note: int, size: int, instrument: str) -> NDArray[np.float64]:
 
 
 def write_guides(
-    destination: Path, clock: ScoreClock, tracks: Tracks, decisions: list[Record]
+    destination: Path,
+    clock: ScoreClock,
+    tracks: Tracks,
+    decisions: list[Record],
+    cues: list[EffectCue],
 ) -> list[Record]:
     """Render each physical performer's sound once and mix all deliverables at one gain."""
     times = [0.0]
@@ -144,6 +144,15 @@ def write_guides(
         for duration in lengths:
             times.append(times[-1] + duration)
     samples = [round(t * SAMPLE_RATE) for t in times]
+    active: dict[str, list[EffectCue]] = {}
+    for cue in cues:
+        if cue.device:
+            active.setdefault(cue.player, []).append(cue)
+    bar_boundaries = [0]
+    steps = 0
+    for bar in clock.cell_lengths:
+        steps += len(bar)
+        bar_boundaries.append(samples[steps])
     grouped: dict[str, Tracks] = {}
     for player, bars in tracks:
         grouped.setdefault(player.get("owner") or player["id"], []).append((player, bars))
@@ -153,13 +162,30 @@ def write_guides(
     with TemporaryDirectory(dir=destination.parent) as work:
         paths = []
         mix = np.memmap(Path(work) / "mix.raw", dtype=np.float32, mode="w+", shape=samples[-1])
+        delta = (
+            np.memmap(Path(work) / "effects.raw", dtype=np.float32, mode="w+", shape=samples[-1])
+            if active
+            else None
+        )
         for number, (owner, selected) in enumerate(grouped.items(), 1):
             path = Path(work) / f"{number}.raw"
             stem = np.memmap(path, dtype=np.float32, mode="w+", shape=samples[-1])
             for player, bars in selected:
+                player_cues = active.get(player["id"], [])
+                individual = (
+                    np.memmap(
+                        Path(work) / "part.raw", dtype=np.float32, mode="w+", shape=samples[-1]
+                    )
+                    if player_cues
+                    else stem
+                )
                 for event in sounding_events(player, bars, decisions, clock):
                     a, b = samples[event.start], samples[event.stop]
-                    stem[a:b] += tone(event.pitch, b - a, event.instrument)
+                    individual[a:b] += tone(event.pitch, b - a, event.instrument)
+                if player_cues and delta is not None:
+                    add_player_effects(individual, delta, player_cues, bar_boundaries, SAMPLE_RATE)
+                    stem += individual
+                    del individual
             mix += stem
             paths.append(path)
             files.append(
@@ -185,6 +211,16 @@ def write_guides(
                 guide.writeframesraw(
                     np.rint(mix[a : a + SAMPLE_RATE] * gain * 32767).astype("<i2").tobytes()
                 )
+        audition = destination.with_name("guide-effects.wav")
+        if delta is not None:
+            with wave.open(str(audition), "wb") as wet:
+                wet.setparams((1, 2, SAMPLE_RATE, 0, "NONE", "not compressed"))
+                for a in range(0, len(mix), SAMPLE_RATE):
+                    block = slice(a, a + SAMPLE_RATE)
+                    level = np.clip((mix[block] + delta[block]) * gain, -0.97, 0.97)
+                    wet.writeframesraw(np.rint(level * 32767).astype("<i2").tobytes())
+        elif audition.exists():
+            audition.unlink()
         for row, stem in zip(files, stems):
             with (
                 sf.SoundFile(

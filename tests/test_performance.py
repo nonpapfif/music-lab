@@ -59,8 +59,8 @@ def test_ties_recorded_clock_and_final_partial_beat(tmp_path: Path) -> None:
     assert np.abs(samples).max() > 1000
     assert not np.any(samples[int(1.25 * SAMPLE_RATE) + 1 : int(1.5 * SAMPLE_RATE)])
     xml = ET.parse(tmp_path / "score.musicxml")
-    assert len(xml.findall(".//tie[@type='start']")) == 2
-    assert len(xml.findall(".//tie[@type='stop']")) == 2
+    assert len(xml.findall(".//tie[@type='start']")) == 0
+    assert len(xml.findall(".//tie[@type='stop']")) == 0
     assert len(xml.findall(".//measure[@implicit='yes']")) == 3
     assert xml.find(".//staves").text == "2"  # type: ignore[union-attr]
 
@@ -286,3 +286,197 @@ def test_instrument_plus_backing_owned_guides_and_mix_minus(tmp_path: Path) -> N
     players[0].pop("can_sing_backing")
     rows = arrange(source, profile_data)
     assert next(row for row in rows if row["phrase"] == "backing")["owner"] is None
+
+
+def test_fractional_pickup_has_musical_tempo_and_recorded_onsets(tmp_path: Path) -> None:
+    p = phrase("pickup", 1, [[], [64], [65], [], [], [], [], []])
+    source: Record = {
+        "title": "Fractional pickup",
+        "tempo": 102,
+        "steps_per_beat": 2,
+        "phrases": [p],
+        "timeline": [
+            {
+                "bar": 1,
+                "kind": "pickup",
+                "start": 0.0,
+                "end": 0.5928,
+                "cell_starts": [0.0, 0.004167, 0.298486],
+            }
+        ],
+    }
+    render_arrangement(source, profile("two-keys"), tmp_path)
+    assert "102.0 BPM" in PdfReader(tmp_path / "score.pdf").pages[0].extract_text()
+    xml = ET.parse(tmp_path / "score.musicxml")
+    assert xml.findtext(".//per-minute") == "102.0"
+    scale = int(xml.findtext(".//divisions", "0"))
+    durations = [int(n.text or 0) for n in xml.findall("part/measure")[0].findall("note/duration")]
+    assert [d / scale * 60 / 102 for d in durations] == pytest.approx(
+        [0.004167, 0.294319, 0.294314], abs=0.0001
+    )
+    song = mido.MidiFile(tmp_path / "guide.mid")
+    time = 0.0
+    starts = []
+    for msg in song:
+        time += msg.time
+        if msg.type == "set_tempo":
+            assert 60_000_000 / msg.tempo == pytest.approx(102, abs=0.001)
+        if msg.type == "note_on":
+            starts.append(time)
+    assert starts == pytest.approx([0.004167, 0.298486], abs=0.00005)
+    assert time == pytest.approx(0.5928, abs=0.00005)
+    p["cells"][-1] = [72]
+    with pytest.raises(ValueError, match="beyond the recorded bar"):
+        arrange(source, profile("two-keys"))
+
+
+def test_exact_octave_reattacks_and_held_chord_simplification() -> None:
+    p = phrase("octaves", 1, [[60, 72], [60, 72], [], []], "harmony")
+    p["continuations"] = [[], [60], [], []]
+    keys = profile("five-piece")["players"][2]
+    roster = {"name": "Keys", "players": [keys]}
+    src: Record = {"title": "Octaves", "tempo": 120, "phrases": [p]}
+    rows = arrange(src, roster)
+    assert rows[0]["continuations"] == [[], [60], [], []]
+    song = mido.MidiFile(file=io.BytesIO(midi(120, list(parts(src, roster, rows)), rows, src)))
+    assert [m.note for m in song if m.type == "note_on"] == [60, 72, 72]
+    keys["range"] = [60, 71]
+    assert arrange(src, roster)[0]["continuations"][1] == []
+    p["cells"] = [[48], [48], [], []]
+    p["continuations"] = [[], [48], [], []]
+    assert arrange(src, roster)[0]["continuations"][1] == [60]
+    keys.update(range=[48, 84], level=1)
+    chord = [60, 64, 67]
+    p.update(level=3, cells=[chord] * 8, continuations=[[], *[chord] * 7])
+    src["steps_per_beat"] = 2
+    rows = arrange(src, roster)
+    assert all(cell == [60, 67] for cell in rows[0]["cells"])
+    song = mido.MidiFile(file=io.BytesIO(midi(120, list(parts(src, roster, rows)), rows, src)))
+    assert [m.note for m in song if m.type == "note_on"] == [60, 67]
+    assert song.length == pytest.approx(2.0)
+
+
+@pytest.mark.parametrize("name", ["five-piece", "six-piece", "six-two-keys", "six-two-guitars"])
+def test_vocal_hook_and_piano_aliases(name: str) -> None:
+    roster = profile(name)
+    melody = phrase("chorus", 1, [[64], [67], [], []], "hook")
+    melody.update(instrument="vocals", base_role="melody", importance=4)
+    harmony = phrase("triad", 1, [[60, 64, 67], [], [], []], "harmony")
+    src = {"title": "Chorus", "tempo": 102, "phrases": [melody, harmony]}
+    for alias in ["piano", "keys"]:
+        harmony["instrument"] = alias
+        lead, accompaniment = arrange(src, roster)
+        assert lead["instrument"] == "vocals" and lead["role"] == "hook" and lead["required"]
+        assert accompaniment["instrument"] == "keys"
+        assert accompaniment["source_instrument"] == alias
+
+
+def test_fast_melody_reduction_keeps_first_attack_of_each_beat() -> None:
+    roster = profile("two-keys")
+    player = roster["players"][1]
+    roster["players"] = [player]
+    player.update(level=1, roles=["melody"], range=[48, 84])
+    cells = [[60], [72], [], [64], [65], [77], [67], [79]]
+    line = {**phrase("busy", 1, cells), "level": 5}
+    source = {"title": "Fast lead", "tempo": 240, "steps_per_beat": 2, "phrases": [line]}
+    novice = arrange(source, roster)[0]
+    assert novice["cells"] == [[60], [], [], [64], [65], [], [67], []]
+    player["level"] = 5
+    assert arrange(source, roster)[0]["cells"] == cells
+
+
+@pytest.mark.parametrize(
+    "measurement,value,effect",
+    [
+        ("delay_candidate_ms", 240, "delay"),
+        ("amplitude_modulation_hz", 4, "modulation"),
+        ("decay_20db_seconds", 0.55, "reverb"),
+    ],
+)
+def test_audition_uses_declared_performer_and_cue_boundaries(
+    tmp_path: Path, measurement: str, value: float, effect: str
+) -> None:
+    import soundfile as sf
+
+    roster = profile("two-guitars")
+    guitar = roster["players"][0]
+    guitar.update(available_effects=[effect], processor="Test rig", roles=["melody"])
+    keys = roster["players"][2]
+    keys.update(roles=["harmony"])
+    roster["players"] = [guitar, keys]
+    sounding = phrase("lead", 1, [[64], [], [], []])
+    sounding["effects"] = {measurement: value}
+    chords = phrase("chords", 1, [[], [], [60, 67], []], "harmony")
+    chords["effects"] = {measurement: value}
+    source = {
+        "title": "Effects rehearsal",
+        "tempo": 120,
+        "phrases": [
+            sounding,
+            chords,
+            phrase("next", 2, [[67], [], [], []]),
+        ],
+    }
+    render_arrangement(source, roster, tmp_path)
+    dry, rate = sf.read(tmp_path / "guide.wav", dtype="int16")
+    wet, wet_rate = sf.read(tmp_path / "guide-effects.wav", dtype="int16")
+    assert rate == wet_rate and dry.shape == wet.shape
+    assert np.max(np.abs(wet[:rate].astype(np.int32) - dry[:rate])) > 100
+    assert np.array_equal(dry[rate * 2 :], wet[rate * 2 :])
+    assert np.abs(wet.astype(np.int32)).max() <= 0.971 * 32767
+    cues = (tmp_path / "cues.md").read_text()
+    assert f"Engage {effect} on Test rig" in cues and "guide-effects.wav" in cues
+    # Removing unconfigured keyboard evidence must leave every audition sample identical.
+    chords.pop("effects")
+    render_arrangement(source, roster, tmp_path)
+    same, _ = sf.read(tmp_path / "guide-effects.wav", dtype="int16")
+    assert np.array_equal(same, wet)
+    guitar.pop("available_effects")
+    render_arrangement(source, roster, tmp_path)
+    assert not (tmp_path / "guide-effects.wav").exists()
+    unchanged, _ = sf.read(tmp_path / "guide.wav", dtype="int16")
+    assert np.array_equal(unchanged, dry)
+    assert "No effect audition was generated" in (tmp_path / "cues.md").read_text()
+
+
+def test_engraved_spans_preserve_partial_chord_ties_and_rearticulation() -> None:
+    from notation import score_xml
+
+    roster = profile("two-keys")
+    roster["players"] = [roster["players"][2]]
+    chord = [60, 64]
+    notes = [chord] * 8 + [[60, 67]] * 8
+    first = phrase("sustain", 1, notes, "harmony")
+    first["continuations"] = [[], *[chord] * 7, [60], *[[60, 67]] * 7]
+    second = phrase("answer", 2, [[60, 67]] * 4 + [[60, 67]] * 4 + [[]] * 8, "harmony")
+    second["continuations"] = [[60, 67]] * 4 + [[]] + [[60, 67]] * 3 + [[]] * 8
+    source = {
+        "title": "Readable rhythm",
+        "tempo": 104,
+        "steps_per_beat": 4,
+        "phrases": [first, second],
+    }
+    rows = arrange(source, roster)
+    tracks = list(parts(source, roster, rows))
+    xml = ET.fromstring(score_xml("Readable rhythm", 104, tracks, rows, source))
+    measures = xml.findall("part/measure")
+    for measure in measures:
+        assert len(measure.findall("note/rest[@measure='yes']")) == 1
+    upper = [[n for n in m.findall("note") if n.findtext("staff") == "1"] for m in measures]
+    assert [n.findtext("type") for n in upper[0]] == ["half"] * 4
+    assert [n.findtext("type") for n in upper[1]] == ["quarter"] * 4 + ["half"]
+    assert [[t.get("type") for t in n.findall("tie")] for n in upper[0]] == [
+        ["start"],
+        [],
+        ["stop", "start"],
+        ["start"],
+    ]
+    assert [[t.get("type") for t in n.findall("tie")] for n in upper[1]] == [
+        ["stop"],
+        ["stop"],
+        [],
+        [],
+        [],
+    ]
+    song = mido.MidiFile(file=io.BytesIO(midi(104, tracks, rows, source)))
+    assert [m.note for m in song if m.type == "note_on"] == [60, 64, 67, 60, 67]

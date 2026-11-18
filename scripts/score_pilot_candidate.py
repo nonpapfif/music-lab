@@ -1,1 +1,1 @@
-_entry.py
+../musiccopy/verification/score_pilot_candidate.py

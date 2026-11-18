@@ -12,6 +12,8 @@ from pathlib import Path
 from musiccopy.verification import check_real_score as evaluator
 from musiccopy.verification import supervisor
 
+HISTORICAL_CANDIDATE = Path(__file__).resolve().parents[2] / "scripts/score_pilot_candidate.py"
+
 
 def notes(duration: float = 0.1) -> list[dict]:
     return [
@@ -21,6 +23,9 @@ def notes(duration: float = 0.1) -> list[dict]:
 
 
 class ScoreComparisonTests(unittest.TestCase):
+    def test_historical_candidate_path_contains_standalone_source(self) -> None:
+        self.assertEqual(HISTORICAL_CANDIDATE.read_bytes(), evaluator.CANDIDATE.read_bytes())
+
     def test_release_gate_rejects_long_notes_with_correct_onsets(self) -> None:
         result = evaluator.comparison(notes(5), notes(), details=False)
         self.assertEqual(result["precision"], 1)
@@ -166,7 +171,7 @@ class NativeScoreBoundaryTests(unittest.TestCase):
                     check=False,
                 )
 
-            normal = execute(evaluator.CANDIDATE, run / "normal")
+            normal = execute(HISTORICAL_CANDIDATE, run / "normal")
             self.assertEqual(normal.returncode, 0, normal.stderr)
             report = json.loads(normal.stdout)
             self.assertEqual(report["essential_role_coverage"], "unreviewed")

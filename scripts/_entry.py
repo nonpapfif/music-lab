@@ -16,7 +16,6 @@ COMMANDS = {
     "local_separate": "separation.local_separate",
     "mvsep_batch": "separation.mvsep_batch",
     "prepare_score_pilot": "verification.prepare_score_pilot",
-    "score_pilot_candidate": "verification.score_pilot_candidate",
     "separation_model_worker": "separation.separation_model_worker",
     "separation_orchestrator": "separation.separation_orchestrator",
     "setup_separation_environments": "separation.setup_separation_environments",

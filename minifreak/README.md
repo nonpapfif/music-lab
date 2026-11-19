@@ -38,6 +38,47 @@ below and follow the [supervisor guide](documentation/tone-supervisor.md).
 The [tone guide](documentation/natural-language-tone.md) lists the supported directions,
 parser limits, and sample outputs.
 
+## Match a recorded phrase
+
+```sh
+uv run python -m minifreak_lab.matcher reference.wav performance.mid \
+  /Volumes/external/minifreak-matches/my-tone \
+  --cache /Volumes/external/minifreak-matches/cache
+```
+
+Use a mono or stereo WAV containing one synth part and the MIDI performance that produced it.
+The WAV must start at MIDI time zero, including any initial silence. Leave some audio after the
+final note release. The matcher follows the WAV's length by default. To score a shorter horizon,
+use `--tail-seconds` to set the time after the MIDI end. Shorten the MIDI clip's ending silence if
+its end marker is later than the WAV. WAVs at other rates are resampled to 48 kHz for scoring.
+MIDI tempo changes determine event timing. The offline host cannot send the DAW's transport tempo
+to MiniFreak's tempo-synced effects or sequencers.
+
+The default search samples up to 48 installed factory presets across categories. Use repeated
+`--preset` options or `--factory-list` with a JSON array of names or paths to freeze the subset.
+The score compares attack, release, residual tail, stereo image, and three spectral resolutions
+on the same timeline. Lower scores indicate closer measurements. Gain differences are removed
+for scoring. A mono recording omits the stereo component. Silent and full-scale renders
+are excluded, and presets that require external audio are listed separately.
+
+- `shortlist/` contains up to three raw WAVs from the closest usable candidates. If one or two
+  survive, the existing candidates and verified A/B are saved with status `partial_shortlist`.
+- `A.vstpreset` is the closest preset. `B.vstpreset` comes from a bounded search of cutoff,
+  resonance, the amp envelope, and available wet/time controls of one active effect. Mute probes
+  select the effect. The saved patch keeps the effect's slot, algorithm, and mode.
+- `A.wav` and `B.wav` are raw float WAVs from fresh preset reloads. The settings JSONs retain
+  the normalized readback and requested edits. `reloads/` contains the search WAV and additional
+  reload renders used to compare saved-state output with observed repeat variability.
+- `blind/01.wav` is the reference. `blind/02.wav` and `blind/03.wav` are shuffled A/B copies
+  matched by RMS for listening. The answer key is beside the folder. Use `--blind-seed` to
+  reproduce the shuffle across runs.
+- `manifest.json` records input and preset hashes, scores, settings bounds, skipped presets,
+  render counts, and timing. A B score whose reload range overlaps A is recorded as ambiguous.
+
+Use a new output directory when repeating a run. The reusable local cache keys raw renders by
+preset hash, edits, MIDI hash, plugin build, renderer revision, and render settings. The matcher
+reuses those renders and still validates both delivered presets on fresh plugin instances.
+
 ## Regenerate the local library
 
 ```sh

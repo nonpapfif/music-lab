@@ -8,14 +8,14 @@ import random
 import secrets
 import shutil
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
-from itertools import combinations
+from dataclasses import asdict, dataclass, field
+from itertools import combinations, zip_longest
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Literal
 from zipfile import BadZipFile
 
 import numpy as np
@@ -26,19 +26,23 @@ from .match_features import CLIP_PEAK, WEIGHTS, Audio, PhraseFeatures, distance,
 from .match_midi import read_midi
 from .match_render import (
     MiniFreakRenderer,
+    OscillatorEngine,
+    OscillatorSlot,
     PatchInspection,
+    RawParameter,
     RenderConfig,
     SilentRenderError,
     write_raw_wav,
 )
 from .presets import LIBRARY, catalog, digest, resolve_preset
 
-CACHE_FORMAT = "minifreak-lab.match-render.v1"
+CACHE_FORMAT = "minifreak-lab.match-render.v2"
 REPORT_FORMAT = "minifreak-lab.match.v1"
 FACTORY_COUNT = 48
 SHORTLIST_COUNT = 3
 RELOAD_COUNT = 3
 RELOAD_DISTANCE_FLOOR = 0.005
+RELOAD_RMS_DB_FLOOR = 0.1
 TUNING_RADII = {
     "Vcf_Cutoff": 0.25,
     "Env_Attack": 0.20,
@@ -48,6 +52,9 @@ TUNING_RADII = {
     "Env_Sustain": 0.24,
 }
 FX_RADIUS = 0.24
+SCORE_MARGIN = 0.0001
+MIN_OSCILLATOR_LEVEL = 0.02
+SearchMode = Literal["full", "filter"]
 
 
 @dataclass(frozen=True)
@@ -118,7 +125,7 @@ class RenderCache:
             started = time.monotonic()
             self.render_count += 1
             try:
-                result = self.renderer.render(source, edits=edits)
+                result = self.renderer.render_candidate(source, edits=edits)
             finally:
                 elapsed = time.monotonic() - started
                 self.render_seconds += elapsed
@@ -155,6 +162,62 @@ class Candidate:
             "audio": self.features.summary(),
             **self.score,
         }
+
+
+@dataclass
+class SearchTrials:
+    cache: RenderCache
+    baseline: Candidate
+    reference: PhraseFeatures
+    limit: int
+    trials: list[dict[str, Any]] = field(default_factory=list)
+    seen: set[tuple[tuple[str, float], ...]] = field(default_factory=lambda: {()})
+    best_edits: dict[str, float] = field(default_factory=dict)
+    best: Candidate = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.best = self.baseline
+
+    def run(
+        self,
+        edits: dict[str, float],
+        *,
+        anchor: Candidate | None = None,
+        consider: bool = True,
+        **description: Any,
+    ) -> Candidate | None:
+        signature = tuple(sorted(edits.items()))
+        if len(self.trials) >= self.limit or signature in self.seen:
+            return None
+        self.seen.add(signature)
+        trial: dict[str, Any] = {**description, "edits": edits}
+        self.trials.append(trial)
+        try:
+            candidate = _evaluate(self.cache, self.baseline.artifacts.preset, edits, self.reference)
+        except SilentRenderError:
+            trial.update(status="silence", outcome="unusable")
+            return None
+        except (OSError, RuntimeError, ValueError) as exc:
+            trial.update(error=str(exc), outcome="failed")
+            return None
+        trial.update(candidate.record())
+        score = candidate.score["score"]
+        if score is None:
+            trial["outcome"] = "unusable"
+            return candidate
+        if anchor is not None:
+            change = distance(anchor.features, candidate.features)["score"]
+            trial["distance_from_anchor"] = change
+            if change <= 1e-7:
+                stable_level = math.isclose(
+                    anchor.features.rms, candidate.features.rms, rel_tol=1e-5, abs_tol=1e-9
+                )
+                trial["outcome"] = "no_measurable_change" if stable_level else "level_only"
+                return None
+        trial["outcome"] = "scored"
+        if consider and score + SCORE_MARGIN < self.best.score["score"]:
+            self.best, self.best_edits = candidate, edits
+        return candidate
 
 
 def _align(audio: Audio, frames: int) -> Audio:
@@ -222,44 +285,239 @@ def _evaluate(
     return Candidate(rendered, features, score)
 
 
+def _spread_engines(
+    slot: OscillatorSlot, factory: Sequence[PatchInspection]
+) -> list[tuple[OscillatorEngine, int | None]]:
+    available = {engine.label: engine for engine in slot.engines if engine.id != slot.engine.id}
+    ranked: dict[str, int] = {}
+    for rank, patch in enumerate(factory, 1):
+        for found in patch.oscillators:
+            if found.slot == slot.slot and found.path_active and found.engine.label in available:
+                ranked.setdefault(found.engine.label, rank)
+
+    positions = {label: engine.id for label, engine in available.items()}
+    remaining = set(available) - ranked.keys()
+    anchors = [slot.engine.id, *(positions[label] for label in ranked)]
+    distributed = []
+    while remaining:
+        # Sample across the installed enum; proximity does not imply audio similarity.
+        label = max(
+            remaining,
+            key=lambda key: (
+                min(abs(positions[key] - anchor) for anchor in anchors),
+                -positions[key],
+            ),
+        )
+        distributed.append(label)
+        anchors.append(positions[label])
+        remaining.remove(label)
+    return [
+        (available[label], ranked.get(label))
+        for pair in zip_longest(ranked, distributed)
+        for label in pair
+        if label is not None
+    ]
+
+
+def _oscillator_edits(
+    inspection: PatchInspection, anchor: Mapping[str, float], updates: Mapping[str, float]
+) -> dict[str, float]:
+    return {
+        key: value
+        for key, value in {**anchor, **updates}.items()
+        if not math.isclose(inspection.raw_values[key], value, abs_tol=0.0002)
+    }
+
+
+def _search_oscillators(
+    search: SearchTrials,
+    inspection: PatchInspection,
+    factory: Sequence[PatchInspection],
+    limit: int,
+) -> dict[str, Any]:
+    slots = inspection.oscillators
+    available = {slot.slot: _spread_engines(slot, factory) for slot in slots}
+    engine_queue = deque(
+        (slot, engine, rank)
+        for row in zip_longest(*(available[slot.slot] for slot in slots))
+        for slot, option in zip(slots, row, strict=True)
+        if option is not None
+        for engine, rank in (option,)
+    )
+    budget = limit - len(search.trials)
+    engine_budget = max(0, budget - max(6, budget // 4))
+    strongest: dict[int, tuple[float, dict[str, float]]] = {}
+
+    def try_engines(count: int) -> None:
+        for _ in range(min(count, len(engine_queue))):
+            if len(search.trials) >= limit:
+                break
+            slot, engine, rank = engine_queue.popleft()
+            updates = {slot.type_key: engine.value}
+            if not slot.path_active or slot.level.value < MIN_OSCILLATOR_LEVEL:
+                updates[slot.level.name] = 0.45
+            if engine.role == "processor" and slots[0].level.value < MIN_OSCILLATOR_LEVEL:
+                updates[slots[0].level.name] = 0.45
+            edits = _oscillator_edits(inspection, {}, updates)
+            measured = search.run(
+                edits,
+                anchor=search.baseline,
+                kind="oscillator_engine",
+                slot=slot.slot,
+                engine=engine.label,
+                factory_rank=rank,
+            )
+            if measured is not None:
+                score = measured.score["score"]
+                if score is not None and (
+                    slot.slot not in strongest or score < strongest[slot.slot][0]
+                ):
+                    strongest[slot.slot] = (score, edits)
+
+    def try_control(
+        slot: OscillatorSlot,
+        control: str,
+        step: float,
+        anchor: dict[str, float],
+        anchor_candidate: Candidate,
+    ) -> None:
+        if len(search.trials) >= limit:
+            return
+        parameter = {"level": slot.level, "coarse": slot.coarse, "fine": slot.fine}[control]
+        current = anchor.get(parameter.name, parameter.value)
+        if control == "coarse":
+            semitones = min(slot.coarse_values, key=lambda item: abs(item[1] - current))[0]
+            semitones_by_raw = dict(slot.coarse_values)
+            offered = min(semitones_by_raw, key=lambda value: abs(value - semitones - step))
+            value = semitones_by_raw[offered]
+        elif control == "fine" and slot.fine_values:
+            value = min(slot.fine_values, key=lambda item: abs(item[1] - current - step))[1]
+        elif control == "level" and current < MIN_OSCILLATOR_LEVEL:
+            value = 0.45
+        else:
+            value = round(min(parameter.maximum, max(parameter.minimum, current + step)), 6)
+
+        if math.isclose(value, current, abs_tol=0.0002):
+            return
+        updates = {parameter.name: value}
+        current_engine = anchor.get(slot.type_key, slot.engine.value)
+        engine = next(
+            (option for option in slot.engines if math.isclose(option.value, current_engine)),
+            slot.engine,
+        )
+        pitch_activation = {}
+        if control != "level":
+            if anchor.get(slot.level.name, slot.level.value) < MIN_OSCILLATOR_LEVEL:
+                pitch_activation[slot.level.name] = 0.45
+            oscillator_input = slots[0].level
+            if (
+                engine.role == "processor"
+                and anchor.get(oscillator_input.name, oscillator_input.value) < MIN_OSCILLATOR_LEVEL
+            ):
+                pitch_activation[oscillator_input.name] = 0.45
+        updates.update(pitch_activation)
+        search.run(
+            _oscillator_edits(inspection, anchor, updates),
+            anchor=anchor_candidate,
+            kind=f"oscillator_{control}",
+            slot=slot.slot,
+            parameter=parameter.name,
+            pitch_activation=pitch_activation,
+        )
+
+    first_engine_count = min(len(slots), max(0, budget))
+    try_engines(first_engine_count)
+    pitch_anchor, pitch_candidate = search.best_edits, search.best
+    for offset in (-12, 12):
+        for slot in slots:
+            try_control(slot, "coarse", offset, pitch_anchor, pitch_candidate)
+    for control, first, second in (
+        ("level", -0.32, 0.32),
+        ("fine", 0.125, -0.125),
+    ):
+        for slot in slots:
+            before = len(search.trials)
+            try_control(slot, control, first, search.best_edits, search.best)
+            if before == len(search.trials):
+                try_control(slot, control, second, search.best_edits, search.best)
+    try_engines(max(0, engine_budget - first_engine_count))
+    if len(strongest) > 1 and budget >= 24 and len(search.trials) < limit:
+        joint = {key: value for _, edits in strongest.values() for key, value in edits.items()}
+        search.run(
+            joint,
+            anchor=search.baseline,
+            kind="oscillator_engine_pair",
+            slots=sorted(strongest),
+        )
+    for control, step in (
+        ("coarse", 12),
+        ("level", 0.32),
+        ("fine", -0.125),
+        ("coarse", 7),
+        ("coarse", -7),
+        ("level", -0.18),
+        ("coarse", 1),
+        ("coarse", -1),
+        ("fine", 0.25),
+        ("fine", -0.25),
+    ):
+        for slot in slots:
+            try_control(slot, control, step, search.best_edits, search.best)
+    try_engines(len(engine_queue))
+    return {
+        str(slot.slot): {
+            "initial_engine": asdict(slot.engine),
+            "initially_active": slot.path_active,
+            "engine_alternatives": [
+                {**asdict(engine), "factory_rank": rank} for engine, rank in available[slot.slot]
+            ],
+            "coarse_values": slot.coarse_values,
+            "fine": asdict(slot.fine),
+            "fine_values": slot.fine_values,
+            "level": asdict(slot.level),
+        }
+        for slot in slots
+    }
+
+
 def _search(
     cache: RenderCache,
     baseline: Candidate,
     inspection: PatchInspection,
     reference: PhraseFeatures,
     max_trials: int,
+    mode: SearchMode = "full",
+    factory: Sequence[PatchInspection] = (),
 ) -> tuple[Candidate, dict[str, float], dict[str, Any]]:
-    source = baseline.artifacts.preset
-    trials: list[dict[str, Any]] = []
+    search = SearchTrials(cache, baseline, reference, max_trials)
     domains = {
         key: (inspection.parameters[key], fraction)
         for key, fraction in TUNING_RADII.items()
         if key in inspection.parameters
     }
+    full = mode == "full"
+    fx_limit = min(3, max_trials // 8) if full and inspection.oscillators else max_trials
     prominences = []
     for slot in inspection.fx_slots:
         if (
             not slot.enabled
             or (slot.wet is None and slot.time is None)
-            or len(trials) >= max_trials
+            or len(search.trials) >= fx_limit
         ):
             continue
-        edits = {f"FX{slot.slot}_Enable": 0.0}
-        trial: dict[str, Any] = {"kind": "fx_mute_probe", "slot": slot.slot, "edits": edits}
-        trials.append(trial)
-        try:
-            probe = _evaluate(cache, source, edits, reference)
-            trial.update(probe.record())
-            # A silent probe means the original effect supplied all measurable output.
-            if probe.features.peak < CLIP_PEAK:
-                effect_distance = distance(baseline.features, probe.features)["score"]
-                trial["distance_from_a"] = effect_distance
-                prominences.append((effect_distance, slot))
-        except SilentRenderError:
-            trial.update({"status": "silence", "distance_from_a": 1.0})
+        probe = search.run(
+            {f"FX{slot.slot}_Enable": 0.0}, consider=False, kind="fx_mute_probe", slot=slot.slot
+        )
+        trial = search.trials[-1]
+        if probe is not None and probe.score["score"] is not None:
+            effect_distance = distance(baseline.features, probe.features)["score"]
+            trial["distance_from_a"] = effect_distance
+            prominences.append((effect_distance, slot))
+        elif trial.get("status") == "silence" or (
+            probe is not None and probe.features.status == "silence"
+        ):
+            trial["distance_from_a"] = 1.0
             prominences.append((1.0, slot))
-        except (OSError, RuntimeError, ValueError) as exc:
-            trial["error"] = str(exc)
     prominent_slot = None
     if prominences:
         prominence, slot = max(prominences, key=lambda pair: pair[0])
@@ -281,69 +539,111 @@ def _search(
         }
         for key, (param, radius) in domains.items()
     }
-    best = baseline
-    best_edits: dict[str, float] = {}
-    seen: set[tuple[tuple[str, float], ...]] = {()}
+    oscillator_domains = {}
+    if full and inspection.oscillators:
+        reserve = min(max_trials // 2, max(9, max_trials // 4)) if domains else 0
+        oscillator_domains = _search_oscillators(search, inspection, factory, max_trials - reserve)
+
+    def tune(
+        key: str, param: RawParameter, offset: float, pass_number: int, anchor: dict[str, float]
+    ) -> None:
+        initial = anchor.get(key, param.value)
+        value = round(
+            min(bounds[key]["local_maximum"], max(bounds[key]["local_minimum"], initial + offset)),
+            6,
+        )
+        if math.isclose(value, initial, abs_tol=0.0002):
+            return
+        edits = {**anchor, key: value}
+        if math.isclose(value, param.value, abs_tol=0.0002):
+            edits.pop(key)
+        details: dict[str, Any] = {"pass": pass_number, "parameter": key}
+        search.run(edits, kind="tuning", **details)
+
+    if full:
+        # Probe every available envelope, filter and selected effect axis before refining.
+        for key, (param, radius) in domains.items():
+            if len(search.trials) >= max_trials:
+                break
+            first = -0.55 * radius if param.value >= 0.5 else 0.55 * radius
+            tune(key, param, first, 0, search.best_edits)
     changes_by_axis: dict[str, float] = {}
     for pass_number, step in enumerate((0.55, 0.25, 0.12), 1):
-        starting_score = best.score["score"]
+        starting_score = search.best.score["score"]
         axes = list(domains)
         if pass_number > 1:
             axes.sort(key=lambda key: -changes_by_axis.get(key, 0.0))
         for key in axes:
-            if len(trials) >= max_trials:
+            if len(search.trials) >= max_trials:
                 break
-            anchor = best_edits.copy()
-            previous_score = best.score["score"]
+            anchor = search.best_edits
+            previous_score = search.best.score["score"]
             param, radius = domains[key]
-            initial = anchor.get(key, param.value)
             for offset in (-step * radius, step * radius):
-                if len(trials) >= max_trials:
-                    break
-                value = round(
-                    min(
-                        bounds[key]["local_maximum"],
-                        max(bounds[key]["local_minimum"], initial + offset),
-                    ),
-                    6,
-                )
-                if math.isclose(value, initial, abs_tol=0.0002):
-                    continue
-                edits = {**anchor, key: value}
-                if math.isclose(value, param.value, abs_tol=0.0002):
-                    edits.pop(key)
-                signature = tuple(sorted(edits.items()))
-                if signature in seen:
-                    continue
-                seen.add(signature)
-                trial = {"kind": "tuning", "pass": pass_number, "parameter": key, "edits": edits}
-                trials.append(trial)
-                try:
-                    candidate = _evaluate(cache, source, edits, reference)
-                    trial.update(candidate.record())
-                except SilentRenderError:
-                    trial["status"] = "silence"
-                    continue
-                except (OSError, RuntimeError, ValueError) as exc:
-                    trial["error"] = str(exc)
-                    continue
-                score = candidate.score["score"]
-                if score is not None and score + 0.0001 < best.score["score"]:
-                    best, best_edits = candidate, edits
+                tune(key, param, offset, pass_number, anchor)
             changes_by_axis[key] = max(
-                changes_by_axis.get(key, 0.0), previous_score - best.score["score"]
+                changes_by_axis.get(key, 0.0), previous_score - search.best.score["score"]
             )
-        if best.score["score"] == starting_score or len(trials) >= max_trials:
+        if search.best.score["score"] == starting_score or len(search.trials) >= max_trials:
             break
+
+    for slot_number, summary in oscillator_domains.items():
+        engine_trials = [
+            trial
+            for trial in search.trials
+            if trial["kind"] == "oscillator_engine" and str(trial["slot"]) == slot_number
+        ]
+        attempted = {trial["engine"] for trial in engine_trials}
+        untested = [
+            engine["label"]
+            for engine in summary["engine_alternatives"]
+            if engine["label"] not in attempted
+        ]
+        summary.update(
+            engines_attempted=sorted(attempted),
+            engines_scored=sorted(
+                trial["engine"] for trial in engine_trials if trial["outcome"] == "scored"
+            ),
+            engines_without_usable_score={
+                trial["engine"]: trial["outcome"]
+                for trial in engine_trials
+                if trial["outcome"] != "scored"
+            },
+            engines_untested=untested,
+        )
+
+    attempted_domains = {trial.get("parameter", trial["kind"]) for trial in search.trials}
+    known_parameters = bounds.keys() | {
+        parameter.name
+        for slot in inspection.oscillators
+        for parameter in (slot.coarse, slot.fine, slot.level)
+    }
     return (
-        best,
-        best_edits,
+        search.best,
+        search.best_edits,
         {
-            "method": "bounded coordinate search",
+            "method": "oscillator and bounded coordinate search"
+            if full
+            else "bounded coordinate search",
+            "mode": mode,
             "max_trials": max_trials,
+            "attempted_trials": len(search.trials),
             "parameter_bounds": bounds,
+            "oscillator_domains": oscillator_domains,
             "prominent_effect": prominent_slot,
-            "trials": trials,
+            "attempted_domains": sorted(attempted_domains),
+            "untested_parameters": sorted(known_parameters - attempted_domains),
+            "scored_domains": sorted(
+                {
+                    trial.get("parameter", trial["kind"])
+                    for trial in search.trials
+                    if trial["outcome"] == "scored"
+                }
+            ),
+            "baseline_score": baseline.score["score"],
+            "selected_score": search.best.score["score"],
+            "selected_edits": search.best_edits,
+            "trials": search.trials,
         },
     )
 
@@ -408,6 +708,9 @@ def _verify(
                 "audio": features.summary(),
                 "reference_distance": distance(reference, features) if usable else None,
                 "pre_save_distance": (distance(candidate.features, features) if usable else None),
+                "pre_save_rms_difference_db": (
+                    20 * math.log10(features.rms / candidate.features.rms) if usable else None
+                ),
             }
         )
     varied = [
@@ -416,6 +719,14 @@ def _verify(
         if a.status == b.status == "ok" and max(a.peak, b.peak) < CLIP_PEAK
     ]
     limit = max(RELOAD_DISTANCE_FLOOR, 1.25 * max(varied, default=0.0))
+    rms_db = [
+        row["pre_save_rms_difference_db"]
+        for row in repeats
+        if row.get("pre_save_rms_difference_db") is not None
+    ]
+    varied_rms_db = [abs(left - right) for left, right in combinations(rms_db, 2)]
+    rms_limit = max(RELOAD_RMS_DB_FLOOR, 1.25 * max(varied_rms_db, default=0.0))
+    rms_passed = len(rms_db) == RELOAD_COUNT and max(map(abs, rms_db)) <= rms_limit
     scores = [r["reference_distance"]["score"] for r in repeats if r.get("reference_distance")]
     passed = all(
         not row.get("state_mismatches")
@@ -436,7 +747,11 @@ def _verify(
         "fresh_reloads": repeats,
         "repeat_pairwise_distances": varied,
         "reload_distance_limit": limit,
-        "reload_validation_passed": passed,
+        "repeat_pairwise_rms_db": varied_rms_db,
+        "reload_rms_db_limit": rms_limit,
+        "reload_rms_db_difference_range": [min(rms_db), max(rms_db)] if rms_db else None,
+        "reload_rms_validation_passed": rms_passed,
+        "reload_validation_passed": passed and rms_passed,
         "reference_score_range": [min(scores), max(scores)] if scores else None,
         "reference_score_median": median(scores) if scores else None,
     }
@@ -495,10 +810,13 @@ def match(
     plugin_path: Path | None = None,
     tail_seconds: float | None = None,
     max_trials: int = 24,
+    search_mode: SearchMode = "full",
     blind_seed: int | None = None,
 ) -> str:
     if max_trials < 0 or (presets and factory_list is not None):
         raise ValueError("Use one factory selection and a nonnegative trial budget")
+    if search_mode not in {"full", "filter"}:
+        raise ValueError("Search mode must be full or filter")
     if tail_seconds is not None and (not math.isfinite(tail_seconds) or tail_seconds < 0):
         raise ValueError("Tail duration must be nonnegative and finite")
     if target.suffix.lower() != ".wav" or midi.suffix.lower() not in {".mid", ".midi"}:
@@ -511,6 +829,7 @@ def match(
         "format": REPORT_FORMAT,
         "status": "failed",
         "feature_weights": WEIGHTS,
+        "candidate_audio_source": "fresh_reload_of_serialized_state",
         "factory_candidates": [],
         "shortlist": [],
         "listening_status": "not_reviewed",
@@ -602,7 +921,7 @@ def match(
                         )
                         continue
                     row["status"] = "ranked"
-                    ranked.append((candidate.score["score"], row, candidate, source))
+                    ranked.append((candidate.score["score"], row, candidate, source, info))
                 except SilentRenderError:
                     row["status"] = "silence"
                 except BadZipFile as exc:
@@ -625,7 +944,7 @@ def match(
                 raise ValueError("No factory candidate rendered usable audio")
             shortlist = output / "shortlist"
             shortlist.mkdir()
-            for rank, (_, row, candidate, _) in enumerate(ranked[:SHORTLIST_COUNT], 1):
+            for rank, (_, row, candidate, _, _) in enumerate(ranked[:SHORTLIST_COUNT], 1):
                 clip = shortlist / f"{rank:02}.wav"
                 shutil.copyfile(candidate.artifacts.wav, clip)
                 report["shortlist"].append(
@@ -636,7 +955,7 @@ def match(
                         "sha256": sha(clip),
                     }
                 )
-            _, source_row, baseline, source = ranked[0]
+            _, source_row, baseline, source, _ = ranked[0]
             source_copy = inputs / f"source{source.suffix or '.native'}"
             shutil.copyfile(source, source_copy)
             report["selected_source"] = {**source_row, "copy": str(source_copy.relative_to(output))}
@@ -646,6 +965,8 @@ def match(
                 renderer.inspect(baseline.artifacts.preset),
                 reference,
                 max_trials,
+                search_mode,
+                [info for _, _, _, _, info in ranked],
             )
             report["tuning"] = tuning
             (output / "reloads").mkdir()
@@ -658,13 +979,21 @@ def match(
                 )
             a, b = report["A"], report["B"]
             validated = a["reload_validation_passed"] and b["reload_validation_passed"]
+            separated = validated and b["reference_score_range"][1] < a["reference_score_range"][0]
+            reason = None
+            if not validated:
+                reason = "reload_validation_failed"
+            elif not edits:
+                reason = "no_edit_improved_the_search_score"
+            elif not separated:
+                reason = "b_reload_scores_not_separated_below_a"
             report["comparison"] = {
                 "b_has_parameter_edits": bool(edits),
-                "b_below_a_reload_range": (
-                    validated and b["reference_score_range"][1] < a["reference_score_range"][0]
-                ),
+                "b_below_a_reload_range": separated,
                 "a_reference_score_median": a["reference_score_median"],
                 "b_reference_score_median": b["reference_score_median"],
+                "improvement_evidence": "insufficient_evidence" if reason else "improved",
+                "improvement_evidence_reason": reason,
             }
             if validated:
                 blind = blind_comparison(
@@ -714,6 +1043,12 @@ def main() -> int:
         "--tail-seconds", type=float, help="Tail after MIDI ends (default: WAV end)"
     )
     parser.add_argument("--max-trials", type=int, default=24, help="Maximum B probes and trials")
+    parser.add_argument(
+        "--search-mode",
+        choices=("full", "filter"),
+        default="full",
+        help="Include oscillators (full) or use the filter, envelope and FX control",
+    )
     parser.add_argument("--blind-seed", type=int, help="Optional repeatable A/B shuffle")
     args = parser.parse_args()
     try:
@@ -727,6 +1062,7 @@ def main() -> int:
             plugin_path=args.plugin,
             tail_seconds=args.tail_seconds,
             max_trials=args.max_trials,
+            search_mode=args.search_mode,
             blind_seed=args.blind_seed,
         )
     except (OSError, RuntimeError, ValueError) as exc:

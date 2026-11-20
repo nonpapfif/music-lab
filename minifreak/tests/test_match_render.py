@@ -2,13 +2,16 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, call, patch
 
 import numpy as np
+from numpy.typing import NDArray
 from pedalboard.io import AudioFile
 
 from minifreak_lab.match_midi import MidiPhrase, read_midi
 from minifreak_lab.match_render import MiniFreakRenderer, RenderConfig, write_raw_wav
-from minifreak_lab.presets import LIBRARY, PLUGIN, resolve_preset
+from minifreak_lab.presets import LIBRARY, PLUGIN, Preset, resolve_preset, wrap_vstpreset
+from tests.test_presets import fixture
 
 
 def _midi(*tracks: bytes, division: int = 480) -> bytes:
@@ -17,6 +20,32 @@ def _midi(*tracks: bytes, division: int = 480) -> bytes:
 
 
 class MidiAndAudioTests(unittest.TestCase):
+    def test_candidate_renders_the_new_instance_even_with_identical_parameter_readback(
+        self,
+    ) -> None:
+        renderer = MiniFreakRenderer.__new__(MiniFreakRenderer)
+        renderer.config = RenderConfig(tail_seconds=0)
+        renderer.plugin_version = "4.0.2.6369"
+        preset = Path("source.mnfx")
+        phrase = MidiPhrase((), (), 0.01)
+
+        for edits in ({}, {"Vcf_Cutoff": 0.37}):
+            with self.subTest(edits=edits):
+                native = Preset.parse(fixture()).change(edits)
+                vst = wrap_vstpreset(native.data, b"VST3" + bytes(44))
+                transient_audio = np.full((2, 480), 0.1, dtype=np.float32)
+                reopened_audio = np.full((2, 480), 0.2, dtype=np.float32)
+                original = Mock(preset_data=vst, return_value=transient_audio)
+                reopened = Mock(preset_data=vst, return_value=reopened_audio)
+                with patch.object(renderer, "_load", side_effect=(original, reopened)) as load:
+                    candidate = renderer.render_candidate(preset, phrase, edits=edits)
+                self.assertEqual(load.call_args_list, [call(preset, edits), call(vst, {})])
+                original.assert_not_called()
+                reopened.assert_called_once()
+                self.assertEqual(candidate.preset_state, vst)
+                self.assertEqual(candidate.raw_readback, native.values)
+                np.testing.assert_array_equal(candidate.audio, reopened_audio)
+
     def test_tracks_tempo_running_status_and_sustain(self) -> None:
         conductor = bytes.fromhex("00 ff 51 03 07 a1 20 83 60 ff 51 03 0f 42 40 00 ff 2f 00")
         performance = bytes.fromhex(
@@ -61,6 +90,161 @@ class MidiAndAudioTests(unittest.TestCase):
 
 @unittest.skipUnless(PLUGIN.exists() and LIBRARY.is_dir(), "Requires the local MiniFreak V")
 class MiniFreakPhraseIntegrationTests(unittest.TestCase):
+    def test_candidate_audio_matches_an_independent_open_of_its_exact_bytes(self) -> None:
+        renderer = MiniFreakRenderer(config=RenderConfig(tail_seconds=0.15))
+        source = resolve_preset("Default")
+        phrase = MidiPhrase(((b"\x90\x45p", 0.1), (b"\x80\x45\x00", 0.8)), ((0.1, 0.8),), 0.85)
+        edits = {"Osc2_Type": 6 / 29, "Osc2_Volume": 0.75, "Vcf_Cutoff": 0.62}
+        candidate = renderer.render_candidate(source, phrase, edits=edits)
+        with tempfile.TemporaryDirectory() as directory:
+            saved = Path(directory) / "candidate.vstpreset"
+            saved.write_bytes(candidate.preset_state)
+            reopened = renderer.render(saved, phrase)
+            repeat = renderer.render(saved, phrase)
+
+        variation = float(np.sqrt(np.mean((reopened.audio - repeat.audio) ** 2)))
+        distance = float(np.sqrt(np.mean((reopened.audio - candidate.audio) ** 2)))
+        self.assertLess(distance, max(1e-4, 3 * variation))
+        self.assertEqual(candidate.raw_readback, reopened.raw_readback)
+        for key, value in edits.items():
+            self.assertAlmostEqual(candidate.raw_readback[key], value, places=6)
+
+    def test_oscillator_domains_use_saved_version_and_installed_processor_ids(self) -> None:
+        renderer = MiniFreakRenderer()
+        default = renderer.inspect(resolve_preset("Default"))
+        first, second = default.oscillators
+        self.assertEqual([len(slot.engines) for slot in (first, second)], [23, 21])
+        self.assertNotIn(14, [engine.id for engine in first.engines])
+        self.assertEqual(
+            [(engine.id, engine.role) for engine in second.engines[-6:]],
+            [(15, "hybrid"), *((engine_id, "processor") for engine_id in range(16, 21))],
+        )
+        self.assertEqual(first.engines[-1].value, 1.0)
+        self.assertEqual(second.engines[-1].value, 20 / 29)
+        self.assertTrue(first.path_active)
+        self.assertFalse(second.path_active)
+        self.assertEqual(tuple(knob.label for knob in first.knobs), ("Morph", "Sym", "Sub"))
+
+        older = renderer.inspect(resolve_preset("Nioukoto"))
+        osc1, osc2 = older.oscillators
+        self.assertEqual(
+            (osc1.engine.id, osc1.engine.label, osc1.engine.value), (6, "Two Op. FM", 6 / 23)
+        )
+        self.assertEqual(
+            (osc2.engine.id, osc2.engine.label, osc2.engine.value), (10, "Modal", 10 / 29)
+        )
+        self.assertAlmostEqual(older.raw_values["Osc1_Type"], 6 / 23)
+        self.assertAlmostEqual(older.raw_values["Osc2_Type"], 10 / 29)
+
+    def test_both_oscillators_pitch_level_and_enabled_engine_survive_reopen(self) -> None:
+        source = resolve_preset("Default")
+        renderer = MiniFreakRenderer(config=RenderConfig(tail_seconds=0.1))
+        phrase = MidiPhrase(((b"\x90\x45p", 0.1), (b"\x80\x45\x00", 0.8)), ((0.1, 0.8),), 0.85)
+        other_controls = renderer.inspect(source).raw_values
+
+        def dominant_frequency(audio: NDArray[np.float32]) -> float:
+            held = audio[0, 9000:36000]
+            spectrum = np.abs(np.fft.rfft(held * np.hanning(held.size)))
+            return float(np.fft.rfftfreq(held.size, d=1 / 48000)[np.argmax(spectrum)])
+
+        def rms_difference(left: NDArray[np.float32], right: NDArray[np.float32]) -> float:
+            return float(np.sqrt(np.mean((left - right) ** 2)))
+
+        with tempfile.TemporaryDirectory() as directory:
+            for slot in renderer.inspect(source).oscillators:
+                with self.subTest(slot=slot.slot):
+                    base_settings = {
+                        "FX3_Enable": 0.0,
+                        f"Osc{3 - slot.slot}_Volume": 0.0,
+                        slot.level.name: 1.0,
+                        slot.coarse.name: 0.5,
+                        slot.fine.name: 0.5,
+                        slot.knobs[0].name: 0.25,
+                    }
+                    self.assertEqual((slot.coarse.unit, slot.fine.unit), ("st", "ct"))
+                    self.assertEqual(
+                        (slot.coarse.mapped_minimum, slot.coarse.mapped_maximum), (-48, 48)
+                    )
+                    self.assertEqual(
+                        (slot.fine.mapped_minimum, slot.fine.mapped_maximum), (-50, 50)
+                    )
+                    baseline = renderer.render(source, phrase, edits=base_settings)
+                    repeat = renderer.render(source, phrase, edits=base_settings)
+                    repeat_distance = rms_difference(baseline.audio, repeat.audio)
+                    self.assertAlmostEqual(dominant_frequency(baseline.audio), 440.0, delta=2)
+
+                    pitched = {
+                        **base_settings,
+                        slot.coarse.name: dict(slot.coarse_values)[12],
+                        slot.fine.name: dict(slot.fine_values)[22],
+                        slot.level.name: 0.42,
+                    }
+                    result = renderer.render(source, phrase, edits=pitched)
+                    self.assertAlmostEqual(
+                        dominant_frequency(result.audio), 880 * 2 ** (22 / 1200), delta=2
+                    )
+                    self.assertLess(float(np.std(result.audio)), 0.55 * np.std(baseline.audio))
+
+                    engine = next(engine for engine in slot.engines if engine.label == "Two Op. FM")
+                    changes = {**pitched, slot.type_key: engine.value, slot.knobs[1].name: 0.65}
+                    adjusted = renderer.render(source, phrase, edits=changes)
+                    self.assertGreater(
+                        rms_difference(result.audio, adjusted.audio),
+                        5 * max(1e-4, repeat_distance),
+                    )
+                    suffix = ".vstpreset" if slot.slot == 1 else ".mnfx"
+                    output = Path(directory) / f"oscillator-{slot.slot}{suffix}"
+                    readback = renderer.export_preset(source, changes, output)
+                    reopened = renderer.render(output, phrase)
+                    self.assertEqual(
+                        renderer.inspect(output).oscillators[slot.slot - 1].engine, engine
+                    )
+                    for key, value in changes.items():
+                        self.assertAlmostEqual(readback[key], value, places=6)
+                        self.assertAlmostEqual(reopened.raw_readback[key], value, places=6)
+                    for key in ("Osc_Freerun", "Macro1_Value", "Macro2_Value", "Vcf_Cutoff"):
+                        self.assertEqual(readback[key], other_controls[key])
+                    self.assertLess(
+                        rms_difference(adjusted.audio, reopened.audio),
+                        3 * max(1e-4, repeat_distance),
+                    )
+
+    def test_muted_source_and_processor_dry_path_are_distinct(self) -> None:
+        source = resolve_preset("Default")
+        renderer = MiniFreakRenderer(config=RenderConfig(tail_seconds=0.1))
+        phrase = MidiPhrase(((b"\x90\x45p", 0.1), (b"\x80\x45\x00", 0.8)), ((0.1, 0.8),), 0.85)
+        second = renderer.inspect(source).oscillators[1]
+        generator = next(engine for engine in second.engines if engine.label == "Two Op. FM")
+        processor = next(engine for engine in second.engines if engine.label == "Destroy")
+        baseline = renderer.render(source, phrase)
+        repeated = renderer.render(source, phrase)
+        muted = renderer.render(source, phrase, edits={second.type_key: generator.value})
+        dry = renderer.render(source, phrase, edits={second.type_key: processor.value})
+        wet_edits = {
+            second.type_key: processor.value,
+            second.level.name: 1.0,
+            second.knobs[0].name: 0.95,
+        }
+        wet = renderer.render(source, phrase, edits=wet_edits)
+
+        def distance(audio: NDArray[np.float32]) -> float:
+            return float(np.sqrt(np.mean((baseline.audio - audio) ** 2)))
+
+        repeat_limit = 3 * max(1e-4, distance(repeated.audio))
+        self.assertEqual(muted.raw_readback[second.level.name], 0)
+        self.assertLess(distance(muted.audio), repeat_limit)
+        self.assertLess(distance(dry.audio), repeat_limit)
+        self.assertGreater(distance(wet.audio), 3 * repeat_limit)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "wet.vstpreset"
+            renderer.export_preset(source, wet_edits, output)
+            slot = renderer.inspect(output).oscillators[1]
+            self.assertTrue(slot.path_active)
+            self.assertEqual(slot.level.label, "Dry / Wet")
+            for key, value in (("Osc1_Type", 14 / 23), ("Osc2_Type", 21 / 29), ("Osc2_Type", 0.13)):
+                with self.assertRaisesRegex(ValueError, "supported discrete oscillator type"):
+                    renderer.render(source, phrase, edits={key: value})
+
     def test_controller_fx_inspection_and_both_editable_exports(self) -> None:
         source = resolve_preset("Default")
         original = source.read_bytes()

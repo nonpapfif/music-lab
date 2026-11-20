@@ -1,22 +1,37 @@
 import json
 import tempfile
 import unittest
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 from zipfile import BadZipFile
 
 import numpy as np
 
-from minifreak_lab.match_features import distance, measure, read_wav
+from minifreak_lab.match_features import PhraseFeatures, distance, measure, read_wav
 from minifreak_lab.match_midi import MidiPhrase
 from minifreak_lab.match_render import (
+    EffectSlot,
     MiniFreakRenderer,
+    OscillatorEngine,
+    OscillatorSlot,
     PatchInspection,
+    RawParameter,
     RenderConfig,
     RenderedPhrase,
     write_raw_wav,
 )
-from minifreak_lab.matcher import RenderCache, blind_comparison, match
+from minifreak_lab.matcher import (
+    TUNING_RADII,
+    CachedRender,
+    Candidate,
+    RenderCache,
+    _search,
+    _verify,
+    blind_comparison,
+    match,
+)
 
 RATE = 48000
 
@@ -41,12 +56,169 @@ class MatchFeaturesTest(unittest.TestCase):
         self.assertNotIn("stereo", distance(reference, mono)["components"])
 
 
+class OscillatorSearchTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.cache = Mock(spec=RenderCache)
+        timeline = np.arange(RATE // 8) / RATE
+        spans = ((0.01, 0.06),)
+        self.reference = measure(0.2 * np.sin(2 * np.pi * 360 * timeline), RATE, spans)
+        self.quiet = measure(0.1 * np.sin(2 * np.pi * 360 * timeline), RATE, spans)
+        self.silent = measure(np.zeros_like(timeline), RATE, spans)
+        self.changed = measure(0.2 * np.sin(2 * np.pi * 440 * timeline), RATE, spans)
+        artifacts = CachedRender("test", Path("render.wav"), Path("source"), {}, False, 0)
+        self.baseline = Candidate(artifacts, self.reference, {"score": 0.5})
+        parameters = {name: RawParameter(name, name, 0.5) for name in TUNING_RADII}
+        wet, time = (RawParameter(name, name, 0.5) for name in ("FX1_Param1", "FX1_Param2"))
+        parameters.update({control.name: control for control in (wet, time)})
+        slots = []
+        raw = {name: param.value for name, param in parameters.items()}
+        for number, engine_count in ((1, 24), (2, 22)):
+            prefix = f"Osc{number}_"
+            engine_name = prefix + "Type"
+            engines = tuple(
+                OscillatorEngine(index, f"Test Engine {index}", index / engine_count, "source")
+                for index in range(engine_count)
+            )
+            coarse = RawParameter(prefix + "CoarseTune", "Coarse", 0.5)
+            fine = RawParameter(prefix + "FineTune", "Fine", 0.5)
+            level = RawParameter(prefix + "Volume", "Volume", 0.7 if number == 1 else 0.0)
+            coarse_values = tuple((semitone, 0.5 + semitone / 96) for semitone in range(-48, 49))
+            slots.append(
+                OscillatorSlot(
+                    number,
+                    engine_name,
+                    engines[0],
+                    engines,
+                    coarse,
+                    fine,
+                    level,
+                    coarse_values,
+                    (),
+                    (),
+                    number == 1,
+                )
+            )
+            raw[engine_name] = engines[0].value
+            raw.update({control.name: control.value for control in (coarse, fine, level)})
+        self.inspection = PatchInspection(
+            "Test",
+            raw,
+            parameters,
+            (EffectSlot(1, True, "Test", None, None, wet, time),),
+            (),
+            tuple(slots),
+        )
+
+    def evaluate(
+        self,
+        cache: RenderCache,
+        source: Path,
+        edits: Mapping[str, float],
+        reference: PhraseFeatures,
+    ) -> Candidate:
+        if edits.get("Osc1_Type") == 1 / 24:
+            raise RuntimeError("Parameter readback mismatch")
+        if edits.get("Osc1_Type") == 2 / 24:
+            return self.baseline
+        if edits.get("Osc1_Type") == 3 / 24:
+            return replace(self.baseline, features=self.quiet, score={"score": 0.2})
+        score = 0.3 if edits.get("Osc2_Type") == 21 / 22 else 0.6
+        return replace(self.baseline, features=self.changed, score={"score": score})
+
+    def test_24_trials_cover_both_oscillators_and_continuous_controls(self) -> None:
+        with patch("minifreak_lab.matcher._evaluate", side_effect=self.evaluate):
+            best, edits, report = _search(
+                self.cache, self.baseline, self.inspection, self.reference, 24
+            )
+        self.assertEqual(report["attempted_trials"], 24)
+        self.assertEqual(best.score["score"], 0.3)
+        self.assertEqual(edits, {"Osc2_Type": 21 / 22, "Osc2_Volume": 0.45})
+        self.assertEqual(report["untested_parameters"], [])
+        for slot in (1, 2):
+            counts = report["oscillator_domains"][str(slot)]
+            self.assertGreaterEqual(len(counts["engines_attempted"]), 2)
+            self.assertGreater(len(counts["engines_untested"]), 0)
+            key = f"Osc{slot}_CoarseTune"
+            pitch = [row["edits"][key] for row in report["trials"] if row.get("parameter") == key]
+            self.assertIn(0.375, pitch)
+            self.assertIn(0.625, pitch)
+
+    def test_96_trials_cover_engine_choices_and_keep_unusable_trials(self) -> None:
+        ranked = replace(
+            self.inspection,
+            oscillators=(
+                replace(
+                    self.inspection.oscillators[0], engine=self.inspection.oscillators[0].engines[7]
+                ),
+            ),
+        )
+        with patch("minifreak_lab.matcher._evaluate", side_effect=self.evaluate):
+            _, _, report = _search(
+                self.cache, self.baseline, self.inspection, self.reference, 96, factory=(ranked,)
+            )
+        first = next(row for row in report["trials"] if row["kind"] == "oscillator_engine")
+        self.assertEqual((first["engine"], first["factory_rank"]), ("Test Engine 7", 1))
+        self.assertLessEqual(report["attempted_trials"], 96)
+        for slot in ("1", "2"):
+            self.assertEqual(report["oscillator_domains"][slot]["engines_untested"], [])
+        rejected = report["oscillator_domains"]["1"]["engines_without_usable_score"]
+        self.assertEqual(
+            rejected,
+            {
+                "Test Engine 1": "failed",
+                "Test Engine 2": "no_measurable_change",
+                "Test Engine 3": "level_only",
+            },
+        )
+
+    def test_processor_pitch_adds_wet_and_input_when_both_are_zero(self) -> None:
+        one, two = self.inspection.oscillators
+        wet_processor = replace(two.engine, role="processor")
+        muted_one = replace(one, level=replace(one.level, value=0))
+        inspection = replace(
+            self.inspection,
+            raw_values={**self.inspection.raw_values, one.level.name: 0.0},
+            oscillators=(
+                muted_one,
+                replace(two, engine=wet_processor, engines=(wet_processor, *two.engines[1:])),
+            ),
+        )
+        worse = replace(self.baseline, features=self.changed, score={"score": 0.6})
+        with patch("minifreak_lab.matcher._evaluate", return_value=worse):
+            _, _, report = _search(self.cache, self.baseline, inspection, self.reference, 24)
+        pitch = next(
+            row
+            for row in report["trials"]
+            if row["kind"] == "oscillator_coarse" and row["slot"] == 2
+        )
+        self.assertEqual(pitch["pitch_activation"], {"Osc1_Volume": 0.45, "Osc2_Volume": 0.45})
+        self.assertEqual(pitch["edits"], {**pitch["pitch_activation"], "Osc2_CoarseTune": 0.375})
+
+    def test_silent_aligned_fx_mute_is_still_usable_as_a_probe(self) -> None:
+        clipped_away = replace(self.baseline, features=self.silent, score={"score": None})
+        with patch("minifreak_lab.matcher._evaluate", return_value=clipped_away):
+            _, _, report = _search(
+                self.cache, self.baseline, self.inspection, self.reference, 1, "filter"
+            )
+        self.assertEqual(report["prominent_effect"]["distance_from_a"], 1.0)
+
+    def test_filter_mode_preserves_baseline_when_edits_score_worse(self) -> None:
+        with patch("minifreak_lab.matcher._evaluate", side_effect=self.evaluate):
+            best, edits, report = _search(
+                self.cache, self.baseline, self.inspection, self.reference, 24, "filter"
+            )
+        self.assertIs(best, self.baseline)
+        self.assertEqual(edits, {})
+        self.assertEqual(report["mode"], "filter")
+        self.assertTrue(all("oscillator" not in row["kind"] for row in report["trials"]))
+
+
 class MatchArtifactsTest(unittest.TestCase):
     def test_cache_reopens_and_recovers_a_partial_entry(self) -> None:
         config = RenderConfig()
         renderer = Mock(spec=MiniFreakRenderer)
         renderer.plugin_identity = "MiniFreak V test build"
-        renderer.render.return_value = RenderedPhrase(
+        renderer.render_candidate.return_value = RenderedPhrase(
             np.full((2, RATE // 4), 0.1, dtype=np.float32),
             RATE,
             b"state",
@@ -65,13 +237,14 @@ class MatchArtifactsTest(unittest.TestCase):
             saved = reopened.render(source, {})
             self.assertTrue(saved.cache_hit)
             self.assertEqual(saved.settings, {"Vcf_Cutoff": 0.5})
-            self.assertEqual(renderer.render.call_count, 1)
+            self.assertEqual(renderer.render_candidate.call_count, 1)
+            renderer.render.assert_not_called()
 
             first.wav.write_bytes(b"incomplete wav")
             replaced = reopened.render(source, {})
             self.assertEqual(replaced.key, first.key)
             self.assertFalse(replaced.cache_hit)
-            self.assertEqual(renderer.render.call_count, 2)
+            self.assertEqual(renderer.render_candidate.call_count, 2)
 
             metadata = replaced.wav.with_name("entry.json")
             invalid_settings: tuple[object, ...] = (None, [], {"Vcf_Cutoff": float("nan")})
@@ -81,11 +254,11 @@ class MatchArtifactsTest(unittest.TestCase):
                 metadata.write_text(json.dumps(record))
                 self.assertFalse(reopened.render(source, {}).cache_hit)
             self.assertEqual(reopened.hits, 1)
-            self.assertEqual(renderer.render.call_count, 5)
+            self.assertEqual(renderer.render_candidate.call_count, 5)
 
             changed_midi = RenderCache(root / "cache", renderer, config, "midi 2")
             self.assertNotEqual(first.key, changed_midi.render(source, {}).key)
-            self.assertEqual(renderer.render.call_count, 6)
+            self.assertEqual(renderer.render_candidate.call_count, 6)
 
     def test_invalid_archive_leaves_partial_shortlist_and_verified_ab(self) -> None:
         with (
@@ -109,6 +282,7 @@ class MatchArtifactsTest(unittest.TestCase):
             renderer.render.return_value = RenderedPhrase(
                 audio, RATE, b"preset", {"Vcf_Cutoff": 0.5}, "test"
             )
+            renderer.render_candidate.return_value = renderer.render.return_value
             out = root / "out"
             status = match(
                 target,
@@ -126,6 +300,87 @@ class MatchArtifactsTest(unittest.TestCase):
                 report["shortlist_availability"], {"required": 3, "available": 1, "complete": False}
             )
             self.assertTrue(all(report[label]["reload_validation_passed"] for label in ("A", "B")))
+            self.assertEqual(report["comparison"]["improvement_evidence"], "insufficient_evidence")
+
+    def test_reload_checks_raw_gain_independently_of_normalized_features(self) -> None:
+        phrase = MidiPhrase((), ((0.01, 0.06),), 0.08)
+        timeline = np.arange(RATE // 8) / RATE
+        signal = (0.2 * np.sin(2 * np.pi * 360 * timeline)).astype(np.float32)
+        audio = np.stack((signal, signal))
+        reference = measure(audio, RATE, phrase.note_spans)
+        settings = {"Vcf_Cutoff": 0.5}
+        for gains, expected in (((0.5, 0.5, 0.5), False), ((0.98, 1.01, 1.02), True)):
+            with self.subTest(gains=gains), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / "reloads").mkdir()
+                source = root / "preset"
+                source.write_bytes(b"preset")
+                wav = root / "before.wav"
+                write_raw_wav(wav, audio, RATE)
+                artifacts = CachedRender("test", wav, source, settings, False, 0)
+                candidate = Candidate(artifacts, reference, {"score": 0.0})
+                renderer = Mock(spec=MiniFreakRenderer)
+                renderer.midi_info = phrase
+                renderer.render.side_effect = [
+                    RenderedPhrase(audio * gain, RATE, b"preset", settings, "test")
+                    for gain in gains
+                ]
+                report = _verify(root, "B", candidate, renderer, reference, {})
+                self.assertEqual(report["reload_validation_passed"], expected)
+                self.assertEqual(report["reload_rms_validation_passed"], expected)
+                for take in report["fresh_reloads"]:
+                    self.assertLess(take["pre_save_distance"]["score"], 1e-7)
+                self.assertAlmostEqual(
+                    report["fresh_reloads"][0]["pre_save_rms_difference_db"],
+                    20 * np.log10(gains[0]),
+                    places=5,
+                )
+
+    def test_search_ranks_the_serialized_candidate_audio(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
+        ):
+            root = Path(temp)
+            target, midi, source = (root / name for name in ("target.wav", "notes.mid", "A.native"))
+            midi.write_bytes(b"midi")
+            source.write_bytes(b"source")
+            timeline = np.arange(RATE // 8) / RATE
+            target_audio, baseline_audio = (
+                np.stack([0.15 * np.sin(2 * np.pi * frequency * timeline)] * 2).astype(np.float32)
+                for frequency in (360, 560)
+            )
+            write_raw_wav(target, target_audio, RATE)
+            renderer = renderer_type.return_value.__enter__.return_value
+            renderer.plugin_identity = "test VST"
+            renderer.plugin_version = "test"
+            renderer.midi_info = MidiPhrase((), ((0.01, 0.06),), 0.08)
+            cutoff = RawParameter("Vcf_Cutoff", "Cutoff", 0.5)
+            renderer.inspect.return_value = PatchInspection(
+                "Test", {cutoff.name: cutoff.value}, {cutoff.name: cutoff}, (), ()
+            )
+            a = RenderedPhrase(baseline_audio, RATE, b"A", {cutoff.name: cutoff.value}, "test")
+            b = RenderedPhrase(target_audio, RATE, b"B", {cutoff.name: 0.3625}, "test")
+            renderer.render_candidate.side_effect = [a, b]
+            renderer.render.side_effect = [a, a, a, b, b, b]
+            output = root / "out"
+            status = match(
+                target,
+                midi,
+                output,
+                root / "cache",
+                presets=(str(source),),
+                tail_seconds=0.045,
+                max_trials=1,
+                search_mode="filter",
+            )
+            self.assertEqual(status, "partial_shortlist")
+            report = json.loads((output / "manifest.json").read_text())
+            self.assertEqual(report["candidate_audio_source"], "fresh_reload_of_serialized_state")
+            self.assertEqual(report["tuning"]["selected_edits"], {cutoff.name: 0.3625})
+            self.assertEqual(report["tuning"]["selected_score"], 0.0)
+            self.assertEqual(renderer.render_candidate.call_count, 2)
+            self.assertEqual(renderer.render.call_count, 6)
 
     def test_blind_wavs_preserve_source_and_match_rms(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

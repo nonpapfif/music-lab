@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from importlib.metadata import version
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self
+from typing import Any, Literal, Self
 from zipfile import ZipFile
 
 import numpy as np
@@ -30,6 +30,7 @@ from .presets import (
     enum_label,
     parameter_definitions,
     unwrap_vstpreset,
+    version_tuple,
     wrap_vstpreset,
 )
 
@@ -37,6 +38,13 @@ _HOST_LOCK = threading.Lock()
 _DERIVED_MACRO_VALUE = re.compile(r"Macro[12]_(?:Amount|(?:Base|Min|Max|Total)Value)\d+")
 _WET_LABELS = {"Dry / Wet", "Dry/Wet"}
 _TIME_LABELS = {"Time", "Decay", "Rate"}
+_OSCILLATOR_PROCESSORS = {
+    "Multi Filter",
+    "Surgeon Filter",
+    "Comb Filter",
+    "Phaser Filter",
+    "Destroy",
+}
 _CONTROLLER_NAMES = {
     "Vcf_Cutoff": "cutoff",
     "Vcf_Resonance": "reso",
@@ -78,6 +86,30 @@ class RawParameter:
     maximum: float = 1.0
     mapped_minimum: float = 0.0
     mapped_maximum: float = 1.0
+    unit: str | None = None
+
+
+@dataclass(frozen=True)
+class OscillatorEngine:
+    id: int
+    label: str
+    value: float
+    role: Literal["source", "processor", "hybrid", "external", "reserved"]
+
+
+@dataclass(frozen=True)
+class OscillatorSlot:
+    slot: int
+    type_key: str
+    engine: OscillatorEngine
+    engines: tuple[OscillatorEngine, ...]
+    coarse: RawParameter
+    fine: RawParameter
+    level: RawParameter
+    coarse_values: tuple[tuple[int, float], ...]
+    fine_values: tuple[tuple[int, float], ...]
+    knobs: tuple[RawParameter, ...]
+    path_active: bool
 
 
 @dataclass(frozen=True)
@@ -98,6 +130,7 @@ class PatchInspection:
     parameters: dict[str, RawParameter]
     fx_slots: tuple[EffectSlot, ...]
     external_input: tuple[str, ...]
+    oscillators: tuple[OscillatorSlot, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -150,6 +183,48 @@ def _continuous_ranges(resources: Path) -> dict[str, tuple[float, float]]:
     return ranges
 
 
+def _oscillator_engines(
+    parameters: ET.Element, slot: int, saved: str
+) -> tuple[OscillatorEngine, ...]:
+    parameter = parameters.find(f"param[@name='Osc{slot}_Type']")
+    if parameter is None:
+        raise ValueError(f"No oscillator type definition for slot {slot}")
+    references = [
+        ref
+        for ref in parameter.findall("item_list")
+        if version_tuple(ref.attrib["version"]) <= version_tuple(saved)
+    ]
+    if not references:
+        raise ValueError(f"No oscillator type list for slot {slot} at version {saved}")
+    reference = max(references, key=lambda node: version_tuple(node.attrib["version"]))
+    items = parameters.findall(f"item_list[@name='{reference.attrib['name']}']/item")
+    if len(items) < 2:
+        raise ValueError(f"Incomplete oscillator type list for slot {slot} at version {saved}")
+    roles: dict[str, Literal["processor", "hybrid", "external", "reserved"]] = {
+        **dict.fromkeys(_OSCILLATOR_PROCESSORS, "processor"),
+        "FM / RM": "hybrid",
+        "Audio In": "external",
+        "Dummy": "reserved",
+    }
+    return tuple(
+        OscillatorEngine(
+            int(item.attrib["processorvalue"]),
+            item.attrib["text"],
+            index / (len(items) - 1),
+            roles.get(item.attrib["text"], "source"),
+        )
+        for index, item in enumerate(items)
+    )
+
+
+def _tune_values(interface: ET.Element, name: str) -> tuple[tuple[int, float], ...]:
+    item = interface.find(f"item_list[@name='{name}TuneList']/item")
+    if item is None:
+        raise ValueError(f"Missing oscillator {name.lower()} tune range")
+    low, high = int(item.attrib["from"]), int(item.attrib["to"])
+    return tuple((value, (value - low) / (high - low)) for value in range(low, high + 1))
+
+
 class MiniFreakRenderer:
     """Share one host configuration while isolating each preset load and render.
 
@@ -179,6 +254,40 @@ class MiniFreakRenderer:
         )
         sibling_resources = self.plugin_path.parent / "resources"
         self._resources = sibling_resources if sibling_resources.is_dir() else RESOURCES
+        self._vst_parameters = ET.parse(self._resources / "minifreak_vst_params.xml").getroot()
+        self._engine_domains = {
+            slot: _oscillator_engines(self._vst_parameters, slot, self.plugin_version)
+            for slot in (1, 2)
+        }
+        interface = ET.parse(self._resources / "MiniFreak V.xml").getroot()
+        self._coarse_values = _tune_values(interface, "Coarse")
+        self._fine_values = _tune_values(interface, "Fine")
+
+    def _engine(self, slot: int, raw: float, saved: str) -> OscillatorEngine:
+        domain = (
+            self._engine_domains[slot]
+            if saved == self.plugin_version
+            else _oscillator_engines(self._vst_parameters, slot, saved)
+        )
+        if not 0 <= raw <= 1:
+            raise ValueError(f"Expected normalized oscillator type for slot {slot}")
+        return domain[round(raw * (len(domain) - 1))]
+
+    def _check_loaded_engines(self, plugin: Any, source: Preset, current: Preset) -> None:
+        source_version = saved_version(source)
+        current_version = saved_version(current)
+        for slot in (1, 2):
+            key = f"Osc{slot}_Type"
+            if key not in source.values or key not in current.values:
+                raise ValueError(f"Missing MiniFreak setting {key}")
+            expected = self._engine(slot, source.values[key], source_version)
+            actual = self._engine(slot, current.values[key], current_version)
+            label = plugin.parameters[f"osc{slot}_type"].string_value
+            if expected.id != actual.id or actual.label != label:
+                raise RuntimeError(
+                    f"MiniFreak oscillator {slot} type mismatch: "
+                    f"{expected.label} -> {actual.label} ({label})"
+                )
 
     def __enter__(self) -> Self:
         return self
@@ -191,8 +300,12 @@ class MiniFreakRenderer:
     ) -> None:
         return None
 
-    def _load(self, source: Path, edits: Mapping[str, float]) -> Any:
-        preset, vst = _read_source(source)
+    def _load(self, source: Path | bytes, edits: Mapping[str, float]) -> Any:
+        preset, vst = (
+            (Preset.parse(unwrap_vstpreset(source)), source)
+            if isinstance(source, bytes)
+            else _read_source(source)
+        )
         plugin: Any = load_plugin(str(self.plugin_path))
         if plugin.name != "MiniFreak V" or not plugin.is_instrument:
             raise ValueError("Expected the MiniFreak V instrument")
@@ -205,8 +318,21 @@ class MiniFreakRenderer:
         current = snapshot(plugin)
         if current.name != preset.name:
             raise RuntimeError(f"MiniFreak did not load preset {preset.name!r}")
+        self._check_loaded_engines(plugin, preset, current)
         if edits:
+            for slot, domain in self._engine_domains.items():
+                key = f"Osc{slot}_Type"
+                if key not in edits:
+                    continue
+                requested = edits[key]
+                if isinstance(requested, bool) or not any(
+                    engine.role not in {"reserved", "external"}
+                    and math.isclose(engine.value, requested, abs_tol=2e-7)
+                    for engine in domain
+                ):
+                    raise ValueError(f"Expected a supported discrete oscillator type: {key}")
             archive_edits = {key: val for key, val in edits.items() if key not in _CONTROLLER_NAMES}
+            changed = current
             if archive_edits:
                 changed = current.change(archive_edits)
                 plugin.preset_data = wrap_vstpreset(changed.data, plugin.preset_data)
@@ -226,7 +352,9 @@ class MiniFreakRenderer:
                         raise RuntimeError(
                             f"MiniFreak controller mismatch: {key}: {raw} != {value}"
                         )
-            _unchanged_settings(current, snapshot(plugin), edits)
+            after = snapshot(plugin)
+            self._check_loaded_engines(plugin, changed, after)
+            _unchanged_settings(current, after, edits)
         return plugin
 
     def inspect(self, preset: Path) -> PatchInspection:
@@ -262,13 +390,13 @@ class MiniFreakRenderer:
             if name in ranges and name in definitions and 0 <= value <= 1
         }
 
+        oscillators = self._inspect_oscillators(state, synth.getroot(), parameters)
         slots = []
-        external = []
-        for oscillator in (1, 2):
-            key = f"Osc{oscillator}_Type"
-            if key in state.values and key in definitions:
-                if enum_label(definitions[key], state.values[key], state_version) == "Audio In":
-                    external.append(f"Oscillator {oscillator} Audio In")
+        external = [
+            f"Oscillator {slot.slot} Audio In"
+            for slot in oscillators
+            if slot.engine.role == "external"
+        ]
         for slot in (1, 2, 3):
             prefix = f"FX{slot}_"
             type_key = prefix + "Type"
@@ -314,7 +442,68 @@ class MiniFreakRenderer:
                 if enabled and label in _TIME_LABELS:
                     time = control
             slots.append(EffectSlot(slot, enabled, algorithm, mode, routing, wet, time))
-        return PatchInspection(state.name, state.values, parameters, tuple(slots), tuple(external))
+        return PatchInspection(
+            state.name, state.values, parameters, tuple(slots), tuple(external), oscillators
+        )
+
+    def _inspect_oscillators(
+        self,
+        state: Preset,
+        synth: ET.Element,
+        parameters: dict[str, RawParameter],
+    ) -> tuple[OscillatorSlot, ...]:
+        state_version = saved_version(state)
+        slots = []
+        for slot in (1, 2):
+            prefix = f"Osc{slot}_"
+            type_key = prefix + "Type"
+            engine = self._engine(slot, state.values[type_key], state_version)
+            coarse_key, fine_key = prefix + "CoarseTune", prefix + "FineTune"
+            for key, grid, unit in (
+                (coarse_key, self._coarse_values, "st"),
+                (fine_key, self._fine_values, "ct"),
+            ):
+                parameters[key] = replace(
+                    parameters[key],
+                    mapped_minimum=grid[0][0],
+                    mapped_maximum=grid[-1][0],
+                    unit=unit,
+                )
+            knobs = []
+            for number in (1, 2, 3):
+                key = prefix + f"Param{number}"
+                labels = synth.findall(f".//discrete_param_converter[@title='{key} text']/child")
+                if not labels or engine.id >= len(labels):
+                    raise ValueError(f"Missing oscillator control label: {key} for {engine.label}")
+                parameters[key] = replace(parameters[key], label=labels[engine.id].attrib["string"])
+                knobs.append(parameters[key])
+            level_key = prefix + "Volume"
+            if engine.role == "processor":
+                parameters[level_key] = replace(parameters[level_key], label="Dry / Wet")
+            level = parameters[level_key]
+            path_active = engine.role not in {"external", "reserved"} and level.value > 0
+            if engine.role == "processor":
+                path_active = path_active and state.values["Osc1_Volume"] > 0
+            slots.append(
+                OscillatorSlot(
+                    slot,
+                    type_key,
+                    engine,
+                    tuple(
+                        choice
+                        for choice in self._engine_domains[slot]
+                        if choice.role not in {"reserved", "external"}
+                    ),
+                    parameters[coarse_key],
+                    parameters[fine_key],
+                    level,
+                    self._coarse_values,
+                    self._fine_values,
+                    tuple(knobs),
+                    path_active,
+                )
+            )
+        return tuple(slots)
 
     def render(
         self,
@@ -323,15 +512,42 @@ class MiniFreakRenderer:
         *,
         edits: Mapping[str, float] | None = None,
     ) -> RenderedPhrase:
+        return self._render(preset, midi, edits or {}, reopen=False)
+
+    def render_candidate(
+        self,
+        preset: Path,
+        midi: Path | MidiPhrase | None = None,
+        *,
+        edits: Mapping[str, float] | None = None,
+    ) -> RenderedPhrase:
+        """Render the exact candidate bytes in a newly opened instance."""
+        return self._render(preset, midi, edits or {}, reopen=True)
+
+    def _render(
+        self,
+        preset: Path,
+        midi: Path | MidiPhrase | None,
+        edits: Mapping[str, float],
+        *,
+        reopen: bool,
+    ) -> RenderedPhrase:
         phrase = read_midi(midi) if isinstance(midi, Path) else midi or self.midi_info
         if phrase is None:
             raise ValueError("A MIDI phrase is required for a MiniFreak render")
         config = self.config
         duration = phrase.duration_seconds + config.tail_seconds
         with _HOST_LOCK:
-            plugin = self._load(preset, edits or {})
+            plugin = self._load(preset, edits)
             vst = bytes(plugin.preset_data)
-            raw = Preset.parse(unwrap_vstpreset(vst)).values
+            state = Preset.parse(unwrap_vstpreset(vst))
+            if reopen:
+                del plugin
+                plugin = self._load(vst, {})
+                restored = snapshot(plugin)
+                _unchanged_settings(state, restored, {})
+                verify_changes(plugin, dict(edits))
+                state = restored
             audio = np.asarray(
                 plugin(
                     list(phrase.events),
@@ -351,7 +567,7 @@ class MiniFreakRenderer:
             raise RuntimeError("MiniFreak produced missing or non-finite audio")
         if float(np.max(np.abs(audio))) < 1e-7:
             raise SilentRenderError("MiniFreak rendered silence from the supplied MIDI")
-        return RenderedPhrase(audio, config.sample_rate, vst, raw, self.plugin_version)
+        return RenderedPhrase(audio, config.sample_rate, vst, state.values, self.plugin_version)
 
     def render_preset(self, path: Path, output_wav: Path) -> RenderedPhrase:
         rendered = self.render(path)

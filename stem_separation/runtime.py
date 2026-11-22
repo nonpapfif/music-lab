@@ -22,6 +22,8 @@ else:
 
 def engine_environment() -> dict[str, str]:
     env = os.environ.copy()
+    if __package__ == "musiccopy.separation":
+        return env
     root = str(PACKAGE.parent)
     env["PYTHONPATH"] = os.pathsep.join(
         [root, *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])]

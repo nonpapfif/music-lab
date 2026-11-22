@@ -20,10 +20,11 @@ From this repository, run with Python 3.11 or later:
 python -m audio_transcription inspect-stems /path/to/stem-bundle/manifest.json
 ```
 
-The command checks the v1 manifest, the FLAC files and their shared sample clock, and the
+The entry point is `audio_transcription.py`. The command checks the v1 manifest, the FLAC files and their shared sample clock, and the
 instrument map JSON. The map must identify the same recording, timeline and source audio on
 the prepared audio clock. Each stem needs a layer entry. Other layers may also be present.
-The command prints the manifest with absolute `stem_paths` and preserves model and
+Exit status 0 and a JSON manifest on standard output indicate success. The JSON includes
+absolute `stem_paths` and preserves model and
 listening-review labels. To check the stems against their source recording, pass its
 [recording-timeline](https://github.com/nonpapfif/recording-timeline) manifest:
 

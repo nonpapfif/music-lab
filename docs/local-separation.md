@@ -37,14 +37,15 @@ MVSep uses the `MVSEP_API_TOKEN` environment variable first and may read the spe
 Use the environment variable's name as the credential filename. New submissions require an
 explicit job allowance. See [MVSep workflow](mvsep-workflow.md).
 
-`config/separation-local-first.json` is the original Universe and KICK BACK plan.
-`config/mvsep-api-fallback.json` records its possible fallback jobs. These plans contain absolute
-paths for the original installation. The twelve previously delivered stems can be reused when
-their saved hashes match. Source and delivery artifacts stay in the original `archive/` and
-`runs/` directories.
+`config/separation-local-first.json` is the bundled Universe and KICK BACK plan. Its paths are
+relative to the checkout root. It uses prepared references, instrument maps and delivery files
+under `runs/mvsep-universe-kick-back-2026-10-20/`. The twelve previously delivered stems can be
+reused when their saved hashes match. `config/mvsep-api-fallback.json` records the possible
+fallback jobs and uses input paths relative to the file's directory.
 
-For a different recording, bind a new plan and work directory to its source ID, input SHA-256,
-instrument-map revision, and selected target IDs. Group local jobs by recording and model.
+For a different recording, use absolute paths and bind a new plan and work directory to its
+source ID, input SHA-256, instrument-map revision, and selected target IDs. Group local jobs by
+recording and model.
 Use the same confirmed inputs and target list for any fallback candidates.
 
 ```sh

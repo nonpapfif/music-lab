@@ -3,10 +3,10 @@ name = "rearrange-studio"
 version = "0.1.0"
 description = "A local band arrangement and rehearsal studio"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20", "numpy", "scipy", "soundfile", "reportlab", "verovio", "resvg-py", "pypdf", "mido"]
+dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20", "numpy", "scipy", "soundfile", "reportlab", "verovio", "resvg-py", "pypdf", "mido", "stem-analysis"]
 
 [project.optional-dependencies]
-separation = ["demucs==4.0.1", "torch==2.5.1", "torchaudio==2.5.1", "onnxruntime"]
+separation = ["stem-analysis[demucs]", "onnxruntime"]
 
 [dependency-groups]
 dev = [
@@ -14,6 +14,9 @@ dev = [
     "imageio-ffmpeg", "librosa", "music21", "onnxruntime", "openai>=2,<3",
     "pretty-midi", "requests", "types-requests",
 ]
+
+[tool.uv.sources]
+stem-analysis = { git = "https://github.com/nonpapfif/stem-analysis.git", rev = "de9bab7207e5d2b6fb3393dd974e2806a9010aa3" }
 
 [tool.ruff]
 line-length = 100
@@ -35,7 +38,7 @@ testpaths = ["tests"]
 [[tool.mypy.overrides]]
 module = [
     "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "mido",
-    "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
+    "musiccopy.separation.*", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
     "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true

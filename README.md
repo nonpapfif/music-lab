@@ -99,7 +99,8 @@ The cue sheet identifies the device, measurement and bypass point. Personal FLAC
 ## Music Copy workflows
 
 Use the Studio CLI to prepare or resume a recording, run a local-first stem plan, and verify
-score candidates. The Music Copy runtime has its own Python environment and checkpoints.
+score candidates. Music Copy uses its own Python environment and checkpoints. Its default run
+directory is `runs/music-copy/` under this checkout.
 
 ```sh
 uv run --locked python -m studio copy run "Artist - Song" \

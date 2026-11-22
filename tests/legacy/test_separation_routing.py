@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
+from contextlib import chdir
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock, patch
@@ -15,8 +16,11 @@ import soundfile as sf
 
 from musiccopy.separation import local_separate, mvsep_batch
 from musiccopy.separation.separation_orchestrator import (
+    DEFAULT_PLAN,
+    ROOT,
     collect_api,
     export_local,
+    load_plan,
     local_first_jobs,
     make_mp3,
     prepare_api_fallback,
@@ -25,6 +29,32 @@ from musiccopy.separation.separation_orchestrator import (
 
 
 class SeparationRoutingTests(unittest.TestCase):
+    def test_bundled_plan_resolves_local_paths_from_another_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            plan = load_plan(DEFAULT_PLAN)
+            self.assertEqual(Path(plan["registry"]), ROOT / "config/separation-models.json")
+            self.assertTrue(Path(plan["work_dir"]).is_relative_to(ROOT / "runs"))
+            fallback = Path(plan["api_fallback_plan"])
+            template = json.loads(fallback.read_text())
+            for song, track in plan["tracks"].items():
+                self.assertTrue(Path(track["path"]).is_relative_to(ROOT / "runs"))
+                self.assertTrue(Path(track["instrument_map"]).is_relative_to(ROOT / "runs"))
+                self.assertEqual(
+                    (fallback.parent / template["tracks"][song]["path"]).resolve(),
+                    Path(track["path"]).resolve(),
+                )
+            for job in plan["local_jobs"]:
+                self.assertEqual(job["input"], plan["tracks"][job["song"]]["path"])
+                self.assertTrue(Path(job["output"]).is_relative_to(plan["work_dir"]))
+            for output in plan["reused_outputs"]:
+                for key in ("flac", "mp3", "provenance"):
+                    self.assertTrue(Path(output[key]).is_relative_to(ROOT / "runs"))
+
+            custom = Path("custom.json")
+            value = {"registry": "my-registry.json", "work_dir": "my-runs"}
+            custom.write_text(json.dumps(value))
+            self.assertEqual(load_plan(custom), value)
+
     def test_environment_token_takes_priority(self) -> None:
         with (
             patch.dict(mvsep_batch.os.environ, {"MVSEP_API_TOKEN": "test-env-token"}),

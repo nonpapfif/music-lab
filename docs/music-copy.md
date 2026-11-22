@@ -13,13 +13,15 @@ uv venv --python 3.12 environments/musiccopy
 uv pip install --python environments/musiccopy/bin/python -r musiccopy/requirements.txt
 ```
 
-Set these path variables to reuse an existing installation:
+Set these path variables to choose a different interpreter, asset location, configuration, or
+run root:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `MCOPY_PYTHON` | Absolute path to the Music Copy Python interpreter. On an existing MusicCopyLab installation this can be its `.venv/bin/python`. | `environments/musiccopy/bin/python` under the assets root |
 | `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, `environments/`, and installed `.agents/skills/` links. | This checkout |
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
+| `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
 
 To keep existing `./mcopy` invocations working after updating a MusicCopyLab checkout in
 place, optionally link the existing legacy environment into its new location:
@@ -45,10 +47,10 @@ New separation registry entries may use paths relative to the assets root. Exist
 model paths keep their original meaning. When resuming an original run, use the assets
 directory's original absolute path in `MCOPY_ASSETS_ROOT` so hashes that include the model
 paths still match. Point `MCOPY_CONFIG` to the original settings for its run root.
-The committed Universe and KICK BACK separation and
-fallback plans record absolute paths to the original inputs, outputs, and registry. For another
-recording, make a plan for that recording and bind its input and instrument map. See the
-[local-first workflow](local-separation.md) and [MVSep workflow](mvsep-workflow.md).
+The bundled Universe and KICK BACK separation plans use the input and output directories in
+this checkout. For another recording, make a plan for that recording and bind its input and
+instrument map. See the [local-first workflow](local-separation.md) and
+[MVSep workflow](mvsep-workflow.md).
 
 ## Prepare and import a recording
 
@@ -61,8 +63,12 @@ uv run --locked python -m studio run /path/to/copy-runs/RUN_ID/source/input.flac
   --stem guitar=/path/to/aligned/guitar.flac --profile five-piece
 ```
 
-Use the same run root for status and resume. The configured external volume must be mounted
-when it is the run root. Use the browser upload form to open the same prepared mix and stems.
+Use the parent directory of the run ID for `--run-root` to look up an existing run. External
+run roots require the volume to be mounted. `status` reports the saved paths. A historical run
+with paths to a previous mount needs its inputs and saved paths reconciled before resuming from
+that location. A resume can update the run state and delivery.
+
+Use the browser upload form to open the same prepared mix and stems.
 The stems must match the exact prepared interval, including any start or end trim. Supply each
 aligned stem as a separate `--stem NAME=PATH` option.
 

@@ -189,17 +189,20 @@ def paid(request: dict) -> bool:
 
 
 def run_root(override: str | None = None) -> Path:
-    root = (
-        Path(override or os.environ.get("MCOPY_RUN_ROOT") or config()["run_root"])
-        .expanduser()
-        .absolute()
-    )
+    requested_root = override or os.environ.get("MCOPY_RUN_ROOT")
+    root = Path(requested_root or config()["run_root"]).expanduser()
+    if not requested_root and not root.is_absolute() and configuration() == ROOT / "config.json":
+        root = ROOT / root
+        parent = ROOT
+    else:
+        root = root.absolute()
+        parent = root.parent
     for location in {root, root.resolve()}:
         if location.parts[1:2] == ("Volumes",) and (
             len(location.parts) < 4 or not Path(*location.parts[:3]).is_mount()
         ):
             raise Blocked("Run volume is not mounted")
-    if not root.parent.is_dir():
+    if not parent.is_dir():
         raise Blocked("Run root parent is unavailable")
     return root.resolve()
 

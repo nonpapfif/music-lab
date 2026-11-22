@@ -21,7 +21,7 @@ From this repository, use Python 3.11 or later to read a bundle written by
 python -m stem_analysis inspect-timeline /path/to/bundle/manifest.json
 ```
 
-The command verifies the v1 contract, the prepared audio and timeline hashes, the native FLAC
+The entry point is `stem_analysis.py`. The command verifies the v1 contract, the prepared audio and timeline hashes, the native FLAC
 stream information, the source trim, and the bar and section coordinates. It prints the manifest as
 JSON with an absolute `audio_path` for the prepared FLAC. `audio.path` remains relative to the
 manifest directory.
@@ -29,7 +29,7 @@ manifest directory.
 The command leaves the bundle untouched. Errors are reported on standard error with a nonzero
 exit status. Stem separation and layer analysis are outside this command.
 
-Run the offline checks with `python -m unittest discover -s tests`.
+Run the offline checks with `uv run --locked pytest -q`.
 
 ## Separate selected stems
 
@@ -54,7 +54,8 @@ For the archived ListrA guitar experiment, prepare an already isolated guitar st
 The guitar model runs on CPU and verifies both asset hashes. The rhythm estimate is the input
 guitar minus the predicted lead. The manifest records the distinction for downstream users.
 
-A successful run publishes a new directory with these files.
+`stem_analysis.py` dispatches to `stem_separation/bundle.py`. A successful run publishes the
+manifest path on standard output and creates a new directory with these files.
 
 | File | Contents |
 | --- | --- |
@@ -63,7 +64,8 @@ A successful run publishes a new directory with these files.
 | `instrument-map.json` | Layer candidates, per-bar level in prepared-audio seconds, bass ambiguity where applicable, and the mix-minus-selected-stems level |
 | `local-worker/` | Local raw output and worker evidence |
 
-The layer map uses unattenuated model output and a mono 22.05 kHz analysis signal.
+The layer map measures the worker's WAV before the bundle applies FLAC playback gain. The
+analysis signal is mono at 22.05 kHz.
 The residual also contains the parts that were left out of a partial extraction. Audibility and
 instrument attribution remain unresolved until corroborated.
 
@@ -78,3 +80,56 @@ The local worker, model registry, plan runner, exports, and MVSep batch workflow
 from [rearrange](https://github.com/nonpapfif/rearrange/tree/693dbce80b3fcbf0f94db1ff35622c703ea908da).
 The `separate` command uses local inference. Existing Music Copy plans and MVSep resume state
 continue through the existing plan and batch entry points.
+
+
+## Run a saved separation plan
+
+Use the plan runner with an existing instrument-map plan and the local assets it specifies.
+The MSST models use the macOS assets and runtime described above. The background command
+uses the same plan and local worker as a foreground run.
+
+```sh
+export STEM_ANALYSIS_ASSETS_ROOT=/path/to/assets
+uv run --locked python -m stem_separation.separation_orchestrator check --plan /path/to/plan.json
+uv run --locked python -m stem_separation.separation_orchestrator launch --plan /path/to/plan.json
+uv run --locked python -m stem_separation.separation_orchestrator status --plan /path/to/plan.json
+```
+
+The entry point is `stem_separation/separation_orchestrator.py`. Look under the plan's
+`work_dir` for `preflight.json`, `workflow.json`, `orchestrator.log`, and the output
+paths recorded in the state. The launcher prints the worker PID. To stop a detached local run,
+verify the PID belongs to the launched worker and send TERM to its process group. Wait for the
+worker to exit before launching the same plan again. Restart uses saved outputs whose hashes
+still match. Verify progress with `status`.
+
+## Run an existing MVSep batch
+
+Use the existing API-specific plan and work directory. Preparing a fresh directory creates a
+state file. Use the same directory when resuming.
+
+```sh
+uv run --locked python -m stem_separation.mvsep_batch prepare --work-dir /path/to/batch \
+  --plan /path/to/api-plan.json
+uv run --locked python -m stem_separation.mvsep_batch launch --work-dir /path/to/batch
+uv run --locked python -m stem_separation.mvsep_batch status --work-dir /path/to/batch
+```
+
+The entry point is `stem_separation/mvsep_batch.py`. The batch directory contains
+`state.json`, `worker.log`, `worker.pid`, and the output files recorded in its state.
+To stop locally, verify the process recorded in `worker.pid` and send TERM to that worker.
+Already submitted provider jobs can continue. Restart with the same directory so the worker
+can use saved provider job IDs. New submissions require an explicit allowance via
+`--max-paid-jobs`. Check the downloaded results with `status`.
+
+## Run the maintenance tools
+
+Run the following one-off tasks via `uv run --locked python -m stem_separation.<module>`.
+Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance commands.
+
+| Module | Arguments | Result and success check |
+| --- | --- | --- |
+| `setup_separation_environments` | `msst` | Read the install result and lock under `runs/mvsep-model-setup/` in the asset directory. |
+| `download_separation_models` | `--models msst-6` | Check the downloaded assets and their hashes in `runs/mvsep-model-setup/assets.json`. |
+| `separation_model_worker` | `--job /path/to/job.json --validate` in the MSST interpreter | Confirm `model_loaded` in `validation.json` in the job output directory. Remove `--validate` to render the job's requested stems. |
+| `local_separate` | `--model guitar-bsroformer --input /path/to/audio.flac --output /path/to/output --targets guitar` in the MSST interpreter | Verify the completed output manifest and saved stem hashes. |
+| `cleanup_verified_wavs` | `--plan /path/to/plan.json` | Read the sample-verification and deletion report under `runs/audio-storage-cleanup/`. |

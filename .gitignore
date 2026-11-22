@@ -27,3 +27,5 @@ datasets/
 *.onnx
 *.safetensors
 *.ckpt
+
+*.egg-info/

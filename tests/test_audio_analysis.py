@@ -200,7 +200,7 @@ def test_auto_prefers_cached_six_source_model(
     from acoustic.media import DemucsSeparator, select_strategy
 
     monkeypatch.setenv("TORCH_HOME", str(tmp_path))
-    monkeypatch.setattr("acoustic.media.importlib.util.find_spec", lambda _: True)
+    monkeypatch.setattr("musiccopy.separation.demucs.importlib.util.find_spec", lambda _: True)
     cache = tmp_path / "hub/checkpoints"
     cache.mkdir(parents=True)
     (cache / "5c90dfd2-34c22ccb.th").touch()

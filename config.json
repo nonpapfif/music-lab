@@ -16,7 +16,7 @@
   "max_calls_per_stage": 3,
   "max_output_tokens": 8192,
   "default_budget_usd": 0.0,
-  "run_root": "/Volumes/Samsung PSSD T7 Media/music/MusicCopyLab/runs",
+  "run_root": "runs/music-copy",
   "web_search_call_usd": 0.01,
   "max_search_calls": 3,
   "local_models": ["guitar-bsroformer"],

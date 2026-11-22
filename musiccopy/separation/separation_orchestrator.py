@@ -31,6 +31,25 @@ DEFAULT_PLAN = ROOT / "config/separation-local-first.json"
 STEM_ALIASES = {"vocal": "vocals", "bowed_strings": "strings", "woodwinds": "wind"}
 
 
+def load_plan(path: Path) -> dict[str, Any]:
+    plan: dict[str, Any] = json.loads(path.read_text())
+    if path.resolve() != DEFAULT_PLAN:
+        return plan
+
+    for key in ("registry", "work_dir", "api_work_dir", "api_plan", "api_fallback_plan"):
+        plan[key] = str(ROOT / plan[key])
+    for track in plan["tracks"].values():
+        for key in ("path", "instrument_map"):
+            track[key] = str(ROOT / track[key])
+    for job in plan["local_jobs"]:
+        for key in ("input", "output"):
+            job[key] = str(ROOT / job[key])
+    for output in plan["reused_outputs"]:
+        for key in ("flac", "mp3", "provenance"):
+            output[key] = str(ROOT / output[key])
+    return plan
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -799,7 +818,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.mvsep_max_paid_jobs < 0:
         parser.error("--mvsep-max-paid-jobs must be nonnegative")
-    plan = json.loads(args.plan.read_text())
+    plan = load_plan(args.plan)
     if plan.get("execution_order") != "local_first":
         raise SystemExit("Only instrument-map local-first plans are supported")
     if args.action in {"run", "launch", "validate"} and not (

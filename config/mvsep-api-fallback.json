@@ -3,7 +3,7 @@
     "Universe": {
       "source_id": "universe-official-mv-6lnS-8FVod4",
       "source_url": "https://www.youtube.com/watch?v=6lnS-8FVod4",
-      "path": "/Users/elsholtzia/Music/MusicCopyLab/runs/mvsep-universe-kick-back-2026-10-20/Universe/reference/input.flac",
+      "path": "../runs/mvsep-universe-kick-back-2026-10-20/Universe/reference/input.flac",
       "sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
       "source_start_seconds": 31.0,
       "source_end_seconds": 314.4,
@@ -14,7 +14,7 @@
     "KICK_BACK": {
       "source_id": "kick-back-official-mv-M2cckDmNLMI",
       "source_url": "https://www.youtube.com/watch?v=M2cckDmNLMI",
-      "path": "/Users/elsholtzia/Music/MusicCopyLab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/reference/input.flac",
+      "path": "../runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/reference/input.flac",
       "sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
       "source_start_seconds": 0.0,
       "source_end_seconds": 192.4,

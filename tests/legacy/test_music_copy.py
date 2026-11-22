@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from argparse import Namespace
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import chdir, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -158,6 +158,25 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(app.DEFAULT_STAGES, app.STAGES)
         self.assertEqual(app.SCORE_PARTS, ("guitar", "keyboard", "bass", "vocals"))
         self.assertEqual(app.config()["default_budget_usd"], 0)
+
+    def test_run_root_uses_checkout_default_and_preserves_overrides(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            chdir(temp),
+            patch.dict("os.environ", clear=True),
+        ):
+            caller = Path.cwd()
+            app.write_json(caller / "custom.json", {"run_root": "custom-runs"})
+            self.assertEqual(app.run_root(), (app.ROOT / "runs/music-copy").resolve())
+            with patch.dict("os.environ", {"MCOPY_CONFIG": "custom.json"}):
+                self.assertEqual(app.run_root(), caller / "custom-runs")
+            with patch.dict(
+                "os.environ", {"MCOPY_CONFIG": "custom.json", "MCOPY_RUN_ROOT": "env-runs"}
+            ):
+                self.assertEqual(app.run_root(), caller / "env-runs")
+                self.assertEqual(app.run_root("flag-runs"), caller / "flag-runs")
+                with self.assertRaisesRegex(app.Blocked, "Run root parent is unavailable"):
+                    app.run_root("missing/runs")
 
     def source_run(self, temp: str) -> Path:
         original = Path(temp) / "original.wav"

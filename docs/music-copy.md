@@ -95,7 +95,7 @@ verified lossless storage and MP3 recovery retain the recorded input and output 
 Use `studio separation` for plan checks, status, launch, execution, or validation. See
 [TabCNN](tabcnn-pilot.md) for its model and usage. Use `studio verify` for the frozen score
 comparison and `studio supervise` for the [supervisor workflow](test-supervisor.md).
-The compatibility commands `./mcopy`, `./run_mvsep.command`, and the existing
+The compatibility commands `./mcopy`, `./run-mvsep.command`, and the existing
 `scripts/*.py` paths remain available. When running a Python module directly, invoke its
 canonical dotted path from the checkout with the appropriate Music Copy interpreter.
 

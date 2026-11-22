@@ -31,7 +31,7 @@ quality needs listening review.
 | `musiccopy.separation.separation_model_worker` | Extract selected outputs through a local model |
 | `musiccopy.separation.mvsep_batch` | Prepare, submit, poll, and download explicit API jobs |
 | `musiccopy.separation.audio_storage` | Verify all samples when converting WAV to FLAC |
-| `./run_mvsep.command` | Launch a separation plan in the background |
+| `./run-mvsep.command` | Launch a separation plan in the background |
 
 MVSep uses the `MVSEP_API_TOKEN` environment variable first and may read the specified key file.
 Use the environment variable's name as the credential filename. New submissions require an

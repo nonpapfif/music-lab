@@ -11,3 +11,6 @@ A reference recording or source link, the selected version, and an optional trim
 ## Output
 
 Recording identity and hash, source offsets, and a versioned map of beats, measures, and sections.
+
+The command publishes a new directory containing `audio.flac` and `manifest.json`.
+The input is never edited. See [usage and the file contract](usage.md).

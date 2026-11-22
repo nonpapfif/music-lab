@@ -1,0 +1,147 @@
+{
+  "created_at": "2026-10-18",
+  "host": "darwin-arm64",
+  "scope": "MVSep local models only",
+  "models": [
+    {
+      "id": "msst-6",
+      "catalog_id": "msst-6",
+      "name": "BS Roformer (viperx edition)",
+      "runner": "msst",
+      "environment": "msst",
+      "model_type": "bs_roformer",
+      "targets": [
+        "vocals",
+        "other"
+      ],
+      "model_dir": "models/separation/msst-6",
+      "assets": [
+        {
+          "url": "https://raw.githubusercontent.com/ZFTurbo/Music-Source-Separation-Training/main/configs/viperx/model_bs_roformer_ep_317_sdr_12.9755.yaml",
+          "path": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.yaml"
+        },
+        {
+          "url": "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+          "path": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+        }
+      ],
+      "config": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.yaml",
+      "checkpoint": "models/separation/msst-6/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+      "device": "mps"
+    },
+    {
+      "id": "bs-roformer-sw-fixed-installed",
+      "catalog_id": "bs-roformer-sw-fixed-installed",
+      "name": "BS Roformer SW Fixed",
+      "runner": "msst",
+      "environment": "msst",
+      "model_type": "bs_roformer",
+      "targets": [
+        "vocals",
+        "drums",
+        "bass",
+        "guitar",
+        "piano",
+        "other"
+      ],
+      "model_dir": "models/separation/guitar-bsroformer",
+      "assets": [
+        {
+          "path": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
+          "url": "https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/main/BS-Rofo-SW-Fixed.yaml"
+        },
+        {
+          "path": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt",
+          "url": "https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/main/BS-Rofo-SW-Fixed.ckpt"
+        }
+      ],
+      "device": "mps",
+      "config": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.yaml",
+      "checkpoint": "models/separation/guitar-bsroformer/BS-Rofo-SW-Fixed.ckpt"
+    },
+    {
+      "id": "mvsep-mega-53",
+      "catalog_id": "mvsep-mega-53",
+      "name": "MVSep Mega 53 Stems v1",
+      "runner": "msst",
+      "environment": "msst",
+      "model_type": "bs_roformer",
+      "targets": [
+        "accordion",
+        "acoustic-guitar",
+        "back-vocal",
+        "banjo",
+        "bass",
+        "bassoon",
+        "bells",
+        "bowed_strings",
+        "brass",
+        "cello",
+        "clarinet",
+        "congas",
+        "digital-piano",
+        "dobro",
+        "double-bass",
+        "drums",
+        "electric-guitar",
+        "flute",
+        "french-horn",
+        "glockenspiel",
+        "guitar",
+        "harmonica",
+        "harp",
+        "harpsichord",
+        "hh",
+        "keys",
+        "kick",
+        "lead-vocal",
+        "mandolin",
+        "marimba",
+        "oboe",
+        "organ",
+        "percussion",
+        "piano",
+        "saxophone",
+        "sitar",
+        "snare",
+        "strings",
+        "synth",
+        "tambourine",
+        "timpani",
+        "toms",
+        "triangle",
+        "trombone",
+        "trumpet",
+        "tuba",
+        "ukulele",
+        "viola",
+        "violin",
+        "vocal",
+        "wind",
+        "wind-chimes",
+        "woodwind"
+      ],
+      "model_dir": "models/separation/mvsep-mega-53",
+      "assets": [
+        {
+          "url": "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems.yaml",
+          "path": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems.yaml"
+        },
+        {
+          "url": "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt",
+          "path": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
+        }
+      ],
+      "config": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems.yaml",
+      "checkpoint": "models/separation/mvsep-mega-53/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt",
+      "device": "mps",
+      "excluded_output_stems": [
+        "hh",
+        "kick",
+        "snare",
+        "toms"
+      ]
+    }
+  ],
+  "excluded": []
+}

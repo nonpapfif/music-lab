@@ -1,0 +1,30 @@
+{
+  "models": [
+    {
+      "id": "lead-rhythm-listra92",
+      "runner": "msst",
+      "environment": "msst",
+      "model_type": "mel_band_roformer",
+      "targets": [
+        "Lead"
+      ],
+      "device": "cpu",
+      "config": "models/separation/lead-rhythm-listra92/mbr_lead_rhythm_guitar_listra92_config.yaml",
+      "checkpoint": "models/separation/lead-rhythm-listra92/mbr_lead_rhythm_guitar_listra92.ckpt",
+      "assets": [
+        {
+          "path": "models/separation/lead-rhythm-listra92/mbr_lead_rhythm_guitar_listra92_config.yaml",
+          "sha256": "a26685bc9ab10aab4dc153b74ec3559f1b4bd2251d129a13b6b22fe3a27d382d",
+          "url": "https://huggingface.co/noblebarkrr/mvsepless_resources/resolve/main/mel_band_roformer/mbr_lead_rhythm_guitar_listra92_config.yaml"
+        },
+        {
+          "path": "models/separation/lead-rhythm-listra92/mbr_lead_rhythm_guitar_listra92.ckpt",
+          "sha256": "b3c47bca33609ca1ba0bb2d2076410bfd1eb941b051b72afc1f3e24d12b17eef",
+          "url": "https://huggingface.co/noblebarkrr/mvsepless_resources/resolve/main/mel_band_roformer/mbr_lead_rhythm_guitar_listra92.ckpt"
+        }
+      ],
+      "input_role": "guitar-stem",
+      "checksum_reference": "https://github.com/pedromtcosta/sound-razor/blob/master/sound_razor/guitar_split.py"
+    }
+  ]
+}

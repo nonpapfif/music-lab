@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -224,11 +225,26 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser("inspect-timeline", help="Verify a recording-timeline bundle")
     inspect.add_argument("manifest", type=Path)
+    separate = commands.add_parser("separate", help="Separate selected local stems")
+    separate.add_argument("manifest", type=Path)
+    separate.add_argument("output", type=Path)
+    separate.add_argument("--model", required=True)
+    separate.add_argument("--targets", required=True, nargs="+")
+    separate.add_argument("--assets-root", type=Path)
     args = parser.parse_args()
     try:
-        print(json.dumps(inspect_timeline(args.manifest), indent=2, allow_nan=False))
+        record = inspect_timeline(args.manifest)
+        if args.command == "inspect-timeline":
+            print(json.dumps(record, indent=2, allow_nan=False))
+        else:
+            from stem_separation.bundle import separate_bundle
+
+            if args.assets_root:
+                os.environ["STEM_ANALYSIS_ASSETS_ROOT"] = str(args.assets_root.absolute())
+            separate_bundle(record, args.output, args.model, args.targets)
+            print(args.output.absolute() / "manifest.json")
     except (OSError, ValueError, RuntimeError, TypeError) as error:
-        inspect.error(str(error))
+        (inspect if args.command == "inspect-timeline" else separate).error(str(error))
 
 
 if __name__ == "__main__":

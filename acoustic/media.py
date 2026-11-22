@@ -1,80 +1,51 @@
-"""Decode reference audio and acquire source tracks through a separation strategy."""
+"""Decode reference audio and expose the shared separation strategies."""
 
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import io
 import math
-import os
 import shutil
 import subprocess
-import sys
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 import numpy as np
 import soundfile as sf
+from musiccopy.separation.demucs import (
+    AudioStageError,
+    DemucsSeparator,
+    EvidenceTrack,
+    MixReference,
+    SeparationStrategy,
+)
 from scipy import signal
+
+from musiccopy.runtime import ROOT
+from musiccopy.separation import demucs
 
 from .features import RATE, Audio
 
-
-class AudioStageError(RuntimeError):
-    def __init__(self, stage: str, path: Path, cause: Exception):
-        super().__init__(f"{stage} failed for {path}: {cause}")
-        self.stage = stage
-        self.path = path
-
-
-@dataclass(frozen=True)
-class EvidenceTrack:
-    name: str
-    path: Path
-    origin: str
-
-
-class SeparationStrategy(Protocol):
-    def extract(self, mix: Path, folder: Path) -> list[EvidenceTrack]: ...
-
-
-class MixReference:
-    def extract(self, mix: Path, folder: Path) -> list[EvidenceTrack]:
-        return [EvidenceTrack("mix", mix, "unseparated_mix")]
-
-
-class DemucsSeparator:
-    def __init__(self, model: str = "htdemucs"):
-        self.model = model
-
-    def extract(self, mix: Path, folder: Path) -> list[EvidenceTrack]:
-        try:
-            paths = _separate(mix, folder / "separated", self.model)
-        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
-            raise AudioStageError("separation", mix, exc) from exc
-        return [
-            EvidenceTrack(name, path, f"demucs_{self.model}_estimate")
-            for name, path in paths.items()
-        ]
+__all__ = [
+    "RATE",
+    "Audio",
+    "AudioStageError",
+    "DemucsSeparator",
+    "EvidenceTrack",
+    "MixReference",
+    "SeparationStrategy",
+    "archive",
+    "decode",
+    "select_strategy",
+    "torch_home",
+]
 
 
 def torch_home() -> Path:
-    return Path(
-        os.environ.get("TORCH_HOME", str(Path(__file__).resolve().parents[1] / "models/torch"))
-    )
+    return demucs.torch_home(ROOT / "models/torch")
 
 
 def select_strategy(backend: str) -> SeparationStrategy:
-    if backend == "demucs-6s":
-        return DemucsSeparator("htdemucs_6s")
-    if backend == "auto" and importlib.util.find_spec("demucs"):
-        if (torch_home() / "hub/checkpoints/5c90dfd2-34c22ccb.th").is_file():
-            return DemucsSeparator("htdemucs_6s")
-        return DemucsSeparator()
-    if backend == "demucs":
-        return DemucsSeparator()
-    return MixReference()
+    return demucs.select_strategy(backend, cache=ROOT / "models/torch")
 
 
 def archive(path: Path, destination: Path) -> Path:
@@ -142,36 +113,3 @@ def _decode(path: Path, *, side: bool = False) -> Audio:
 def _digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def _separate(path: Path, output: Path, model: str) -> dict[str, Path]:
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "demucs",
-            "-n",
-            model,
-            "-d",
-            "cpu",
-            "--shifts",
-            "0",
-            "-o",
-            str(output),
-            str(path),
-        ],
-        check=True,
-        stdout=sys.stderr,
-        env={
-            **os.environ,
-            "TORCH_HOME": str(torch_home()),
-        },
-    )
-    folder = output / model / path.stem
-    names = ["bass", "drums", "vocals", "other"]
-    if model == "htdemucs_6s":
-        names.extend(["guitar", "piano"])
-    paths = {name: folder / f"{name}.wav" for name in names}
-    if not all(p.is_file() for p in paths.values()):
-        raise RuntimeError("Demucs did not produce its expected stems")
-    return paths

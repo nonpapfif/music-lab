@@ -37,7 +37,10 @@ Set `UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"` before any Studio `uv sy
 Studio `.venv`, create a separate environment or set `MCOPY_PYTHON` to the legacy interpreter.
 
 Music Copy uses Torch 2.11 independently of Studio's optional Demucs runtime. MSST uses
-`environments/msst` under the assets root. The TabCNN and MuScriptor tools use
+`environments/msst` under the assets root. When a dedicated interpreter does not have the
+shared `stem-analysis` package installed, it looks for that package in the synchronized Studio
+environment. Keep `UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
+The TabCNN and MuScriptor tools use
 `environments/muscriptor` there. The local score stage needs Tsumugi's code and checkpoints.
 The PDF option needs the configured LilyPond compiler. The model-enabled research workflows
 require their locally installed skill links. Run `python -m studio copy doctor` to report
@@ -87,7 +90,7 @@ verified lossless storage and MP3 recovery retain the recorded input and output 
 | Location | Responsibilities |
 | --- | --- |
 | `musiccopy/workflow.py` | Source preparation and resumable workflow with duration checks and delivery |
-| `musiccopy/separation/` | Local-first plans, model workers, MVSep batch and verified audio storage |
+| `musiccopy/separation/` | Compatibility imports for the shared stem-analysis workflows |
 | `musiccopy/transcription/` | Local analysis, transcription, engraving and experimental TabCNN |
 | `musiccopy/verification/` | Score checks, calibration and holdout evaluator, test supervisor |
 | `tests/legacy/` | Music Copy regression tests |

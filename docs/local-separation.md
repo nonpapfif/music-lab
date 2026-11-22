@@ -10,7 +10,10 @@ The separate `environments/msst/bin/python` runs the local models. The original 
 uses uv Python 3.12.15, Torch 2.11.0, and Torchaudio 2.11.0 in both environments. Restore these
 versions when reusing the original setup. Each environment has its own site-packages.
 
-`config/separation-models.json` lists the supported models, their assets, and declared outputs.
+The bundled model registry, MSST requirements and vendor patch come from
+[stem-analysis](https://github.com/nonpapfif/stem-analysis). Existing plans may still use
+`config/separation-models.json` to select the default registry. A custom registry remains usable
+at the path set in the plan.
 
 | Model ID | Use |
 | --- | --- |
@@ -54,8 +57,12 @@ uv run --locked python -m studio separation status --plan /path/to/separation.js
 uv run --locked python -m studio separation launch --plan /path/to/separation.json
 ```
 
-Use `launch` to start an authorized background run. Check the launch result and follow
-`status` for progress or errors.
+Use `launch` to start a background run. The plan's `work_dir` contains `workflow.json`
+and `orchestrator.log`. To stop a detached local run, verify the worker PID from the
+launcher or status file, then send TERM to that worker's process group. Wait for it to
+exit before launching the same plan again. Restart checks the hashes of the saved outputs.
+Use `status` to verify progress. An independently launched MVSep worker has its own
+`worker.pid` in the API work directory.
 
 ## Review and storage
 

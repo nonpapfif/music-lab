@@ -13,8 +13,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 import soundfile as sf
-
-from musiccopy.separation import local_separate, mvsep_batch
+from musiccopy.separation.registry import DEFAULT_REGISTRY, read_models
 from musiccopy.separation.separation_orchestrator import (
     DEFAULT_PLAN,
     ROOT,
@@ -27,12 +26,18 @@ from musiccopy.separation.separation_orchestrator import (
     run,
 )
 
+from musiccopy.separation import local_separate, mvsep_batch  # type: ignore[attr-defined]
+
 
 class SeparationRoutingTests(unittest.TestCase):
     def test_bundled_plan_resolves_local_paths_from_another_directory(self) -> None:
         with tempfile.TemporaryDirectory() as folder, chdir(folder):
             plan = load_plan(DEFAULT_PLAN)
-            self.assertEqual(Path(plan["registry"]), ROOT / "config/separation-models.json")
+            self.assertEqual(Path(plan["registry"]), DEFAULT_REGISTRY)
+            models = read_models(Path(plan["registry"]))
+            self.assertTrue(models)
+            with chdir(ROOT):
+                self.assertEqual(read_models(Path("config/separation-models.json")), models)
             self.assertTrue(Path(plan["work_dir"]).is_relative_to(ROOT / "runs"))
             fallback = Path(plan["api_fallback_plan"])
             template = json.loads(fallback.read_text())

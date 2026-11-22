@@ -1,5 +1,8 @@
 # Project instructions
 
+- Apply `$project-standards`.
+- Run `make check` after syncing the Python and frontend dependencies.
+
 - Keep this project's code, environments, models, run state and audio under this directory.
 - Keep API key files in ~/.config/secrets, outside the project. Use environment variable names as filenames.
 - Store user-authored skills in ~/Library/Mobile Documents/com~apple~CloudDocs/Codex/Skills.

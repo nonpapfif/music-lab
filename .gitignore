@@ -27,3 +27,12 @@ datasets/
 *.onnx
 *.safetensors
 *.ckpt
+.cache/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+local-data/
+environments/
+*.pth
+*.mid
+*.midi

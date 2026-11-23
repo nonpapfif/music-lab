@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>LC_ALL</key>
+		<string>C</string>
+		<key>OMP_NUM_THREADS</key>
+		<string>1</string>
+		<key>OPENBLAS_NUM_THREADS</key>
+		<string>1</string>
+		<key>PATH</key>
+		<string>/usr/bin:/bin</string>
+		<key>VECLIB_MAXIMUM_THREADS</key>
+		<string>1</string>
+	</dict>
+	<key>KeepAlive</key>
+	<false/>
+	<key>Label</key>
+	<string>local.minifreak.blind-factory.20261121t163938z</string>
+	<key>ProcessType</key>
+	<string>Standard</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/caffeinate</string>
+		<string>-i</string>
+		<string>/Users/elsholtzia/Music/tone/minifreak/.venv/bin/python</string>
+		<string>-I</string>
+		<string>-B</string>
+		<string>-u</string>
+		<string>/Volumes/external/MiniFreak/blind-factory-20261121T163938Z/runner/run.py</string>
+		<string>production</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/elsholtzia/Library/Logs/MiniFreak/local.minifreak.blind-factory.err.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/elsholtzia/Library/Logs/MiniFreak/local.minifreak.blind-factory.out.log</string>
+	<key>WorkingDirectory</key>
+	<string>/</string>
+</dict>
+</plist>

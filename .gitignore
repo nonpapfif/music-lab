@@ -27,3 +27,7 @@ datasets/
 *.onnx
 *.safetensors
 *.ckpt
+.mypy_cache/
+.ruff_cache/
+
+/local-data/

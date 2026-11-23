@@ -1,0 +1,24 @@
+[project]
+name = "rehearsal-review"
+version = "0.1.0"
+description = "Compare a rehearsal take with a versioned reference recording"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "soundfile"]
+
+[dependency-groups]
+dev = ["mypy", "ruff", "scipy-stubs"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+exclude_gitignore = true
+
+[[tool.mypy.overrides]]
+module = "soundfile"
+ignore_missing_imports = true

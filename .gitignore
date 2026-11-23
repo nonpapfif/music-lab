@@ -18,9 +18,8 @@ local-notes/
 /minifreak/recipes/nioukoto-edit.json
 /minifreak/recipes/nioukoto-types-edit.json
 /tone-desk/.runtime/
-/tone-desk/Sets/
-/tone-desk/ToneDesk.app/Contents/MacOS/cortex-driver
-/tone-desk/ToneDesk.app/Contents/MacOS/qc-recall
+/tone-desk/sets/
+/quad-cortex/.build/
 .qc-helpers.*
 *.flac
 *.mp3

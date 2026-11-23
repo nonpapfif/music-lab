@@ -7,6 +7,8 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
+from stem_analysis import inspect_timeline
+
 from musiccopy.runtime import COMMANDS, launch
 from rearrange_studio.audit import safe_message
 from rearrange_studio.service import AnalysisOptions, ArrangementRequest, Recording, StudioService
@@ -26,10 +28,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     server = sub.add_parser("serve", help="Launch the loopback studio")
+    server.add_argument("--host", default="127.0.0.1", choices=("127.0.0.1", "0.0.0.0"))
     server.add_argument("--port", type=int, default=8765)
     server.add_argument("--data", type=Path, default=ROOT / "runs")
     pipeline = sub.add_parser("run", help="Analyze a recording and render the first lineup")
-    pipeline.add_argument("audio", type=Path)
+    pipeline.add_argument("audio", type=Path, help="Audio file or a recording-timeline manifest")
     pipeline.add_argument("output", type=Path, help="Session library directory")
     pipeline.add_argument("--profile", default="six-piece")
     pipeline.add_argument("--first-downbeat", type=float, help="First downbeat in source seconds")
@@ -48,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
 
         from rearrange_studio.server import create_app
 
-        uvicorn.run(create_app(args.data), host="127.0.0.1", port=args.port)
+        uvicorn.run(create_app(args.data), host=args.host, port=args.port)
         return 0
     service = StudioService(args.output)
     key = uuid.uuid4().hex
@@ -62,12 +65,32 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("Each stem needs NAME=PATH.")
                 stem = Path(path)
                 stems.append((name, Recording(stem.name, files.enter_context(stem.open("rb")))))
-            recording = Recording(args.audio.name, files.enter_context(args.audio.open("rb")))
+            audio_path = args.audio
+            reference = None
+            if audio_path.suffix == ".json":
+                bundle = inspect_timeline(audio_path)
+                audio_path = Path(bundle["audio_path"])
+                reference = {
+                    k: bundle[k]
+                    for k in ("recording_id", "title", "timeline_revision", "audio", "timeline")
+                }
+                timeline = reference["timeline"]
+                args.meter = timeline["beats_per_bar"]
+                args.bpm = timeline["tempo"] if timeline["tempo_source"] == "user" else None
+                downbeat = timeline["first_downbeat"]
+                args.first_downbeat = downbeat["seconds"] if downbeat["method"] == "user" else None
+                args.steps_per_beat = timeline["steps_per_beat"]
+            recording = Recording(audio_path.name, files.enter_context(audio_path.open("rb")))
             job = service.import_audio(
                 recording,
                 stems,
                 AnalysisOptions(
-                    args.backend, args.meter, args.bpm, args.first_downbeat, args.steps_per_beat
+                    args.backend,
+                    args.meter,
+                    args.bpm,
+                    args.first_downbeat,
+                    args.steps_per_beat,
+                    reference,
                 ),
             )
         key = job.key

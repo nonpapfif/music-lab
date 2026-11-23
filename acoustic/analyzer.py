@@ -41,6 +41,7 @@ class AudioAnalyzer:
         stems: dict[str, Path] | None = None,
         backend: str = "auto",
         first_downbeat: float | None = None,
+        prepared_reference: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -56,8 +57,25 @@ class AudioAnalyzer:
         mix_path = folder / ("mix" + path.suffix.lower())
         archive(path, mix_path)
         mix = decode(mix_path)
+        mix_digest = _digest(mix_path)
         seconds = len(mix) / RATE
-        tempo, beats, candidates, clock, downbeat = _grid(mix, bpm, beats_per_bar, first_downbeat)
+        if prepared_reference is None:
+            tempo, beats, candidates, clock, downbeat = _grid(
+                mix, bpm, beats_per_bar, first_downbeat
+            )
+            timeline = source_timeline(mix, beats, tempo, beats_per_bar, downbeat, steps_per_beat)
+        else:
+            if mix_digest != prepared_reference["audio"]["sha256"]:
+                raise ValueError("The staged audio differs from the prepared reference")
+            shared = prepared_reference["timeline"]
+            seconds = prepared_reference["audio"]["duration_seconds"]
+            tempo = shared["tempo"]
+            beats_per_bar = shared["beats_per_bar"]
+            steps_per_beat = shared["steps_per_beat"]
+            candidates = shared["tempo_candidates"]
+            clock = shared["tempo_source"]
+            downbeat = shared["first_downbeat"]
+            timeline = shared["bars"]
 
         if stems:
             tracks = []
@@ -68,7 +86,6 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
-        timeline = source_timeline(mix, beats, tempo, beats_per_bar, downbeat, steps_per_beat)
         energies = [
             _db(mix[round(bar["start"] * RATE) : round(bar["end"] * RATE)]) for bar in timeline
         ]
@@ -161,10 +178,14 @@ class AudioAnalyzer:
                 }
             )
         rank_phrases(phrases, timeline)
-        sections = section_candidates(timeline, energies, phrases)
+        sections = (
+            section_candidates(timeline, energies, phrases)
+            if prepared_reference is None
+            else shared["sections"]
+        )
         source = {
-            "title": path.stem,
-            "tempo": round(tempo),
+            "title": path.stem if prepared_reference is None else prepared_reference["title"],
+            "tempo": round(tempo) if prepared_reference is None else tempo,
             "beats_per_bar": beats_per_bar,
             "steps_per_beat": steps_per_beat,
             "timeline": timeline,
@@ -172,7 +193,7 @@ class AudioAnalyzer:
             "phrases": phrases,
             "mix_path": mix_path.relative_to(output).as_posix(),
             "duration_seconds": seconds,
-            "mix_sha256": _digest(mix_path),
+            "mix_sha256": mix_digest,
             "tracks": manifest,
             "stem_sum_residual_relative_db": round(
                 20 * np.log10(max(_rms(residual), 1e-6) / max(_rms(mix), 1e-6)), 2
@@ -195,6 +216,12 @@ class AudioAnalyzer:
                 "Backing vocals require identifiable stem evidence; mix cannot establish voices.",
             ],
         }
+        if prepared_reference is not None:
+            source.update(
+                recording_id=prepared_reference["recording_id"],
+                timeline_revision=prepared_reference["timeline_revision"],
+                section_basis=shared["section_basis"],
+            )
         apply_harmony_map(source)
         (output / "source.json").write_text(json.dumps(source, indent=2, allow_nan=False) + "\n")
         return source

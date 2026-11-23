@@ -13,6 +13,7 @@ import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
 from zipfile import ZIP_STORED, ZipExtFile, ZipFile
@@ -431,6 +432,68 @@ def inspect_audio(path: Path) -> dict:
     }
 
 
+def _prepare_source_audio(
+    original: str, target: Path, start: float | None, end: float | None, log: Path
+) -> dict[str, Any]:
+    if find_spec("recording_timeline") is not None and find_spec("recording_timeline.legacy"):
+        from recording_timeline.legacy import SourceChangedError, prepare_legacy_audio
+
+        try:
+            return dict(
+                prepare_legacy_audio(
+                    Path(original),
+                    target,
+                    start=start,
+                    end=end,
+                    execute=lambda args: command(args, log),
+                )
+            )
+        except SourceChangedError as error:
+            raise Blocked(str(error)) from error
+    info = inspect_audio(Path(original))
+    original_hash = file_hash(Path(original))
+    if start is not None and not 0 <= start < info["duration_seconds"]:
+        raise ValueError("Crop start must be inside source duration")
+    if end is not None and not (start or 0) < end <= info["duration_seconds"] + 0.1:
+        raise ValueError("Crop end must be after start and inside source duration")
+    temporary = target.with_name("input.tmp.flac")
+    args = [ffmpeg(), "-nostdin", "-v", "error", "-y"]
+    if start is not None:
+        args += ["-ss", str(start)]
+    args += ["-i", original]
+    if end is not None:
+        args += ["-t", str(end - (start or 0))]
+    args += [
+        "-af",
+        "volume=-4dB",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
+        "-c:a",
+        "flac",
+        "-sample_fmt",
+        "s32",
+        str(temporary),
+    ]
+    command(args, log)
+    audio = inspect_audio(temporary)
+    if file_hash(Path(original)) != original_hash:
+        raise Blocked("Source changed during preparation")
+    prepared_hash = file_hash(temporary)
+    temporary.replace(target)
+    return {
+        "file": str(target),
+        "original_file": original,
+        "start_seconds": start or 0,
+        "end_seconds": end or info["duration_seconds"],
+        "gain_db": -4,
+        "original_sha256": original_hash,
+        "sha256": prepared_hash,
+        "audio": audio | {"path": str(target)},
+    }
+
+
 def source_stage(run: Path, request: dict) -> dict:
     original = request.get("input")
     result: dict
@@ -492,50 +555,11 @@ def source_stage(run: Path, request: dict) -> dict:
         original = str(original_path)
     target = run / "source/input.flac"
     target.parent.mkdir(exist_ok=True)
-    info = inspect_audio(Path(original))
-    original_hash = file_hash(Path(original))
     start = request.get("start")
     end = request.get("end")
-    if start is not None and not 0 <= start < info["duration_seconds"]:
-        raise ValueError("Crop start must be inside source duration")
-    if end is not None and not (start or 0) < end <= info["duration_seconds"] + 0.1:
-        raise ValueError("Crop end must be after start and inside source duration")
-    temporary = target.with_name("input.tmp.flac")
-    args = [ffmpeg(), "-nostdin", "-v", "error", "-y"]
-    if start is not None:
-        args += ["-ss", str(start)]
-    args += ["-i", original]
-    if end is not None:
-        args += ["-t", str(end - (start or 0))]
-    args += [
-        "-af",
-        "volume=-4dB",
-        "-ar",
-        "44100",
-        "-ac",
-        "2",
-        "-c:a",
-        "flac",
-        "-sample_fmt",
-        "s32",
-        str(temporary),
-    ]
-    command(args, run / "logs/source.log")
-    audio = inspect_audio(temporary)
-    if file_hash(Path(original)) != original_hash:
-        raise Blocked("Source changed during preparation")
-    prepared_hash = file_hash(temporary)
-    temporary.replace(target)
     result.update(
-        file=str(target),
-        original_file=original,
-        start_seconds=start or 0,
-        end_seconds=end or info["duration_seconds"],
-        gain_db=-4,
-        original_sha256=original_hash,
-        sha256=prepared_hash,
+        _prepare_source_audio(original, target, start, end, run / "logs/source.log"),
         request_fingerprint=source_request_fingerprint(request),
-        audio=audio | {"path": str(target)},
     )
     if start is not None and end is not None:
         result["boundary_verified"] = True

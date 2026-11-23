@@ -184,6 +184,7 @@ def analyze(folder: Path, state: Data) -> Data:
                 bpm=state["bpm"],
                 first_downbeat=state.get("first_downbeat"),
                 steps_per_beat=state.get("steps_per_beat", 2),
+                prepared_reference=state.get("prepared_reference"),
                 beats_per_bar=state["meter"],
                 stems=stems,
                 backend=state["backend"],

@@ -1,0 +1,12 @@
+#!/bin/zsh
+set -eu
+tool=${0:A:h}
+projects=${tool:h:h}
+music=${projects:h}
+python=${TONEDESK_PYTHON:-${music}/tone/minifreak/.venv/bin/python}
+if [[ ! -x "$python" ]]; then
+    print -u2 -- "Set TONEDESK_PYTHON to a macOS Python with the installed tone runtime."
+    exit 1
+fi
+export PYTHONPATH="${tool:h}:${projects}/quad-cortex-tone:${projects}/mantra-vocal:${projects}/minifreak-lab${PYTHONPATH:+:${PYTHONPATH}}"
+exec "$python" "$@"

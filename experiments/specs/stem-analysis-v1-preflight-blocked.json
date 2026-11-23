@@ -1,0 +1,22 @@
+{
+  "generator": "generated-bass-attribution-v1",
+  "development": [
+    {"seed": 17903, "mode": "direct-bleed", "bar_seconds": 0.80},
+    {"seed": 80523, "mode": "filtered-bleed", "bar_seconds": 1.12, "lag_ms": 1.4},
+    {"seed": 36592, "mode": "drifting-double", "bar_seconds": 0.91},
+    {"seed": 50812, "mode": "exact-double", "bar_seconds": 0.85},
+    {"seed": 29596, "mode": "hybrid", "bar_seconds": 1.16}
+  ],
+  "holdout": [
+    {"seed": 16328, "mode": "direct-bleed", "bar_seconds": 0.71},
+    {"seed": 18989, "mode": "direct-bleed", "bar_seconds": 1.22},
+    {"seed": 52591, "mode": "filtered-bleed", "bar_seconds": 0.77, "lag_ms": 2.3},
+    {"seed": 43320, "mode": "filtered-bleed", "bar_seconds": 1.25, "lag_ms": 2.7},
+    {"seed": 29322, "mode": "drifting-double", "bar_seconds": 0.72},
+    {"seed": 95401, "mode": "drifting-double", "bar_seconds": 1.12},
+    {"seed": 60619, "mode": "exact-double", "bar_seconds": 0.83},
+    {"seed": 81039, "mode": "exact-double", "bar_seconds": 1.13},
+    {"seed": 57889, "mode": "hybrid", "bar_seconds": 0.86},
+    {"seed": 88587, "mode": "hybrid", "bar_seconds": 1.26}
+  ]
+}

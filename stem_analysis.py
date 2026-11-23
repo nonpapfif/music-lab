@@ -220,11 +220,34 @@ def inspect_timeline(manifest_path: Path) -> Record:
     return {**manifest, "audio_path": str(resolved)}
 
 
+def inspect_layer_map(path: Path) -> Record:
+    """Read historical reviewed evidence without promoting a model estimate."""
+    item = record(json.loads(path.read_text()), "instrument map")
+    layers = item.get("layers")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError("An instrument map needs at least one layer")
+    identifiers: set[str] = set()
+    presence: dict[str, int] = {}
+    for value in layers:
+        layer = record(value, "layer")
+        identifier = layer.get("layer_id")
+        state = layer.get("presence")
+        if not isinstance(identifier, str) or not identifier or identifier in identifiers:
+            raise ValueError("Layer identifiers must be distinct and nonempty")
+        if not isinstance(state, str) or not state:
+            raise ValueError(f"Layer {identifier} is missing a presence label")
+        identifiers.add(identifier)
+        presence[state] = presence.get(state, 0) + 1
+    return {"instrument_map": item, "presence_counts": presence}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser("inspect-timeline", help="Verify a recording-timeline bundle")
     inspect.add_argument("manifest", type=Path)
+    layers = commands.add_parser("inspect-layer-map", help="Inspect historical layer evidence")
+    layers.add_argument("manifest", type=Path)
     separate = commands.add_parser("separate", help="Separate selected local stems")
     separate.add_argument("manifest", type=Path)
     separate.add_argument("output", type=Path)
@@ -233,6 +256,9 @@ def main() -> None:
     separate.add_argument("--assets-root", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "inspect-layer-map":
+            print(json.dumps(inspect_layer_map(args.manifest), indent=2, allow_nan=False))
+            return
         record = inspect_timeline(args.manifest)
         if args.command == "inspect-timeline":
             print(json.dumps(record, indent=2, allow_nan=False))
@@ -244,7 +270,9 @@ def main() -> None:
             separate_bundle(record, args.output, args.model, args.targets)
             print(args.output.absolute() / "manifest.json")
     except (OSError, ValueError, RuntimeError, TypeError) as error:
-        (inspect if args.command == "inspect-timeline" else separate).error(str(error))
+        {"inspect-timeline": inspect, "inspect-layer-map": layers, "separate": separate}[
+            args.command
+        ].error(str(error))
 
 
 if __name__ == "__main__":

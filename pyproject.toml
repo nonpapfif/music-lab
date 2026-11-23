@@ -24,10 +24,12 @@ packages = ["stem_separation"]
 stem_separation = ["config/*.json", "config/*.patch", "config/separation-environments/*.txt"]
 
 [tool.ruff]
+extend-exclude = ["research/legacy-separation"]
 line-length = 100
 target-version = "py311"
 
 [tool.mypy]
+exclude = ["^research/legacy-separation/"]
 python_version = "3.11"
 check_untyped_defs = true
 exclude_gitignore = true
@@ -35,3 +37,6 @@ exclude_gitignore = true
 [[tool.mypy.overrides]]
 module = ["imageio_ffmpeg", "soundfile", "torch", "inference", "utils.model_utils", "utils.settings", "yaml", "musiccopy.runtime"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

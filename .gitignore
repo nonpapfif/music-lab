@@ -27,3 +27,9 @@ datasets/
 *.onnx
 *.safetensors
 *.ckpt
+
+.build/
+/local-data/
+/profiles/kick-back-and-universe.json
+/references/fx-rates.csv
+/references/fx-sweep.csv

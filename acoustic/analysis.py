@@ -16,6 +16,7 @@ def analyze_audio(
     stems: dict[str, Path] | None = None,
     backend: str = "auto",
     first_downbeat: float | None = None,
+    prepared_reference: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(
         path,
@@ -26,4 +27,5 @@ def analyze_audio(
         stems=stems,
         backend=backend,
         first_downbeat=first_downbeat,
+        prepared_reference=prepared_reference,
     )

@@ -38,7 +38,9 @@ testpaths = ["tests"]
 [[tool.mypy.overrides]]
 module = [
     "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "mido",
-    "musiccopy.separation.*", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
+    "mlx_lm.*", "pedalboard.*", "generate", "mantra_presets", "qc_catalog", "qc_recipes",
+    "runtime_paths", "studio_presets", "tone_common", "musiccopy.separation.*",
+    "stem_analysis", "recording_timeline.legacy", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
     "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true

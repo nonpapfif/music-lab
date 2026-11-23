@@ -42,6 +42,7 @@ class AnalysisOptions:
 
     first_downbeat: float | None = None
     steps_per_beat: int = 2
+    prepared_reference: Data | None = None
 
     def validate(self) -> None:
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
@@ -147,6 +148,11 @@ class StudioService:
                 meter=options.meter,
                 first_downbeat=options.first_downbeat,
                 steps_per_beat=options.steps_per_beat,
+                **(
+                    {"prepared_reference": options.prepared_reference}
+                    if options.prepared_reference
+                    else {}
+                ),
             )
         except (ValueError, OSError) as exc:
             for staged in directory.iterdir():
@@ -183,6 +189,11 @@ class StudioService:
             "first_downbeat": options.first_downbeat,
             "steps_per_beat": options.steps_per_beat,
         }
+
+        if state.get("prepared_reference") and any(
+            state.get(name) != settings[name] for name in settings if name != "backend"
+        ):
+            settings["prepared_reference"] = None
 
         def work() -> Data:
             return {**analyze(directory, {**state, **settings}), **settings}

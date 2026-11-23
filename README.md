@@ -31,6 +31,28 @@ exit status. Stem separation and layer analysis are outside this command.
 
 Run the offline checks with `uv run --locked pytest -q`.
 
+## Inspect a recording timeline in Docker
+
+From this checkout, build the Linux CLI image and mount the entire recording bundle read-only.
+
+```sh
+docker build -t stem-analysis:local .
+docker run --rm --network none \
+  --mount type=bind,src=/path/to/runs/recording,dst=/recording,readonly \
+  stem-analysis:local inspect-timeline /recording/manifest.json
+```
+
+The command prints a verified timeline manifest. Use the same image for `inspect-layer-map`
+with the directory containing the map mounted read-only.
+
+Run the existing tests offline. They cover timeline validation and bundle publication with
+generated audio and an injected separation worker.
+
+```sh
+docker build --target test -t stem-analysis:test .
+docker run --rm --network none stem-analysis:test
+```
+
 ## Separate selected stems
 
 Install the locked project dependencies with `uv sync --locked`. Set the asset root to the
@@ -81,6 +103,26 @@ from [rearrange](https://github.com/nonpapfif/rearrange/tree/693dbce80b3fcbf0f94
 The `separate` command uses local inference. Existing Music Copy plans and MVSep resume state
 continue through the existing plan and batch entry points.
 
+## Separate with Demucs on Linux CPU
+
+Build the optional `demucs` target from this checkout. Mount the existing `TORCH_HOME` directory
+whose `hub/checkpoints/` contains the selected model. The checkpoint is
+`955717e8-8726e21a.th` for `htdemucs` and `5c90dfd2-34c22ccb.th` for `htdemucs_6s`.
+
+```sh
+docker build --target demucs -t stem-analysis:demucs .
+docker run --rm --network none \
+  --mount type=bind,src=/path/to/runs/recording,dst=/recording,readonly \
+  --mount type=bind,src=/path/to/runs,dst=/output \
+  --mount type=bind,src=/path/to/torch,dst=/models/torch,readonly \
+  stem-analysis:demucs separate /recording/manifest.json /output/stems \
+  --model htdemucs --targets vocals
+```
+
+The command writes `/path/to/runs/stems/manifest.json` and the aligned stem bundle. Verify
+both bundles with `audio_transcription inspect-stems`. The Linux arm64 smoke test used
+`htdemucs` for vocals and `htdemucs_6s` for piano. The MSST model worker uses the native
+macOS interpreter and runtime, including Metal via MPS for the backends configured to use it.
 
 ## Run a saved separation plan
 
@@ -133,3 +175,20 @@ Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance comm
 | `separation_model_worker` | `--job /path/to/job.json --validate` in the MSST interpreter | Confirm `model_loaded` in `validation.json` in the job output directory. Remove `--validate` to render the job's requested stems. |
 | `local_separate` | `--model guitar-bsroformer --input /path/to/audio.flac --output /path/to/output --targets guitar` in the MSST interpreter | Verify the completed output manifest and saved stem hashes. |
 | `cleanup_verified_wavs` | `--plan /path/to/plan.json` | Read the sample-verification and deletion report under `runs/audio-storage-cleanup/`. |
+
+## Review legacy layer evidence
+
+Runtime locks and selected original research scripts are documented in
+[legacy separation research](research/legacy-separation/). Historical model inventories and smoke
+reports remain in the local research archives.
+Use `python -m stem_analysis inspect-layer-map /path/to/instrument-map.json` to inventory a
+historical manual map while keeping its labels and review state. The command in
+`stem_analysis.py` emits JSON on standard output. Original imported stems and manual maps
+are referenced from the local data inventory. Run `uv run --locked pytest -q` for local checks.
+
+
+## Local learning and monitoring
+
+Use mixtures with independently known stems to compare separation and leakage. Keep commercial-recording model hypotheses separate from reviewed layer evidence.
+This on-demand CLI has no persistent job counter. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
+See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

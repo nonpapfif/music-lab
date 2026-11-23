@@ -30,3 +30,8 @@ datasets/
 
 *.egg-info/
 build/
+
+/local-data/
+
+/research/legacy-separation/model-catalog.json
+/research/legacy-separation/model-environment-setup-2026-10-18/smoke/

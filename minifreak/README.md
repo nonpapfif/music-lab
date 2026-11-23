@@ -38,6 +38,60 @@ below and follow the [supervisor guide](documentation/tone-supervisor.md).
 The [tone guide](documentation/natural-language-tone.md) lists the supported directions,
 parser limits, and sample outputs.
 
+## Match a recorded phrase
+
+```sh
+uv run python -m minifreak_lab.matcher reference.wav performance.mid \
+  /Volumes/external/minifreak-matches/my-tone \
+  --cache /Volumes/external/minifreak-matches/cache
+```
+
+Use a mono or stereo WAV containing one synth part and the MIDI performance that produced it.
+The WAV must start at MIDI time zero, including any initial silence. Leave some audio after the
+final note release. The matcher follows the WAV's length by default. To score a shorter horizon,
+use `--tail-seconds` to set the time after the MIDI end. Shorten the MIDI clip's ending silence if
+its end marker is later than the WAV. WAVs at other rates are resampled to 48 kHz for scoring.
+MIDI tempo changes determine event timing. The offline host cannot send the DAW's transport tempo
+to MiniFreak's tempo-synced effects or sequencers.
+
+The default search samples up to 48 installed factory presets across categories. Use repeated
+`--preset` options or `--factory-list` with a JSON array of names or paths to freeze the subset.
+The score compares attack, release, residual tail, stereo image, and three spectral resolutions
+on the same timeline. Lower scores indicate closer measurements. Gain differences are removed
+for scoring. A mono recording omits the stereo component. Silent and full-scale renders
+are excluded, and presets that require external audio are listed separately.
+
+- `shortlist/` contains up to three raw WAVs from the closest usable candidates. If one or two
+  survive, the existing candidates and verified A/B are saved with status `partial_shortlist`.
+- `A.vstpreset` is the closest factory preset. The default `full` search renders changes to the
+  engine, coarse and fine pitch, and level of each oscillator. It alternates slots and gives
+  some priority to engines heard in higher-ranked factory renders. A probe can raise a muted
+  oscillator's level to measure the proposed change.
+- `B.vstpreset` retains the best measured patch. The search reserves trials for cutoff,
+  resonance, the amp envelope, and available wet/time controls of one active effect. Mute probes
+  select the effect. The saved patch keeps the effect's slot, algorithm, and mode. Use
+  `--search-mode filter` to run the earlier filter, envelope, and FX search with the same budget.
+- `--max-trials 24` is the default bound on B probes and tuning trials, including failed
+  and cached attempts. Factory ranking and fresh A/B reloads use separate render counts.
+  A larger budget tests more engine choices. The manifest lists choices that were scored,
+  choices that produced no usable score, and choices the budget did not reach.
+- `A.wav` and `B.wav` are raw float WAVs from fresh preset reloads. The settings JSONs retain
+  the normalized readback and requested edits. Every factory and tuning score uses audio from
+  a fresh instance opened from the corresponding saved preset bytes. `reloads/` contains
+  the search WAV and additional fresh reloads. Validation compares timbre and raw RMS in dB
+  with the variation observed across those reloads.
+- `blind/01.wav` is the reference. `blind/02.wav` and `blind/03.wav` are shuffled A/B copies
+  matched by RMS for listening. The answer key is beside the folder. Use `--blind-seed` to
+  reproduce the shuffle across runs.
+- `manifest.json` records input and preset hashes, trial edits and outcomes, scores, settings
+  bounds, skipped presets, render counts, and timing. The comparison reports insufficient
+  evidence of improvement when B stays at the baseline, A/B reload ranges overlap, or reload
+  validation fails.
+
+Use a new output directory when repeating a run. The reusable local cache keys raw renders by
+preset hash, edits, MIDI hash, plugin build, renderer revision, and render settings. The matcher
+reuses those renders and still validates both delivered presets on fresh plugin instances.
+
 ## Regenerate the local library
 
 ```sh

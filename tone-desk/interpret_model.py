@@ -38,7 +38,10 @@ Do not list filler, instrument labels, or generic descriptions in this field.
 Output JSON only, no prose, no Markdown.
 """
 )
-EXAMPLES = json.loads(Path(__file__).with_name("model_examples.json").read_text())
+EXAMPLE_PATH = Path(__file__).with_name("model-examples.json")
+if not EXAMPLE_PATH.is_file():
+    EXAMPLE_PATH = EXAMPLE_PATH.with_name("model_examples.json")
+EXAMPLES = json.loads(EXAMPLE_PATH.read_text())
 
 
 def main() -> None:

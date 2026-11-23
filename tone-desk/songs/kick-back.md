@@ -1,58 +1,30 @@
-# KICK BACK · 보컬, 기타, 신스
+# KICK BACK rehearsal tone guide
 
-요네즈 켄시 공식 MV의 음악 시작부터 3:12.4까지 쓸 합주용 초안이야. 시간은 로컬 원음 기준이야. 구간 경계는 가창 분석과 구간별 음량에서 잡았어. 원곡과 톤을 귀로 대조하는 작업은 남아 있어.
+Times are relative to the supplied local recording. Use the generated cues to plan changes
+between the vocal, guitar, and keyboard parts.
 
-이번 생성에 사용한 톤 요청은 **$tone**이야.
+Tone request for this set: **$tone**
 
-## 구간별 설정
-
-보컬은 한 명이 메인을 부르는 기준이야. 별도 백킹 가수가 있을 때만 백킹 열을 사용해. 첫 후렴과 마지막 후렴을 둘이 부르면 리드의 Harmonies를 끄고 시작해. 2:38 이후의 응답은 다른 가사라 두 번째 가창이 필요해.
-
-기타와 신스 열은 각 파트를 맡는 사람 기준이야. 네가 기타 1을 치면서 신스도 맡으면 1:44.4부터 현악을 치고 2:02.4에 기타로 돌아오는 배치가 가능해. 두 악기가 겹치는 구간은 건반 담당이 신스를 맡는 편이 좋아. 빈칸은 해당 파트의 톤을 호출할 필요가 적다는 제안이야.
-
-| 시간 | 구간 | Mantra 리드 | 별도 백킹 | QC 기타 | MiniFreak V |
-|---|---|---|---|---|---|
+| Time | Section | Lead Mantra | Separate backing | QC guitar | MiniFreak V |
+| --- | --- | --- | --- | --- | --- |
 $cues
 
-## 보컬
+## Load the generated presets
 
-Mantra의 프리셋 폴더를 열고 이 세트의 Mantra 폴더를 **User → KB ToneDesk**로 복사해. 첫 구호는 더블러로 넓히고 벌스는 리드를 중앙에 둬. 1절 후반과 후렴에서 쓰는 3도 화음은 원곡에 겹친 성부의 근사야. 구절마다 같은 음정을 유지한다고 확인된 건 아니야.
+- Copy the Mantra presets to a user bank in the installed Mantra preset directory.
+- Import the QC plugin presets into the matching plugin bank in Cortex Control.
+- Import the MNFX presets into MiniFreak V.
 
-기존 보컬 프리셋에서 리버브 크기 값만 Mantra 1.2.1이 다시 읽어도 유지하는 1로 맞췄어. 보컬 잔향 끄기를 요청하면 리버브 모듈도 꺼져.
+Use the backing column when a separate singer can cover the part. When the guitarist doubles
+on keyboard, rehearse the instrument changes and assign overlaps to the dedicated keyboardist.
 
-## 기타
+## Regenerate a set
 
-QC 폴더의 XML 세 개는 이 맥에 설치된 Archetype Nolly X의 Raw Crunch에서 만든 기타 프리셋이야. Cortex Control에서 **Directory → Plugin Presets → Archetype Nolly X → User**로 끌어다 놓아. QC에서 Nolly X 라이선스가 활성화돼 있어야 해. 파일마다 독립된 프리셋이야. [공식 전송 방법](https://neuraldsp.com/manual/quad-cortex)
-
-| 이름 | 쓰임 | 미야비 텔레에서 맞출 부분 |
-|---|---|---|
-| KB 01 Riff | Nolly Crunch. 짧은 리프와 벌스 | 브리지 픽업에서 시작해. 뮤트한 줄의 어택이 남도록 게인을 잡았어. |
-| KB 02 Chorus | Nolly Rhythm. 후렴 코드 | 피킹을 세게 했을 때도 코드 안쪽 음이 들리는지 확인해. |
-| KB 03 Return | Nolly Crunch에 앞단 오버드라이브. 브리지 뒤 기타 재진입 | 2:02.4부터 써봐. 부스트를 켜도 후렴과 체감 음량이 비슷한지 맞춰. |
-
-QC 기본 블록으로 직접 만들 때는 **Green 808 → Brit 2203 → 212 Zila Fatboy V30 '02** 순서를 써. 같은 체인에서 A는 드라이브 끔·앰프 게인 4/10, B는 드라이브 끔·게인 6/10, C는 드라이브 켬·게인 5/10으로 시작해. C의 페달 드라이브는 2/10부터 잡아. 이 숫자는 미야비 텔레용 제안값이야. Nolly 프리셋과 음량·음색을 일치시킨 값은 아직 없어. [QC 공식 블록 목록](https://neuraldsp.com/device-list)
-
-## 신스
-
-MiniFreak V의 프리셋 가져오기에서 MiniFreak 폴더의 MNFX를 불러와. 아래 WAV는 같은 파일의 음색을 소프트웨어 악기에서 단음으로 연주해 만든 샘플이야.
-
-- [KB Rock Organ 미리 듣기](<MiniFreak/KB Rock Organ.wav>) · Chapel Organ에서 어택과 릴리스를 짧게 잡았어. 구호와 후렴에서 기타 사이에 짧게 들어갈 때 써.
-- [KB Bridge Strings 미리 듣기](<MiniFreak/KB Bridge Strings.wav>) · On The Edge에서 어택과 릴리스를 줄였어. 1:38부터 건반 담당이 현악을 준비하고 브리지에서 길게 받쳐 주는 용도야.
-
-## 구간을 정한 근거
-
-원음과 같은 길이의 기타·오르간·현악 분리 결과 두 벌을 사용했어. 각 구간에서 두 결과 중 더 낮은 RMS를 원음 RMS와 비교했어. 기타는 원음보다 32 dB 이상 낮을 때 대기를 제안해. 건반은 29 dB 이내에 있는 오르간·현악 후보 중 더 큰 쪽을 제안해. 문턱값은 합주 초안을 위한 선택이야. 짧은 프레이즈는 구간 평균에 묻힐 수 있어.
-
-1:53.8~2:02.4에는 두 기타 분리본 모두 전체 구간 평균이 매우 낮아. 같은 구간에서 현악은 두 분리본 모두 뚜렷해. 신스 두 음색은 녹음에서 확인된 오르간·현악을 건반 한 대로 맡기 위한 편곡이야. 실제 녹음에 사용한 신스나 기타 앰프 기종은 미확인이야.
-
-구간별 수치와 원음 해시는 [측정 기록](effects.json)에 있어. [공식 MV](https://www.youtube.com/watch?v=M2cckDmNLMI)
-
-## 톤을 바꿔서 다시 만들기
-
-tone 저장소 루트에서 아래 명령을 실행하면 새 세트가 tone-desk/Sets에 생겨.
+Run the launcher from the tone checkout. The output defaults to `tone-desk/sets`.
 
 ```sh
-./tone-desk/Generate.command "KICK BACK" --tone "보컬 잔향 끄기, 기타 게인 낮게, 신스 밝게"
+./tone-desk/generate.command "KICK BACK"
 ```
 
-파트마다 한 문구를 골라. 바꿀 파트만 적어도 돼. 보컬은 ‘보컬 잔향 끄기’, 기타는 ‘기타 게인 낮게’ 또는 ‘기타 게인 높게’, 신스는 ‘신스 밝게’ 또는 ‘신스 어둡게’를 지원해. 기본 세트를 다시 만들 때는 Generate.command를 더블클릭해.
+Run `./tone-desk/generate.command --help` for the supported tone phrases. Choose one phrase
+per part when supplying `--tone`.

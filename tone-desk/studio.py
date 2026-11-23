@@ -18,7 +18,7 @@ from mantra_presets import save_vocal
 from pedalboard.io import AudioFile
 from qc_catalog import describe_chain
 from qc_recipes import guitar_chains
-from runtime_paths import MODEL_PYTHON, MUSIC, ROOT, SETS
+from runtime_paths import MODEL_PYTHON, MUSIC, ROOT, SETS, music_input
 from studio_presets import SYNTH_TEMPLATES, save_synth
 
 from tone_common import normalized
@@ -62,7 +62,7 @@ def find_recording(value: str) -> tuple[Path, dict[str, Any] | None]:
         dirs[:] = [
             name
             for name in dirs
-            if not name.startswith(".") and name not in {"__pycache__", "models", "Sets"}
+            if not name.startswith(".") and name not in {"__pycache__", "models", "sets"}
         ]
         for filename in files:
             path = base / filename
@@ -89,7 +89,7 @@ def song_profiles() -> list[tuple[Path, dict[str, Any]]]:
     profiles = []
     for entry in sorted((ROOT / "songs").glob("*.json")):
         profile = json.loads(entry.read_text())
-        path = MUSIC / profile["source"] / "reference/input.flac"
+        path = music_input(profile["source"]) / "reference/input.flac"
         if path.is_file():
             profiles.append((path, profile))
     return profiles
@@ -218,7 +218,7 @@ def create(
             reference_presets = None
             if profile:
                 names = sorted({name for row in profile["cues"] for name in row[2:4] if name})
-                bank = MUSIC / profile["vocal_bank"]
+                bank = music_input(profile["vocal_bank"])
                 reference_presets = {name: bank / f"{name}.xml" for name in names}
             assets = save_vocal(folder, label, intent, high, reference_presets)
         elif channel == "QC":

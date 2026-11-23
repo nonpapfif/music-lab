@@ -1,4 +1,4 @@
-"""Inspect prepared stems before using them as transcription inputs."""
+"""Verify aligned stems and generate local note candidates."""
 
 import argparse
 import hashlib
@@ -97,7 +97,7 @@ def verify_flac(path: Path, sha256: str, clock: Clock, label: str) -> None:
 
 def verify_recording(
     path: Path, recording_id: str, timeline_revision: str, source_sha256: str, clock: Clock
-) -> None:
+) -> Record:
     path = path.resolve(strict=True)
     recording = load_manifest(path, "Recording manifest")
     if digest(recording.get("recording_id"), "Recording recording_id") != recording_id:
@@ -120,6 +120,7 @@ def verify_recording(
         raise ValueError("Recording audio sample clock does not match the stem bundle")
     audio_file = artifact_path(path.parent, audio.get("path"), ".flac", "Recording audio.path")
     verify_flac(audio_file, source_sha256, clock, "Recording audio")
+    return recording
 
 
 def inspect_stems(manifest_path: Path, recording_path: Path | None = None) -> Record:
@@ -189,12 +190,48 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser("inspect-stems", help="Verify a stem-analysis bundle")
     inspect.add_argument("manifest", type=Path)
-    inspect.add_argument("--recording", type=Path, help="Matching recording-timeline manifest")
+    inspect.add_argument(
+        "--recording", type=Path, help="Matching recording-timeline manifest"
+    )
+    transcribe = commands.add_parser(
+        "transcribe", help="Generate local note candidates and MIDI"
+    )
+    transcribe.add_argument("manifest", type=Path)
+    transcribe.add_argument(
+        "--recording", type=Path, help="Matching recording-timeline manifest"
+    )
+    transcribe.add_argument(
+        "--stem", action="append", required=True, help="Stem ID, repeatable"
+    )
+    transcribe.add_argument(
+        "--output", type=Path, required=True, help="New output directory"
+    )
+    transcribe.add_argument(
+        "--method", choices=("basic-pitch", "dsp"), default="basic-pitch"
+    )
+    transcribe.add_argument(
+        "--checkpoint", type=Path, help="Existing Basic Pitch ONNX file"
+    )
     args = parser.parse_args()
     try:
-        print(json.dumps(inspect_stems(args.manifest, args.recording), indent=2, allow_nan=False))
-    except (OSError, ValueError, RuntimeError, TypeError) as error:
-        inspect.error(str(error))
+        if args.command == "inspect-stems":
+            result = inspect_stems(args.manifest, args.recording)
+            print(json.dumps(result, indent=2, allow_nan=False))
+        else:
+            from stem_transcription import transcribe_stems
+
+            print(
+                transcribe_stems(
+                    args.manifest,
+                    args.recording,
+                    args.stem,
+                    args.output,
+                    args.method,
+                    args.checkpoint,
+                )
+            )
+    except (ImportError, OSError, ValueError, RuntimeError, TypeError) as error:
+        commands.choices[args.command].error(str(error))
 
 
 if __name__ == "__main__":

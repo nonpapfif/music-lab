@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!minifreak_lab
+!minifreak_lab/__init__.py
+!minifreak_lab/presets.py
+!minifreak_lab/match_midi.py

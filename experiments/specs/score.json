@@ -1,0 +1,71 @@
+{
+  "generator": "engraved-staff-scan-v1",
+  "development": [
+    {
+      "seed": 30374,
+      "mode": "faded",
+      "font": "Bravura",
+      "layout": "wide",
+      "scale": 28,
+      "key": 0
+    },
+    {
+      "seed": 95696,
+      "mode": "tilted",
+      "font": "Bravura",
+      "layout": "wide",
+      "scale": 31,
+      "key": 1
+    }
+  ],
+  "holdout": [
+    {
+      "seed": 77124,
+      "mode": "faded",
+      "font": "Leipzig",
+      "layout": "compact",
+      "scale": 27,
+      "key": 1
+    },
+    {
+      "seed": 69240,
+      "mode": "faded",
+      "font": "Leipzig",
+      "layout": "compact",
+      "scale": 33,
+      "key": 0
+    },
+    {
+      "seed": 58415,
+      "mode": "clean",
+      "font": "Petaluma",
+      "layout": "portrait",
+      "scale": 32,
+      "key": -1
+    },
+    {
+      "seed": 90638,
+      "mode": "clean",
+      "font": "Petaluma",
+      "layout": "portrait",
+      "scale": 25,
+      "key": 0
+    },
+    {
+      "seed": 18254,
+      "mode": "tilted",
+      "font": "Petaluma",
+      "layout": "portrait",
+      "scale": 26,
+      "key": 0
+    },
+    {
+      "seed": 24687,
+      "mode": "tilted",
+      "font": "Leipzig",
+      "layout": "compact",
+      "scale": 34,
+      "key": -1
+    }
+  ]
+}

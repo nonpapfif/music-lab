@@ -3,7 +3,7 @@ pydantic>=2,<3
 numpy
 scipy
 soundfile
-stem-analysis @ git+https://github.com/nonpapfif/stem-analysis.git@de9bab7207e5d2b6fb3393dd974e2806a9010aa3
+-e ../stem-analysis
 librosa
 imageio-ffmpeg
 requests

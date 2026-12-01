@@ -6,7 +6,8 @@ resumable run state, native score verification, and an optional remote fallback.
 
 ## Runtime and assets
 
-With the Studio environment installed, set up a separate Python environment for Music Copy:
+From the Rearrange checkout, use the sibling stem-analysis source and set up a separate
+Python environment for Music Copy:
 
 ```sh
 uv venv --python 3.12 environments/musiccopy

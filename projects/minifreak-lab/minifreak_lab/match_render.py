@@ -366,7 +366,7 @@ class MiniFreakRenderer:
         ranges = _continuous_ranges(self._resources)
         synth_path = self._resources / "screens/synth.xml"
         synth_text = synth_path.read_text(encoding="utf-8")
-        if "xmlns:template=" not in synth_text:
+        if "<template:" in synth_text and "xmlns:template=" not in synth_text:
             synth_text = synth_text.replace(
                 "<rootnode ", '<rootnode xmlns:template="urn:arturia:template" ', 1
             )

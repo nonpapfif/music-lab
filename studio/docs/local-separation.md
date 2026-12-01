@@ -11,7 +11,7 @@ uses uv Python 3.12.15, Torch 2.11.0, and Torchaudio 2.11.0 in both environments
 versions when reusing the original setup. Each environment has its own site-packages.
 
 The bundled model registry, MSST requirements and vendor patch come from
-[stem-analysis](../../stem-analysis/README.md). Existing plans may still use
+[stem-analysis](../../projects/stem-analysis/README.md). Existing plans may still use
 `config/separation-models.json` to select the default registry. A custom registry remains usable
 at the path set in the plan.
 
@@ -41,10 +41,15 @@ Use the environment variable's name as the credential filename. New submissions 
 explicit job allowance. See [MVSep workflow](mvsep-workflow.md).
 
 `config/separation-local-first.json` is the bundled Universe and KICK BACK plan. Its paths are
-relative to the checkout root. It uses prepared references, instrument maps and delivery files
+relative to `studio/`. It uses prepared references, instrument maps and delivery files
 under `runs/mvsep-universe-kick-back-2026-10-20/`. The twelve previously delivered stems can be
 reused when their saved hashes match. `config/mvsep-api-fallback.json` records the possible
 fallback jobs and uses input paths relative to the file's directory.
+
+To reuse an existing workflow with absolute plan paths, pass its saved plan to `--plan`.
+For an old bundled plan with relative paths, make a copy and write absolute paths for the old
+inputs, registry and work directories in that copy. Use its old API plan paths so that their
+relative inputs still resolve in place. Keep the saved plan and run files at their existing paths.
 
 For a different recording, use absolute paths and bind a new plan and work directory to its
 source ID, input SHA-256, instrument-map revision, and selected target IDs. Group local jobs by

@@ -2,6 +2,16 @@
 
 - Apply `$project-standards`.
 - Run `make check` after syncing the Python and frontend dependencies.
+- Preserve recording identity, source time offsets, and the v1 prepared-audio clock.
+- Preserve timeline and layer identities, prepared sample times, and review labels.
+- Keep `inspect-stems` usable on Python 3.11 or later with the standard library.
+- Keep reference media, generated bundles, checkpoints, and runs outside Git.
+- For a model or pilot change, read the [transcription migration inventory](docs/transcription-migration-inventory.md)
+  for the original worker, runtime, and evidence path.
+- `make check` runs pytest, Ruff, and mypy. For transcription changes, also run
+  `uv run --locked pytest -q checks/test_stem_transcription.py` with the audio dependencies.
+  Run `uv run --locked python -m unittest discover -s tests -p test_audio_transcription.py`
+  for the original inspect-stems unit tests.
 
 - Keep this project's code, environments, models, run state and audio under this directory.
 - Keep API key files in ~/.config/secrets, outside the project. Use environment variable names as filenames.

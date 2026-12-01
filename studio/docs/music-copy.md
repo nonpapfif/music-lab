@@ -1,4 +1,4 @@
-# Music Copy workflows in Rearrange
+# Music Copy workflows in Studio
 
 Music Copy prepares a reference recording, tracks its source and instrument evidence, runs
 local separation, and generates guitar, keyboard, and bass performance drafts. It keeps
@@ -6,8 +6,8 @@ resumable run state.
 
 ## Runtime and assets
 
-From the Rearrange checkout, use the sibling stem-analysis source and set up a separate
-Python environment for Music Copy:
+From `studio/`, use `../projects/stem-analysis` and set up a separate Python environment for
+Music Copy:
 
 ```sh
 uv venv --python 3.12 environments/musiccopy
@@ -24,23 +24,23 @@ run root:
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
 | `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
 
-To keep existing `./mcopy` invocations working after updating a MusicCopyLab checkout in
-place, optionally link the existing legacy environment into its new location:
+To use an old MusicCopyLab environment, set its interpreter and keep its existing assets:
 
 ```sh
-mkdir -p environments
-ln -s ../.venv environments/musiccopy
+export MCOPY_ASSETS_ROOT="/absolute/path/to/old/music-copy"
+export MCOPY_PYTHON="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+export UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"
 ```
 
-Use this link only when that checkout's `.venv` is the existing Music Copy environment.
-Set `UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"` before any Studio `uv sync` or
-`uv run` in that checkout to preserve the existing environment. For an installation with a
-Studio `.venv`, create a separate environment or set `MCOPY_PYTHON` to the legacy interpreter.
+Set these before the first Studio `uv sync` or `uv run` to preserve the original Music Copy
+runtime and its Torch packages. If the old interpreter already lives in
+`environments/musiccopy/bin/python`, use that path for `MCOPY_PYTHON`.
 
 Music Copy uses Torch 2.11 independently of Studio's optional Demucs runtime. MSST uses
 `environments/msst` under the assets root. When a dedicated interpreter does not have the
-shared `stem-analysis` package installed, it looks for that package in the synchronized Studio
-environment. Keep `UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
+shared `stem-analysis` package installed, it uses the source in `../projects/stem-analysis`
+when present. The synchronized Studio environment is a fallback. Keep
+`UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
 The TabCNN and MuScriptor tools use
 `environments/muscriptor` there. The local score stage needs Tsumugi's code and checkpoints.
 The PDF option needs the configured LilyPond compiler. Run `python -m studio copy doctor`
@@ -50,9 +50,10 @@ New separation registry entries may use paths relative to the assets root. Exist
 model paths keep their original meaning. When resuming an original run, use the assets
 directory's original absolute path in `MCOPY_ASSETS_ROOT` so hashes that include the model
 paths still match. Point `MCOPY_CONFIG` to the original settings for its run root.
-The bundled Universe and KICK BACK separation plans use the input and output directories in
-this checkout. For another recording, make a plan for that recording and bind its input and
-instrument map. See the [local-first workflow](local-separation.md) and
+If that configuration uses a relative run root, also set `MCOPY_RUN_ROOT` to the old run
+directory's absolute path. The bundled separation plan resolves relative paths under
+`studio/`. Use an absolute-path plan to reopen an existing workflow in place.
+See the [local-first workflow](local-separation.md) and
 [MVSep workflow](mvsep-workflow.md).
 
 ## Prepare and import a recording

@@ -1,77 +1,43 @@
-# rearrange
+# Studio
 
-## Role
+Prepare a recording and its timeline, inspect aligned stems, estimate notes, and turn the
+reviewed evidence into playable band parts, scores, practice audio, and performance cues.
+Run these commands from `studio/`. Use Python 3.11 or later with uv. The Mac setup below uses
+Python 3.12 and FFmpeg. Use Python 3.12 on Apple Silicon for the optional separation runtime.
 
-Turn reviewed musical evidence into a playable band arrangement.
+## Set up and run
 
-## Input
-
-A recording timeline, reviewed layers or passages, a band lineup, and optional selected presets.
-
-## Output
-
-Performer assignments, part charts, practice audio, tone requests, and timed performance cues.
-
-## Start Studio on the Mac
-
-If this checkout already has a MusicCopyLab `.venv`, set `UV_PROJECT_ENVIRONMENT` and
-`MCOPY_PYTHON` as shown in [Start the studio](usage.md#start-the-studio) before the first
-`uv sync` or `uv run`. This keeps Studio's environment separate and preserves the Torch
-packages used by Music Copy workers.
-
-From this checkout with Python 3.12, uv and FFmpeg available, run:
+If you have an old MusicCopyLab `.venv`, select the two interpreters before the first
+`uv sync` or `uv run`. Set `UV_PROJECT_ENVIRONMENT` to a separate Studio environment and
+`MCOPY_PYTHON` to the old environment's `bin/python` to preserve its Torch packages.
+See [Studio setup](usage.md#start-the-studio).
 
 ```sh
-uv sync --locked --python 3.12
-uv run --locked python -m studio serve
+uv sync --locked --python 3.12 --no-dev
+uv run --locked --no-dev python -m studio serve
 ```
 
-Open <http://127.0.0.1:8765>. To verify startup, run
-`curl -f --max-time 3 http://127.0.0.1:8765/api/profiles` from another terminal.
-The library defaults to `runs/` and holds sessions, uploads, the audit log, and generated parts.
-Sessions, uploads, audit logs, and generated parts from the old Compose setup are stored in its
-`studio-data` volume, separate from the native `runs/` library.
-Use `--data /path/to/library` to select another library and `--port` to change the port.
-Use one Studio instance per library. Press Ctrl-C to stop the server and use the same library
-path when restarting. The locked environment uses the sibling `stem-analysis` checkout as an
-editable dependency. Both versions are identified by the Music Lab revision.
+Open <http://127.0.0.1:8765> or check `/api/profiles`. The library now defaults to
+`studio/runs`. Use `serve --data /absolute/path/to/existing/library` to reopen an existing
+library in place, such as the old `projects/rearrange/runs`. The old Compose setup kept
+sessions, uploads, audit logs, and generated parts in its `studio-data` volume. Use one
+server per library. Ctrl-C stops it. Use `--port` to change the port.
 
-[Studio usage](usage.md) covers Music Copy and optional model setup. On macOS, use Python 3.12
-on Apple Silicon for the optional `separation` extra.
+| Task | Command and details |
+| --- | --- |
+| Prepare the recording and timeline | `uv run --locked --no-dev python -m recording_timeline runs/example --title Example --input /path/to/mix.wav`. See [timeline setup and bundle format](docs/recording-timeline.md) for the timeline-only environment and optional extras. |
+| Inspect stems or transcribe notes | `python -m audio_transcription inspect-stems /path/to/stems/manifest.json` uses the standard library. See [transcription](docs/audio-transcription.md) for the DSP and Basic Pitch commands and the results. |
+| Arrange a timeline or passage | `uv run --locked --no-dev python -m studio run /path/to/manifest.json /path/to/library --backend dsp`. See [Studio usage](usage.md) for the web workflow, `rearrange.py`, profiles, scores, and guide audio. |
+| Prepare, inspect, or resume a Music Copy run | `./mcopy run "Artist - Song" --input /path/to/mix.flac --stages source analysis`. See [Music Copy setup](docs/music-copy.md) for its separate Python, model assets, and saved runs. |
+| Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
 
-## Existing stem separation jobs
+Local assets and runs remain in their current directories. Music Copy defaults to
+`studio/runs/music-copy`, with assets under `studio/`. Set `MCOPY_RUN_ROOT` or pass
+`--run-root` for existing runs and set `MCOPY_ASSETS_ROOT` for existing models, tools and
+worker environments. Set `MCOPY_PYTHON` for an existing Music Copy interpreter and
+`MCOPY_CONFIG` for a custom configuration. Studio's Basic Pitch checkpoint follows
+`MCOPY_ASSETS_ROOT`. Its Demucs cache defaults to `studio/models/torch`. Set `TORCH_HOME`
+for a different cache. See [audio setup](docs/audio.md) and [Music Copy setup](docs/music-copy.md).
 
-Resume a saved instrument-map plan with the existing Studio CLI.
-
-```sh
-uv run --locked python -m studio separation launch --plan /path/to/separation.json
-uv run --locked python -m studio separation status --plan /path/to/separation.json
-```
-
-`studio.py` routes these commands to the sibling stem-analysis engine. The plan's
-`work_dir` contains `workflow.json`, worker logs, and the paths to the stored stems.
-Follow the [runtime and restart instructions](docs/local-separation.md) and verify progress
-with `status`. Use the documented Mac runtimes for MVSep and model workers.
-
-## Read a prepared timeline
-
-Run `uv run --locked python -m studio run /path/to/manifest.json /path/to/session-library --backend dsp`.
-The CLI validates the bundle and preserves its prepared audio, exact grid, section map,
-timing evidence and revision in the Studio source. An audio path still uses the existing entry point.
-The arrangement and source JSON paths are printed on success. Run `make check` for offline checks.
-
-Music Copy and Recording Timeline share the legacy FLAC encoder and signal measurements.
-Music Copy also accepts an installed Recording Timeline package in its runtime and preserves
-the source preparation behavior for that path.
-
-## Arrange a DSP transcription
-
-Use the `source.json` produced by [audio-transcription](../audio-transcription/README.md#results).
-
-```sh
-uv run --locked python rearrange.py /path/to/dsp-example/source.json \
-  profiles/six-piece.json /path/to/arrangement
-```
-
-Keep the recording and stems available at the paths in `source.json`, which can be absolute.
-The arrangement directory holds the score PDF and guide MIDI alongside the other exports.
+Run `make check` for model-free tests and the static and frontend checks.
+See [development and tests](usage.md#development-and-tests) for setup and separate checks.

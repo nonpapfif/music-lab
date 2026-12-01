@@ -1,4 +1,4 @@
 # MVSep API batch contract
 
-Use the [MVSep API contract](../.agents/skills/music-copy-orchestrator/references/mvsep-workflow.md)
-in the installed Music Copy Orchestrator skill.
+The installed Music Copy Orchestrator skill provides the MVSep API contract in
+`references/mvsep-workflow.md`.

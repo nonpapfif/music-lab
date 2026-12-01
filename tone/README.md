@@ -1,0 +1,109 @@
+# Tone
+
+Use this Music Lab component for MiniFreak patches and matching, Mantra presets and
+measurements, and Neural DSP preset editing. Each task runs on demand from `tone/`.
+
+## MiniFreak patches and matching
+
+See the [MiniFreak CLI reference](usage.md) to inspect, edit, and render patches with macOS,
+Python 3.12, uv, the installed MiniFreak V VST3, and the factory library. The locked
+environment uses Pedalboard 0.9.22.
+
+```sh
+uv sync --locked --python 3.12
+uv run --locked python -m minifreak_lab inspect Nioukoto
+uv run --locked python -m minifreak_lab.matcher reference.wav performance.mid \
+  outputs/my-match --cache outputs/render-cache
+```
+
+The matcher compares 48 kHz render features and opens saved candidates on fresh plugin instances.
+Check `outputs/my-match/manifest.json` for the ranking and reload evidence. The run also saves
+editable A/B presets and candidate WAVs. Use the same timeline origin for the WAV and MIDI and
+a fresh output directory on every run. For a repeatability check, rerun an archived phrase with
+the recorded WAV, MIDI, factory list, and search settings. Compare preset bytes and fresh reload
+measurements before listening.
+
+## Mantra presets
+
+The builder and codec use the Python 3.12 standard library. The builder starts from a binary
+Mantra preset, even when the filename ends in `.xml`, and applies the
+[codec's save rules](#neural-dsp-preset-editing). The example reads back `true 0.18`.
+
+```sh
+work=$(mktemp -d)
+python3.12 - "/Library/Audio/Presets/Neural DSP/Mantra/Default.xml" "$work/Room Preview.xml" <<'PY'
+import sys
+from pathlib import Path
+
+from mantra_presets import build_mantra
+from neural_preset import load
+
+source, target = map(Path, sys.argv[1:])
+build_mantra(source, target, {"reverbActive": "true", "reverbAmountMain": "0.18"})
+preset = load(target, "mantra")
+print(preset.field("reverbActive")[1], preset.field("reverbAmountMain")[1])
+PY
+```
+
+Saved presets for manual editing are in `kick-back/` and `universe/` under
+`~/Music/mantra-kick-back-and-universe-reference`. Earlier stereo-side comparisons and
+original stem measurements are in `~/Music/kick-back-and-universe-vocal-analysis`.
+Pitch intervals inferred from separated stems are candidates. Harmonies and Doubler settings
+are suggestions for recreating the vocal parts.
+
+## Mantra measurements
+
+Use macOS, Apple's command-line tools, the installed Mantra Audio Unit, and the optional
+`measurements` group. The Swift host opens the AU and renders stereo output from synthetic
+mono samples and optional MIDI.
+
+```sh
+work=$(mktemp -d)
+uv run --locked --group measurements python scripts/measure_fx.py "$work/fx" \
+  --group 0 --workers 1 --repeats 1
+uv run --locked --group measurements python scripts/measure_rate.py "$work/fx/host" "$work/fx-rates.csv"
+```
+
+The FX smoke probe runs the three Harmonies Level conditions and writes `raw.csv` and
+`fx-sweep.csv`. Omit `--group 0` from the script arguments for the full matrix and the A/B WAV
+with cues. The free-running modulation run uses the compiled host and writes 27 measurements
+to a separate CSV. Keep results outside Git. The
+[measurement notes](documentation/fx-measurements.md) explain the historical setup and limits.
+
+## Neural DSP preset editing
+
+`neural_preset.py` reads and edits binary preset trees with the Python 3.12 standard library.
+This example edits a unique `gain` field in a Nolly X preset and reads back `0.75`.
+
+```sh
+python3.12 - /path/to/source.preset /path/to/output.preset <<'PY'
+import sys
+from pathlib import Path
+
+from neural_preset import load, write_preset
+
+source, target = map(Path, sys.argv[1:])
+write_preset(load(source, "nolly-x"), target, {"gain": "0.75"})
+print(load(target, "nolly-x").field("gain")[1])
+PY
+```
+
+The codec rejects destinations that name the source, including links to it. It writes and
+validates a temporary file in the destination directory, then atomically replaces the target
+while preserving existing permission bits. The replacement omits the old file's explicit ACLs
+and extended attributes. Hard links continue to point to the old file. For an output symlink,
+the codec keeps the link and replaces its existing referent. It rejects dangling output symlinks.
+The destination directory must allow creating the temporary file and replacing the target.
+
+## Verify
+
+```sh
+uv run --locked --offline ruff check .
+uv run --locked --offline mypy --explicit-package-bases .
+uv run --locked --offline python -m unittest discover -v
+```
+
+The full suite includes MiniFreak integration checks that require the installed Arturia factory
+library and MiniFreak V. The Mantra and Neural DSP tests verify synthetic preset bytes without
+running an Audio Unit. See [MiniFreak validation history](documentation/validation.md) for
+prior checks and the [library regeneration commands](usage.md#regenerate-the-local-library).

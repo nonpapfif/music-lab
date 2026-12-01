@@ -92,6 +92,16 @@ are excluded, and presets that require external audio are listed separately.
   The comparison reports insufficient evidence of improvement when B stays at the baseline,
   A/B reload ranges overlap, or reload validation fails.
 
+In a limited test with Daft Lead, Nioukoto, Celestial, and Ekol references, nine of ten matches
+passed, and the Celestial-source match passed settings and gap checks but failed RMS (likely a
+false failure given its usual 2–3 dB variation, with no listening check). Across separate plugin
+runs, the worst false failure rate on unchanged saves was about 5% (Nioukoto), and the RMS check
+caught 99% of 3 dB drops in the worst preset (Celestial) and every tested 6 dB drop. A single
+quiet reload out of five almost always went undetected because it widened the limit, and looser
+limits only slightly reduced false failures while missing many more 3 dB drops, so the limits
+stay. Variation mostly follows render order, so repeating a match can produce nearly the same
+audio and repeat the same false failure.
+
 Use a new output directory when repeating a run. The reusable local cache keys raw renders by
 preset hash, edits, MIDI hash, plugin build, renderer revision, and render settings. The matcher
 reuses those renders and still validates both delivered presets on fresh plugin instances.

@@ -178,9 +178,6 @@ Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance comm
 
 ## Review legacy layer evidence
 
-Runtime locks and selected original research scripts are documented in
-[legacy separation research](research/legacy-separation/). Historical model inventories and smoke
-reports remain in the local research archives.
 Use `python -m stem_analysis inspect-layer-map /path/to/instrument-map.json` to inventory a
 historical manual map while keeping its labels and review state. The command in
 `stem_analysis.py` emits JSON on standard output. Original imported stems and manual maps

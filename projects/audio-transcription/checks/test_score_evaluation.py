@@ -1,1 +1,0 @@
-../../rearrange/tests/legacy/score_comparison.py

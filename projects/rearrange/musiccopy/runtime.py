@@ -8,8 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {
     "copy": ("music_copy.py", "Run the Music Copy pipeline and inspect or resume a run"),
     "separation": ("scripts/separation_orchestrator.py", "Check or run a local-first stem plan"),
-    "verify": ("scripts/check_real_score.py", "Evaluate a score candidate against frozen evidence"),
-    "supervise": ("scripts/test_supervisor.py", "Run the offline score verification supervisor"),
 }
 
 

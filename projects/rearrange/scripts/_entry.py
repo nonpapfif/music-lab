@@ -8,18 +8,13 @@ from pathlib import Path
 COMMANDS = {
     "audio_storage": "separation.audio_storage",
     "audio_worker": "transcription.audio_worker",
-    "check_keyboard_staff": "verification.check_keyboard_staff",
-    "check_real_score": "verification.check_real_score",
-    "check_tablature_export": "verification.check_tablature_export",
     "cleanup_verified_wavs": "separation.cleanup_verified_wavs",
     "download_separation_models": "separation.download_separation_models",
     "local_separate": "separation.local_separate",
     "mvsep_batch": "separation.mvsep_batch",
-    "prepare_score_pilot": "verification.prepare_score_pilot",
     "separation_model_worker": "separation.separation_model_worker",
     "separation_orchestrator": "separation.separation_orchestrator",
     "setup_separation_environments": "separation.setup_separation_environments",
-    "test_supervisor": "verification.supervisor",
     "transcribe_tabcnn": "transcription.transcribe_tabcnn",
 }
 

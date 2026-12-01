@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 from threading import Event
+from unittest.mock import Mock
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -236,6 +237,89 @@ def test_cli_timeline_title_survives_reanalysis(tmp_path: Path, recording_flac: 
         assert ET.parse(later_score).findtext("work/work-title") == title
     finally:
         service.jobs.close()
+
+
+@pytest.mark.parametrize(
+    ("status", "detail"),
+    [
+        ("checkpoint_absent", "missing-nmp.onnx"),
+        ("runtime_absent", "onnxruntime"),
+        ("ready", None),
+        ("dsp_requested", None),
+        ("no_eligible_instrument", None),
+        ("custom_transcriber", None),
+    ],
+)
+def test_cli_note_model_status(
+    tmp_path: Path,
+    recording_flac: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    status: str,
+    detail: str | None,
+) -> None:
+    from acoustic import analysis, analyzer
+    from acoustic.transcription import GridTranscriber
+
+    checkpoint = tmp_path / "missing-nmp.onnx"
+    if status != "checkpoint_absent":
+        checkpoint.write_bytes(b"fake checkpoint")
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    find_spec = analyzer.importlib.util.find_spec
+    if status == "runtime_absent":
+        monkeypatch.setattr(
+            analyzer.importlib.util,
+            "find_spec",
+            lambda name: None if name == "onnxruntime" else find_spec(name),
+        )
+    monkeypatch.setattr(
+        analyzer, "BasicPitch", Mock(return_value=Mock(predict=Mock(return_value=[])))
+    )
+    if status == "custom_transcriber":
+        monkeypatch.setattr(
+            analysis, "AudioAnalyzer", lambda: analyzer.AudioAnalyzer(transcriber=GridTranscriber())
+        )
+    backend = "dsp" if status == "dsp_requested" else "auto"
+    stem = "drums" if status == "no_eligible_instrument" else "guitar"
+    assert (
+        main(
+            [
+                "run",
+                str(recording_flac),
+                str(tmp_path / "library"),
+                "--backend",
+                backend,
+                "--bpm",
+                "120",
+                "--first-downbeat",
+                "0",
+                "--profile",
+                "two-keys",
+                "--stem",
+                f"{stem}={recording_flac}",
+            ]
+        )
+        == 0
+    )
+    out, err = capsys.readouterr()
+    result = json.loads(out)
+    assert set(result) == {"session", "source", "arrangement"}
+    source = read(Path(result["source"]))
+    assert source["title"] == recording_flac.stem
+    assert source["note_model_status"] == status
+    assert (Path(result["arrangement"]) / "score.musicxml").is_file()
+    if detail:
+        assert err.count("Warning:") == 1
+        assert "Basic Pitch" in err and "simpler" in err and detail in err
+        if status == "checkpoint_absent":
+            assert str(checkpoint) in err
+        with TestClient(create_app(tmp_path / "library"), base_url="http://127.0.0.1") as client:
+            assert (
+                client.get(f"/api/runs/{result['session']}").json()["document"]["note_model_status"]
+                == status
+            )
+    else:
+        assert "Warning:" not in err
 
 
 def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> None:

@@ -1,9 +1,5 @@
 """Hash a local artifact without loading it into memory."""
 
-import hashlib
-from pathlib import Path
+from stem_separation.runtime import file_sha256
 
-
-def file_sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+__all__ = ["file_sha256"]

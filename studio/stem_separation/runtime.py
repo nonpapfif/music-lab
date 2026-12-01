@@ -1,5 +1,6 @@
 """Resolve the model assets and the optional legacy workflow root."""
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -14,6 +15,11 @@ ROOT = PACKAGE.parent
 
 def now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 def output_path_key(path: Path) -> tuple[str, str]:

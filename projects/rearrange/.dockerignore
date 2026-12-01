@@ -27,5 +27,6 @@
 !tests
 !tests/test_audio_accuracy.py
 !tests/test_audio_note_grid.py
+!tests/test_harmony_map.py
 !tests/legacy
 !tests/legacy/test_tabcnn_transcription.py

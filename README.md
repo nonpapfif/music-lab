@@ -83,3 +83,7 @@ python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
 ```
 
 Both imports point to the shared file. The lookup prints the existing KICK BACK record.
+
+For changes to the Studio, run `make check` in `projects/rearrange/` after installing its
+Python and npm development dependencies. Run `make browser-check` there to exercise loading a
+demo, editing a phrase, rendering scores and downloading the PDF in Chromium.

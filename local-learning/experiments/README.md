@@ -4,6 +4,11 @@ The scheduler evaluates one frozen request at a time. A request binds the baseli
 candidate hypothesis, input hashes, evaluator identity, source groups, and decision thresholds.
 The evaluator must remain paired and record both the incumbent's outcome and its repeat.
 
+Keep each historical request with its recorded command and deployed checkout. To create a fresh
+request for a generated benchmark, run `python experiments/freeze.py DRAFT OUTPUT` from
+`local-learning/` with the adapter's Python environment. The draft's command must name the
+intended interpreter and evaluator. The new request binds the evaluator and shared module hashes.
+
 ## Local evidence
 
 Restore the following layout from the original workstation or its local backup before running

@@ -36,6 +36,21 @@ def canonical(value: Any) -> bytes:
     ).encode()
 
 
+def write_benchmark(request: Json, **fields: Any) -> str:
+    path = Path("benchmark.json")
+    with path.open("xb") as stream:
+        keys = ("project", "benchmark", "candidate", "baseline", "input", "evaluation")
+        record = {key: request[key] for key in keys}
+        stream.write(canonical({"schema": "local-benchmark-preset/v1", **record, **fields}) + b"\n")
+    return path.name
+
+
+def publish_scores(request: Json, evidence: Json) -> Json:
+    artifact = write_benchmark(request, evidence=evidence)
+    keys = ("baseline_score", "candidate_score", "baseline_metrics", "candidate_metrics")
+    return {"outcome": "evaluated", "artifact": artifact, **{key: evidence[key] for key in keys}}
+
+
 def fingerprint(value: Any) -> str:
     return sha256(canonical(value)).hexdigest()
 

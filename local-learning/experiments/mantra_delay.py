@@ -5,7 +5,7 @@ import json
 from argparse import ArgumentParser
 from pathlib import Path
 
-from common import PROJECTS, Json, average, canonical, file_hash, fingerprint, load
+from common import PROJECTS, Json, average, file_hash, fingerprint, load, write_benchmark
 
 HERE = Path(__file__).resolve().parent
 PROJECT = PROJECTS / "mantra-vocal"
@@ -96,31 +96,9 @@ def evaluate(request: Json) -> Json:
         "baseline": baseline_rows,
         "candidate": candidate_rows,
     }
-    path = Path("benchmark.json")
-    with path.open("xb") as stream:
-        stream.write(
-            canonical(
-                {
-                    "schema": "local-benchmark-preset/v1",
-                    **{
-                        key: request[key]
-                        for key in (
-                            "project",
-                            "benchmark",
-                            "candidate",
-                            "baseline",
-                            "input",
-                            "evaluation",
-                        )
-                    },
-                    "evidence": evidence,
-                }
-            )
-            + b"\n"
-        )
     return {
         "outcome": "evaluated",
-        "artifact": path.name,
+        "artifact": write_benchmark(request, evidence=evidence),
         "baseline_score": baseline_score,
         "candidate_score": candidate_score,
         "baseline_metrics": baseline_metrics,

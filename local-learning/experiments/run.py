@@ -12,11 +12,11 @@ from types import ModuleType
 from common import (
     Json,
     average,
-    canonical,
     file_hash,
     fingerprint,
     load,
     paired_metrics,
+    publish_scores,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -140,36 +140,7 @@ def evaluate(request: Json) -> Json:
             "outcome": "blocked",
             "reason": "Baseline repeat variation meets or exceeds the frozen minimum gain",
         }
-    path = Path("benchmark.json")
-    with path.open("xb") as stream:
-        stream.write(
-            canonical(
-                {
-                    "schema": "local-benchmark-preset/v1",
-                    "project": project,
-                    "benchmark": request["benchmark"],
-                    "candidate": request["candidate"],
-                    "baseline": request["baseline"],
-                    "input": request["input"],
-                    "evaluation": request["evaluation"],
-                    "evidence": evidence,
-                }
-            )
-            + b"\n"
-        )
-    return {
-        "outcome": "evaluated",
-        "artifact": path.name,
-        **{
-            key: evidence[key]
-            for key in (
-                "baseline_score",
-                "candidate_score",
-                "baseline_metrics",
-                "candidate_metrics",
-            )
-        },
-    }
+    return publish_scores(request, evidence)
 
 
 def main() -> None:

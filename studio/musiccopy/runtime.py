@@ -7,7 +7,7 @@ from pathlib import Path
 from stem_separation.runtime import ROOT, assets_root, engine_environment
 
 COMMANDS = {
-    "copy": ("music_copy", "Run the Music Copy pipeline and inspect or resume a run"),
+    "copy": ("musiccopy.workflow", "Run the Music Copy pipeline and inspect or resume a run"),
     "separation": (
         "stem_separation.separation_orchestrator",
         "Check or run a local-first stem plan",

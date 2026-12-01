@@ -166,6 +166,43 @@ class PipelineTests(unittest.TestCase):
                     source.read_text(), r"api\.openai\.com|\b(from|import) openai\b|OPENAI_API_KEY"
                 )
 
+    def test_doctor_reports_only_local_skill_files(self) -> None:
+        paths = {
+            "separation": "music-copy-orchestrator/references/separation.md",
+            "score": "music-score-generation/SKILL.md",
+            "orchestrator": "music-copy-orchestrator/SKILL.md",
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            for kind in ("missing", "directory", "file"):
+                with self.subTest(kind=kind):
+                    for relative in paths.values():
+                        path = Path(temp) / ".agents/skills" / relative
+                        if kind == "directory":
+                            path.mkdir(parents=True)
+                        elif kind == "file":
+                            path.rmdir()
+                            path.touch()
+                    output = StringIO()
+                    with (
+                        patch("sys.argv", ["music_copy.py", "doctor"]),
+                        patch.dict(
+                            "os.environ",
+                            {
+                                "MCOPY_ASSETS_ROOT": temp,
+                                "MCOPY_CONFIG": str(app.ROOT / "config.json"),
+                            },
+                        ),
+                        redirect_stdout(output),
+                    ):
+                        app.main()
+                    expected = {
+                        "root": str(app.ROOT),
+                        "skills": {key: kind == "file" for key in paths},
+                        "model_environments": {"guitar-bsroformer": False},
+                        "transcriber": False,
+                    }
+                    self.assertEqual(output.getvalue(), json.dumps(expected, indent=2) + "\n")
+
     def test_run_root_uses_checkout_default_and_preserves_overrides(self) -> None:
         with (
             tempfile.TemporaryDirectory() as temp,

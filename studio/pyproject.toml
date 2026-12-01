@@ -3,10 +3,11 @@ name = "rearrange-studio"
 version = "0.1.0"
 description = "A local band arrangement and rehearsal studio"
 requires-python = ">=3.11"
-dependencies = ["imageio-ffmpeg", "numpy", "scipy", "soundfile"]
+dependencies = ["imageio-ffmpeg", "numpy", "requests", "scipy", "soundfile"]
 
 [project.optional-dependencies]
-separation = ["stem-analysis[demucs]", "onnxruntime"]
+demucs = ["demucs==4.0.1", "torch==2.5.1", "torchaudio==2.5.1"]
+separation = ["rearrange-studio[demucs]", "onnxruntime"]
 youtube = ["yt-dlp"]
 measurements = ["librosa"]
 
@@ -18,7 +19,7 @@ dev = [
 ]
 studio = [
     "fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20",
-    "reportlab", "verovio", "resvg-py", "pypdf", "mido", "stem-analysis",
+    "reportlab", "verovio", "resvg-py", "pypdf", "mido",
 ]
 
 [build-system]
@@ -26,13 +27,15 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["acoustic", "recording_timeline"]
+include-package-data = false
+py-modules = ["stem_analysis"]
+packages = ["acoustic", "recording_timeline", "stem_separation"]
+
+[tool.setuptools.package-data]
+stem_separation = ["config/*.json", "config/*.patch", "config/separation-environments/*.txt"]
 
 [tool.uv]
 default-groups = ["dev", "studio"]
-
-[tool.uv.sources]
-stem-analysis = { path = "../projects/stem-analysis", editable = true }
 
 [tool.ruff]
 line-length = 100
@@ -55,7 +58,11 @@ testpaths = ["tests"]
 module = [
     "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
     "musiccopy.separation.*",
-    "stem_analysis", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
+    "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
     "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["stem_separation.*"]
+disallow_untyped_defs = false

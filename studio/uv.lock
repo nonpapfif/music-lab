@@ -2798,19 +2798,27 @@ dependencies = [
     { name = "imageio-ffmpeg" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "requests" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "soundfile" },
 ]
 
 [package.optional-dependencies]
+demucs = [
+    { name = "demucs" },
+    { name = "torch" },
+    { name = "torchaudio" },
+]
 measurements = [
     { name = "librosa", version = "0.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "librosa", version = "1.0.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 separation = [
+    { name = "demucs" },
     { name = "onnxruntime" },
-    { name = "stem-analysis", extra = ["demucs"] },
+    { name = "torch" },
+    { name = "torchaudio" },
 ]
 youtube = [
     { name = "yt-dlp" },
@@ -2840,23 +2848,26 @@ studio = [
     { name = "python-multipart" },
     { name = "reportlab" },
     { name = "resvg-py" },
-    { name = "stem-analysis" },
     { name = "uvicorn" },
     { name = "verovio" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "demucs", marker = "extra == 'demucs'", specifier = "==4.0.1" },
     { name = "imageio-ffmpeg" },
     { name = "librosa", marker = "extra == 'measurements'" },
     { name = "numpy" },
     { name = "onnxruntime", marker = "extra == 'separation'" },
+    { name = "rearrange-studio", extras = ["demucs"], marker = "extra == 'separation'" },
+    { name = "requests" },
     { name = "scipy" },
     { name = "soundfile" },
-    { name = "stem-analysis", extras = ["demucs"], marker = "extra == 'separation'", editable = "../projects/stem-analysis" },
+    { name = "torch", marker = "extra == 'demucs'", specifier = "==2.5.1" },
+    { name = "torchaudio", marker = "extra == 'demucs'", specifier = "==2.5.1" },
     { name = "yt-dlp", marker = "extra == 'youtube'" },
 ]
-provides-extras = ["separation", "youtube", "measurements"]
+provides-extras = ["demucs", "separation", "youtube", "measurements"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2880,7 +2891,6 @@ studio = [
     { name = "python-multipart", specifier = ">=0.0.20" },
     { name = "reportlab" },
     { name = "resvg-py" },
-    { name = "stem-analysis", editable = "../projects/stem-analysis" },
     { name = "uvicorn", specifier = ">=0.32" },
     { name = "verovio" },
 ]
@@ -3329,49 +3339,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz", hash = "sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b", size = 2734356, upload-time = "2026-10-24T15:04:12.342Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl", hash = "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4", size = 80571, upload-time = "2026-10-24T15:04:10.371Z" },
-]
-
-[[package]]
-name = "stem-analysis"
-version = "0.1.0"
-source = { editable = "../projects/stem-analysis" }
-dependencies = [
-    { name = "imageio-ffmpeg" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "requests" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "soundfile" },
-]
-
-[package.optional-dependencies]
-demucs = [
-    { name = "demucs" },
-    { name = "torch" },
-    { name = "torchaudio" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "demucs", marker = "extra == 'demucs'", specifier = "==4.0.1" },
-    { name = "imageio-ffmpeg" },
-    { name = "numpy" },
-    { name = "requests" },
-    { name = "scipy" },
-    { name = "soundfile" },
-    { name = "torch", marker = "extra == 'demucs'", specifier = "==2.5.1" },
-    { name = "torchaudio", marker = "extra == 'demucs'", specifier = "==2.5.1" },
-]
-provides-extras = ["demucs"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "scipy-stubs" },
-    { name = "types-requests" },
 ]
 
 [[package]]

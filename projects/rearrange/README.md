@@ -12,6 +12,24 @@ A recording timeline, reviewed layers or passages, a band lineup, and optional s
 
 Performer assignments, part charts, practice audio, tone requests, and timed performance cues.
 
+## Start Studio on the Mac
+
+From this checkout with Python 3.12, uv and FFmpeg available, run:
+
+```sh
+uv sync --locked --python 3.12
+uv run --locked python -m studio serve
+```
+
+Open <http://127.0.0.1:8765>. To verify startup, run
+`curl -f --max-time 3 http://127.0.0.1:8765/api/profiles` from another terminal.
+The library defaults to `runs/` and holds sessions, uploads, the audit log, and generated parts.
+Use `--data /path/to/library` to select another library and `--port` to change the port.
+Use one Studio instance per library. Press Ctrl-C to stop the server and use the same library
+path when restarting. The locked environment uses the sibling `stem-analysis` checkout as an
+editable dependency. Both versions are identified by the Music Lab revision.
+
+[Studio usage](usage.md) covers optional model setup, Music Copy and other workflows.
 
 ## Existing stem separation jobs
 
@@ -25,9 +43,7 @@ uv run --locked python -m studio separation status --plan /path/to/separation.js
 `studio.py` routes these commands to the sibling stem-analysis engine. The plan's
 `work_dir` contains `workflow.json`, worker logs, and the paths to the stored stems.
 Follow the [runtime and restart instructions](docs/local-separation.md) and verify progress
-with `status`.
-
-[Studio usage](usage.md) covers arrangement and other workflows.
+with `status`. Use the documented Mac runtimes for MVSep and model workers.
 
 ## Read a prepared timeline
 
@@ -40,35 +56,14 @@ Music Copy and Recording Timeline share the legacy FLAC encoder and signal measu
 Music Copy also accepts an installed Recording Timeline package in its runtime and preserves
 the source preparation behavior for that path.
 
-## Docker Studio
+## Arrange a DSP transcription
 
-From this checkout next to `stem-analysis`, run `docker compose up --build -d` and open
-<http://127.0.0.1:8765>. Set `STUDIO_PORT` to change the host port. Compose publishes on the
-host loopback. Its internal server uses the same `studio` CLI as the macOS deployment.
-The named `studio-data` volume holds the session library, uploads, audit log and generated
-parts. Use one Studio instance per library. Stop with `docker compose stop` and resume with
-`docker compose start`. Verify with `docker compose ps` and `curl -f http://127.0.0.1:8765/api/profiles`.
-For a local batch arrangement, mount the same recording and stem paths as in the
-audio-transcription command. The existing `rearrange.py` reads its DSP `source.json`.
+Use the `source.json` produced by [audio-transcription](../audio-transcription/README.md#results).
 
 ```sh
-docker run --rm --network none --user "$(id -u):$(id -g)" \
-  --mount type=bind,src=/path/to/runs/recording,dst=/recording,readonly \
-  --mount type=bind,src=/path/to/runs/stems,dst=/stems,readonly \
-  --mount type=bind,src=/path/to/runs,dst=/output \
-  rearrange-studio:local python rearrange.py /output/dsp-example/source.json \
-  /app/profiles/six-piece.json /output/arrangement
+uv run --locked python rearrange.py /path/to/dsp-example/source.json \
+  profiles/six-piece.json /path/to/arrangement
 ```
 
-Use the same mount paths in both commands because `source.json` can contain absolute paths.
-The existing native session library remains available separately from the Compose volume.
-The container was tested with a KICK BACK timeline and generated a score PDF and guide MIDI.
-A separate Compose smoke test preserved a demo session and its rendered revision across a stop
-and restart.
-
-The host environment uses the sibling `stem-analysis` checkout through the locked editable
-dependency. The Docker build installs source from the same checkout as a named build context.
-Use the Music Lab revision to identify both versions.
-The Docker image provides the web app, local DSP and arrangement exports. Launch macOS
-workers using their documented host commands. Use the native route for MVSep and model workers
-with their own runtimes.
+Keep the recording and stems available at the paths in `source.json`, which can be absolute.
+The arrangement directory holds the score PDF and guide MIDI alongside the other exports.

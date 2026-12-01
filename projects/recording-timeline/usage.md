@@ -54,7 +54,7 @@ clock. Its phrase evidence changes the timeline revision.
 From the [stem-analysis checkout](../stem-analysis/README.md), verify a bundle with:
 
 ```sh
-python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json
+uv run --locked python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json
 ```
 
 ## Extraction provenance

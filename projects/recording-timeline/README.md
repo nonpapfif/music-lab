@@ -17,37 +17,33 @@ The input is never edited. See [usage and the file contract](usage.md).
 
 ## Prepare a reference locally
 
-Run `uv run --locked python -m recording_timeline runs/example --title Example --input /path/to/mix.flac`.
+From this checkout, use Python 3.11 or later and uv.
+
+```sh
+uv sync --locked
+uv run --locked python -m recording_timeline runs/example --title Example --input /path/to/mix.flac
+```
+
 The CLI in `recording_timeline/__main__.py` writes the audio and manifest into the new directory.
-Verify with `uv run --locked pytest -q` and check the manifest with `stem_analysis inspect-timeline`.
+Keep the two files together. Each manifest records the exact hash of its own FLAC. Use the
+`youtube` and `measurements` extras for source downloads and legacy measurements as described
+in [usage](usage.md).
 
 The Music Copy-compatible preparation API is `recording_timeline.legacy.prepare_legacy_audio`.
 It preserves the original seek, gain, and encoding settings and emits the historical source fields.
 The caller owns its command logs, source discovery, published state and resume policy.
 
-## Prepare a local recording in Docker
+## Verify
 
-From this checkout, build the Linux CLI image. Mount the folder containing the input as
-read-only and create the host output folder before running the command.
-
-```sh
-docker build --build-context arrangement_src=../rearrange -t recording-timeline:local .
-mkdir -p /path/to/runs
-docker run --rm --network none \
-  --mount type=bind,src=/path/to/input,dst=/input,readonly \
-  --mount type=bind,src=/path/to/runs,dst=/output \
-  recording-timeline:local /output/recording --title Example --input /input/mix.flac
-```
-
-Check `/path/to/runs/recording/manifest.json` and `audio.flac`. Keep the two files together.
-Each manifest records the exact hash of its own FLAC. On the Linux arm64 smoke fixture, the
-decoded samples, recording ID, and timeline revision matched the native macOS run and the
-FLAC file hashes differed. Use the native `youtube` and `measurements` extras for source
-downloads and legacy measurements.
-
-Run the existing generated-audio tests offline.
+Check the manifest with [stem-analysis](../stem-analysis/README.md#inspect-a-recording-timeline).
+Run the generated-audio tests and static checks from this checkout.
 
 ```sh
-docker build --build-context arrangement_src=../rearrange --target test -t recording-timeline:test .
-docker run --rm --network none recording-timeline:test
+uv run --locked pytest -q
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy .
 ```
+
+On a previous macOS and Linux arm64 smoke fixture, decoded samples, recording ID, and timeline
+revision matched across platforms. The FLAC file hashes differed.

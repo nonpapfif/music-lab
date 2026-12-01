@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Literal, cast
-from zipfile import ZIP_STORED, BadZipFile, ZipExtFile, ZipFile
+from zipfile import ZIP_STORED, ZipExtFile, ZipFile
 
 from pydantic import BaseModel, ConfigDict
 
@@ -49,15 +49,6 @@ SCORE_FORMATS = {
     "mid": "guide.mid",
     "mp3": "guide.mp3",
 }
-STAGE_REPORTS = {
-    "source": "source.json",
-    "analysis": "analysis.json",
-    "separation": "separation.json",
-    "score": "review.json",
-    "effects": "effects.json",
-}
-# Retain the legacy workflow hash for the unchanged local score logic. Update on score changes.
-SCORE_WORKFLOW_REVISION = "d55439657c5a0d62d7ede000b3054dc18afd2e1367b525ff58780a14ed7c2c98"
 
 
 class Record(BaseModel):
@@ -617,7 +608,7 @@ def score_stage(run: Path, request: dict) -> dict:
             wanted,
             formats,
             bpm,
-            SCORE_WORKFLOW_REVISION,
+            file_hash(Path(__file__)),
             file_hash(ROOT / "musiccopy/local_arrangement.py"),
             file_hash(ROOT / "musiccopy/transcription/audio_worker.py"),
             file_hash(ROOT / "acoustic/midi_events.py"),
@@ -728,21 +719,16 @@ def score_stage(run: Path, request: dict) -> dict:
     return result
 
 
-def current_score_review(run: Path, request: dict, source: dict) -> dict:
-    review = read_json(run / "review.json") if (run / "review.json").is_file() else {}
-    if review.get("source_sha256") != source["sha256"] or "score" not in (
-        request.get("stages") or DEFAULT_STAGES
-    ):
-        return {}
-    return review
-
-
 def effects_stage(run: Path, request: dict) -> dict:
     source = current_source(run, request)
     features = read_json(run / "features.json") if (run / "features.json").exists() else {}
     if features.get("source_sha256") != source["sha256"]:
         raise Blocked("Measured audio features unavailable for the current source")
-    review = current_score_review(run, request, source)
+    review = read_json(run / "review.json") if (run / "review.json").is_file() else {}
+    if review.get("source_sha256") != source["sha256"] or "score" not in (
+        request.get("stages") or DEFAULT_STAGES
+    ):
+        review = {}
     data = {
         "status": "partial",
         "source_sha256": source["sha256"],
@@ -769,6 +755,7 @@ def effects_stage(run: Path, request: dict) -> dict:
 
 def checked_artifact(run: Path, relative: str) -> Path:
     name = Path(relative)
+    allowed = {"source.json", "analysis.json", "separation.json", "review.json", "effects.json"}
     valid_score = (
         len(name.parts) == 4
         and name.parts[0] == "scores"
@@ -785,7 +772,7 @@ def checked_artifact(run: Path, relative: str) -> Path:
     if (
         name.is_absolute()
         or any(x.startswith(".") for x in name.parts)
-        or not (relative in STAGE_REPORTS.values() or valid_score or valid_stem)
+        or not (relative in allowed or valid_score or valid_stem)
     ):
         raise Blocked("Invalid delivery artifact path")
     path = run / name
@@ -799,7 +786,13 @@ def checked_artifact(run: Path, relative: str) -> Path:
 
 
 def stage_delivery(run: Path, stage: str, result: dict) -> dict[str, str]:
-    metadata = STAGE_REPORTS[stage]
+    metadata = {
+        "source": "source.json",
+        "analysis": "analysis.json",
+        "separation": "separation.json",
+        "score": "review.json",
+        "effects": "effects.json",
+    }[stage]
     paths = [metadata] if (run / metadata).is_file() else []
     if stage == "score":
         for artifact in result.get("artifacts", []):
@@ -822,96 +815,6 @@ def stage_delivery(run: Path, stage: str, result: dict) -> dict[str, str]:
     return {name: file_hash(checked_artifact(run, name)) for name in sorted(set(paths))}
 
 
-def historical_paid_stages(run: Path, request: dict) -> set[str]:
-    stages: set[str] = set()
-    if request.get("paid_authorized") is True and request.get("budget_usd", 0) > 0:
-        stages.update(("analysis", "effects"))
-        if not (request.get("input") or request.get("url")):
-            stages.add("source")
-
-    # Read past submission records only to protect files from unfinished historical stages.
-    try:
-        ledger = read_json(run / "usage.json")
-    except (OSError, ValueError):
-        ledger = {}
-    if isinstance(ledger, dict) and isinstance(ledger.get("calls"), list):
-        stages.update(
-            entry["stage"]
-            for entry in ledger["calls"]
-            if isinstance(entry, dict) and entry.get("stage") in ("source", "analysis", "effects")
-        )
-
-    for stage, marker in (("source", "artist"), ("analysis", "summary"), ("effects", "summary")):
-        try:
-            result = read_json(run / STAGE_REPORTS[stage])
-        except (OSError, ValueError):
-            continue
-        if isinstance(result, dict) and marker in result:
-            stages.add(stage)
-    return stages
-
-
-def saved_paid_report(run: Path, request: dict, stage: str) -> tuple[dict, dict[str, str]]:
-    name = STAGE_REPORTS[stage]
-    result = read_json(checked_artifact(run, name))
-    if not isinstance(result, dict) or result.get("status") not in {"completed", "partial"}:
-        raise Blocked("Historical report is incomplete")
-    source = current_source(run, request)
-    if stage != "source":
-        Report.model_validate({key: result[key] for key in Report.model_fields})
-        if result.get("source_sha256") != source["sha256"] or not isinstance(
-            result.get("sections"), list
-        ):
-            raise Blocked("Historical report does not match the current source")
-        if stage == "analysis" and any(
-            not isinstance(result.get(key), list) for key in ("instruments", "credits")
-        ):
-            raise Blocked("Historical analysis is incomplete")
-        if stage == "effects":
-            review = current_score_review(run, request, source)
-            if result.get("listening_verified") is not False or result[
-                "score_revision"
-            ] != review.get("revision"):
-                raise Blocked("Historical effects report does not match the current score")
-    artifacts = stage_delivery(run, stage, result)
-    manifest = run / "delivery-manifest.json"
-    if manifest.is_file():
-        expected = read_json(manifest)["artifacts"].get(name)
-        if expected is not None and expected != artifacts[name]:
-            raise Blocked("Historical report differs from its delivery manifest")
-    return result, artifacts
-
-
-def verify_delivery(archive: ZipFile, artifacts: dict[str, str]) -> None:
-    if archive.testzip() is not None:
-        raise RuntimeError("Delivery archive failed CRC check")
-    for relative, digest in artifacts.items():
-        with archive.open(relative) as member:
-            if hashlib.file_digest(cast(ZipExtFile, member), "sha256").hexdigest() != digest:
-                raise Blocked("Delivery artifact changed during packaging")
-
-
-def saved_delivery(run: Path, artifacts: dict[str, str]) -> str:
-    delivery = run / "delivery.zip"
-    manifest = run / "delivery-manifest.json"
-    expected = {"schema_version": 1, "artifacts": artifacts}
-    try:
-        if delivery.is_symlink() or manifest.is_symlink() or read_json(manifest) != expected:
-            raise Blocked("Delivery manifest differs from current artifacts")
-        with ZipFile(delivery) as archive:
-            if (
-                archive.namelist() != ["delivery-manifest.json", *sorted(artifacts)]
-                or json.loads(archive.read("delivery-manifest.json")) != expected
-            ):
-                raise Blocked("Archive entries differ from the delivery manifest")
-            verify_delivery(archive, artifacts)
-    except (OSError, RuntimeError, ValueError, BadZipFile) as error:
-        raise Blocked(
-            "The previous delivery was preserved. Start a new run for delivery."
-        ) from error
-    return str(delivery)
-
-
 def package(run: Path, artifacts: dict[str, str] | None = None) -> str:
     if artifacts is None:
         artifacts = {}
@@ -928,7 +831,15 @@ def package(run: Path, artifacts: dict[str, str] | None = None) -> str:
                     raise Blocked("Delivery artifact changed after stage validation")
                 archive.write(path, relative)
         with ZipFile(temporary) as archive:
-            verify_delivery(archive, artifacts)
+            if archive.testzip() is not None:
+                raise RuntimeError("Delivery archive failed CRC check")
+            for relative, digest in artifacts.items():
+                with archive.open(relative) as member:
+                    if (
+                        hashlib.file_digest(cast(ZipExtFile, member), "sha256").hexdigest()
+                        != digest
+                    ):
+                        raise Blocked("Delivery artifact changed during packaging")
         temporary.replace(out)
         write_json(run / "delivery-manifest.json", manifest)
     finally:
@@ -937,12 +848,16 @@ def package(run: Path, artifacts: dict[str, str] | None = None) -> str:
 
 
 def execute(run: Path) -> dict:
+    request = read_json(run / "request.json")
+    if request.get("paid_authorized") is True and request.get("budget_usd", 0) > 0:
+        raise SystemExit(
+            "The paid Music Copy stage was removed. Saved files were not changed. "
+            "Start a new run with --input or --url."
+        )
     state_path = run / "workflow.json"
     with run_lock(run):
-        request = read_json(run / "request.json")
         state = read_json(state_path)
         stages = request.get("stages") or DEFAULT_STAGES
-        paid_stages = historical_paid_stages(run, request)
         state["stages"].pop("orchestrator", None)
         state.pop("delivery", None)
         artifacts = {}
@@ -950,23 +865,6 @@ def execute(run: Path) -> dict:
             previous = state["stages"].get(stage, {})
             if stage not in stages:
                 state["stages"][stage] = {"status": "skipped", "reason": "Not requested"}
-                continue
-            if stage in paid_stages:
-                try:
-                    result, saved = saved_paid_report(run, request, stage)
-                    artifacts.update(saved)
-                    if previous.get("status") != result["status"]:
-                        state["stages"][stage] = {"status": result["status"], "finished_at": now()}
-                except (OSError, KeyError, ValueError, TypeError, AttributeError, Blocked):
-                    next_action = (
-                        "Supply --input or --url in a new run."
-                        if stage == "source"
-                        else "Start a new run for local measurements."
-                    )
-                    state["stages"][stage] = {
-                        "status": "blocked",
-                        "message": "The paid Music Copy stage has been removed. " + next_action,
-                    }
                 continue
             if stage == "source" and previous.get("status") in {"completed", "partial"}:
                 try:
@@ -999,14 +897,7 @@ def execute(run: Path) -> dict:
         )
         state["finished_at"] = now()
         try:
-            delivery = run / "delivery.zip"
-            manifest = run / "delivery-manifest.json"
-            if paid_stages and any(
-                path.exists() or path.is_symlink() for path in (delivery, manifest)
-            ):
-                state["delivery"] = saved_delivery(run, artifacts)
-            else:
-                state["delivery"] = package(run, artifacts)
+            state["delivery"] = package(run, artifacts)
         except (OSError, RuntimeError) as error:
             state.update(status="partial", delivery=None, delivery_error=str(error))
         write_json(state_path, state)

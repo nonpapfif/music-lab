@@ -81,10 +81,8 @@ Review `review.json` for omissions, identity checks, unresolved tuning and roles
 required listening review. Vocal notation remains unsupported in this workflow.
 
 Supply a recording file or YouTube URL. Analysis and effects report measured audio features.
-On resume, Music Copy can reuse valid reports from the retired paid stages. Missing or invalid
-reports block that stage and leave its saved files in place. Start a new run for local results.
-If an existing archive differs from the current validated artifacts, it stays on disk and the
-resume reports no current delivery.
+`status` can read runs saved with paid processing enabled and a positive budget. Resuming those
+runs exits with a message and preserves all saved files. Start a new run for local results.
 The separate MVSep workflow requires an explicit job allowance for new submissions. Saved,
 identifiable MVSep jobs can be collected without a new submission allowance. ZIP delivery,
 verified lossless storage and MP3 recovery retain the recorded input and output identities.

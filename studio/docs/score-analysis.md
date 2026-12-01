@@ -1,22 +1,25 @@
-# score-analysis
+# PDF score analysis
 
 Restore notation from a PDF and record which passages have been compared with the source.
-Status is on demand. [Glossary](GLOSSARY.md)
+Status is on demand. See the [score glossary](../GLOSSARY.md#pdf-score-analysis).
 
 ## Execute
 
-Run from this checkout with Python 3.11 or later. OMR also uses an existing Python environment
-with homr 0.7.0 and its local OMR and OCR weights. The smoke test used Apple Silicon and
-Python 3.12. Use a fresh output path for each step.
+Run from `studio/` with Python 3.11 or later and the locked `pdf` extra.
+For OMR, point `--homr-python` to a separate environment with homr 0.7.0 and existing
+OMR and OCR weights. The original smoke test used Apple Silicon and Python 3.12.
+Use a fresh output path for each step.
 
 ```sh
-python -m pip install -r requirements.txt
-python -m score_pdf prepare /path/to/score.pdf --output runs/example/prepared
-python -m score_pdf crop /path/to/score.pdf --page 1 --box 30 90 540 240 \
+uv sync --locked --extra pdf
+uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf \
+  --output runs/example/prepared
+uv run --locked --extra pdf python -m score_pdf crop /path/to/score.pdf --page 1 --box 30 90 540 240 \
   --output runs/example/crop.png
-python -m score_pdf omr runs/example/crop.png --output runs/example/recognition \
+uv run --locked --extra pdf python -m score_pdf omr runs/example/crop.png \
+  --output runs/example/recognition \
   --homr-python /path/to/homr-environment/bin/python
-python -m score_pdf analyze runs/example/recognition/crop.musicxml \
+uv run --locked --extra pdf python -m score_pdf analyze runs/example/recognition/crop.musicxml \
   --output runs/example/raw-analysis --midi
 ```
 
@@ -30,11 +33,13 @@ mark to the OMR XML when its value is known.
 
 `score_pdf.py` carries the established PDF preparation, crop, and MusicXML analysis commands.
 `homr_offline.py` runs the pinned local OMR interface in the selected Python environment.
+With Studio installed in the PDF environment, `python -m score_pdf` also works from another
+directory. Pass absolute input and output paths to share the same artifacts across directories.
 
 ## Results and review
 
 Preparation produces page previews, positioned geometry and text, and `manifest.json`.
-Reports record the source paths used on the Mac.
+Reports record the absolute source paths.
 A crop includes a `.source.json` file with its source PDF hash, coordinates, and the PNG hash.
 Keep the sidecar beside the exported PNG for OMR. Keep the OMR manifest and log with the raw
 XML. The OMR output directory also keeps the crop, the incoming sidecar when supplied, and the
@@ -45,13 +50,14 @@ A restoration review connects page, part and measure references to the exact art
 records corrections, observed errors, and render and listening status. MIDI delivery also
 requires checking playback order across repeats and jumps. Preserve source PDFs, raw OMR
 outputs, sidecars, and prior review reports when retrying. See the
-[local source and recovery inventory](docs/migration-inventory.md).
+[local source and recovery inventory](score-migration-inventory.md).
 
 ## Verify
 
 ```sh
-python -m unittest discover -s tests
-python -m score_pdf analyze tests/fixtures/repeat.musicxml --output runs/repeat-example --midi
+uv run --locked python -m unittest discover -s tests -p test_score_pdf.py
+uv run --locked --extra pdf python -m score_pdf analyze tests/fixtures/repeat.musicxml \
+  --output runs/repeat-example --midi
 ```
 
 The fixture command produces an analysis JSON and a draft MIDI with an unverified playback

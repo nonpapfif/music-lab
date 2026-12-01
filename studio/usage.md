@@ -132,6 +132,7 @@ evidence. See [Music Copy setup and commands](docs/music-copy.md).
 | `acoustic/` | Analysis facade and pluggable separation/transcription strategies. Return timed bar/phrase evidence, model outputs and media provenance. |
 | `arrangement/`, `arrangement/score/` | Validate source and profile, plan playable performer assignments and export concert-pitch scores, TAB, PDF, MIDI, synthesized practice WAV and effect cues. |
 | `musiccopy/` | Music Copy pipeline, separation, transcription, and engraving. Each workflow emits its own run records and artifacts. |
+| `score_pdf.py`, `homr_offline.py` | [PDF score analysis](docs/score-analysis.md) uses the optional `pdf` extra for previews, source-linked crops, and MusicXML/MIDI analysis. OMR uses a separate homr interpreter and keeps raw XML with its crop and log. |
 | `web/`, `frontend/` | Browser modules, HTML and CSS are served directly from `web/`. The type declarations live in `frontend/`. The browser edits performers and phrases, auditions media and reads versioned results. |
 
 ## Development and tests
@@ -145,7 +146,7 @@ make check
 ```
 
 This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks and Node tests,
-including the timeline, stem analysis, DSP transcription and Music Copy regression suites.
+including the timeline, stem analysis, DSP transcription, Music Copy, and PDF score tests.
 Run `uv run --locked pytest -q checks/test_stem_transcription.py` to check the DSP command alone.
 The [audio checks](docs/audio.md#reproducible-quality-check) describe model and dataset exercises.
 Edit the browser modules in `web/` and run

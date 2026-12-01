@@ -31,6 +31,7 @@ server per library. Ctrl-C stops it. Use `--port` to change the port.
 | Arrange a timeline or passage | `uv run --locked --no-dev python -m studio run /path/to/manifest.json /path/to/library --backend dsp`. See [Studio usage](usage.md) for the web workflow, `rearrange.py`, profiles, scores, and guide audio. |
 | Prepare, inspect, or resume a Music Copy run | `./mcopy run "Artist - Song" --input /path/to/mix.flac --stages source analysis`. See [Music Copy setup](docs/music-copy.md) for its separate Python, model assets, and saved runs. |
 | Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
+| Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
 
 Local assets and runs remain in their current directories. Music Copy defaults to
 `studio/runs/music-copy`, with assets under `studio/`. Set `MCOPY_RUN_ROOT` or pass

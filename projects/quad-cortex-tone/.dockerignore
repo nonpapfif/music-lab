@@ -5,3 +5,7 @@
 !qc_recipes.py
 !qc-setup.json
 !tone_common.py
+
+!reference/
+!reference/qc-devices.json
+!reference/kick-back-presets.json

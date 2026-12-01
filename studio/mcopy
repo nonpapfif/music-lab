@@ -7,4 +7,5 @@ if [ ! -x "$python" ]; then
     printf 'Music Copy Python is unavailable at %s. Set MCOPY_PYTHON.\n' "$python" >&2
     exit 1
 fi
-exec "$python" "$project_dir/music_copy.py" "$@"
+export PYTHONPATH="$project_dir${PYTHONPATH:+:$PYTHONPATH}"
+exec "$python" -P -m musiccopy.workflow "$@"

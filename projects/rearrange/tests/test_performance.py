@@ -865,3 +865,93 @@ def test_named_guitar_sources_keep_identity_and_tacets() -> None:
     ]
     rows = arrange({"title": "Two guitar tracks", "tempo": 112, "phrases": material}, roster)
     assert [r["player"] for r in rows] == ["Guitar 2", "Guitar 1", None, "Guitar 2", None]
+
+
+def test_held_estimated_chords_are_respelled_at_key_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    import resvg_py
+
+    from arrangement.score.clock import ScoreClock
+    from arrangement.score.markings import ScoreMarkings
+
+    source: Record = {
+        "title": "Held chords",
+        "tempo": 120,
+        "phrases": [phrase(f"line-{bar}", bar, [[60], [], [], []]) for bar in range(1, 10)],
+        "local_key_candidates": [
+            {"start_bar": bar, "end_bar": bar, "name": key}
+            for bar, key in enumerate(
+                (
+                    "B major",
+                    None,
+                    "Eb major",
+                    "F# major",
+                    "Ab major",
+                    "D# major",
+                    "B major",
+                    "Eb major",
+                    "B major",
+                ),
+                1,
+            )
+            if key is not None
+        ],
+        "chords": [{"bar": 5, "symbol": "C#/G#"}],
+        "ensemble_chord_candidates": [
+            {"bar": 1, "through_bar": 9, "step": 2, "symbol": "Eb/Bb"},
+            {"bar": 7, "through_bar": 9, "step": 0, "symbol": "Ab/Eb"},
+            {"bar": 7, "through_bar": 7, "step": 0, "symbol": "A/E"},
+            {"bar": 8, "through_bar": 8, "step": 2, "symbol": "Bb/F"},
+        ],
+    }
+    original = json.dumps(source)
+    roster = {"name": "Guitar", "players": [profile("six-two-guitars")["players"][1]]}
+    rasterize = Mock(wraps=resvg_py.svg_to_bytes)
+    monkeypatch.setattr(resvg_py, "svg_to_bytes", rasterize)
+    review = render_arrangement(source, roster, tmp_path)
+    assert json.dumps(review["source"]) == json.dumps(source) == original
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, 9))
+    expected = {
+        1: [(2, "D#/A#", True)],
+        2: [(0, "Eb/Bb", True)],
+        4: [(0, "D#/A#", True)],
+        5: [(0, "C#/G#", False)],
+        7: [(0, "G#/D#", True)],
+        8: [(0, "Ab/Eb", True), (2, "Bb/F", True)],
+    }
+    assert {
+        bar: [(mark.step, mark.symbol, mark.estimated) for mark in chords]
+        for bar, chords in marks.chords.items()
+    } == expected
+
+    for part in ("score", "parts/P1", "parts/P1.tab"):
+        xml = ET.parse(tmp_path / f"{part}.musicxml")
+        assert [
+            int(measure.attrib["number"])
+            for measure in xml.findall(".//measure")
+            for _ in measure.findall("harmony")
+        ] == [1, 2, 4, 5, 7, 8, 8]
+        for bar in (2, 4, 8):
+            chord = xml.find(f".//measure[@number='{bar}']/harmony")
+            assert chord is not None and chord.get("type") == "implied"
+            assert chord.find("offset") is None
+        assert xml.findtext(".//measure[@number='8']/harmony[2]/offset") == "2"
+    svg_pages = [call.kwargs["svg_string"] for call in rasterize.call_args_list]
+    for label in ("Eb/Bb?", "Ab/Eb?"):
+        assert sum(label in page for page in svg_pages) >= 2
+    assert PdfReader(tmp_path / "score.pdf").pages
+    assert PdfReader(tmp_path / "parts/P1.pdf").pages
+    tab = "\n".join(page.extract_text() for page in PdfReader(tmp_path / "parts/P1.tab.pdf").pages)
+    assert "Step 1: Eb/Bb?" in tab and "Step 1: Ab/Eb?" in tab
+    cues = (tmp_path / "cues.md").read_text()
+    assert "Bar 2: Local key uncertain / step 1: Eb/Bb (estimate)" in cues
+    assert "step 1: Ab/Eb (estimate) / step 3: Bb/F (estimate)" in cues
+
+    timing_only = {key: source[key] for key in ("title", "tempo", "phrases")}
+    rows = arrange(timing_only, roster)
+    assert (tmp_path / "guide.mid").read_bytes() == midi(
+        source["tempo"], list(parts(timing_only, roster, rows)), rows, timing_only
+    )

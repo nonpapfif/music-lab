@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 from pedalboard import load_plugin
 from pedalboard.io import AudioFile
 
-MINIFREAK_LAB = Path("/Users/elsholtzia/Music/tone/minifreak")
+MINIFREAK_LAB = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(MINIFREAK_LAB))
 
 from minifreak_lab.audio import snapshot, verify_changes

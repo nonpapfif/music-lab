@@ -70,10 +70,24 @@ See the local `~/Music/local-learning/README.md` for execution and recovery.
 | `pad-pitch-chorus-20261120T054753Z` | Use the archived pitch and chorus trials and their reference performance. |
 | `dry-osc1-blind-20261120` | `run_blind.py` and `src/` host, train, infer, and score dry oscillator examples. |
 | `blind-factory-20261121T163938Z` | `runner/run.py` with `a/`, `b/`, and `shared/` runs the earlier factory-only blind experiment. |
-| `pretender-20261121T030559Z` | `src/` retains the matching, DSP and transcription routines. The runner evaluation stage requires archived `src/match_delivery.py`. |
+| `pretender-20261121T030559Z` | `src/match_run.py --phase evaluate` checks a sealed selection and exports the fit and holdout report and listening files. |
 | `pretender-live-h8rZAMiRTTo` | Use the archived run for live performance analysis and phrase reconstruction. |
 | `pad-rerank-20261122T023031Z` | `launch.py` reranks prior cases. `launch_eval.py` requires the archived evaluator and its frozen MIDI. |
 
 The archived Pretender runs also hold the performance work directories, finished delivery,
 and render-validation inputs. Keep the song-derived notes, bend curves, timing envelopes, and
-automation with those runs.
+automation with those runs. See [local add-on recovery](../../../docs/import-history.md#local-add-on-archive).
+
+## Pretender synthetic checks
+
+From the MiniFreak Lab component directory, run these against fresh output directories.
+
+```sh
+scripts=experiments/pretender-20261121T030559Z/src
+python "$scripts/smoke_match.py" "$(mktemp -d)"
+python "$scripts/transcription_selftest.py" --output "$(mktemp -d)"
+```
+
+The matcher exercises sealed selection and delivery using generated audio and the pinned
+MiniFreak V factory Default state. The transcription check uses NumPy, SciPy, SoundFile, Mido,
+and pretty_midi and generates its reference waveform, side inputs, and expected notes.

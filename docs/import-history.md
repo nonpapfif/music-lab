@@ -42,3 +42,22 @@ apply `working.patch` there if applicable. Consult `snapshot.json` for its base 
 untracked paths. Use the owning component's README to locate program state, external recordings,
 model files, and frozen benchmark inputs. Installed launchers use their recorded source and
 state paths on the Mac.
+
+### Local add-on archive
+
+The portable local bundle preserves the original bytes and project-relative paths of 160
+MiniFreak research files, three Mantra reference inputs, and four stem-analysis reference inputs.
+Its independent Git branch contains `MANIFEST.sha256` for all 167 files. It is stored outside
+this repository. External audio, models, plugin installations, and existing run state are
+needed separately for a historical run.
+
+```sh
+archive="$HOME/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/local-addon"
+restore_dir="$(mktemp -d)"
+(cd "$archive" && shasum -a 256 -c music-lab-local-addon.bundle.sha256)
+git clone --branch local-recovery "$archive/music-lab-local-addon.bundle" "$restore_dir"
+(cd "$restore_dir" && shasum -a 256 -c MANIFEST.sha256 && git fsck --full --strict)
+```
+
+Use the recovered `projects/` paths in an isolated workspace. The original archived run
+directories identify each run's audio and frozen inputs.

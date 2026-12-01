@@ -13,12 +13,11 @@ from rearrange_studio.workflow import presets
 from studio import main
 
 
-def test_historical_server_imports_use_studio_implementation() -> None:
-    from studio_server import create_app as previous_create_app
-    from studio_server import serve_file as previous_serve_file
+def test_server_imports_use_studio_implementation() -> None:
+    from rearrange_studio import server
 
-    assert previous_create_app is create_app
-    assert previous_serve_file is serve_file
+    assert server.create_app is create_app
+    assert server.serve_file is serve_file
 
 
 def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None:

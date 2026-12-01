@@ -61,7 +61,3 @@ module = [
     "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = ["stem_separation.*"]
-disallow_untyped_defs = false

@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 import mido
 import music21
@@ -16,6 +17,43 @@ import pretty_midi
 import soundfile
 
 from musiccopy.transcription import audio_worker
+
+GUITAR_TAB_EVENTS = [
+    {
+        "hand": "single",
+        "start_beat": 0,
+        "duration_beats": 1,
+        "pitches": [64, 48, 60, 52, 55],
+        "strings": [1, 5, 2, 4, 3],
+        "frets": [0, 3, 1, 2, 0],
+    },
+    {
+        "hand": "single",
+        "start_beat": 3,
+        "duration_beats": 2,
+        "pitches": [59, 59],
+        "strings": [3, 2],
+        "frets": [4, 0],
+    },
+]
+BASS_TAB_EVENTS = [
+    {
+        "hand": "single",
+        "start_beat": 1,
+        "duration_beats": 1,
+        "pitches": [28],
+        "strings": [4],
+        "frets": [0],
+    },
+    {
+        "hand": "single",
+        "start_beat": 2,
+        "duration_beats": 1.25,
+        "pitches": [43],
+        "strings": [2],
+        "frets": [5],
+    },
+]
 
 
 class AudioExportTests(unittest.TestCase):
@@ -34,7 +72,7 @@ class AudioExportTests(unittest.TestCase):
         name: str,
         offset: float,
         bpm: float = 120,
-        duration: float = 1,
+        duration: float | None = 1,
         events: list[dict[str, Any]] | None = None,
     ) -> None:
         if events is None:
@@ -48,17 +86,15 @@ class AudioExportTests(unittest.TestCase):
                     "frets": [0],
                 }
             ]
-        (self.folder / name).write_text(
-            json.dumps(
-                {
-                    "bpm": bpm,
-                    "meter": "4/4",
-                    "source_offset_seconds": offset,
-                    "duration_seconds": duration,
-                    "events": events,
-                }
-            )
-        )
+        section = {
+            "bpm": bpm,
+            "meter": "4/4",
+            "source_offset_seconds": offset,
+            "events": events,
+        }
+        if duration is not None:
+            section["duration_seconds"] = duration
+        (self.folder / name).write_text(json.dumps(section))
 
     def manifest(self, names: list[str], formats: list[str] | None = None) -> None:
         (self.folder / "score-manifest.json").write_text(
@@ -77,6 +113,124 @@ class AudioExportTests(unittest.TestCase):
         score = music21.converter.parse(target)
         assert isinstance(score, music21.stream.Score)
         return score
+
+    def engrave_case(self, part: str, events: list[dict[str, Any]], formats: list[str]) -> Path:
+        self.folder = Path(self.temp.name) / part
+        self.folder.mkdir(exist_ok=True)
+        name = "section-01.json"
+        self.section(name, 0, duration=None, events=events)
+        self.manifest([name], formats)
+        target = self.folder / "score.musicxml"
+        audio_worker.engrave(self.folder, target)
+        return target
+
+    def assert_keyboard_staves(
+        self,
+        events: list[dict[str, Any]],
+        right: list[tuple[str, str]],
+        left: list[tuple[str, str]],
+    ) -> None:
+        target = self.engrave_case("keyboard", events, ["musicxml"])
+        parts = ElementTree.parse(target).getroot().findall("part")
+        self.assertEqual(len(parts), 1)
+        self.assertEqual(parts[0].findtext("measure/attributes/staves"), "2")
+        notes = parts[0].findall("measure/note")
+        for staff, expected in [("1", right), ("2", left)]:
+            actual = [
+                (note.findtext("pitch/step"), note.findtext("pitch/octave"))
+                for note in notes
+                if note.findtext("staff") == staff and note.find("pitch") is not None
+            ]
+            self.assertEqual(actual, expected, f"Staff {staff} pitches")
+            if not expected:
+                self.assertTrue(
+                    any(
+                        note.findtext("staff") == staff and note.find("rest") is not None
+                        for note in notes
+                    ),
+                    f"Unused staff {staff} has no rest",
+                )
+
+    def test_keyboard_crossed_registers_follow_hand_assignment(self) -> None:
+        self.assert_keyboard_staves(
+            [
+                {"hand": "right", "start_beat": 0, "duration_beats": 4, "pitches": [55]},
+                {"hand": "left", "start_beat": 0, "duration_beats": 4, "pitches": [67]},
+            ],
+            [("G", "3")],
+            [("G", "4")],
+        )
+
+    def test_keyboard_idle_left_hand_has_a_rest(self) -> None:
+        self.assert_keyboard_staves(
+            [{"hand": "right", "start_beat": 0, "duration_beats": 4, "pitches": [60, 64, 67]}],
+            [("C", "4"), ("E", "4"), ("G", "4")],
+            [],
+        )
+
+    def assert_tab_export(
+        self,
+        part: str,
+        events: list[dict[str, Any]],
+        expected: list[tuple[str, str, str, str, str, list[str]]],
+    ) -> str:
+        target = self.engrave_case(part, events, ["musicxml"])
+        measures = ElementTree.parse(target).getroot().findall("part/measure")
+        actual = [
+            (
+                measure.get("number"),
+                note.findtext("pitch/step"),
+                note.findtext("pitch/octave"),
+                note.findtext("notations/technical/string"),
+                note.findtext("notations/technical/fret"),
+                [tie.get("type") for tie in note.findall("tie")],
+            )
+            for measure in measures
+            for note in measure.findall("note[pitch]")
+        ]
+        self.assertCountEqual(actual, expected)
+        self.assertIsNotNone(measures[0].find("note/rest"))
+        return (self.folder / "score.ly").read_text()
+
+    def test_guitar_tab_chord_and_tied_unison(self) -> None:
+        lily = self.assert_tab_export(
+            "guitar",
+            GUITAR_TAB_EVENTS,
+            [
+                ("1", "C", "3", "5", "3", []),
+                ("1", "E", "3", "4", "2", []),
+                ("1", "G", "3", "3", "0", []),
+                ("1", "C", "4", "2", "1", []),
+                ("1", "E", "4", "1", "0", []),
+                ("1", "B", "3", "3", "4", ["start"]),
+                ("1", "B", "3", "2", "0", ["start"]),
+                ("2", "B", "3", "3", "4", ["stop"]),
+                ("2", "B", "3", "2", "0", ["stop"]),
+            ],
+        )
+        self.assertIn(r"\new Staff", lily)
+        self.assertIn(r"\new TabStaff \with { stringTunings = #guitar-tuning }", lily)
+        self.assertIn(r"<e'\1 c\5 c'\2 e\4 g\3>4 r2 <b\3 b\2>4~ <b\3 b\2>4", lily)
+
+    def test_bass_tab_four_string_tuning_and_tie(self) -> None:
+        lily = self.assert_tab_export(
+            "bass",
+            BASS_TAB_EVENTS,
+            [
+                ("1", "E", "1", "4", "0", []),
+                ("1", "G", "2", "2", "5", ["start"]),
+                ("1", "G", "2", "2", "5", ["stop"]),
+            ],
+        )
+        self.assertIn(r"\new TabStaff \with { stringTunings = #bass-tuning }", lily)
+        self.assertIn(r"r4 <e,,\4>4 <g,\2>4~ <g,\2>16", lily)
+
+    def test_tablature_pdfs(self) -> None:
+        self.require_lilypond()
+        for part, events in [("guitar", GUITAR_TAB_EVENTS), ("bass", BASS_TAB_EVENTS)]:
+            with self.subTest(part=part):
+                self.engrave_case(part, events, ["musicxml", "pdf"])
+                self.assertTrue((self.folder / "score.pdf").read_bytes().startswith(b"%PDF"))
 
     def test_gaps_tempo_and_trailing_silence_share_one_timeline(self) -> None:
         self.section("section-0000.json", 0)

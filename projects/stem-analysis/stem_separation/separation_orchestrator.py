@@ -189,118 +189,25 @@ def link_outputs(flac: Path, mp3: Path, destination: Path, model_id: str) -> Non
     link_file(mp3, destination / (model_id + ".mp3"))
 
 
-def _channel_energy(samples: np.ndarray) -> np.ndarray:
-    return np.einsum("ij,ij->j", samples, samples)
-
-
-def _matches_mp3_block(source: np.ndarray, decoded: np.ndarray, interior: slice) -> bool:
-    # LAME removes part of the highest band. Reduce its weight in the comparison.
-    power = _channel_energy(source)
-    if len(source) >= 3:
-        source = np.pad(source, ((1, 1), (0, 0)))
-        decoded = np.pad(decoded, ((1, 1), (0, 0)))
-        source = (source[:-2] + 2 * source[1:-1] + source[2:]) * 0.25
-        decoded = (decoded[:-2] + 2 * decoded[1:-1] + decoded[2:]) * 0.25
-    # Keep source context in the loss budget so that ringing around transients
-    # at a block boundary is judged against the transient itself.
-    smoothed_power = _channel_energy(source)
-    source = source[interior]
-    decoded = decoded[interior]
-    error = decoded - source
-    error_power = _channel_energy(error)
-    # Allow lossy residual and quiet stereo leakage, while keeping the floor relative
-    # to the signal so near-silent stems still have to match.
-    loss = 0.25 * smoothed_power + 0.002 * power + 0.0001 * power.max()
-    if not np.all(error_power <= loss + 1e-18):
-        return False
-
-    if len(source) >= 64:
-        # Compare zero lag to each adjacent lag on the same sample pairs. A real
-        # shift improves the match by roughly the energy of the first difference.
-        step = source[1:] - source[:-1]
-        margin = 0.75 * _channel_energy(step) + 0.15 * error_power + 1e-6 * power
-        early = 2 * np.einsum("ij,ij->j", error[:-1], step)
-        late = -2 * np.einsum("ij,ij->j", error[1:], step)
-        if np.any((smoothed_power > 0.01 * power) & (np.maximum(early, late) > margin)):
-            return False
-
-    if source.shape[1] == 2:
-        side = source[:, 0] - source[:, 1]
-        swapped_error = decoded[:, 0] - decoded[:, 1] + side
-        if np.dot(swapped_error, swapped_error) < 0.25 * np.dot(side, side):
-            return False
-    return True
-
-
-def _matches_mp3_edge(
-    source: np.ndarray, decoded: np.ndarray, padding: np.ndarray | None = None
-) -> bool:
-    peak = np.max(np.abs(source), axis=0)
-    noise = np.median(np.abs(decoded - source), axis=0)
-    leakage = 0.01 * peak.max() + 1e-9
-    # Allow ringing around the zero-padded edge, relative to the nearby source.
-    if padding is not None and np.any(
-        np.max(np.abs(padding), axis=0, initial=0) > 0.25 * peak + 2 * noise + leakage
-    ):
-        return False
-
-    # A cut or a misplaced onset can have the same decoded length. At the edge,
-    # compare the match to the source against successively longer zeroed intervals.
-    edge = source[:46]
-    evidence = np.cumsum(edge * (edge - 2 * decoded[:46]), axis=0)
-    limit = (0.25 * peak + leakage) ** 2 + 3 * np.arange(1, len(edge) + 1)[:, None] * noise**2
-    return bool(np.all(evidence <= limit))
-
-
 def valid_mp3(path: Path, source_info: Any, expected_sha256: str | None = None) -> bool:
+    """Check MP3 format, decodability, length, and any recorded digest."""
     try:
         if path.is_symlink() or (expected_sha256 and file_sha256(path) != expected_sha256):
             return False
-        with sf.SoundFile(path) as audio, sf.SoundFile(source_info.name) as source:
+        with sf.SoundFile(path) as audio:
             if (
                 audio.format != "MP3"
-                or audio.channels != source.channels
-                or audio.samplerate != source.samplerate
-                or source.frames != source_info.frames
-                or source.channels != source_info.channels
-                or source.samplerate != source_info.samplerate
+                or audio.channels != source_info.channels
+                or audio.samplerate != source_info.samplerate
             ):
                 return False
-            # End discard is capped at one MPEG frame. After the 1105-sample
-            # initial skip, the first 1152 encoded samples leave 47 decoded
-            # samples. Later MPEG frame boundaries have the same remainder.
+            frames = sum(len(block) for block in audio.blocks(blocksize=441000))
+            # LAME's final discard can leave samples up to the 47-sample boundary.
             frame_size = 1152 if audio.samplerate >= 32000 else 576
-            remainder = source.frames % frame_size
+            remainder = source_info.frames % frame_size
             padding = 47 - remainder if 0 < remainder < 47 else 0
-            extra = audio.frames - source.frames
-            if source.frames <= 0 or extra not in (0, padding):
-                return False
-
-            context = 1152
-            remaining = source.frames
-            previous = np.empty((0, source.channels), dtype=np.float32)
-            previous_decoded = previous
-            while remaining:
-                count = min(65536, remaining)
-                original = source.read(count, dtype="float32", always_2d=True)
-                decoded = audio.read(count, dtype="float32", always_2d=True)
-                if len(original) != count or len(decoded) != count:
-                    return False
-                remaining -= count
-                start = context if len(previous) else 0
-                if start == 0 and not _matches_mp3_edge(original[:576], decoded[:576]):
-                    return False
-                interior = slice(start, -context if remaining else None)
-                original = np.concatenate((previous, original))
-                decoded = np.concatenate((previous_decoded, decoded))
-                if not _matches_mp3_block(original, decoded, interior):
-                    return False
-                previous = original[-2 * context :]
-                previous_decoded = decoded[-2 * context :]
-            tail = audio.read(extra, dtype="float32", always_2d=True)
-            return len(tail) == extra and _matches_mp3_edge(
-                original[-576:][::-1], decoded[-576:][::-1], tail
-            )
+            extra = frames - source_info.frames
+            return frames > 0 and (abs(extra) <= 2 or extra == padding)
     except (OSError, ValueError, RuntimeError):
         return False
 

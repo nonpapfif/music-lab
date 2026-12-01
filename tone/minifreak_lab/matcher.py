@@ -701,14 +701,16 @@ def _verify(
         features = measure(
             _align(rendered.audio, reference.frame_count), rendered.sample_rate, note_spans
         )
-        usable = features.status == "ok" and features.peak < CLIP_PEAK
+        raw_peak = float(np.max(np.abs(rendered.audio)))
+        clipped = raw_peak >= CLIP_PEAK
+        usable = features.status == "ok" and not clipped
         row: dict[str, Any] = {}
         if path is not None:
             row.update(file=str(path.relative_to(output)), sha256=sha(path))
         row.update(
             elapsed_seconds=time.monotonic() - started,
             state_mismatches=mismatches,
-            audio=features.summary(),
+            audio={**features.summary(), "raw_peak": raw_peak, "clipping_or_full_scale": clipped},
         )
         if path is not None:
             row.update(

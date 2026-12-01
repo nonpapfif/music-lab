@@ -1,8 +1,10 @@
 import fcntl
 import json
 import os
+import signal
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -20,7 +22,6 @@ def test_cli_launch_with_a_closed_standard_descriptor(tmp_path: Path, closed_fd:
     state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
     (tmp_path / "sitecustomize.py").write_text(
         """
-import atexit
 import json
 import os
 import subprocess
@@ -34,15 +35,31 @@ if sys.argv[1:2] == ["launch"] and not os.environ.get("TEST_DUPLICATE"):
 
     def spawn(command, **kwargs):
         state.write_text('{"status": "complete", "jobs": []}')
+        # Keep the real worker in the test-owned session for outer timeout cleanup.
+        kwargs["start_new_session"] = False
         worker = popen(command, **kwargs)
-        atexit.register(lambda: (base / "worker-exit").write_text(str(worker.wait(timeout=10))))
-        env = {**os.environ, "TEST_DUPLICATE": "1"}
-        with popen(
-            [sys.executable, "-m", "stem_separation.mvsep_batch", "launch", "--work-dir", str(base)],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
-        ) as duplicate:
-            stdout, _ = duplicate.communicate(timeout=10)
-        (base / "duplicate.json").write_text(json.dumps([duplicate.returncode, json.loads(stdout)]))
+        try:
+            env = {**os.environ, "TEST_DUPLICATE": "1"}
+            with popen(
+                [sys.executable, "-m", "stem_separation.mvsep_batch", "launch",
+                 "--work-dir", str(base)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+            ) as duplicate:
+                try:
+                    stdout, _ = duplicate.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    duplicate.kill()
+                    duplicate.communicate()
+                    raise RuntimeError("Duplicate launch timed out") from None
+            (base / "duplicate.json").write_text(json.dumps([duplicate.returncode, json.loads(stdout)]))
+            try:
+                (base / "worker-exit").write_text(str(worker.wait(timeout=10)))
+            except subprocess.TimeoutExpired:
+                raise RuntimeError("MVSep worker timed out") from None
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+            worker.wait()
         return worker
 
     subprocess.Popen = spawn
@@ -66,7 +83,7 @@ for fd in sys.argv[1].split(","):
     os.close(int(fd))
 os.execv(sys.executable, [sys.executable, "-u", "-m", "stem_separation.mvsep_batch", *sys.argv[2:]])
 """
-    result = subprocess.run(
+    with subprocess.Popen(
         [
             sys.executable,
             "-c",
@@ -80,19 +97,26 @@ os.execv(sys.executable, [sys.executable, "-u", "-m", "stem_separation.mvsep_bat
             "--key-file",
             str(tmp_path / "unused-key"),
         ],
-        check=False,
         env={
             "PYTHONPATH": os.pathsep.join([str(tmp_path), str(mvsep_batch.ROOT)]),
             "PATH": str(tmp_path),
             "TEST_BATCH_DIR": str(tmp_path),
         },
         stdin=subprocess.DEVNULL,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=25,
-    )
-    assert result.returncode == 0, (result.stdout, result.stderr)
-    assert json.loads(result.stdout)["event"] == "launched"
+        start_new_session=True,
+    ) as launcher:
+        try:
+            stdout, stderr = launcher.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                os.killpg(launcher.pid, signal.SIGKILL)
+            launcher.communicate()
+            pytest.fail("MVSep launcher timed out", pytrace=False)
+    assert launcher.returncode == 0, (stdout, stderr)
+    assert json.loads(stdout)["event"] == "launched"
     assert (tmp_path / "worker-exit").read_text() == "0", (tmp_path / "worker.log").read_text()
     assert json.loads((tmp_path / "worker-state").read_text()) == {"status": "complete", "jobs": []}
     code, duplicate = json.loads((tmp_path / "duplicate.json").read_text())

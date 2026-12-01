@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import importlib.util
 import json
@@ -106,7 +107,17 @@ def main() -> None:
 
     binary = Path(sys.executable).parent / "ffmpeg"
     if not binary.exists():
-        binary.symlink_to(imageio_ffmpeg.get_ffmpeg_exe())
+        directory_fd = os.open(binary.parent, os.O_RDONLY)
+        try:
+            fcntl.flock(directory_fd, fcntl.LOCK_EX)
+            if not binary.exists():
+                target = imageio_ffmpeg.get_ffmpeg_exe()
+                if binary.is_symlink() and not binary.exists():
+                    binary.unlink()
+                if not binary.exists():
+                    binary.symlink_to(target)
+        finally:
+            os.close(directory_fd)
     os.environ["PATH"] = str(binary.parent) + os.pathsep + os.environ.get("PATH", "")
     if importlib.util.find_spec("torch"):
         import torch

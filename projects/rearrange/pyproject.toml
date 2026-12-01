@@ -11,7 +11,7 @@ separation = ["stem-analysis[demucs]", "onnxruntime"]
 [dependency-groups]
 dev = [
     "pytest", "httpx", "mypy", "ruff", "scipy-stubs", "playwright",
-    "imageio-ffmpeg", "librosa", "music21", "onnxruntime", "openai>=2,<3",
+    "imageio-ffmpeg", "librosa", "music21", "onnxruntime",
     "pretty-midi", "requests", "types-requests",
 ]
 

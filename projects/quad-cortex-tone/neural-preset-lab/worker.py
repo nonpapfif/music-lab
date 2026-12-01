@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import math
 import plistlib
@@ -21,7 +20,10 @@ from scipy.signal import welch
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import au_host  # noqa: E402
+import tone_common  # noqa: E402
 from neural_preset import Node, load  # noqa: E402
+
+hash_file = tone_common.file_sha256
 
 COMPONENTS = Path("/Library/Audio/Plug-Ins/Components")
 DI_ROOT = Path.home() / "Music" / "Logic" / "Miyavi Tele DI - Reamp WAV"
@@ -66,17 +68,14 @@ HOLDOUT_NEIGHBORS = {"P2": ("P1", "P3"), "P4": ("P3", "P5")}
 Field = tuple[tuple[str, ...], str]
 
 
-def hash_file(path: Path) -> str:
-    with path.open("rb") as audio_file:
-        return hashlib.file_digest(audio_file, "sha256").hexdigest()
-
-
 def code_hashes() -> dict[str, str]:
     directory = Path(__file__).resolve().parent
-    return {
+    hashes = {
         name: hash_file(directory / name)
         for name in ("worker.py", "knob_worker.py", "au_host.py")
     }
+    hashes["tone_common.py"] = hash_file(Path(tone_common.__file__))
+    return hashes
 
 
 def write_evidence(output: Path, evidence: dict[str, Any]) -> None:
@@ -105,6 +104,14 @@ def preset_xml(node: Node) -> ET.Element:
     for child in node.children:
         element.append(preset_xml(child))
     return element
+
+
+def preset_model(path: Path, plugin_name: str, *, model_error: str) -> ET.Element:
+    root = load(path, PRESET_TAGS[plugin_name])
+    models = [node for node in root.children if node.tag == "appModel"]
+    if len(models) != 1:
+        raise ValueError(model_error)
+    return preset_xml(models[0])
 
 
 def merge_state(target: ET.Element, source: ET.Element) -> None:
@@ -136,12 +143,33 @@ def field_name(field: Field) -> str:
     return "/".join((*field[0], f"@{field[1]}"))
 
 
-def set_state(plugin: Any, envelope: dict[str, Any], element: ET.Element) -> None:
+def changed_state(
+    original: ET.Element, field: Field, value: str, *, missing_message: str
+) -> ET.Element:
+    changed = copy.deepcopy(original)
+    node = changed
+    for tag in field[0][1:]:
+        node = node.find(tag)
+        if node is None:
+            raise ValueError(missing_message)
+    node.set(field[1], value)
+    return changed
+
+
+def encode_juce_state(element: ET.Element) -> bytes:
     xml = ET.tostring(element, encoding="utf-8")
-    state = b"VC2!" + struct.pack("<I", len(xml)) + xml + b"\0"
+    return b"VC2!" + struct.pack("<I", len(xml)) + xml + b"\0"
+
+
+def set_state(plugin: Any, envelope: dict[str, Any], element: ET.Element) -> None:
     plugin.raw_state = plistlib.dumps(
-        {**envelope, "jucePluginState": state}, fmt=plistlib.FMT_BINARY
+        {**envelope, "jucePluginState": encode_juce_state(element)}, fmt=plistlib.FMT_BINARY
     )
+
+
+def readback_fields(plugin: Any) -> dict[Field, str]:
+    _, state = au_state(plugin.raw_state)
+    return fields(state)
 
 
 def compare_state(
@@ -336,11 +364,9 @@ def check_restored_signal(
 ) -> dict[str, Any]:
     set_state(plugin, envelope, original)
     expected = fields(original)
-    _, readback = au_state(plugin.raw_state)
-    initial_check = compare_state(expected, fields(readback), plugin_name)
+    initial_check = compare_state(expected, readback_fields(plugin), plugin_name)
     recovered, preroll = render(plugin, dry)
-    _, readback = au_state(plugin.raw_state)
-    final_check = compare_state(expected, fields(readback), plugin_name)
+    final_check = compare_state(expected, readback_fields(plugin), plugin_name)
     observed = metrics(recovered)
     return {
         "passed": not (
@@ -526,6 +552,10 @@ def relative_waveform_difference(reference: np.ndarray, changed: np.ndarray,
     return db(rms(changed - reference)) - reference_rms_dbfs
 
 
+def waveform_variation_limit(observed_variation_db: float) -> float:
+    return max(-80, observed_variation_db + 3)
+
+
 def measure_repeat(
     plugin: Any,
     envelope: dict[str, Any],
@@ -566,11 +596,9 @@ def process_job(job: dict[str, Any], output: Path, evidence: dict[str, Any]) -> 
     evidence["preset_sha256"] = preset_hash
     if job.get("preset_sha256") and preset_hash != job["preset_sha256"]:
         raise ValueError("Preset hash differs from the queued version")
-    parsed = load(preset, PRESET_TAGS[plugin_name])
-    candidates = [node for node in parsed.children if node.tag == "appModel"]
-    if len(candidates) != 1:
-        raise ValueError("Preset must contain exactly one appModel")
-    source = preset_xml(candidates[0])
+    source = preset_model(
+        preset, plugin_name, model_error="Preset must contain exactly one appModel"
+    )
     expected = fields(source)
     evidence["stage"] = "au_state_load"
     write_evidence(output, evidence)
@@ -664,9 +692,8 @@ def process_job(job: dict[str, Any], output: Path, evidence: dict[str, Any]) -> 
             rendered, noise = render(plugin, dry[position])
             observed = metrics(rendered)
             item.update(render=observed, preroll_rms_dbfs=noise)
-            _, rendered_state = au_state(plugin.raw_state)
             state_check = compare_state(
-                expected, fields(rendered_state), plugin_name, compare_factory_state=True
+                expected, readback_fields(plugin), plugin_name, compare_factory_state=True
             )
             item["post_render_state_verification"] = state_check
             if state_check["differences"]:
@@ -745,18 +772,13 @@ def process_job(job: dict[str, Any], output: Path, evidence: dict[str, Any]) -> 
                 "to": replacement,
             }
             evidence["ablations"][label] = item
-            modified = copy.deepcopy(applied)
-            selected = modified
-            for tag in field[0][1:]:
-                child = selected.find(tag)
-                if child is None:
-                    raise ValueError(f"AU state field does not exist: {field_name(field)}")
-                selected = child
-            selected.set(field[1], replacement)
+            modified = changed_state(
+                applied, field, replacement,
+                missing_message=f"AU state field does not exist: {field_name(field)}",
+            )
             try:
                 set_state(plugin, envelope, modified)
-                _, readback = au_state(plugin.raw_state)
-                changed = fields(readback)
+                changed = readback_fields(plugin)
                 requested = fields(modified)
                 internal = None
                 if (
@@ -807,8 +829,7 @@ def process_job(job: dict[str, Any], output: Path, evidence: dict[str, Any]) -> 
                         raise ValueError("AU control node missing during restore")
                     control.set(field[1], baseline_fields[field])
                     set_state(plugin, envelope, restored)
-                    _, restored_state = au_state(plugin.raw_state)
-                    restored_fields = fields(restored_state)
+                    restored_fields = readback_fields(plugin)
                     item["coupled_readback"]["on"] = {
                         "original": final_fields[internal],
                         "requested": final_fields[internal],
@@ -821,7 +842,7 @@ def process_job(job: dict[str, Any], output: Path, evidence: dict[str, Any]) -> 
                         raise ValueError("AU coupled flags did not restore with a single switch")
                 observed = metrics(wet)
                 difference = relative_waveform_difference(full_p3, wet, base["active_rms_dbfs"])
-                repeat_floor = max(-80, repetition["relative_waveform_difference_db"] + 3)
+                repeat_floor = waveform_variation_limit(repetition["relative_waveform_difference_db"])
                 item.update(
                     render=observed,
                     preroll_rms_dbfs=noise,

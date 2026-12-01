@@ -1,16 +1,19 @@
 """Decode and hash local PCM audio."""
 
-import hashlib
 import io
 import math
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 from scipy import signal
 
+from . import file_identity
 from .features import RATE, Audio
+
+_digest = file_identity.file_sha256
 
 
 def _decode(path: Path, *, side: bool = False) -> Audio:
@@ -62,6 +65,13 @@ def _decode(path: Path, *, side: bool = False) -> Audio:
     return mono
 
 
-def _digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+def decode_audio(
+    path: Path,
+    *,
+    side: bool,
+    stage_error: Callable[[str, Path, Exception], RuntimeError],
+) -> Audio:
+    try:
+        return _decode(path, side=side)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        raise stage_error("decode", path, exc) from exc

@@ -1,10 +1,29 @@
 """Resolve the model assets and the optional legacy workflow root."""
 
 import os
+import shutil
+import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent
 RESOURCES = PACKAGE / "config"
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def keep_awake_until_exit(pid: int) -> None:
+    if shutil.which("caffeinate"):
+        subprocess.Popen(
+            ["caffeinate", "-i", "-w", str(pid)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
 
 if __package__ == "musiccopy.separation":
     from musiccopy.runtime import ROOT

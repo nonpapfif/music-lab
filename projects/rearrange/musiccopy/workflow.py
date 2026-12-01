@@ -12,7 +12,6 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
@@ -20,11 +19,26 @@ from zipfile import ZIP_STORED, ZipExtFile, ZipFile
 
 from pydantic import BaseModel, ConfigDict
 
-from acoustic.legacy_audio import ffmpeg_executable, prepare_legacy_audio
+from acoustic.legacy_audio import (
+    ffmpeg_executable,
+    file_hash,
+    is_youtube_url,
+    prepare_legacy_audio,
+    youtube_download_command,
+)
 from acoustic.legacy_audio import inspect_audio as inspect_audio_metadata
-from musiccopy.local_arrangement import GRID, TUNINGS, active_notes, guitar_grip, reduce_notes
+from musiccopy.local_arrangement import (
+    GRID,
+    TUNINGS,
+    active_notes,
+    guitar_grip,
+    reduce_notes,
+    tab_position_error,
+)
 from musiccopy.runtime import ROOT, assets_root, configuration
 from musiccopy.separation.registry import read_models
+from musiccopy.separation.runtime import now
+from musiccopy.separation.separation_model_worker import model_identity_sha256
 
 if TYPE_CHECKING:
     from openai.types.shared import ReasoningEffort
@@ -149,10 +163,6 @@ class Blocked(RuntimeError):
     pass
 
 
-def now() -> str:
-    return datetime.now(UTC).isoformat()
-
-
 def write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
@@ -176,11 +186,6 @@ def run_lock(run: Path) -> Iterator[None]:
 
 def config() -> dict:
     return read_json(configuration())
-
-
-def file_hash(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def fingerprint(data: Any) -> str:
@@ -477,30 +482,14 @@ def source_stage(run: Path, request: dict) -> dict:
                 "boundary_verified": False,
                 "issues": [],
             }
-        if not re.fullmatch(
-            r"https://(?:www\.)?(?:youtube\.com/watch\?[^\s]+|youtu\.be/[^\s]+)", url
-        ):
+        if not is_youtube_url(url):
             raise Blocked("Only YouTube URLs are accepted by the automatic downloader")
         download = run / "source" / fingerprint(url)
         download.mkdir(parents=True, exist_ok=True)
         original_path = download / "download.wav"
         if not original_path.exists():
             command(
-                [
-                    sys.executable,
-                    "-m",
-                    "yt_dlp",
-                    "--no-playlist",
-                    "--extract-audio",
-                    "--audio-format",
-                    "wav",
-                    "--ffmpeg-location",
-                    ffmpeg(),
-                    "--output",
-                    str(download / "download.%(ext)s"),
-                    "--",
-                    url,
-                ],
+                youtube_download_command(url, download, ffmpeg()),
                 run / "logs/source.log",
             )
         original = str(original_path)
@@ -641,7 +630,7 @@ def separation_stage(run: Path, request: dict) -> dict:
         revision = fingerprint([source["sha256"], targets, name, local_model, model_identity])
         identity = {
             "input_sha256": source["sha256"],
-            "model_sha256": fingerprint({"settings": local_model, "assets": model_identity}),
+            "model_sha256": model_identity_sha256(local_model, model_identity),
             "targets": targets,
         }
         folder = run / "stems" / name / revision
@@ -743,12 +732,8 @@ def score_errors(score: Arrangement, expected_part: str | None = None) -> list[s
             if not len(event.pitches) == len(event.strings) == len(event.frets):
                 errors.append(f"Event {index}: missing TAB assignment")
             for pitch, string, fret in zip(event.pitches, event.strings, event.frets):
-                if not 1 <= string <= len(tuning):
-                    errors.append(f"Event {index}: invalid string")
-                elif not 0 <= fret <= 21:
-                    errors.append(f"Event {index}: outside 21 frets")
-                elif tuning[string - 1] + fret != pitch:
-                    errors.append(f"Event {index}: TAB pitch mismatch")
+                if error := tab_position_error(pitch, string, fret, tuning):
+                    errors.append(f"Event {index}: {error}")
             if score.part == "bass" and any(p < 28 for p in event.pitches):
                 errors.append(f"Event {index}: below four-string bass E1")
         elif event.hand == "single" or event.strings or event.frets:
@@ -904,6 +889,7 @@ def score_stage(run: Path, request: dict) -> dict:
             file_hash(Path(__file__)),
             file_hash(ROOT / "musiccopy/local_arrangement.py"),
             file_hash(ROOT / "musiccopy/transcription/audio_worker.py"),
+            file_hash(ROOT / "acoustic/midi_events.py"),
         ]
     )
     for part in wanted:

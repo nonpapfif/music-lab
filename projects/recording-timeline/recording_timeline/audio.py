@@ -1,9 +1,7 @@
 """Inspect and prepare reference audio without changing the original."""
 
 import math
-import re
 import subprocess
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -14,7 +12,14 @@ import soundfile as sf
 from scipy import signal
 
 from .features import RATE, Audio
-from .legacy_audio import file_hash, inspect_audio
+from .legacy_audio import (
+    file_hash,
+    inspect_audio,
+    is_youtube_url,
+    reference_flac_command,
+    validate_crop,
+    youtube_download_command,
+)
 
 
 def decode_reference(path: Path) -> Audio:
@@ -27,25 +32,10 @@ def decode_reference(path: Path) -> Audio:
 
 
 def download_youtube(url: str, output: Path) -> Path:
-    if not re.fullmatch(r"https://(?:www\.)?(?:youtube\.com/watch\?[^\s]+|youtu\.be/[^\s]+)", url):
+    if not is_youtube_url(url):
         raise ValueError("Only YouTube watch and short URLs are supported")
-    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "yt_dlp",
-            "--no-playlist",
-            "--extract-audio",
-            "--audio-format",
-            "wav",
-            "--ffmpeg-location",
-            ffmpeg,
-            "--output",
-            str(output / "download.%(ext)s"),
-            "--",
-            url,
-        ],
+        youtube_download_command(url, output, imageio_ffmpeg.get_ffmpeg_exe()),
         check=True,
         stdout=subprocess.DEVNULL,
     )
@@ -82,37 +72,21 @@ def render_reference(
             )
             info = inspect_audio(decoded)
         duration = info["duration_seconds"]
-        if start is not None and not 0 <= start < duration:
-            raise ValueError("Crop start must be inside source duration")
-        if end is not None and not (start or 0) < end <= duration + 0.1:
-            raise ValueError("Crop end must be after start and inside source duration")
+        validate_crop(start, end, duration)
 
         rate = info["sample_rate"]
         offset = round((start or 0) * rate) / rate
         limit = duration if end is None else round(min(end, duration) * rate) / rate
         if offset >= limit:
             raise ValueError("Crop does not contain any source audio samples")
-        command = [ffmpeg, "-nostdin", "-v", "error", "-y"]
-        if start is not None:
-            command += ["-ss", str(offset)]
-        command += ["-i", str(decoded)]
-        if end is not None:
-            command += ["-t", str(limit - offset)]
-        command += [
-            "-map",
-            "0:a:0",
-            "-af",
-            "volume=-4dB",
-            "-ar",
-            "44100",
-            "-ac",
-            "2",
-            "-c:a",
-            "flac",
-            "-sample_fmt",
-            "s32",
-            str(target),
-        ]
+        command = reference_flac_command(
+            ffmpeg,
+            decoded,
+            target,
+            offset if start is not None else None,
+            limit - offset if end is not None else None,
+            first_stream=True,
+        )
         subprocess.run(command, check=True)
     audio = inspect_audio(target)
     if file_hash(original) != original_hash:

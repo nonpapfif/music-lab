@@ -1,7 +1,31 @@
 """Pure tone utilities shared by the gear modules and ToneDesk."""
 
+import hashlib
+import os
 import unicodedata
 from pathlib import Path
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def local_path(variable: str, default: Path) -> Path:
+    return Path(os.environ.get(variable, str(default))).expanduser().absolute()
+
+
+def tone_model_paths(music: Path, profiles: Path) -> tuple[Path, Path, Path, Path]:
+    examples = profiles / "model-examples.json"
+    if not examples.is_file():
+        examples = examples.with_name("model_examples.json")
+    runtime = music / "tone-desk" / ".runtime"
+    return (
+        examples,
+        runtime,
+        local_path("TONEDESK_MODEL_DIR", runtime / "model-7b"),
+        local_path("TONEDESK_MODEL_PYTHON", runtime / "venv/bin/python"),
+    )
 
 
 def normalized(value: str) -> str:

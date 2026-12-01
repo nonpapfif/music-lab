@@ -23,8 +23,8 @@ from pedalboard import load_plugin
 LAB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LAB))
 from worker import (  # noqa: E402
-    COMPONENTS, PRESET_TAGS, au_state, compare_state, fields, hash_file, load,
-    merge_state, preset_xml, set_state,
+    COMPONENTS, au_state, compare_state, encode_juce_state, fields, hash_file,
+    merge_state, preset_model, set_state,
 )
 
 ALT = Path("Alternatives/000")
@@ -165,11 +165,7 @@ def source_element(job: dict[str, str]) -> ET.Element:
     path = Path(job["preset"])
     if hash_file(path) != job["preset_sha256"]:
         raise ValueError(f"Source preset changed since queue creation: {path}")
-    root = load(path, PRESET_TAGS[job["plugin"]])
-    models = [node for node in root.children if node.tag == "appModel"]
-    if len(models) != 1:
-        raise ValueError(f"Expected one appModel in {path}")
-    return preset_xml(models[0])
+    return preset_model(path, job["plugin"], model_error=f"Expected one appModel in {path}")
 
 
 def preset_envelope(plugin, default: dict, base: ET.Element, job: dict[str, str]) -> dict:
@@ -182,8 +178,7 @@ def preset_envelope(plugin, default: dict, base: ET.Element, job: dict[str, str]
     if report["differences"]:
         raise ValueError(f"AU settings did not round-trip for {job['id']}: {report}")
     # Preserve the source properties even when the installed AU omits an obsolete default.
-    xml = ET.tostring(applied, encoding="utf-8")
-    envelope["jucePluginState"] = b"VC2!" + b32(len(xml)) + xml + b"\0"
+    envelope["jucePluginState"] = encode_juce_state(applied)
     envelope["name"] = job["name"]
     return envelope
 

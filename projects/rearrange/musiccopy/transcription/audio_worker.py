@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import subprocess
@@ -12,7 +11,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from xml.etree.ElementTree import SubElement
 
+from acoustic.file_identity import file_sha256 as file_digest
 from acoustic.legacy_measurements import measure
+from musiccopy.local_arrangement import STANDARD_TUNINGS, tab_position_error
 from musiccopy.runtime import assets_root
 
 if TYPE_CHECKING:
@@ -22,11 +23,6 @@ if TYPE_CHECKING:
 def write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n")
-
-
-def file_digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def features(source: Path, target: Path) -> None:
@@ -262,7 +258,7 @@ def write_tab_musicxml(score: Score, staff: Part, target: Path) -> None:
 
 
 MIDI_TICKS_PER_BEAT = 960
-TAB_TUNINGS = {"guitar": (64, 59, 55, 50, 45, 40), "bass": (43, 38, 33, 28)}
+TAB_TUNINGS = STANDARD_TUNINGS.copy()
 
 
 def notation_beat(value: float) -> Fraction:
@@ -287,15 +283,12 @@ def validate_tab(events: list[dict], tuning: tuple[int, ...]) -> None:
         if not len(pitches) == len(strings) == len(frets):
             raise ValueError("Missing TAB assignment")
         for pitch, string, fret in zip(pitches, strings, frets, strict=True):
-            if (
-                type(string) is not int
-                or not 1 <= string <= len(tuning)
-                or type(fret) is not int
-                or not 0 <= fret <= 21
-            ):
+            if type(string) is not int or type(fret) is not int:
                 raise ValueError("Invalid TAB string or fret")
-            if tuning[string - 1] + fret != pitch:
-                raise ValueError("TAB pitch mismatch")
+            if error := tab_position_error(pitch, string, fret, tuning):
+                if error == "TAB pitch mismatch":
+                    raise ValueError(error)
+                raise ValueError("Invalid TAB string or fret")
             if string_releases.get(string, Fraction(-1)) > start:
                 raise ValueError("Overlapping TAB notes on the same string")
             string_releases[string] = start + event["duration_beats"]
@@ -308,6 +301,8 @@ def engrave(folder: Path, target: Path) -> None:
     import numpy as np
     import pretty_midi
     import soundfile as sf
+
+    from acoustic.midi_events import append_timed
 
     manifest_path = folder / "score-manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
@@ -551,10 +546,9 @@ def engrave(folder: Path, target: Path) -> None:
     conductor.append(mido.MetaMessage("end_of_track", time=duration_ticks - last_tick))
     for messages in midi_messages.values():
         track = midi_file.add_track()
-        last_tick = 0
-        for tick, _, message in sorted(messages, key=lambda item: item[:2]):
-            track.append(message.copy(time=tick - last_tick))
-            last_tick = tick
+        last_tick = append_timed(
+            track, ((tick, message) for tick, _, message in sorted(messages, key=lambda m: m[:2]))
+        )
         track.append(mido.MetaMessage("end_of_track", time=duration_ticks - last_tick))
     midi_file.save(folder / "guide.mid")
     guide = combined_midi.synthesize(fs=22050)

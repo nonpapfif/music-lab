@@ -6,7 +6,7 @@ Recognized terms still need directional evidence from the matching family and a 
 
 ## Measured directions
 
-The local [calibration report](../outputs/tone-run-20261108t172550z/calibration.json) records
+The local [calibration report](/Users/elsholtzia/Music/minifreak-lab/outputs/tone-run-20261108t172550z/calibration.json) records
 192 successful renders. The table includes only directions whose three-repeat ranges separated
 from the dry baseline at both tested pitches.
 
@@ -54,11 +54,11 @@ approval, standalone import of that specific archive, and hardware transfer requ
 
 ## Local examples
 
-The run produced measured drafts for [dark bass](../outputs/tone-run-20261108t172550z/tones/bass/manifest.json),
-[longer-release lead](../outputs/tone-run-20261108t172550z/tones/lead/manifest.json),
-[slower-attack pluck](../outputs/tone-run-20261108t172550z/tones/pluck/manifest.json), and
-[shorter-release pad](../outputs/tone-run-20261108t172550z/tones/pad/manifest.json).
-A separate [dark, slow-attack bass draft](../outputs/tone-additional-acceptance-20261109/compound-bass/manifest.json)
+The run produced measured drafts for [dark bass](/Users/elsholtzia/Music/minifreak-lab/outputs/tone-run-20261108t172550z/tones/bass/manifest.json),
+[longer-release lead](/Users/elsholtzia/Music/minifreak-lab/outputs/tone-run-20261108t172550z/tones/lead/manifest.json),
+[slower-attack pluck](/Users/elsholtzia/Music/minifreak-lab/outputs/tone-run-20261108t172550z/tones/pluck/manifest.json), and
+[shorter-release pad](/Users/elsholtzia/Music/minifreak-lab/outputs/tone-run-20261108t172550z/tones/pad/manifest.json).
+A separate [dark, slow-attack bass draft](/Users/elsholtzia/Music/minifreak-lab/outputs/tone-additional-acceptance-20261109/compound-bass/manifest.json)
 passed both measured directions at both pitches. These local results are outside Git.
 
 ## Language boundary

@@ -18,6 +18,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from experiments.common import file_hash
+
 ROOT = Path(__file__).resolve().parent
 LEDGER_SCHEMA = "local-learning-ledger/v1"
 STATUS_SCHEMA = "local-learning-status/v1"
@@ -278,7 +280,7 @@ def registered_groups(
     evaluation = request["evaluation"]
     known = registry.get(evaluation["holdout_id"])
     if known is not None:
-        if known["request_sha256"] != hashlib.sha256(encode(request)).hexdigest():
+        if known["request_sha256"] != request_digest(request):
             return None
         return set(known["groups"]), set(known.get("development_groups", []))
     groups = evaluation.get("holdout_groups")
@@ -294,7 +296,7 @@ def registered_groups(
             expected_dev = {f"{spec['generator']}:{row['seed']}" for row in spec["development"]}
         except (OSError, ValueError, KeyError, TypeError):
             return None
-        if hashlib.sha256(path.read_bytes()).hexdigest() != request["input"].get(
+        if file_hash(path) != request["input"].get(
             "case_manifest_sha256"
         ) or set(groups) != expected or development != expected_dev:
             return None
@@ -596,7 +598,7 @@ def run_once(state: Path, available: Callable[[Json], bool] | None = None) -> Js
                     "fingerprint": key,
                     "candidate": request["candidate"],
                     "artifact": str(path),
-                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    "sha256": file_hash(path),
                 }
             finished = ledger["jobs"][key]["record"]
             transition(finished, work_dir=str(work), **result)

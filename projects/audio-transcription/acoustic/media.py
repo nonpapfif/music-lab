@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 from .features import RATE, Audio
-from .pcm import _decode, _digest
+from .pcm import _digest, decode_audio
 
 __all__ = ["RATE", "Audio", "AudioStageError", "_digest", "decode"]
 
@@ -19,7 +18,4 @@ class AudioStageError(RuntimeError):
 
 
 def decode(path: Path, *, side: bool = False) -> Audio:
-    try:
-        return _decode(path, side=side)
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
-        raise AudioStageError("decode", path, exc) from exc
+    return decode_audio(path, side=side, stage_error=AudioStageError)

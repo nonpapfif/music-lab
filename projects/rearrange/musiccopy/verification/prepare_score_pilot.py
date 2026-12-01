@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -12,14 +11,10 @@ from pathlib import Path
 
 import soundfile as sf
 
+from acoustic.file_identity import file_sha256 as digest
 from musiccopy.runtime import ROOT, assets_root
 
 WINDOWS = {"calibration": (16, 24), "holdout": (48, 56)}
-
-
-def digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def secondary_notes(
@@ -88,6 +83,18 @@ def prepare(source: Path, volume: Path, run: Path) -> None:
     weights = assets_root() / "models/transcription"
     tab_model = weights / "tabcnn-gpfx/tabcnn-gpfx.onnx"
     (piano_model,) = (weights / "muscriptor").rglob("model.safetensors")
+
+    def run_logged(log_path: Path, command: list[str | Path]) -> None:
+        with log_path.open("wb") as log:
+            subprocess.run(
+                [*network_denied, *command],
+                cwd=ROOT,
+                env=environment,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=True,
+            )
+
     command: list[str | Path]
     for window, (start, end) in WINDOWS.items():
         folder = run / "inputs" / window
@@ -113,15 +120,7 @@ def prepare(source: Path, volume: Path, run: Path) -> None:
                 "--part",
                 part,
             ]
-            with (folder / f"{part}-primary.log").open("wb") as log:
-                subprocess.run(
-                    [*network_denied, *command],
-                    cwd=ROOT,
-                    env=environment,
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    check=True,
-                )
+            run_logged(folder / f"{part}-primary.log", command)
         command = [
             secondary,
             "-m",
@@ -137,34 +136,20 @@ def prepare(source: Path, volume: Path, run: Path) -> None:
             "--duration",
             str(end - start),
         ]
-        with (folder / "guitar-reference.log").open("wb") as log:
-            subprocess.run(
-                [*network_denied, *command],
-                cwd=ROOT,
-                env=environment,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                check=True,
-            )
+        run_logged(folder / "guitar-reference.log", command)
         print(f"{window} primary and guitar reference complete", flush=True)
-    with (run / "keyboard-reference.log").open("wb") as log:
-        subprocess.run(
-            [
-                *network_denied,
-                secondary,
-                "-m",
-                "musiccopy.verification.prepare_score_pilot",
-                "--piano-reference",
-                piano_model,
-                "--run",
-                run,
-            ],
-            cwd=ROOT,
-            env=environment,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            check=True,
-        )
+    run_logged(
+        run / "keyboard-reference.log",
+        [
+            secondary,
+            "-m",
+            "musiccopy.verification.prepare_score_pilot",
+            "--piano-reference",
+            piano_model,
+            "--run",
+            run,
+        ],
+    )
     inputs = {
         str(path.relative_to(run)): digest(path)
         for path in sorted((run / "inputs").rglob("*"))

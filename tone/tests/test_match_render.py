@@ -35,19 +35,77 @@ def _midi(*tracks: bytes, division: int = 480) -> bytes:
 
 
 class DerivedMacroSettingsTests(unittest.TestCase):
+    new_names = (
+        "__Macro1", "__Macro2", "__Macro3", "__Macro4", "Macro3_TotalValue1", "Macro4_TotalValue12",
+    )
+
     def test_cutoff_edit_allows_derived_macro_values(self) -> None:
         before = Preset.parse(fixture())
         edits = {"Vcf_Cutoff": 0.25}
-        for name in (
-            "__Macro1", "__Macro2", "__Macro3", "__Macro4",
-            "Macro3_TotalValue1", "Macro4_TotalValue12", "Macro1_Amount1", "Macro2_BaseValue0",
-        ):
+        for name in (*self.new_names, "Macro1_Amount1", "Macro2_BaseValue0"):
             with self.subTest(name=name):
                 after = replace(before, values={**before.values, **edits, name: 0.25})
                 _unchanged_settings(before, after, edits)
                 changed = replace(after, values={**after.values, name: 0.75})
                 _unchanged_settings(after, changed, edits)
                 _unchanged_settings(changed, before, edits)
+
+    def test_reopen_allows_legacy_derived_names_and_normal_saved_value_tolerance(self) -> None:
+        before = Preset.parse(fixture())
+        values = {**before.values, "__Macro1": 0.2}
+        saved = replace(before, values=values)
+        reopened = replace(saved, values={**values, "__Macro1": 0.2000001, "Macro1_Amount1": 0.5})
+        _unchanged_settings(saved, reopened, {})
+
+    def test_reopen_rejects_changed_added_and_removed_derived_settings(self) -> None:
+        def vst(name: str, value: float | None) -> bytes:
+            native = fixture()
+            if value is not None:
+                tail = b" 0 0\xff\x00opaque"
+                native = native.replace(b"66 4 0 0 0 ", b"66 5 0 0 0 ")
+                native = native.removesuffix(tail) + f" {len(name)} {name} {value}".encode() + tail
+            return wrap_vstpreset(native, b"VST3" + bytes(44))
+
+        renderer = MiniFreakRenderer.__new__(MiniFreakRenderer)
+        renderer.config = RenderConfig(tail_seconds=0)
+        renderer.plugin_version = "test"
+        renderer.plugin_path = Path("test.vst3")
+        phrase = MidiPhrase((), (), 0.01)
+        audio = np.full((2, 480), 0.1, dtype=np.float32)
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source.vstpreset"
+            for name in self.new_names:
+                for old, new in ((0.2, 0.3), (None, 0.3), (0.2, None)):
+                    saved, restored = vst(name, old), vst(name, new)
+                    source.write_bytes(saved)
+                    original = Mock(preset_data=saved, return_value=audio)
+                    original.name = "MiniFreak V"
+                    reopened = Mock(preset_data=restored, return_value=audio)
+                    reopened_state = snapshot(reopened)
+                    error = f"changed unedited setting {name}: {old} -> {new}"
+                    with (
+                        self.subTest(path="candidate", name=name, old=old, new=new),
+                        patch.object(renderer, "_load", side_effect=(original, reopened)),
+                        self.assertRaisesRegex(RuntimeError, error),
+                    ):
+                        renderer.render_candidate(source, phrase)
+                    with (
+                        self.subTest(path="reload", name=name, old=old, new=new),
+                        patch("minifreak_lab.match_render.load_plugin", return_value=original),
+                        patch("minifreak_lab.match_render.snapshot", return_value=reopened_state),
+                        patch.object(renderer, "_check_loaded_engines"),
+                        self.assertRaisesRegex(RuntimeError, error),
+                    ):
+                        renderer.render(source, phrase)
+                    for suffix in (".vstpreset", ".mnfx"):
+                        output = Path(temp) / f"{name}-{old}-{new}{suffix}"
+                        with (
+                            self.subTest(path=suffix, name=name, old=old, new=new),
+                            patch.object(renderer, "_load", side_effect=(original, reopened)),
+                        ):
+                            with self.assertRaisesRegex(RuntimeError, error):
+                                renderer.export_preset(source, {}, output)
+                            self.assertFalse(output.exists())
 
     def test_cutoff_edit_still_protects_saved_macro_controls_and_other_names(self) -> None:
         for name in (

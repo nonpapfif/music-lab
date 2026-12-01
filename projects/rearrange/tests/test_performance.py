@@ -667,6 +667,99 @@ def test_cue_sheet_names_local_fermatas_without_repeating_ensemble_holds() -> No
     assert "Lead — step 4: fermata" not in sheet
 
 
+def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Path) -> None:
+    from music21 import converter, harmony
+
+    candidates = ["Dbm/Ab", "Ab", "B/E", "Dbm/Ab", "F/Bb", "C/F", "Dbm/Ab", "Bb7/Eb"]
+    expected = ["C#m/G#", "G#", "Cb/Fb", "Dbm/Ab", "E#/A#", "B#/E#", "Dbm/Ab", "A#7/D#"]
+    pitches = [(1, 8), (8, 8), (11, 4), (1, 8), (5, 10), (0, 5), (1, 8), (10, 3)]
+    source: Record = {
+        "title": "Changing keys",
+        "tempo": 120,
+        "phrases": [phrase(f"line-{bar}", bar, [[60], [], [], []]) for bar in range(1, 9)],
+        "key_candidate": "F# major",
+        "local_key_candidates": [
+            {"start_bar": 1, "end_bar": 2, "name": "C# minor"},
+            {"start_bar": 3, "end_bar": 3, "name": "Cb major"},
+            {"start_bar": 5, "end_bar": 5, "name": "F# major"},
+            {"start_bar": 6, "end_bar": 7, "name": "C# major"},
+            {"start_bar": 8, "end_bar": 8, "name": "C# minor"},
+        ],
+        "chords": [{"bar": 7, "symbol": "Dbm/Ab"}],
+        "ensemble_chord_candidates": [
+            {"bar": bar, "through_bar": bar, "step": 0, "symbol": symbol}
+            for bar, symbol in enumerate(candidates, 1)
+            if bar != 6
+        ],
+        "chord_candidates": [{"start": 10.0, "end": 12.0, "symbol": candidates[5]}],
+    }
+    original = json.dumps(source)
+    roster = {"name": "Guitar", "players": [profile("six-two-guitars")["players"][1]]}
+    render_arrangement(source, roster, tmp_path)
+    assert json.dumps(source) == original
+
+    for name in ("score", "parts/P1", "parts/P1.tab"):
+        path = tmp_path / (name + ".musicxml")
+        elements = ET.parse(path).findall(".//harmony")
+        accidental = {"0": "", "1": "#", "-1": "b"}
+        symbols = []
+        for chord in elements:
+            root = (
+                chord.findtext("root/root-step", "")
+                + accidental[chord.findtext("root/root-alter", "0")]
+            )
+            bass = chord.findtext("bass/bass-step")
+            suffix = accidental[chord.findtext("bass/bass-alter", "0")]
+            kind = chord.find("kind")
+            assert kind is not None
+            symbols.append(
+                root + kind.attrib["text"].removesuffix("?") + ("/" + bass + suffix if bass else "")
+            )
+        assert symbols == expected
+        assert [item.get("type") for item in elements] == ["implied"] * 6 + ["explicit", "implied"]
+    parsed = converter.parse(tmp_path / "score.musicxml")
+    chords = parsed.recurse().getElementsByClass(harmony.ChordSymbol)
+    assert [(item.root().pitchClass, item.bass().pitchClass) for item in chords] == pitches
+
+    assert len(PdfReader(tmp_path / "score.pdf").pages) > 0
+    tab_text = "\n".join(p.extract_text() for p in PdfReader(tmp_path / "parts/P1.tab.pdf").pages)
+    cues = (tmp_path / "cues.md").read_text()
+    for symbol in expected:
+        assert symbol in tab_text and symbol in cues
+    timing_only = {key: source[key] for key in ("title", "tempo", "phrases")}
+    rows = arrange(timing_only, roster)
+    assert (tmp_path / "guide.mid").read_bytes() == midi(
+        source["tempo"], list(parts(timing_only, roster, rows)), rows, timing_only
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "symbol", "expected"),
+    [
+        (None, "Ab/F#", "Ab/F#"),
+        ("C major", "Ab/F#", "Ab/F#"),
+        ("F major", "F#/B", "Gb/B"),
+        ("Bb minor", "F#/A", "Gb/A"),
+        ("A minor", "Ab/F#", "Ab/F#"),
+        ("A# minor", "C/F", "B#/E#"),
+        ("G# major", "Ab/G", "G#/G"),
+    ],
+)
+def test_estimated_chord_spelling_uses_global_key_or_existing_symbol(
+    key: str | None, symbol: str, expected: str
+) -> None:
+    from arrangement.score.clock import ScoreClock
+    from arrangement.score.markings import ChordMark, ScoreMarkings
+
+    source = {
+        "tempo": 120,
+        "key": key,
+        "ensemble_chord_candidates": [{"bar": 1, "through_bar": 1, "step": 0, "symbol": symbol}],
+    }
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, 1))
+    assert marks.chords[1] == [ChordMark(0, expected, True)]
+
+
 def test_named_guitar_sources_keep_identity_and_tacets() -> None:
     roster = profile("six-two-guitars")
     roster["players"] = roster["players"][1:3]

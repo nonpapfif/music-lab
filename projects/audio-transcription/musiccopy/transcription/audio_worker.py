@@ -1,1 +1,1 @@
-../../../rearrange/musiccopy/transcription/audio_worker.py
+../../../../studio/musiccopy/transcription/audio_worker.py

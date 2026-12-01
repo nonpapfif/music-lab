@@ -7,7 +7,7 @@ from musiccopy.runtime import ROOT
 
 
 def _engine_paths() -> list[str]:
-    sibling = ROOT.parent / "stem-analysis/stem_separation"
+    sibling = ROOT.parent / "projects/stem-analysis/stem_separation"
     if (sibling / "__init__.py").is_file():
         return [str(sibling)]
 

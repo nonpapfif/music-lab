@@ -1,1 +1,1 @@
-../../rearrange/acoustic/midi_events.py
+../../../studio/acoustic/midi_events.py

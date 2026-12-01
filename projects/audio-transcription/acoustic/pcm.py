@@ -1,1 +1,1 @@
-../../rearrange/acoustic/pcm.py
+../../../studio/acoustic/pcm.py

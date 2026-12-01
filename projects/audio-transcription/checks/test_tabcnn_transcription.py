@@ -1,1 +1,1 @@
-../../rearrange/tests/legacy/test_tabcnn_transcription.py
+../../../studio/tests/legacy/test_tabcnn_transcription.py

@@ -1,1 +1,1 @@
-../../rearrange/tests/test_audio_accuracy.py
+../../../studio/tests/test_audio_accuracy.py

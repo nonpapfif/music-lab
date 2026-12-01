@@ -1,1 +1,1 @@
-../../rearrange/acoustic/legacy_audio.py
+../../../studio/acoustic/legacy_audio.py

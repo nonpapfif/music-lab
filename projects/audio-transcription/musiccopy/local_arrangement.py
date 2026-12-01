@@ -1,1 +1,1 @@
-../../rearrange/musiccopy/local_arrangement.py
+../../../studio/musiccopy/local_arrangement.py

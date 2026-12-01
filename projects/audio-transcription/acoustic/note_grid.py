@@ -1,1 +1,1 @@
-../../rearrange/acoustic/note_grid.py
+../../../studio/acoustic/note_grid.py

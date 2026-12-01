@@ -1,1 +1,1 @@
-../../rearrange/acoustic/recording_manifest.py
+../../../studio/acoustic/recording_manifest.py

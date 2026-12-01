@@ -1,1 +1,1 @@
-../../rearrange/acoustic/file_identity.py
+../../../studio/acoustic/file_identity.py

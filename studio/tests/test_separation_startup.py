@@ -15,6 +15,8 @@ import stem_analysis
 from musiccopy import workflow
 from stem_separation import bundle, mvsep_batch, runtime, separation_orchestrator
 
+HOSTILE_PATHS = ("trailing", "dot", "absolute")
+
 
 @pytest.fixture
 def studio_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -38,10 +40,13 @@ def poison(folder: Path, *names: str) -> None:
         (folder / f"{name}.py").write_text(f"raise RuntimeError('shadowed {name}')\n")
 
 
-@pytest.fixture(params=("trailing", "dot", "absolute"))
+@pytest.fixture(params=HOSTILE_PATHS)
 def hostile_pythonpath(
     request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> str:
+) -> str | None:
+    if request.param is None:
+        monkeypatch.delenv("PYTHONPATH", raising=False)
+        return None
     shadow = tmp_path / "shadow"
     shadow.mkdir()
     poison(shadow, "requests", "torch", "numpy", "yaml", "soundfile")
@@ -131,18 +136,20 @@ def test_music_copy_job_ignores_checkout_torch(
 
 
 def test_bootstrap_preserves_arguments_and_relative_imports(
-    studio_copy: Path, tmp_path: Path
+    studio_copy: Path, tmp_path: Path, child_runtime: tuple[Path, Path]
 ) -> None:
+    python, _ = child_runtime
     (studio_copy / "stem_separation/probe.py").write_text(
         "import json, sys\n"
         "from .runtime import ROOT\n"
-        "print(json.dumps([__package__, sys.argv, sys.path, str(ROOT), sys.stdout.write_through]))\n"
+        "print(json.dumps([__package__, sys.argv, sys.path, str(ROOT), "
+        "sys.stdout.write_through, sys.pycache_prefix]))\n"
     )
     poison(tmp_path, "numpy")
-    command = runtime.module_command(sys.executable, "probe", unbuffered=True)
+    command = runtime.module_command(python, "probe", unbuffered=True)
     result = subprocess.check_output(
         [
-            sys.executable,
+            python,
             "-P",
             "-c",
             "import subprocess, sys; subprocess.run(sys.argv[1:], check=True)",
@@ -153,16 +160,21 @@ def test_bootstrap_preserves_arguments_and_relative_imports(
         cwd=tmp_path,
         text=True,
     )
-    package, argv, paths, root, write_through = json.loads(result)
+    package, argv, paths, root, write_through, cache = json.loads(result)
     assert package == "stem_separation"
     assert argv == [str(studio_copy / "stem_separation/probe.py"), "-c", "literal"]
     assert str(tmp_path) not in paths and str(studio_copy) not in paths
     assert root == str(studio_copy) and write_through
+    assert cache == str(tmp_path / "pycache")
 
 
 def test_explicit_timeline_assets_root_reaches_the_worker(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    studio_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
 ) -> None:
+    python, _ = child_runtime
     (studio_copy / "stem_separation/probe.py").write_text(
         "from .runtime import assets_root\nprint(assets_root())\n"
     )
@@ -171,7 +183,7 @@ def test_explicit_timeline_assets_root_reaches_the_worker(
 
     def separate(*args: object) -> None:
         result = subprocess.check_output(
-            runtime.module_command(sys.executable, "probe"),
+            runtime.module_command(python, "probe"),
             cwd=studio_copy,
             text=True,
         )
@@ -197,11 +209,19 @@ def test_explicit_timeline_assets_root_reaches_the_worker(
     stem_analysis.main()
 
 
+@pytest.mark.parametrize(
+    "hostile_pythonpath", (*HOSTILE_PATHS, pytest.param(None, id="unset")), indirect=True
+)
 def test_studio_separation_passes_original_pythonpath_to_model(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hostile_pythonpath: str
+    studio_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
+    hostile_pythonpath: str | None,
 ) -> None:
     poison(studio_copy, "numpy")
-    monkeypatch.setenv("MCOPY_PYTHON", sys.executable)
+    interpreter, _ = child_runtime
+    monkeypatch.setenv("MCOPY_PYTHON", str(interpreter))
     trace = tmp_path / "model-environment"
     python = studio_copy / "environments/fake/bin/python"
     python.parent.mkdir(parents=True)
@@ -229,14 +249,14 @@ def test_studio_separation_passes_original_pythonpath_to_model(
         )
     )
     subprocess.run(
-        [sys.executable, "-m", "studio", "separation", "validate", "--plan", str(plan)],
+        [interpreter, "-m", "studio", "separation", "validate", "--plan", str(plan)],
         cwd=studio_copy,
         capture_output=True,
         check=True,
         timeout=10,
     )
     assert trace.read_text().splitlines() == [
-        hostile_pythonpath,
+        "unset" if hostile_pythonpath is None else hostile_pythonpath,
         str(studio_copy),
         "-I",
         "-u",
@@ -374,13 +394,17 @@ def test_ensure_api_starts_prepare_and_launch_without_checkout_imports(
 
 @pytest.mark.parametrize("action", ["copy", "separation"])
 def test_studio_delegates_without_importing_arrangement(
-    studio_copy: Path, monkeypatch: pytest.MonkeyPatch, action: str
+    studio_copy: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
+    action: str,
 ) -> None:
-    monkeypatch.setenv("MCOPY_PYTHON", sys.executable)
+    python, _ = child_runtime
+    monkeypatch.setenv("MCOPY_PYTHON", str(python))
     poison(studio_copy / "rearrange_studio", "service", "workflow")
     (studio_copy / "music_copy.py").write_text("print('delegated to Music Copy')\n")
     result = subprocess.check_output(
-        [sys.executable, "-m", "studio", action, "--help"],
+        [python, "-m", "studio", action, "--help"],
         cwd=studio_copy,
         text=True,
     )

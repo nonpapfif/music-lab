@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -102,7 +103,6 @@ def main() -> None:
     if job.get("input_sha256") and job["input_sha256"] != source_hash:
         raise RuntimeError("The prepared input has changed")
     output = Path(job["output"])
-    output.mkdir(parents=True, exist_ok=True)
     import imageio_ffmpeg
 
     binary = Path(sys.executable).parent / "ffmpeg"
@@ -111,7 +111,16 @@ def main() -> None:
         try:
             fcntl.flock(directory_fd, fcntl.LOCK_EX)
             if not binary.exists():
-                target = imageio_ffmpeg.get_ffmpeg_exe()
+                executable = shutil.which(imageio_ffmpeg.get_ffmpeg_exe())
+                if executable is None:
+                    raise RuntimeError("No usable ffmpeg executable was found")
+                target = Path(executable).absolute()
+                link = binary.parent.resolve() / binary.name
+                if target == binary.absolute() or os.path.realpath(target) in {
+                    str(link),
+                    os.path.realpath(binary),
+                }:
+                    raise RuntimeError("No usable ffmpeg executable was found outside the link")
                 if binary.is_symlink() and not binary.exists():
                     binary.unlink()
                 if not binary.exists():
@@ -119,6 +128,7 @@ def main() -> None:
         finally:
             os.close(directory_fd)
     os.environ["PATH"] = str(binary.parent) + os.pathsep + os.environ.get("PATH", "")
+    output.mkdir(parents=True, exist_ok=True)
     if importlib.util.find_spec("torch"):
         import torch
 

@@ -6,7 +6,6 @@ check:
 	uv run --no-sync mypy .
 	uv run --no-sync pytest -q
 	npm run lint
-	npm run typecheck
 	npm run check:build
 	npm test
 

@@ -1,6 +1,5 @@
 """Inspect and prepare reference audio without changing the original."""
 
-import hashlib
 import math
 import re
 import subprocess
@@ -15,36 +14,7 @@ import soundfile as sf
 from scipy import signal
 
 from .features import RATE, Audio
-
-
-def file_hash(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def inspect_audio(path: Path) -> dict[str, Any]:
-    info = sf.info(path)
-    peak = 0.0
-    power = 0.0
-    samples = 0
-    for block in sf.blocks(path, blocksize=441000, always_2d=True):
-        if not np.isfinite(block).all():
-            raise ValueError("Audio contains non-finite samples")
-        peak = max(peak, float(np.abs(block).max()))
-        power += float(np.sum(block * block))
-        samples += block.size
-    if not samples or samples != info.frames * info.channels or peak <= 1e-7:
-        raise ValueError("Audio is empty, truncated, or silent")
-    return {
-        "path": str(path),
-        "duration_seconds": info.duration,
-        "sample_rate": info.samplerate,
-        "channels": info.channels,
-        "frames": info.frames,
-        "format": info.format,
-        "peak": peak,
-        "rms": (power / max(1, samples)) ** 0.5,
-    }
+from .legacy_audio import file_hash, inspect_audio
 
 
 def decode_reference(path: Path) -> Audio:

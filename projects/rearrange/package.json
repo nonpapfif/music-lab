@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "npm run typecheck",
+    "typecheck": "tsc -p tsconfig.json",
     "test": "node --test tests/frontend.test.mjs",
-    "lint": "biome lint frontend tests/frontend.test.mjs checks/frontend_build.mjs",
-    "check:build": "node checks/frontend_build.mjs"
+    "lint": "biome lint frontend web/*.js tests/frontend.test.mjs",
+    "check:build": "npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.7",

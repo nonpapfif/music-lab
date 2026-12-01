@@ -15,7 +15,17 @@ from recording_timeline.features import RATE
 
 SOURCE_RATE = 44100
 TOLERANCE = 0.070
-SOURCE_FILES = ("recording_timeline/rhythm.py", "recording_timeline/bundle.py")
+SOURCE_FILES = (
+    "recording_timeline/audio.py",
+    "recording_timeline/bundle.py",
+    "recording_timeline/clock_features.py",
+    "recording_timeline/features.py",
+    "recording_timeline/legacy_audio.py",
+    "recording_timeline/recording_manifest.py",
+    "recording_timeline/rhythm.py",
+    "recording_timeline/section_features.py",
+    "recording_timeline/sections.py",
+)
 
 
 def rhythm(case: Json, folder: Path) -> tuple[list[float], Path]:

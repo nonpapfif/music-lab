@@ -626,6 +626,13 @@ extension CortexControl {
         let win = try windowFrame()
         let tab = try gridTab()
         let categoryPaneWidth = win.width * 0.245
+        #if TONEDESK_CATEGORY_CENTER
+        try await click(categoryFrame.center)
+        _ = try await wait("The \(categoryName) model list did not open.") {
+            let other = categoryName == "AMP" ? "CAB" : "AMP"
+            return try self.category(other) == nil ? true : nil
+        }
+        #else
         let chevron = CGPoint(
             x: win.minX + categoryPaneWidth - tab.height * 0.31, y: categoryFrame.midY
         )
@@ -637,6 +644,7 @@ extension CortexControl {
             else { return nil as Bool? }
             return true
         }
+        #endif
 
         let region = CGRect(
             x: win.minX + tab.height * 0.95, y: tab.maxY + tab.height * 1.25,

@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Any, NoReturn
 
+from acoustic.recording_manifest import timeline_hash
+
 Record = dict[str, Any]
 Clock = tuple[int, int, int]
 
@@ -108,10 +110,7 @@ def verify_recording(
     ):
         raise ValueError("Recording timeline_revision does not match the stem bundle")
     timeline = record(recording.get("timeline"), "Recording timeline")
-    timing = json.dumps(
-        timeline, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    ).encode("utf-8")
-    if hashlib.sha256(timing).hexdigest() != timeline_revision:
+    if timeline_hash(timeline) != timeline_revision:
         raise ValueError("Recording timeline does not match its timeline_revision")
     audio = record(recording.get("audio"), "Recording audio")
     if digest(audio.get("sha256"), "Recording audio.sha256") != source_sha256:

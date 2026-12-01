@@ -1,0 +1,1 @@
+../../../minifreak-lab/minifreak_lab/release_verification.py

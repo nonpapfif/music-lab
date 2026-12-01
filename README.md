@@ -1,34 +1,31 @@
 # Music Lab
 
-Develop the music tools and share recording-version notes in one place. Each component retains
-its own environment and entry points. Installed jobs and existing sessions run from their
-recorded deployments.
+Music Lab has two on-demand toolsets, Studio for recording and score work and Tone for presets
+and measurements. They have separate environments. The main Mac checkout is `~/Music/music-lab`.
+Existing jobs and sessions use their recorded source and state paths.
+
+## Code and results
+
+| Task | Setup, commands, and results |
+| --- | --- |
+| Recording timelines, stem separation and layer evidence, audio transcription, band arrangements and scores, Music Copy, and PDF score analysis | [Studio](studio/README.md) |
+| MiniFreak patches and matching, Mantra presets and measurements, and Neural DSP preset editing | [Tone](tone/README.md) |
+
+The [timeline command](studio/docs/recording-timeline.md) runs `python -m recording_timeline`
+from `studio/`. Its [entry point](studio/recording_timeline/__main__.py) calls `bundle.prepare`
+to publish `audio.flac` and `manifest.json`. Check the writer and the
+[stem inspector](studio/docs/stem-bundles.md#inspect-a-recording-timeline) before changing the schema or audio clock.
+
+Song notes live in `analysis/<artist>-<song>/<version>.md`. Keep audio and run artifacts outside
+Git and reference them by path. Git tracks no files in `projects/`. The old component folders
+listed in `.gitignore` can still hold ignored local files. For source revisions, the
+pre-compaction tag, and backup paths, see [import history and recovery](docs/import-history.md).
 
 ## Open a session
 
-Set the working directory to `~/Music/music-lab` when opening Codex, Claude Code, or Gemini.
-Codex and the local `agy` CLI use `AGENTS.md`. Claude Code follows the import in `CLAUDE.md`.
-Gemini CLI follows the import in `GEMINI.md`. Edit [AGENTS.md](AGENTS.md) for shared guidance.
-For chat clients without workspace discovery, attach `AGENTS.md` and the matching song record.
-
-To open the installed `agy` CLI from this directory, run the following command.
-
-```sh
-cd ~/Music/music-lab
-agy
-```
-
-Use an audio-capable Gemini session. Give it the analysis record and exact timestamp range.
-For the remaining question, attach only the requested clip or verify that the session has read
-it as audio. A local path identifies the source. The session still needs audio input to inspect it.
-Ask for findings and the method actually used. Record them in the same Markdown file.
-Opening `agy` starts a local client. Follow any user limits on sending audio to a model provider.
-
-Use the same prompt in any client.
-
-> For Kenshi Yonezu's KICK BACK official MV, does the 0:09.5–0:19.4 intro chant have a separate
-> pitched backing line? Check the shared record first. Ask Gemini only about the missing
-> evidence and add the result to the same record.
+Open agent sessions in the checkout you are working on. Codex reads [AGENTS.md](AGENTS.md).
+Claude Code and Gemini CLI import it through [`CLAUDE.md`](CLAUDE.md) and [`GEMINI.md`](GEMINI.md).
+For chat clients without workspace discovery, attach the guide and the matching song note.
 
 ## Find a recording note
 
@@ -36,9 +33,36 @@ Use the same prompt in any client.
 python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
 ```
 
-Lookup reads the existing note locally. For gaps in an existing note, use the scoped Gemini
-handoff above. After checking past reports, a first full analysis of an undocumented recording
-can use the Gemini API. Supply the original recording, version, and model explicitly.
+The lookup prints the [KICK BACK official MV note](analysis/kenshi-yonezu-kick-back/official-mv.md).
+
+## Gemini audio analysis
+
+Check the song note and its evidence first. Give an audio-capable Gemini session the remaining
+question, relevant evidence, and exact time range. Other chat clients may need the clip attached.
+
+### Listen with agy
+
+```sh
+agy -p "<prompt with absolute paths>" --model gemini-4-neon-high \
+  --sandbox --output-format stream-json --print-timeout 240s < /dev/null
+```
+
+- `agy` uses the Antigravity quota. Check it with `agy -p /usage`. Run one call at a time and ask
+  the user before retrying a timeout.
+- Give `agy` the needed clip's absolute path. This sends audio to Google. Follow the user's limits.
+  Ask it to use only its file reader.
+  Check the event log for `read_file` as the only tool used and confirm the path it read.
+- On 2026-12-01, using agy 1.5.20 with one run per test, Neon high got a four-chord progression and
+  the entry bar right. It missed tempo (120 for 96 BPM) and entry time in seconds. Stereo was uncertain.
+  Neon low miscounted beeps. Carbon high timed out at 240 seconds, so its accuracy is unknown.
+- Use it for suggestions about instruments, chords, and bars. Measure tempo, seconds, counts, and
+  stereo locally. Let the user judge attack and tone. Credit each source as described in
+  [AGENTS.md](AGENTS.md#reuse-song-evidence). Recheck after an agy or model update.
+
+### Start a new song note
+
+After checking past reports, you can use the separately billed Gemini API for a first full analysis
+of an undocumented recording. Supply the original audio, recording version, source, and model ID.
 
 ```sh
 python3 tools/song_analysis.py artist-song/official-audio --analyze-new \
@@ -50,39 +74,16 @@ The tool reads `GEMINI_API_KEY` from the environment or `~/.config/secrets/GEMIN
 It sends supported audio files up to 14 MB and saves the note and a local submission receipt.
 Inspect a pending receipt under the Git common directory's `song-analysis/` before re-submitting.
 
-## Code and results
-
-Find launch commands, verification steps, and result paths in each component's README.
-
-| Task | Checkout |
-| --- | --- |
-| Recording timeline, stem separation and layer evidence, audio transcription, playable arrangements, Music Copy, and PDF score analysis | [`studio/`](studio/README.md) |
-| MiniFreak patches and matching, Mantra presets and measurements, Neural DSP preset editing | [`tone/`](tone/README.md) |
-
-The [timeline setup](studio/docs/recording-timeline.md) shows how to run
-`python -m recording_timeline` from `studio/`. Its [entry point](studio/recording_timeline/__main__.py)
-calls `bundle.prepare` to publish `audio.flac` and `manifest.json`. Trace the manifest into
-[`stem_analysis`](studio/docs/stem-bundles.md#inspect-a-recording-timeline) when changing
-the audio clock or schema.
-
-Shared results go in `analysis/<artist>-<song>/<version>.md`. Reference audio and run artifacts by path.
-See the [KICK BACK official MV record](analysis/kenshi-yonezu-kick-back/official-mv.md).
-See [source history and local recovery](docs/import-history.md) for upstream revisions and snapshots.
-The Git tag `archive/music-lab/pre-compaction-20261201` preserves the source before the removals.
-Archived research results and benchmark evidence are under
-`~/Music/repository-backups/research-results-20261201` on the original Mac.
-
 ## Verify
 
-From this directory, check the three client entry files and the shared document.
+Confirm the recording lookup above prints the existing KICK BACK note. From the root, check
+that both imports point to the shared guide and run the tool tests.
 
 ```sh
 test -s AGENTS.md && test "$(cat CLAUDE.md)" = '@AGENTS.md' && \
   test "$(cat GEMINI.md)" = '@./AGENTS.md'
-python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
+python3 -m unittest discover -s tools
 ```
-
-Both imports point to the shared file. The lookup prints the existing KICK BACK record.
 
 From `studio/`, install the [Python and npm development dependencies](studio/usage.md#development-and-tests)
 and run `make check` for the offline tests and static checks. Run `make browser-check` from the

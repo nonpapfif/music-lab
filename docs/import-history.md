@@ -1,6 +1,10 @@
 # Music project import
 
-## Source revisions
+## 2026-12-01 import
+
+This section records the import and recovery instructions from before compaction.
+
+### Source revisions
 
 These are the verified source defaults captured from the private upstream repositories.
 In this repository, each upstream tip is an ancestor of the import. Its original branch and
@@ -23,7 +27,7 @@ checkout tips, and attached worktree commits carry `local/` or `worktrees/` tags
 | `stem-analysis` | `main` | `9f041a793d3ffad655669e56c21a9482a6b7b8d9` |
 | `tone` | `master` | `24d967713996b6040aee2a9e1f2380c9c9f8d9f1` |
 
-## Local recovery
+### Local recovery
 
 The original Mac stores bundles and SHA-256 receipts at
 `~/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf`. The `local.json`, `worktrees.json`,
@@ -32,18 +36,18 @@ and `remote.json` manifests list the corresponding source locations, heads, and 
 `archive-tags.json` maps the published history tags. Local snapshots keep eligible uncommitted
 changes in patch files and copy eligible untracked source under `untracked/`.
 
-The selected development trees use the captured upstream revisions as their base. Older MiniFreak
-research and measured Mantra, Quad Cortex, and stem inputs remain available in the local snapshot
+The imported development trees used the captured upstream revisions as their base. Older MiniFreak
+research and measured Mantra, Quad Cortex, and stem inputs were available in the local snapshot
 and at the original runtime paths. The retired ToneDesk interfaces and previous Music Copy,
 Rearrange, and MiniFreak trees remain accessible through their archived revisions.
 
 Restore a historical source workspace from a verified bundle into a fresh directory. Verify and
 apply `working.patch` there if applicable. Consult `snapshot.json` for its base and selected
-untracked paths. Use the owning component's README to locate program state, external recordings,
+untracked paths. Use the restored component's README to locate program state, external recordings,
 model files, and frozen benchmark inputs. Installed launchers use their recorded source and
 state paths on the Mac.
 
-### Local add-on archive
+#### Local add-on archive
 
 The portable local bundle preserves the original bytes and project-relative paths of 160
 MiniFreak research files, three Mantra reference inputs, and four stem-analysis reference inputs.
@@ -52,26 +56,62 @@ this repository. External audio, models, plugin installations, and existing run 
 needed separately for a historical run.
 
 ```sh
-archive="$HOME/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/local-addon"
-restore_dir="$(mktemp -d)"
-(cd "$archive" && shasum -a 256 -c music-lab-local-addon.bundle.sha256)
-git clone --branch local-recovery "$archive/music-lab-local-addon.bundle" "$restore_dir"
-(cd "$restore_dir" && shasum -a 256 -c MANIFEST.sha256 && git fsck --full --strict)
+(
+  archive="$HOME/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/local-addon" &&
+  (cd "$archive" && shasum -a 256 -c music-lab-local-addon.bundle.sha256) &&
+  restore_dir="$(mktemp -d)" &&
+  git clone --branch local-recovery "$archive/music-lab-local-addon.bundle" "$restore_dir" &&
+  (cd "$restore_dir" && shasum -a 256 -c MANIFEST.sha256 && git fsck --full --strict) &&
+  printf 'Restored to %s\n' "$restore_dir"
+)
 ```
 
 Use the recovered `projects/` paths in an isolated workspace. The original archived run
 directories identify each run's audio and frozen inputs.
 
-## Consolidation boundaries
+### Consolidation boundaries
 
-The two November 21 and 22 MiniFreak blind experiments each need five identical source files
-inside their own deployment. Their sandbox and sealed-input checks require independent copies.
-The small November 19 and 20 launchers also use their resolved file locations to select the
+The two November 21 and 22 MiniFreak blind experiments each needed five identical source files
+inside their own deployment. Their sandbox and sealed-input checks required independent copies.
+The small November 19 and 20 launchers also used their resolved file locations to select the
 correct experiment, including when launched through an external symlink.
 
-The standalone Stem and Audio images have different build contexts. Their manifest readers
-must run with only the modules available in the respective image. Studio and the standalone
-transcriber share the acoustic algorithms and MIDI writers through their existing package paths.
-Guitar training and diagnostics preserve the evaluator fingerprints recorded in checkpoints.
+The standalone Stem and Audio images had different build contexts. Each image's manifest reader
+had to run with only the modules in that image. Studio and the standalone transcriber shared
+the acoustic algorithms and MIDI writers through their package paths. Guitar training and
+diagnostics preserved the evaluator fingerprints recorded in checkpoints.
 On the original Mac, the reproducible scan and artifact comparisons are under
 `~/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/verification/consolidation-closure/`.
+
+## 2026-12-02 compaction
+
+| Imported source | Current location |
+| --- | --- |
+| `rearrange`, `recording-timeline`, `audio-transcription`, `stem-analysis`, `score-analysis` | [`studio/`](../studio/README.md) |
+| `minifreak-lab`, `mantra-vocal`, preset codec from `quad-cortex-tone` | [`tone/`](../tone/README.md) |
+| `local-learning`, `guitar-transcription-lab`, `rehearsal-review`, retired tools from `projects/tone` | Pre-compaction tag |
+
+MiniFreak experiments, Neural DSP and stem research code, Quad Cortex device automation,
+and score verification tools were removed. The compaction also removed ToneDesk and text-to-tone,
+root shims, the paid OpenAI stages of Music Copy, standalone WAV cleanup, and Docker files.
+Git tracks no files in `projects/`.
+
+GitHub has the source before these changes at `archive/music-lab/pre-compaction-20261201`
+(`118f994`). Archived research results are at `~/Music/repository-backups/research-results-20261201`,
+with a copy at `/Volumes/external/music-backups/research-results-20261201`. Comparison data is
+at `~/Music/repository-backups/music-lab-baseline-20261201`. Some external audio has no second copy.
+
+| PR | Merge title |
+| --- | --- |
+| #5 | Accept LAME end padding in stem MP3 verification |
+| #6 | Remove score verification, root shims and rehearsal review |
+| #7 | Remove retired experiment and research code |
+| #8 | Remove ToneDesk, text-to-tone and device automation |
+| #9 | Remove paid OpenAI stages from Music Copy |
+| #10 | Make Neural DSP and Mantra preset saves safe |
+| #11 | Fix stem separation locks, file collisions and cleanup |
+| #12 | Fix Studio chord names and Gemini request safety |
+| #13 | Merge MiniFreak, Mantra and preset tools into tone |
+| #14 | Remove the remaining Docker setup |
+| #15 | Merge Studio, timeline and transcription into studio |
+| #16 | Merge stem separation and score analysis into studio |

@@ -4,7 +4,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, PropertyMock, call, patch
 
 import numpy as np
 from numpy.typing import NDArray
@@ -24,6 +24,7 @@ from minifreak_lab.presets import (
     Preset,
     read_preset,
     resolve_preset,
+    unwrap_vstpreset,
     wrap_vstpreset,
 )
 from tests.test_presets import fixture
@@ -32,6 +33,13 @@ from tests.test_presets import fixture
 def _midi(*tracks: bytes, division: int = 480) -> bytes:
     header = b"MThd" + struct.pack(">IHHH", 6, int(len(tracks) > 1), len(tracks), division)
     return header + b"".join(b"MTrk" + struct.pack(">I", len(track)) + track for track in tracks)
+
+
+def _fixture_with_fields(fields: dict[str, float]) -> bytes:
+    tail = b" 0 0\xff\x00opaque"
+    native = fixture().replace(b"66 4 0 0 0 ", f"66 {4 + len(fields)} 0 0 0 ".encode())
+    entries = "".join(f" {len(name)} {name} {value}" for name, value in fields.items())
+    return native.removesuffix(tail) + entries.encode() + tail
 
 
 class DerivedMacroSettingsTests(unittest.TestCase):
@@ -59,29 +67,22 @@ class DerivedMacroSettingsTests(unittest.TestCase):
 
     def test_reopen_rejects_changed_added_and_removed_derived_settings(self) -> None:
         def vst(name: str, value: float | None) -> bytes:
-            native = fixture()
-            if value is not None:
-                tail = b" 0 0\xff\x00opaque"
-                native = native.replace(b"66 4 0 0 0 ", b"66 5 0 0 0 ")
-                native = native.removesuffix(tail) + f" {len(name)} {name} {value}".encode() + tail
+            native = fixture() if value is None else _fixture_with_fields({name: value})
             return wrap_vstpreset(native, b"VST3" + bytes(44))
 
         renderer = MiniFreakRenderer.__new__(MiniFreakRenderer)
         renderer.config = RenderConfig(tail_seconds=0)
         renderer.plugin_version = "test"
-        renderer.plugin_path = Path("test.vst3")
         phrase = MidiPhrase((), (), 0.01)
         audio = np.full((2, 480), 0.1, dtype=np.float32)
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "source.vstpreset"
             for name in self.new_names:
-                for old, new in ((0.2, 0.3), (None, 0.3), (0.2, None)):
+                for old, new in ((0.25, 0.75), (None, 0.75), (0.25, None)):
                     saved, restored = vst(name, old), vst(name, new)
                     source.write_bytes(saved)
                     original = Mock(preset_data=saved, return_value=audio)
-                    original.name = "MiniFreak V"
                     reopened = Mock(preset_data=restored, return_value=audio)
-                    reopened_state = snapshot(reopened)
                     error = f"changed unedited setting {name}: {old} -> {new}"
                     with (
                         self.subTest(path="candidate", name=name, old=old, new=new),
@@ -89,14 +90,6 @@ class DerivedMacroSettingsTests(unittest.TestCase):
                         self.assertRaisesRegex(RuntimeError, error),
                     ):
                         renderer.render_candidate(source, phrase)
-                    with (
-                        self.subTest(path="reload", name=name, old=old, new=new),
-                        patch("minifreak_lab.match_render.load_plugin", return_value=original),
-                        patch("minifreak_lab.match_render.snapshot", return_value=reopened_state),
-                        patch.object(renderer, "_check_loaded_engines"),
-                        self.assertRaisesRegex(RuntimeError, error),
-                    ):
-                        renderer.render(source, phrase)
                     for suffix in (".vstpreset", ".mnfx"):
                         output = Path(temp) / f"{name}-{old}-{new}{suffix}"
                         with (
@@ -106,6 +99,70 @@ class DerivedMacroSettingsTests(unittest.TestCase):
                             with self.assertRaisesRegex(RuntimeError, error):
                                 renderer.export_preset(source, {}, output)
                             self.assertFalse(output.exists())
+
+    def test_legacy_vst_load_can_add_missing_state(self) -> None:
+        template = b"VST3" + bytes(44)
+        audio = np.full((2, 480), 0.1, dtype=np.float32)
+        defaults = {f"FX{slot}_{key}": 0.0 for slot in (1, 2, 3) for key in ("Type", "Enable")}
+        legacy = Preset.parse(_fixture_with_fields(defaults))
+        expanded = Preset.parse(_fixture_with_fields({**defaults, "MxCtrl_Dest_3": 0.0}))
+        definitions = {f"FX{slot}_Type": {"items": ["Off"], "versions": {}} for slot in (1, 2, 3)}
+
+        def load_host(_: str) -> Mock:
+            cutoff = Mock(raw_value=None)
+            plugin = Mock(preset_data=template, parameters={"cutoff": cutoff}, return_value=audio)
+            plugin.name = "MiniFreak V"
+
+            def sync(*written: bytes) -> bytes:
+                if written:
+                    state = Preset.parse(unwrap_vstpreset(plugin.preset_data))
+                    if "MxCtrl_Dest_3" not in state.values:
+                        state = expanded.change({"Vcf_Cutoff": state.values["Vcf_Cutoff"]})
+                    if cutoff.raw_value is not None:
+                        state = state.change({"Vcf_Cutoff": cutoff.raw_value})
+                    plugin.preset_data = wrap_vstpreset(state.data, template)
+                return b""
+
+            type(plugin).raw_state = PropertyMock(side_effect=sync)
+            return plugin
+
+        renderer = MiniFreakRenderer.__new__(MiniFreakRenderer)
+        renderer.config = RenderConfig(tail_seconds=0)
+        renderer.plugin_path = Path("test.vst3")
+        renderer.plugin_version = "test"
+        renderer._engine_domains = {}
+        phrase = MidiPhrase((), (), 0.01)
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("minifreak_lab.match_render.load_plugin", side_effect=load_host),
+            patch("minifreak_lab.match_render.parameter_definitions", return_value=definitions),
+            patch.object(renderer, "_check_loaded_engines"),
+            patch.object(renderer, "_inspect_oscillators", return_value=()),
+        ):
+            root = renderer._resources = Path(temp)
+            (root / "screens").mkdir()
+            for name in ("minifreak_vst_params.xml", "minifreak_internal_params.xml",
+                         "minifreak_fx_presets_params.xml", "screens/synth.xml"):
+                (root / name).write_text("<root/>", encoding="utf-8")
+            source = root / "legacy.vstpreset"
+            source.write_bytes(wrap_vstpreset(legacy.data, template))
+            for edits in ({}, {"Vcf_Cutoff": 0.37}):
+                expected = {**expanded.values, **edits}
+                for render in (renderer.render, renderer.render_candidate):
+                    with self.subTest(path=render.__name__, edits=edits):
+                        rendered = render(source, phrase, edits=edits)
+                        self.assertEqual(rendered.raw_readback, expected)
+                        np.testing.assert_array_equal(rendered.audio, audio)
+                with self.subTest(path="inspect", edits=edits):
+                    already_saved = root / "inspect.vstpreset"
+                    already_saved.write_bytes(wrap_vstpreset(legacy.change(edits).data, template))
+                    self.assertEqual(renderer.inspect(already_saved).raw_values, expected)
+                for suffix in (".vstpreset", ".mnfx"):
+                    with self.subTest(path="export", suffix=suffix, edits=edits):
+                        output = root / f"output-{bool(edits)}{suffix}"
+                        self.assertEqual(renderer.export_preset(source, edits, output), expected)
+                        self.assertEqual(renderer.inspect(output).raw_values, expected)
+            self.assertNotIn("MxCtrl_Dest_3", read_preset(source).values)
 
     def test_cutoff_edit_still_protects_saved_macro_controls_and_other_names(self) -> None:
         for name in (

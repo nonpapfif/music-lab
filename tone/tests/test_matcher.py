@@ -525,6 +525,14 @@ class ReloadValidationTest(unittest.TestCase):
         self.assertEqual(report["fresh_reloads"][-1]["state_mismatches"], ["Vcf_Cutoff"])
         self.assertFalse(report["reload_validation_passed"])
 
+    def test_reload_rejects_a_changed_derived_value_in_newly_saved_preset(self) -> None:
+        take = self.take()
+        saved = replace(take, raw_readback={**take.raw_readback, "__Macro3": 0.25})
+        restored = replace(saved, raw_readback={**saved.raw_readback, "__Macro3": 0.75})
+        report = self.verify([saved] * 5, [saved] * 4 + [restored])
+        self.assertEqual(report["fresh_reloads"][-1]["state_mismatches"], ["__Macro3"])
+        self.assertFalse(report["reload_validation_passed"])
+
     def test_rms_shift_rejects_level_drop_despite_outlier_in_either_group(self) -> None:
         for before, after in (
             ((1, 1, 1, 1, 2), (0.5,) * 5),

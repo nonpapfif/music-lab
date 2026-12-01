@@ -163,6 +163,8 @@ make browser-check BROWSER_ARGS='--executable-path "/Applications/Brave Browser.
 ```
 
 The browser check starts a temporary local service, edits a phrase, reloads the draft, renders two
-lineups, downloads a PDF and checks the mobile layout. It uploads a second source, auditions a bar
-and reruns analysis with a corrected downbeat. Model checkpoints, libraries, outputs and
-environment files are excluded from version control.
+lineups, downloads a PDF and checks the mobile layout. It uploads a second source, checks playback
+from the start and from a later bar, and reruns analysis with a corrected downbeat. Chromium uses
+a fake audio output stream for the check, so playback still advances without a working speaker
+or audio device. The check verifies decoding, seeking and stopping in the real media player.
+Model checkpoints, libraries, outputs and environment files are excluded from version control.

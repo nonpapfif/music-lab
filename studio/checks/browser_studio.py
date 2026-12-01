@@ -1,18 +1,54 @@
 """Exercise the visible studio in a real browser using an isolated session library."""
 
 import argparse
+import re
 import socket
 import threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.parse import urljoin
 
 import uvicorn
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
 
 from rearrange_studio import service as studio_service
 from rearrange_studio.server import create_app
 from rearrange_studio.store import Data
+
+
+def check_audition(page: Page, key: str, bar: Data) -> None:
+    row = page.locator(".phrase").filter(has_text=re.compile(rf"^Bar {bar['bar']} ·")).first
+    row.locator("summary").click()
+    player = page.locator("#player")
+    player.evaluate("""player => {
+        player.auditionTrace = {};
+        for (const event of ['play', 'playing', 'pause']) {
+            player.addEventListener(event, () => {
+                player.auditionTrace[event] = {
+                    time: player.currentTime, src: player.currentSrc, paused: player.paused,
+                    ended: player.ended, duration: player.duration,
+                };
+            }, {once: true});
+        }
+    }""")
+    row.get_by_role("button", name="Listen", exact=False).click()
+    trace = page.wait_for_function(
+        """() => {
+            const trace = document.getElementById('player').auditionTrace;
+            return trace.playing && trace.pause && trace;
+        }""",
+        timeout=5000,
+    ).json_value()
+    reference = urljoin(page.url, f"/api/runs/{key}/media/Reference")
+    assert trace["playing"]["src"] == trace["pause"]["src"] == reference, trace
+    assert abs(trace["play"]["time"] - bar["start"]) <= 0.1, trace
+    assert not trace["playing"]["paused"] and trace["pause"]["paused"], trace
+    assert trace["playing"]["time"] < trace["pause"]["time"], trace
+    # timeupdate is periodic, so the pause can land slightly past the requested end.
+    assert bar["end"] <= trace["pause"]["time"] <= bar["end"] + 0.4, trace
+    assert trace["pause"]["time"] < trace["pause"]["duration"] and not trace["pause"]["ended"]
+    expect(page.locator("#track")).to_have_value("Reference")
 
 
 def main() -> None:
@@ -33,7 +69,9 @@ def main() -> None:
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(
-                    channel=args.channel, executable_path=args.executable_path
+                    channel=args.channel,
+                    executable_path=args.executable_path,
+                    args=["--disable-audio-output"],
                 )
                 page = browser.new_page(viewport={"width": 1280, "height": 850})
                 failures: list[str] = []
@@ -122,22 +160,23 @@ def main() -> None:
                 page.locator("#mix").set_input_files(str(reference))
                 page.get_by_text("Analysis settings & stems", exact=True).click()
                 page.locator("select[name=backend]").select_option("dsp")
-                page.locator("input[name=first_downbeat]").fill("0.125")
+                page.locator("input[name=first_downbeat]").fill("0.100")
                 page.locator("input[name=bpm]").fill("104")
                 page.locator("#analyze").click()
                 expect(page.locator("#history")).not_to_have_value(demo_key, timeout=15000)
                 page.get_by_role("button", name="Source review").click()
-                expect(page.locator("#source-summary")).to_contain_text("0.125 s", timeout=30000)
+                expect(page.locator("#source-summary")).to_contain_text("0.100 s", timeout=30000)
                 page.get_by_text("Source transcription MIDI · revision 1").click()
                 with page.expect_download() as source_download:
                     page.locator('a[href*="/midi/mix"]').click()
                 assert source_download.value.suggested_filename.endswith(".mid")
                 page.locator("#filter").select_option("all")
-                page.locator(".phrase summary").first.click()
-                page.locator(".phrase").first.get_by_role(
-                    "button", name="Listen", exact=False
-                ).click()
-                page.wait_for_function("document.getElementById('player').currentTime > 0.125")
+                key = page.locator("#history").input_value()
+                source = page.request.get(urljoin(page.url, f"/api/runs/{key}")).json()["document"]
+                pickup, later_bar = source["timeline"][0], source["timeline"][2]
+                assert pickup["start"] == 0 and pickup["end"] < 0.125 < later_bar["start"]
+                check_audition(page, key, pickup)
+                check_audition(page, key, later_bar)
                 page.locator("input[name=first_downbeat]").fill("0.25")
                 page.locator("select[name=steps_per_beat]").select_option("4")
                 page.locator("#reanalyze").click()

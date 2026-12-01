@@ -41,9 +41,9 @@ uv run --locked python -m stem_analysis separate /path/to/recording/manifest.jso
 
 The model registry and MSST environment lock are bundled under
 [`stem_separation/config`](stem_separation/config/). The existing Mac MSST environment runs
-in its own interpreter. Use `--model htdemucs` or `--model htdemucs_6s` with the `demucs` extra
-and the matching cached checkpoint for the Demucs backends. Version 1 requires every selected
-output to match the prepared input's exact rate, channels, and frame count. Select only
+in its own interpreter. For Demucs, follow the
+[cached checkpoint setup](#separate-with-cached-demucs-checkpoints). Version 1 requires every
+selected output to match the prepared input's exact rate, channels, and frame count. Select only
 outputs supported by the checkpoint configuration. For example, the bundled `msst-6`
 configuration emits vocals.
 
@@ -81,12 +81,13 @@ continue through the existing plan and batch entry points.
 
 ## Separate with cached Demucs checkpoints
 
-From this checkout with FFmpeg available, use the `demucs` extra and the existing `TORCH_HOME`
-directory whose `hub/checkpoints/` contains the selected model. The checkpoint is
+On macOS, this route requires Apple Silicon. From this checkout with FFmpeg available, use the
+`demucs` extra with Python 3.12 and set `TORCH_HOME` to the directory whose `hub/checkpoints/`
+contains the selected model. The checkpoint is
 `955717e8-8726e21a.th` for `htdemucs` and `5c90dfd2-34c22ccb.th` for `htdemucs_6s`.
 
 ```sh
-TORCH_HOME=/path/to/torch uv run --locked --extra demucs python -m stem_analysis \
+TORCH_HOME=/path/to/torch uv run --locked --python 3.12 --extra demucs python -m stem_analysis \
   separate /path/to/runs/recording/manifest.json /path/to/runs/stems \
   --model htdemucs --targets vocals
 ```

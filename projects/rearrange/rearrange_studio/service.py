@@ -113,7 +113,12 @@ class StudioService:
     def import_reserved(
         self, key: str, mix: Recording, stems: list[tuple[str, Recording]], options: AnalysisOptions
     ) -> Job:
-        directory, _ = self.repo.create(Path(mix.name).stem[:120], key)
+        title = (
+            options.prepared_reference["title"]
+            if options.prepared_reference
+            else Path(mix.name).stem
+        )
+        directory, _ = self.repo.create(title[:120], key)
         remaining = MAX_BYTES
 
         def copy_recording(file: Recording, slug: str) -> str:

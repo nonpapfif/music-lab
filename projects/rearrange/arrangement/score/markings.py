@@ -8,6 +8,12 @@ from dataclasses import dataclass
 from arrangement.domain import Record, label
 from arrangement.score.clock import ScoreClock
 
+NATURAL_PITCH = dict(zip("CDEFGAB", (0, 2, 4, 5, 7, 9, 11)))
+ACCIDENTAL = {"#": 1, "b": -1, "": 0}
+SHARP_ORDER = "FCGDAEB"
+SHARP_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+FLAT_NAMES = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+
 
 @dataclass(frozen=True)
 class ChordMark:
@@ -26,6 +32,48 @@ def key_signature(name: str) -> tuple[int, str] | None:
     if abs(fifths) > 7:
         fifths += -12 if fifths > 0 else 12
     return fifths, mode
+
+
+def _pitch_class(note: str) -> int:
+    return (NATURAL_PITCH[note[0]] + ACCIDENTAL[note[1:]]) % 12
+
+
+def _key_accidentals(fifths: int) -> dict[str, str]:
+    if fifths > 0:
+        return dict.fromkeys(SHARP_ORDER[:fifths], "#")
+    return dict.fromkeys(SHARP_ORDER[::-1][:-fifths], "b")
+
+
+def _key_spellings(key: str | None) -> dict[int, str]:
+    if not key:
+        return {}
+    signature = key_signature(key)
+    if signature is None:
+        return {}
+    fifths, _ = signature
+    names: dict[int, str] = {}
+    if fifths > 0:
+        names = dict(enumerate(SHARP_NAMES))
+    elif fifths < 0:
+        names = dict(enumerate(FLAT_NAMES))
+    accidentals = _key_accidentals(fifths)
+    for letter in NATURAL_PITCH:
+        note = letter + accidentals.get(letter, "")
+        names[_pitch_class(note)] = note
+    return names
+
+
+def _spell_chord(symbol: str, names: dict[int, str]) -> str:
+    if not names:
+        return symbol
+    match = re.fullmatch(r"([A-G][#b]?)([^/]*)(?:/([A-G][#b]?))?", symbol)
+    if not match:
+        return symbol
+    root, quality, bass = match.groups()
+    name = names.get(_pitch_class(root), root) + quality
+    if bass:
+        name += "/" + names.get(_pitch_class(bass), bass)
+    return name
 
 
 class ScoreMarkings:
@@ -92,13 +140,41 @@ class ScoreMarkings:
             by_bar.add(bar)
             self.chords[bar].append(ChordMark(step, chord["symbol"], False))
 
+        spellings: dict[int, dict[int, str]] = {}
+        active: dict[int, str] = {}
+        for bar in range(1, count + 1):
+            if bar in self.key_changes:
+                active = _key_spellings(self.key_changes[bar])
+            spellings[bar] = active
+
         supplied = set(by_bar)
+        continuations: dict[tuple[int, int], tuple[int, str]] = {}
         for chord in source.get("ensemble_chord_candidates", []):
-            bar = chord["bar"]
-            if bar in supplied or chord["through_bar"] in supplied:
+            bar, step, end = chord["bar"], chord["step"], chord["through_bar"]
+            if bar in supplied or end in supplied:
                 continue
-            self.chords[bar].append(ChordMark(chord["step"], chord["symbol"], True))
-            by_bar.update(range(bar, chord["through_bar"] + 1))
+            original = chord["symbol"]
+            symbol = _spell_chord(original, spellings.get(bar, {}))
+            self.chords[bar].append(ChordMark(step, symbol, True))
+            by_bar.update(range(bar, end + 1))
+            prior = continuations.get((bar, step))
+            if prior is None or end >= prior[0]:
+                continuations[bar, step] = (end, original)
+
+        starts = sorted(continuations)
+        for bar in self.key_changes:
+            if bar in supplied or (bar, 0) in continuations:
+                continue
+            previous = bisect_left(starts, (bar, 0)) - 1
+            if previous < 0:
+                continue
+            end, original = continuations[starts[previous]]
+            if bar > end:
+                continue
+            symbol = _spell_chord(original, spellings[bar])
+            if symbol != _spell_chord(original, spellings[bar - 1]):
+                self.chords[bar].insert(0, ChordMark(0, symbol, True))
+
         # Per-stem triads can be passing notes. Print only unambiguous runs of at least a beat.
         if not source.get("chord_candidates"):
             return
@@ -131,7 +207,8 @@ class ScoreMarkings:
             while i < len(positions) and positions[i][0] == bar and cells.get(i) == symbols:
                 i += 1
             if i - start >= clock.steps and bar not in by_bar:
-                self.chords[bar].append(ChordMark(step, next(iter(symbols)), True))
+                symbol = _spell_chord(next(iter(symbols)), spellings[bar])
+                self.chords[bar].append(ChordMark(step, symbol, True))
 
     def key_label(self, bar: int) -> str | None:
         if bar not in self.key_changes:
@@ -139,4 +216,13 @@ class ScoreMarkings:
         key = self.key_changes[bar]
         if key is None:
             return "Local key uncertain"
-        return ("Estimated key: " if self.key_estimated else "Key: ") + key
+        if not self.key_estimated:
+            return "Key: " + key
+        signature = key_signature(key)
+        if signature is not None:
+            fifths, mode = signature
+            # C major and A minor are the zero-accidental starts of their circles of fifths.
+            start = SHARP_ORDER.index("C" if mode == "major" else "A")
+            tonic = SHARP_ORDER[(start + fifths) % len(SHARP_ORDER)]
+            key = f"{tonic}{_key_accidentals(fifths).get(tonic, '')} {mode}"
+        return "Estimated key: " + key

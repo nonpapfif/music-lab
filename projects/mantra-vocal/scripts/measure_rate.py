@@ -8,9 +8,8 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import find_peaks
-
 from measure_fx import BLOCK, BYPASS, RATE, REPEATS
+from scipy.signal import find_peaks
 
 
 def envelope_peaks(audio):

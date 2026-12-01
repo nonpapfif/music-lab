@@ -26,6 +26,7 @@ PY
 ```
 
 The read-back prints `true 0.18`. The file uses Neural DSP preset bytes despite its XML suffix.
+The builder uses the codec's [verified save](../quad-cortex-tone/README.md#edit-a-preset).
 Run the preset test with `PYTHONPATH=../quad-cortex-tone python3 -m unittest discover -s tests`.
 
 ## Measure Mantra FX

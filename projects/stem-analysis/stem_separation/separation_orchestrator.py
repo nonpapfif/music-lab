@@ -30,6 +30,7 @@ from .runtime import (
     keep_awake_until_exit,
     model_worker_command,
     now,
+    output_path_key,
 )
 from .separation_model_worker import file_sha256, model_sha256
 
@@ -456,18 +457,19 @@ def export_local(
 
 
 def check_local_output_paths(plan: dict[str, Any]) -> None:
-    claimed: set[Path] = set()
+    claimed: set[tuple[str, str]] = set()
     collisions: set[Path] = set()
     delivery = Path(plan["work_dir"]) / "by-part"
     for job in plan["local_jobs"]:
-        output = Path(job["output"]).resolve()
+        output = Path(job["output"])
         for stem in job["targets"]:
             label = STEM_ALIASES.get(stem, stem)
-            folder = (delivery / job["song"] / label).resolve()
+            folder = delivery / job["song"] / label
             paths = {output / f"{stem}.{suffix}" for suffix in ("wav", "flac", "mp3")}
             paths.update(folder / f"{job['model_id']}.{suffix}" for suffix in ("flac", "mp3"))
-            collisions.update(claimed.intersection(paths))
-            claimed.update(paths)
+            names = {output_path_key(path): path for path in paths}
+            collisions.update(names[key] for key in claimed.intersection(names))
+            claimed.update(names)
     if collisions:
         raise RuntimeError("Local output collision: " + ", ".join(map(str, sorted(collisions))))
 

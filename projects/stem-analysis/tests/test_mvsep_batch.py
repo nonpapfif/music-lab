@@ -140,3 +140,74 @@ def test_prepare_checks_download_destinations(
         assert len(json.loads(state.read_text())["jobs"]) == 2
     token.assert_not_called()
     submit.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("layout", "stems", "residuals", "collision"),
+    [
+        ("case", ("bass", "bass"), False, "output collision"),
+        ("case", ("bass", "drums"), False, None),
+        ("case", ("guitar", "guitar_lead"), True, "residual output collision"),
+        ("unicode-links", ("bass", "bass"), False, "output collision"),
+        ("unicode-links", ("guitar", "guitar_lead"), True, "residual output collision"),
+        ("removed-links", ("guitar", "guitar_lead"), True, "residual output collision"),
+        ("removed-links", ("guitar", "guitar"), True, "residual output collision"),
+        ("primary-link", ("guitar", "guitar_other"), True, "residual output collision"),
+        ("unicode-links", ("guitar", "bass"), True, None),
+    ],
+)
+def test_prepare_compares_portable_song_and_removed_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    layout: str,
+    stems: tuple[str, str],
+    residuals: bool,
+    collision: str | None,
+) -> None:
+    base = tmp_path / "batch"
+    base.mkdir()
+    source = tmp_path / "input.flac"
+    sf.write(source, np.full((32, 2), 0.25), 44100)
+    first, second = ("Song", "song") if layout == "case" else ("First", "Second")
+    if layout == "unicode-links":
+        for song, name in [(first, "caf\u00e9"), (second, "cafe\u0301")]:
+            target = tmp_path / name
+            target.mkdir(exist_ok=True)
+            (base / song).symlink_to(target, target_is_directory=True)
+    elif layout in {"removed-links", "primary-link"}:
+        for song in (first, second):
+            (base / song).mkdir()
+        target = tmp_path / "removed" if layout == "removed-links" else base / second
+        target.mkdir(exist_ok=True)
+        (base / first / "removed").symlink_to(target, target_is_directory=True)
+        if layout == "removed-links":
+            (base / second / "removed").symlink_to(target, target_is_directory=True)
+    plan = tmp_path / "plan.json"
+    plan.write_text(
+        json.dumps(
+            {
+                "tracks": {song: {"path": str(source)} for song in (first, second)},
+                "jobs": [
+                    {
+                        "song": song,
+                        "stem": stem,
+                        "settings": {"sep_type": 31, "output_format": 2, "is_demo": 0},
+                    }
+                    for song, stem in zip((first, second), stems, strict=True)
+                ],
+                "download_residuals": residuals,
+            }
+        )
+    )
+    state = base / "state.json"
+    monkeypatch.setattr(mvsep_batch, "BASE", base)
+    monkeypatch.setattr(mvsep_batch, "STATE", state)
+    monkeypatch.setattr(mvsep_batch, "PLAN_FILE", plan)
+
+    if collision is None:
+        mvsep_batch.prepare()
+        assert len(json.loads(state.read_text())["jobs"]) == 2
+    else:
+        with pytest.raises(RuntimeError, match=collision):
+            mvsep_batch.prepare()
+        assert not state.exists()

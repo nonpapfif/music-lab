@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
+from unicodedata import normalize
 
 PACKAGE = Path(__file__).resolve().parent
 RESOURCES = PACKAGE / "config"
@@ -12,6 +13,11 @@ RESOURCES = PACKAGE / "config"
 
 def now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def output_path_key(path: Path) -> tuple[str, str]:
+    parent = normalize("NFC", str(path.parent.resolve())).casefold()
+    return parent, normalize("NFC", path.name).casefold()
 
 
 def keep_awake_until_exit(pid: int) -> None:

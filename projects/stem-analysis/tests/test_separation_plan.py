@@ -131,6 +131,34 @@ def test_worker_exits_with_the_old_error_when_the_lock_stays_held(
     assert sorted(tmp_path.iterdir()) == [state_path, lock_path]
 
 
+@pytest.mark.parametrize(
+    ("songs", "stems", "linked", "collision"),
+    [
+        (("Song", "song"), ("bass", "bass"), False, True),
+        (("song", "song"), ("caf\u00e9", "cafe\u0301"), True, True),
+        (("first", "second"), ("Bass", "bass"), True, True),
+        (("first", "second"), ("bass", "drums"), True, False),
+    ],
+)
+def test_local_claims_compare_portable_paths(
+    tmp_path: Path, songs: tuple[str, str], stems: tuple[str, str], linked: bool, collision: bool
+) -> None:
+    actual, alternate = tmp_path / "first", tmp_path / "second"
+    if linked:
+        actual.mkdir()
+        alternate.symlink_to(actual, target_is_directory=True)
+    jobs = [
+        {"song": song, "model_id": "model", "output": str(output), "targets": [stem]}
+        for song, stem, output in zip(songs, stems, (actual, alternate), strict=True)
+    ]
+    plan = {"work_dir": str(tmp_path), "local_jobs": jobs}
+    if collision:
+        with pytest.raises(RuntimeError, match="Local output collision"):
+            orchestrator.check_local_output_paths(plan)
+    else:
+        orchestrator.check_local_output_paths(plan)
+
+
 @pytest.mark.parametrize("saved", [False, True])
 @pytest.mark.parametrize("separate_jobs", [False, True])
 def test_plan_stops_before_writing_over_aliased_stems(

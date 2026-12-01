@@ -26,6 +26,7 @@ DEFAULT_KEY_FILE = Path.home() / ".config/secrets/MVSEP_API_TOKEN"
 PLAN_FILE = Path()
 STATE = Path()
 API = "https://mvsep.com/api"
+WORKER_LOCK_FD = "_STEM_SEPARATION_MVSEP_LOCK_FD"
 shutil = runtime.shutil
 
 
@@ -106,6 +107,53 @@ def request_sha256(job: dict, track: dict) -> str:
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
+def download_target(folder: Path, job: dict, kind: str, residuals: bool) -> Path | None:
+    selected = job.get("selected_outputs")
+    if selected is not None:
+        return folder / f"{kind}.flac" if kind in selected else None
+    if kind == job["stem"]:
+        return folder / f"{kind}.flac"
+    if residuals:
+        return folder / "removed" / f"{job['stem']}_{kind}.flac"
+    return None
+
+
+def check_download_targets(state: dict) -> None:
+    claimed: set[Path] = set()
+    residual_jobs: dict[str, list[dict]] = {}
+    for job in state["jobs"]:
+        song, stem = job["song"], job["stem"]
+        folder = BASE / song
+        selected = job.get("selected_outputs")
+        for kind in selected if selected is not None else [stem]:
+            if kind != kind.strip("-"):
+                continue
+            target = download_target(folder, job, kind, state["download_residuals"])
+            if target is not None:
+                if target in claimed:
+                    raise RuntimeError(f"MVSep output collision: {target}")
+                claimed.add(target)
+        if selected is None and state["download_residuals"]:
+            residual_jobs.setdefault(song, []).append(job)
+    for song, jobs in residual_jobs.items():
+        # The provider supplies residual labels after submission. Check whether two
+        # prefixes can produce the same filename using valid normalized labels.
+        ordered = sorted(jobs, key=lambda job: len(job["stem"]))
+        for index, shorter in enumerate(ordered):
+            prefix = shorter["stem"] + "_"
+            for longer in ordered[index + 1 :]:
+                stem = longer["stem"]
+                if not stem.startswith(prefix) or stem[len(prefix) :].startswith("-"):
+                    continue
+                kind = next(
+                    label
+                    for label in ("other", "residual", "remainder")
+                    if label != stem and stem[len(prefix) :] + "_" + label != shorter["stem"]
+                )
+                target = download_target(BASE / song, longer, kind, True)
+                raise RuntimeError(f"MVSep residual output collision: {target}")
+
+
 def prepare() -> None:
     BASE.mkdir(parents=True, exist_ok=True)
     if STATE.exists():
@@ -179,6 +227,7 @@ def prepare() -> None:
             job["selected_outputs"] = selected
         job["request_sha256"] = request_sha256(job, state["tracks"][song])
         state["jobs"].append(job)
+    check_download_targets(state)
     save(state)
     log("prepared", jobs=len(state["jobs"]))
 
@@ -281,17 +330,11 @@ def download(session: requests.Session, state: dict, job: dict, result: dict) ->
         kind = re.sub(r"[^a-z0-9_-]+", "-", original_kind.lower()).strip("-")
         if not kind or not re.fullmatch(r"[a-z0-9_-]+", kind):
             raise RuntimeError("Unsafe output stem name")
-        selected = job.get("selected_outputs")
-        if selected is not None and kind not in selected:
+        target = download_target(folder, job, kind, state.get("download_residuals", True))
+        if target is None:
             continue
-        if selected is None and not state.get("download_residuals", True) and kind != job["stem"]:
-            continue
-        if kind == job["stem"] or selected is not None:
-            target = folder / f"{kind}.flac"
-        else:
-            removed = folder / "removed"
-            removed.mkdir(exist_ok=True)
-            target = removed / f"{job['stem']}_{kind}.flac"
+        if target.parent != folder:
+            target.parent.mkdir(exist_ok=True)
         if kind in outputs:
             raise RuntimeError("Result contains duplicate output stems")
         previous = saved.get(kind, {})
@@ -352,8 +395,13 @@ def verify_saved_request(job: dict, state: dict) -> None:
         raise RuntimeError("Saved API job lacks matching input and settings identity")
 
 
-def run(max_paid_jobs: int = 0) -> None:
-    with (BASE / "worker.lock").open("a") as lock:
+def run(max_paid_jobs: int = 0, *, inherited_lock: int | None = None) -> None:
+    lock_path = BASE / "worker.lock"
+    with lock_path.open("a") if inherited_lock is None else os.fdopen(inherited_lock, "a") as lock:
+        if inherited_lock is not None:
+            if not os.path.samestat(os.fstat(inherited_lock), lock_path.stat()):
+                raise RuntimeError("Inherited descriptor does not match the batch worker lock")
+            os.set_inheritable(inherited_lock, False)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -423,44 +471,53 @@ def run(max_paid_jobs: int = 0) -> None:
 
 
 def launch(max_paid_jobs: int = 0) -> None:
-    state = json.loads(STATE.read_text())
-    if state.get("status") == "complete":
-        raise RuntimeError("Batch is already complete")
-    if not can_run(state, max_paid_jobs):
-        log("no_authorized_paid_jobs")
-        return
-    for job in state["jobs"]:
-        if job.get("hash") and job["status"] != "downloaded":
-            verify_saved_request(job, state)
-    entry = (
-        [str(ROOT / "scripts/mvsep_batch.py")]
-        if __package__ == "musiccopy.separation"
-        else ["-m", f"{__package__}.mvsep_batch"]
-    )
-    with (BASE / "worker.log").open("ab", buffering=0) as output:
-        worker = subprocess.Popen(
-            [
-                sys.executable,
-                "-u",
-                *entry,
-                "run",
-                "--work-dir",
-                str(BASE),
-                "--max-paid-jobs",
-                str(max_paid_jobs),
-            ]
-            + (["--key-file", str(KEY_FILE)] if KEY_FILE is not None else []),
-            stdin=subprocess.DEVNULL,
-            stdout=output,
-            stderr=output,
-            cwd=BASE,
-            env=engine_environment(),
-            start_new_session=True,
-            close_fds=True,
+    with (BASE / "worker.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log("already_running", message="A batch worker is already running")
+            return
+        state = json.loads(STATE.read_text())
+        if state.get("status") == "complete":
+            raise RuntimeError("Batch is already complete")
+        if not can_run(state, max_paid_jobs):
+            log("no_authorized_paid_jobs")
+            return
+        for job in state["jobs"]:
+            if job.get("hash") and job["status"] != "downloaded":
+                verify_saved_request(job, state)
+        entry = (
+            [str(ROOT / "scripts/mvsep_batch.py")]
+            if __package__ == "musiccopy.separation"
+            else ["-m", f"{__package__}.mvsep_batch"]
         )
-    keep_awake_until_exit(worker.pid)
-    (BASE / "worker.pid").write_text(str(worker.pid) + "\n")
-    log("launched", pid=worker.pid)
+        env = engine_environment()
+        env[WORKER_LOCK_FD] = str(lock.fileno())
+        # Keep the same open file description locked throughout the launch and worker run.
+        with (BASE / "worker.log").open("ab", buffering=0) as output:
+            worker = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-u",
+                    *entry,
+                    "run",
+                    "--work-dir",
+                    str(BASE),
+                    "--max-paid-jobs",
+                    str(max_paid_jobs),
+                ]
+                + (["--key-file", str(KEY_FILE)] if KEY_FILE is not None else []),
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=output,
+                cwd=BASE,
+                env=env,
+                start_new_session=True,
+                pass_fds=(lock.fileno(),),
+            )
+        keep_awake_until_exit(worker.pid)
+        (BASE / "worker.pid").write_text(str(worker.pid) + "\n")
+        log("launched", pid=worker.pid)
 
 
 def status() -> None:
@@ -519,8 +576,13 @@ if __name__ == "__main__":
     if args.action in {"launch", "run"}:
         KEY_FILE = args.key_file.expanduser().resolve() if args.key_file else DEFAULT_KEY_FILE
     try:
-        if args.action in {"launch", "run"}:
-            {"launch": launch, "run": run}[args.action](args.max_paid_jobs)
+        if args.action == "run":
+            inherited = os.environ.pop(WORKER_LOCK_FD, None)
+            run(
+                args.max_paid_jobs, inherited_lock=int(inherited) if inherited is not None else None
+            )
+        elif args.action == "launch":
+            launch(args.max_paid_jobs)
         else:
             {"prepare": prepare, "status": status, "mp3": mp3}[args.action]()
     except Exception as error:  # noqa: BLE001 - sanitize CLI output

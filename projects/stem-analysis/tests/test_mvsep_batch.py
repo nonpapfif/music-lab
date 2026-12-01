@@ -1,0 +1,142 @@
+import fcntl
+import json
+import os
+from pathlib import Path
+from typing import Any
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from stem_separation import mvsep_batch, separation_orchestrator
+
+
+def test_launch_reserves_the_worker_lock_across_startup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = tmp_path / "state.json"
+    state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
+    monkeypatch.setattr(mvsep_batch, "BASE", tmp_path)
+    monkeypatch.setattr(mvsep_batch, "STATE", state)
+    monkeypatch.setattr(mvsep_batch, "engine_environment", dict)
+    monkeypatch.setattr(mvsep_batch, "keep_awake_until_exit", Mock())
+    token, submit = Mock(), Mock()
+    monkeypatch.setattr(mvsep_batch, "read_token", token)
+    monkeypatch.setattr(mvsep_batch, "submit", submit)
+    children: list[int] = []
+    held: list[int] = []
+
+    def spawn(command: list[str], **kwargs: Any) -> Mock:
+        assert command[-1] == "1"
+        children.append(100 + len(children))
+        if len(children) == 1:
+            mvsep_batch.launch(1)
+        for fd in kwargs.get("pass_fds", ()):
+            held.append(os.dup(fd))
+        return Mock(pid=children[-1])
+
+    monkeypatch.setattr(mvsep_batch.subprocess, "Popen", spawn)
+    try:
+        mvsep_batch.launch(1)
+        mvsep_batch.launch(1)
+        assert children == [100]
+        assert (tmp_path / "worker.pid").read_text() == "100\n"
+        assert capsys.readouterr().out.count("already running") == 2
+        assert state.read_text() == '{"status": "prepared", "jobs": [{"status": "pending"}]}'
+        token.assert_not_called()
+        submit.assert_not_called()
+    finally:
+        for fd in held:
+            os.close(fd)
+
+
+def test_ensure_api_waits_for_the_existing_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = tmp_path / "state.json"
+    saved = {"status": "prepared", "jobs": [{"status": "pending"}]}
+    state.write_text(json.dumps(saved))
+    monkeypatch.setattr(mvsep_batch, "BASE", tmp_path)
+    monkeypatch.setattr(mvsep_batch, "STATE", state)
+    monkeypatch.setattr(mvsep_batch, "engine_environment", dict)
+    monkeypatch.setattr(mvsep_batch, "keep_awake_until_exit", Mock())
+    spawn = Mock(return_value=Mock(pid=20))
+    monkeypatch.setattr(mvsep_batch.subprocess, "Popen", spawn)
+    launch = Mock(side_effect=lambda *args, **kwargs: mvsep_batch.launch(1))
+    monkeypatch.setattr(separation_orchestrator.subprocess, "run", launch)
+    monkeypatch.setattr(
+        separation_orchestrator.time,
+        "sleep",
+        lambda _: state.write_text(json.dumps({**saved, "status": "running", "updated_at": "new"})),
+    )
+
+    with (tmp_path / "worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert separation_orchestrator.ensure_api({"api_work_dir": str(tmp_path)}, 1)
+    spawn.assert_not_called()
+    launch.assert_called_once()
+    assert launch.call_args.kwargs == {"check": True}
+    assert launch.call_args.args[0][-4:] == ["--work-dir", str(tmp_path), "--max-paid-jobs", "1"]
+
+
+@pytest.mark.parametrize(
+    ("first_outputs", "second_stem", "second_outputs", "residuals", "collision"),
+    [
+        (["guitar", "bass"], "bass", None, False, r"song/bass\.flac"),
+        (["guitar", "lead"], "bass", ["bass", "lead"], True, r"song/lead\.flac"),
+        (None, "guitar_alt", None, True, r"song/removed/guitar_alt_"),
+        (None, "guitar_alt", None, False, None),
+        (None, "guitar_alt", ["guitar_alt"], True, None),
+        (None, "guitar_-alt", None, True, None),
+    ],
+)
+def test_prepare_checks_download_destinations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    first_outputs: list[str] | None,
+    second_stem: str,
+    second_outputs: list[str] | None,
+    residuals: bool,
+    collision: str | None,
+) -> None:
+    base = tmp_path / "batch"
+    source = tmp_path / "input.flac"
+    sf.write(source, np.full((32, 2), 0.25), 44100, subtype="PCM_16")
+    plan = tmp_path / "plan.json"
+    settings = {"sep_type": 31, "output_format": 2, "is_demo": 0}
+    jobs = [
+        {
+            "song": "song",
+            "stem": stem,
+            "settings": settings,
+            **({} if selected is None else {"selected_outputs": selected}),
+        }
+        for stem, selected in [("guitar", first_outputs), (second_stem, second_outputs)]
+    ]
+    plan.write_text(
+        json.dumps(
+            {
+                "tracks": {"song": {"path": str(source)}},
+                "jobs": jobs,
+                "download_residuals": residuals,
+            }
+        )
+    )
+    state = base / "state.json"
+    monkeypatch.setattr(mvsep_batch, "BASE", base)
+    monkeypatch.setattr(mvsep_batch, "PLAN_FILE", plan)
+    monkeypatch.setattr(mvsep_batch, "STATE", state)
+    token, submit = Mock(), Mock()
+    monkeypatch.setattr(mvsep_batch, "read_token", token)
+    monkeypatch.setattr(mvsep_batch, "submit", submit)
+
+    if collision is not None:
+        with pytest.raises(RuntimeError, match=collision):
+            mvsep_batch.prepare()
+        assert not state.exists()
+    else:
+        mvsep_batch.prepare()
+        assert len(json.loads(state.read_text())["jobs"]) == 2
+    token.assert_not_called()
+    submit.assert_not_called()

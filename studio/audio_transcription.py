@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from acoustic.recording_manifest import timeline_hash
+from stem_analysis import sha256 as digest
 
 Record = dict[str, Any]
 Clock = tuple[int, int, int]
@@ -46,12 +47,6 @@ def load_manifest(path: Path, label: str) -> Record:
     if type(version) is not int or version != 1:
         raise ValueError(f"{label} schema_version must be 1")
     return manifest
-
-
-def digest(value: Any, label: str) -> str:
-    if not isinstance(value, str) or re.fullmatch(r"[0-9a-fA-F]{64}", value) is None:
-        raise ValueError(f"{label} must be a 64-digit SHA-256")
-    return value.lower()
 
 
 def audio_clock(data: Record, label: str) -> Clock:

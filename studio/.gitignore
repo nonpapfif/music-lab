@@ -17,8 +17,6 @@ archive/
 .idea/
 venv/
 .env.*
-!.env.example
-!.env.template
 .envrc
 *.pem
 *.key
@@ -55,7 +53,7 @@ venv/
 *.pt
 *.safetensors
 *.onnx
-/build/
+build/
 out/
 inputs/
 outputs/
@@ -70,3 +68,5 @@ datasets/
 *.vstpreset
 *.mid
 *.midi
+/research/legacy-separation/model-catalog.json
+/research/legacy-separation/model-environment-setup-2026-10-18/smoke/

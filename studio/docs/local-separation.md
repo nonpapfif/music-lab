@@ -10,10 +10,14 @@ The separate `environments/msst/bin/python` runs the local models. The original 
 uses uv Python 3.12.15, Torch 2.11.0, and Torchaudio 2.11.0 in both environments. Restore these
 versions when reusing the original setup. Each environment has its own site-packages.
 
-The bundled model registry, MSST requirements and vendor patch come from
-[stem-analysis](../../projects/stem-analysis/README.md). Existing plans may still use
-`config/separation-models.json` to select the default registry. A custom registry remains usable
-at the path set in the plan.
+The [packaged assets](../stem_separation/config/) include the registry, MSST requirements,
+and vendor patch. The plan runner and Music Copy use a custom
+`studio/config/separation-models.json` when present and otherwise use the packaged registry.
+Plans may explicitly name another registry, including an existing absolute path.
+Timeline extraction uses the packaged registry.
+
+Separation children ignore `PYTHON*` environment settings, so install their packages in
+the selected interpreter's own environment.
 
 | Model ID | Use |
 | --- | --- |
@@ -31,9 +35,8 @@ quality needs listening review.
 | Command or module | Responsibility |
 | --- | --- |
 | `python -m studio separation` | Check previous outputs, run local jobs, and route eligible gaps |
-| `musiccopy.separation.separation_model_worker` | Extract selected outputs through a local model |
-| `musiccopy.separation.mvsep_batch` | Prepare, submit, poll, and download explicit API jobs |
-| `musiccopy.separation.audio_storage` | Verify all samples when converting WAV to FLAC |
+| `python -m stem_separation.separation_model_worker` | Extract selected outputs through a local model |
+| `python -m stem_separation.mvsep_batch` | Prepare, submit, poll, and download explicit API jobs |
 | `./run-mvsep.command` | Launch a separation plan in the background |
 
 MVSep uses the `MVSEP_API_TOKEN` environment variable first and may read the specified key file.
@@ -62,12 +65,33 @@ uv run --locked python -m studio separation status --plan /path/to/separation.js
 uv run --locked python -m studio separation launch --plan /path/to/separation.json
 ```
 
-Use `launch` to start a background run. The plan's `work_dir` contains `workflow.json`
-and `orchestrator.log`. To stop a detached local run, verify the worker PID from the
+The same actions are available directly through
+`python -m stem_separation.separation_orchestrator`. Use `run` to stay in the foreground
+or `validate` to check that the selected models load. Both use the plan's separate MSST worker.
+The check writes `preflight.json` under the plan's `work_dir`. Use `launch` to start
+a background run and print its PID. The work directory contains `workflow.json`,
+`orchestrator.log`, and the paths recorded in the state. To stop a detached local run, verify the worker PID from the
 launcher or status file, then send TERM to that worker's process group. Wait for it to
 exit before launching the same plan again. Restart checks the hashes of the saved outputs.
-Use `status` to verify progress. An independently launched MVSep worker has its own
+Use the `worker_alive` field in `status` to check the lock alongside the saved status.
+The runner rejects multiple targets that claim the same local stem path, including aliases
+with the same delivery name. An independently launched MVSep worker has its own
 `worker.pid` in the API work directory.
+
+## Maintenance
+
+From `studio/`, run the first two modules with Studio or Music Copy Python. Run the two
+model commands with the separate MSST Python.
+
+| Command | Result and success check |
+| --- | --- |
+| `python -m stem_separation.setup_separation_environments msst` | Read the install result and lock under `runs/mvsep-model-setup/` in the assets directory. |
+| `python -m stem_separation.download_separation_models --models msst-6` | Check downloaded asset hashes in `runs/mvsep-model-setup/assets.json`. |
+| `python -m stem_separation.separation_model_worker --job /path/to/job.json --validate` | Confirm `model_loaded` in the job output directory's `validation.json`. Omit `--validate` to render its requested stems. |
+| `python -m stem_separation.local_separate --model guitar-bsroformer --input /path/to/audio.flac --output /path/to/output --targets guitar` | Check the Music Copy single-job manifest and stem hashes. |
+
+Maintenance receipts and logs go under `runs/mvsep-model-setup/` in the
+[assets root](music-copy.md#runtime-and-assets).
 
 ## Review and storage
 
@@ -76,7 +100,9 @@ failures, and technical validation failures qualify for automatic fallback selec
 a sound quality concern with listening or user feedback. The `not_reviewed` state alone
 does not qualify for a new API job.
 
-Check duration, channels, sample rate, finite samples, silence, and decoding. Exclude silent
+Check duration, channels, sample rate, finite samples, silence, and decoding. The
+`stem_separation.audio_storage.verify_flac` function checks the WAV-to-FLAC sample conversion.
+Exclude silent
 outputs from delivery. Keep FLAC and 320 kbps MP3. Remove WAV after verifying all FLAC samples.
 Delivery ZIPs contain MP3. Residual tracks are excluded by default and can be compared with
 the mix and extracted stems when needed.

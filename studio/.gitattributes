@@ -1,1 +1,2 @@
 *.patch -whitespace
+stem_separation/config/vendor-msst.patch whitespace=-blank-at-eol

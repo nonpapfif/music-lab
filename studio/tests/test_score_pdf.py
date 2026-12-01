@@ -25,9 +25,7 @@ class ScorePdfTests(unittest.TestCase):
             "--output",
             str(output),
         ]
-        subprocess.run(
-            [*command, *(["--midi"] if midi else [])], capture_output=True, check=True
-        )
+        subprocess.run([*command, *(["--midi"] if midi else [])], capture_output=True, check=True)
         result = json.loads((output / "xml-analysis.json").read_bytes())
         self.assertEqual(
             result["source"]["sha256"],
@@ -59,9 +57,7 @@ class ScorePdfTests(unittest.TestCase):
     def test_draft_midi_preserves_unverified_playback_status(self) -> None:
         result = self.analyze("repeat", midi=True)
         self.assertEqual(result["midi"]["status"], "draft")
-        self.assertEqual(
-            result["midi"]["playback_order"], "library-expanded; mapping not verified"
-        )
+        self.assertEqual(result["midi"]["playback_order"], "library-expanded; mapping not verified")
         self.assertEqual((self.root / "repeat/draft.mid").read_bytes()[:4], b"MThd")
 
     def test_omr_rejects_mismatched_crop_before_starting_the_worker(self) -> None:

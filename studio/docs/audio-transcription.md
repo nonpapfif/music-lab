@@ -2,7 +2,7 @@
 
 Estimate notes and playing technique from aligned recordings. Status is on demand.
 [Recording Timeline](recording-timeline.md) supplies the prepared
-audio clock. [stem-analysis](../../projects/stem-analysis/README.md) supplies the aligned
+audio clock. [Stem analysis](stem-bundles.md) supplies the aligned
 audio and machine layer map.
 
 ## Execute

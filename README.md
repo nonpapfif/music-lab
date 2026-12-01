@@ -59,7 +59,7 @@ Find launch, verification, and result paths in each component's README.
 | --- | --- |
 | Recording version and timeline, stems, audio transcription | `recording-timeline`, `stem-analysis`, `audio-transcription` |
 | PDF or MusicXML, playable arrangement, rehearsal comparison | `score-analysis`, `rearrange`, `rehearsal-review` |
-| Quad Cortex or Neural DSP guitar, MiniFreak, Mantra vocal | `quad-cortex-tone`, `minifreak-lab`, `mantra-vocal` |
+| MiniFreak patches and matching, Mantra presets and measurements, Neural DSP preset editing | [`tone/`](tone/README.md) |
 | ToneDesk set generation and compatibility CLI | `tone` |
 | Guitar transcription research | `guitar-transcription-lab` |
 | Local benchmarks and frozen holdouts | `local-learning` |

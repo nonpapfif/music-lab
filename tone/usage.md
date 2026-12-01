@@ -1,17 +1,17 @@
-# MiniFreakLab
+# MiniFreak CLI reference
 
 Inspect installed MiniFreak V presets, compare controlled renders, and build editable tone drafts.
 The tools read the local Arturia library and write generated files to a separate output directory.
 
 ## Setup
 
-Use macOS, Python 3.12, uv, and an installed and activated Arturia MiniFreak V VST3.
+Run from `tone/` with macOS, Python 3.12, uv, and an installed and activated Arturia MiniFreak V VST3.
 Local validation used MiniFreak V 4.0.2.6369 and Pedalboard 0.9.22.
 The parser uses the preset and parameter formats observed in that installation.
 Other versions need separate validation.
 
 ```sh
-uv sync --locked
+uv sync --locked --python 3.12
 uv run python -m minifreak_lab --help
 uv run python -m minifreak_lab inspect Nioukoto
 uv run python -m minifreak_lab build recipes/warm-pad.json --out outputs/my-pad
@@ -20,6 +20,10 @@ uv run python -m minifreak_lab build recipes/warm-pad.json --out outputs/my-pad
 Use a new output path for each build. The draft includes a VST3 state, a WAV preview, and a report
 with the source hash, requested changes, and reload checks. Recipe values are normalized preset
 values from 0 to 1. Listening approval is a separate step.
+
+For file inspection, `minifreak_lab.presets.read_preset` reads native Arturia files and native
+state in compatible VST3 presets. `minifreak_lab.match_midi.read_midi` reads Standard MIDI Files.
+These two readers work with the Python standard library.
 
 ## Match a recorded phrase
 
@@ -93,14 +97,9 @@ browser. See the [audit record](documentation/factory-audit-2026-11-09.md) and t
 
 ## Validation
 
-```sh
-uv run ruff check minifreak_lab tests
-uv run mypy --explicit-package-bases minifreak_lab tests
-uv run python -m unittest discover -s tests -v
-```
-
-The integration suite uses the installed Arturia library and plugin. See
-[validation history](documentation/validation.md) for the scope of each check.
+Use the [component verification commands](README.md#verify). The integration suite uses the
+installed Arturia library and plugin. See [validation history](documentation/validation.md)
+for the scope of each check.
 
 ## Repository contents
 

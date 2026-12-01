@@ -142,7 +142,9 @@ The entry point is `stem_separation/separation_orchestrator.py`. Look under the 
 paths recorded in the state. The launcher prints the worker PID. To stop a detached local run,
 verify the PID belongs to the launched worker and send TERM to its process group. Wait for the
 worker to exit before launching the same plan again. Restart uses saved outputs whose hashes
-still match. Verify progress with `status`.
+still match. Use the `worker_alive` field from `status` to check the workflow lock alongside
+the saved status. The plan runner rejects local stem paths claimed by more than one target,
+including aliases that share a delivery name.
 
 ## Run an existing MVSep batch
 
@@ -161,7 +163,9 @@ The entry point is `stem_separation/mvsep_batch.py`. The batch directory contain
 To stop locally, verify the process recorded in `worker.pid` and send TERM to that worker.
 Already submitted provider jobs can continue. Restart with the same directory so the worker
 can use saved provider job IDs. New submissions require an explicit allowance via
-`--max-paid-jobs`. Check the downloaded results with `status`.
+`--max-paid-jobs`. A repeated launch while the worker owns the lock reports
+`already_running` and succeeds with the existing worker. Preparing a new batch rejects
+conflicting download paths. Check the downloaded results with `status`.
 
 ## Run the maintenance tools
 
@@ -174,7 +178,7 @@ Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance comm
 | `download_separation_models` | `--models msst-6` | Check the downloaded assets and their hashes in `runs/mvsep-model-setup/assets.json`. |
 | `separation_model_worker` | `--job /path/to/job.json --validate` in the MSST interpreter | Confirm `model_loaded` in `validation.json` in the job output directory. Remove `--validate` to render the job's requested stems. |
 | `local_separate` | `--model guitar-bsroformer --input /path/to/audio.flac --output /path/to/output --targets guitar` in the MSST interpreter | Verify the completed output manifest and saved stem hashes. |
-| `cleanup_verified_wavs` | `--plan /path/to/plan.json` | Read the sample-verification and deletion report under `runs/audio-storage-cleanup/`. |
+| `cleanup_verified_wavs` | `--plan /path/to/plan.json` | Read the report under `runs/audio-storage-cleanup/`. A WAV is eligible for deletion when its FLAC contains the same unscaled samples at the WAV's full precision. |
 
 ## Review legacy layer evidence
 

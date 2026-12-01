@@ -5,13 +5,22 @@
 - Preserve recording identity, source time offsets, and the v1 prepared-audio clock.
 - Preserve timeline and layer identities, prepared sample times, and review labels.
 - Keep `inspect-stems` usable on Python 3.11 or later with the standard library.
+- Keep recording-timeline and stem bundle v1 contracts compatible. Keep `inspect-timeline`
+  and `inspect-layer-map` usable with Python 3.11 or later and the standard library.
 - Keep reference media, generated bundles, checkpoints, and runs outside Git.
+- Keep local model assets and API credentials outside Git. Use the separate MSST interpreter.
 - For a model or pilot change, read the [transcription migration inventory](docs/transcription-migration-inventory.md)
   for the original worker, runtime, and evidence path.
-- `make check` runs pytest, Ruff, and mypy. For transcription changes, also run
-  `uv run --locked pytest -q checks/test_stem_transcription.py` with the audio dependencies.
+- `make check` runs `pytest -q tests checks/test_stem_transcription.py`, `ruff check .`,
+  `ruff format --check .`, `mypy .`, and the frontend checks.
   Run `uv run --locked python -m unittest discover -s tests -p test_audio_transcription.py`
   for the original inspect-stems unit tests.
+- For PDF analysis, preserve input hashes, page and measure scope, and draft or review status.
+  Keep raw recognition and corrected MusicXML in separate run directories.
+- Run `uv run --locked python -m unittest discover -s tests -p test_score_pdf.py` for the
+  original score analysis unit tests. When changing OMR, run a local crop using the separate
+  homr interpreter and existing weights, then inspect raw XML analysis and artifact hashes.
+  See the [score migration inventory](docs/score-migration-inventory.md) for runtime recovery.
 
 - Keep this project's code, environments, models, run state and audio under this directory.
 - Keep API key files in ~/.config/secrets, outside the project. Use environment variable names as filenames.

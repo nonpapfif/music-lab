@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from .runtime import ROOT, assets_root
+from .runtime import assets_root
 
 
 class AudioStageError(RuntimeError):
@@ -51,7 +51,7 @@ class DemucsSeparator:
 
 
 def torch_home(default: Path | None = None) -> Path:
-    root = ROOT if __package__ == "musiccopy.separation" else assets_root()
+    root = assets_root()
     return Path(os.environ.get("TORCH_HOME", str(default or root / "models/torch")))
 
 

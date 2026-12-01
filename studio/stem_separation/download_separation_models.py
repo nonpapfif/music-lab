@@ -9,7 +9,7 @@ from pathlib import Path
 import requests
 
 from .registry import DEFAULT_REGISTRY, read_models
-from .runtime import ROOT, assets_root
+from .runtime import assets_root
 
 
 def download(asset: dict) -> dict:
@@ -59,8 +59,7 @@ def main() -> None:
             assets[asset["path"]] = asset
     with ThreadPoolExecutor(max_workers=4) as pool:
         records = list(pool.map(download, assets.values()))
-    root = ROOT if __package__ == "musiccopy.separation" else assets_root()
-    output = root / "runs/mvsep-model-setup/assets.json"
+    output = assets_root() / "runs/mvsep-model-setup/assets.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     previous = json.loads(output.read_text()) if output.exists() else []
     merged = {record["path"]: record for record in previous}

@@ -6,8 +6,7 @@ resumable run state.
 
 ## Runtime and assets
 
-From `studio/`, use `../projects/stem-analysis` and set up a separate Python environment for
-Music Copy:
+From `studio/`, set up a separate Python environment for Music Copy.
 
 ```sh
 uv venv --python 3.12 environments/musiccopy
@@ -20,9 +19,11 @@ run root:
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `MCOPY_PYTHON` | Absolute path to the Music Copy Python interpreter. On an existing MusicCopyLab installation this can be its `.venv/bin/python`. | `environments/musiccopy/bin/python` under the assets root |
-| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | This checkout |
+| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | `studio/` |
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
 | `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
+
+Replace `STEM_ANALYSIS_ASSETS_ROOT`, which Studio no longer reads, with `MCOPY_ASSETS_ROOT`.
 
 To use an old MusicCopyLab environment, set its interpreter and keep its existing assets:
 
@@ -37,10 +38,8 @@ runtime and its Torch packages. If the old interpreter already lives in
 `environments/musiccopy/bin/python`, use that path for `MCOPY_PYTHON`.
 
 Music Copy uses Torch 2.11 independently of Studio's optional Demucs runtime. MSST uses
-`environments/msst` under the assets root. When a dedicated interpreter does not have the
-shared `stem-analysis` package installed, it uses the source in `../projects/stem-analysis`
-when present. The synchronized Studio environment is a fallback. Keep
-`UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
+`environments/msst` under the assets root. Both load `stem_separation` from `studio/`.
+Keep `UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
 The TabCNN and MuScriptor tools use
 `environments/muscriptor` there. The local score stage needs Tsumugi's code and checkpoints.
 The PDF option needs the configured LilyPond compiler. Run `python -m studio copy doctor`
@@ -70,7 +69,9 @@ uv run --locked python -m studio run /path/to/copy-runs/RUN_ID/source/input.flac
 Use the parent directory of the run ID for `--run-root` to look up an existing run. External
 run roots require the volume to be mounted. `status` reports the saved paths. A historical run
 with paths to a previous mount needs its inputs and saved paths reconciled before resuming from
-that location. A resume can update the run state and delivery.
+that location. A resume can update the run state and delivery. The package move changes the
+score revision, so the next resume may publish scores under a new revision. Earlier scores
+remain in place. Verified source, stems, and note candidates are reused.
 
 Use the browser upload form to open the same prepared mix and stems.
 The stems must match the exact prepared interval, including any start or end trim. Supply each
@@ -93,15 +94,14 @@ verified lossless storage and MP3 recovery retain the recorded input and output 
 | Location | Responsibilities |
 | --- | --- |
 | `musiccopy/workflow.py` | Source preparation and resumable workflow with duration checks and delivery |
-| `musiccopy/separation/` | Compatibility imports for the shared stem-analysis workflows |
+| `stem_separation/` | Plan runner, Music Copy job, timeline bundles, and shared model worker |
 | `musiccopy/transcription/` | Local analysis, transcription, engraving and experimental TabCNN |
 | `tests/legacy/` | Music Copy regression tests |
 
 Use `studio separation` for plan checks, status, launch, execution, or validation. See
 [TabCNN](tabcnn-pilot.md) for its model and usage.
-The compatibility commands `./mcopy`, `./run-mvsep.command`, and the existing
-`scripts/*.py` paths remain available. When running a Python module directly, invoke its
-canonical dotted path from `studio/` with the appropriate Music Copy interpreter.
+The launchers `./mcopy` and `./run-mvsep.command` are available from `studio/`. For direct
+commands, run the module with `python -m` from `studio/` using the appropriate interpreter.
 
 Run `make check` from `studio/` to include the Music Copy regression tests.
 The optional LilyPond tests use the compiler under the assets root.

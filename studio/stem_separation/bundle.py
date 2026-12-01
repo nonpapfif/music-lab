@@ -12,8 +12,8 @@ import soundfile as sf
 
 from .demucs import DemucsSeparator, torch_home
 from .layers import measure_layers
-from .registry import DEFAULT_REGISTRY, read_models
-from .runtime import RESOURCES, assets_root, model_worker_command
+from .registry import PACKAGED_REGISTRY, read_models
+from .runtime import RESOURCES, assets_root, module_command
 from .separation_model_worker import file_sha256, model_sha256
 from .separation_orchestrator import (
     STEM_ALIASES,
@@ -55,7 +55,7 @@ def _extract(
             "runner": "demucs",
             "sha256": digest,
         }
-    registry = DEFAULT_REGISTRY
+    registry = PACKAGED_REGISTRY
     worker_targets = targets
     if model_id == GUITAR_MODEL:
         if not set(targets) <= set(GUITAR_TARGETS):
@@ -93,7 +93,11 @@ def _extract(
     save(job_path, job)
     with (work / "worker.log").open("a") as log:
         completed = subprocess.run(
-            [*model_worker_command(python), "--job", str(job_path)],
+            [
+                *module_command(python, "separation_model_worker", unbuffered=True),
+                "--job",
+                str(job_path),
+            ],
             env=process_environment(),
             stdin=subprocess.DEVNULL,
             stdout=log,

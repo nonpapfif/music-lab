@@ -43,7 +43,7 @@ After syncing, its interpreter can run `python -m recording_timeline` from anoth
 
 ## Verify
 
-Check the manifest with [stem-analysis](../../projects/stem-analysis/README.md#inspect-a-recording-timeline).
+Check the manifest with [stem analysis](stem-bundles.md#inspect-a-recording-timeline).
 Run the generated-audio tests and static checks from `studio/`. These commands use the Studio
 development environment selected in your shell, or `.venv` by default.
 

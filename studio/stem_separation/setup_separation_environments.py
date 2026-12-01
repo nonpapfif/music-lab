@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
-from .runtime import RESOURCES, ROOT, assets_root
+from .runtime import RESOURCES, assets_root
 
 PROFILES = {"msst": "3.12.15"}
 
@@ -17,10 +17,10 @@ def install(name: str) -> dict:
     uv = shutil.which("uv")
     if uv is None:
         raise RuntimeError("uv is required")
-    root = ROOT if __package__ == "musiccopy.separation" else assets_root()
+    root = assets_root()
     output = root / "runs/mvsep-model-setup"
     output.mkdir(parents=True, exist_ok=True)
-    env = assets_root() / "environments" / name
+    env = root / "environments" / name
     python = env / "bin/python"
     commands = []
     if not python.exists():

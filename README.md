@@ -56,15 +56,13 @@ Find launch commands, verification steps, and result paths in each component's R
 
 | Task | Checkout |
 | --- | --- |
-| Recording timeline, audio transcription, playable arrangements, and Music Copy | [`studio/`](studio/README.md) |
-| Stem separation and layer evidence | [`projects/stem-analysis/`](projects/stem-analysis/README.md) |
-| PDF score analysis and MusicXML export | [`projects/score-analysis/`](projects/score-analysis/README.md) |
+| Recording timeline, stem separation and layer evidence, audio transcription, playable arrangements, Music Copy, and PDF score analysis | [`studio/`](studio/README.md) |
 | MiniFreak patches and matching, Mantra presets and measurements, Neural DSP preset editing | [`tone/`](tone/README.md) |
 
 The [timeline setup](studio/docs/recording-timeline.md) shows how to run
 `python -m recording_timeline` from `studio/`. Its [entry point](studio/recording_timeline/__main__.py)
 calls `bundle.prepare` to publish `audio.flac` and `manifest.json`. Trace the manifest into
-[`stem-analysis`](projects/stem-analysis/README.md#inspect-a-recording-timeline) when changing
+[`stem_analysis`](studio/docs/stem-bundles.md#inspect-a-recording-timeline) when changing
 the audio clock or schema.
 
 Shared results go in `analysis/<artist>-<song>/<version>.md`. Reference audio and run artifacts by path.

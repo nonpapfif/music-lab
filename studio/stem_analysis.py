@@ -266,7 +266,7 @@ def main() -> None:
             from stem_separation.bundle import separate_bundle
 
             if args.assets_root:
-                os.environ["STEM_ANALYSIS_ASSETS_ROOT"] = str(args.assets_root.absolute())
+                os.environ["MCOPY_ASSETS_ROOT"] = str(args.assets_root.absolute())
             separate_bundle(record, args.output, args.model, args.targets)
             print(args.output.absolute() / "manifest.json")
     except (OSError, ValueError, RuntimeError, TypeError) as error:

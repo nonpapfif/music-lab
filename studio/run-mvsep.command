@@ -6,5 +6,5 @@ if [[ ! -x "$python" ]]; then
   printf 'Music Copy Python is unavailable at %s. Set MCOPY_PYTHON.\n' "$python" >&2
   exit 1
 fi
-exec "$python" -u -m musiccopy.separation.separation_orchestrator launch \
+exec "$python" -I -u "$PWD/stem_separation/runtime.py" separation_orchestrator launch \
   --plan config/separation-local-first.json "$@"

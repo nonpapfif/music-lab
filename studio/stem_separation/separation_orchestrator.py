@@ -26,9 +26,8 @@ from .registry import read_models
 from .runtime import (
     ROOT,
     assets_root,
-    engine_environment,
     keep_awake_until_exit,
-    model_worker_command,
+    module_command,
     now,
     output_path_key,
 )
@@ -85,8 +84,8 @@ def workflow_worker_alive(path: Path) -> bool:
     return False
 
 
-def process_environment(*, engine_path: bool = False) -> dict[str, str]:
-    env = engine_environment() if engine_path else os.environ.copy()
+def process_environment() -> dict[str, str]:
+    env = os.environ.copy()
     env.update(
         TORCH_HOME=str(assets_root() / "models/torch"),
         HF_HOME=str(assets_root() / "models/huggingface"),
@@ -135,12 +134,7 @@ def check(plan: dict[str, Any], models: dict[str, dict]) -> dict[str, Any]:
 def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
     work = Path(plan["api_work_dir"])
     state_path = work / "state.json"
-    python = sys.executable
-    command = (
-        [python, str(ROOT / "scripts/mvsep_batch.py")]
-        if __package__ == "musiccopy.separation"
-        else [python, "-m", f"{__package__}.mvsep_batch"]
-    )
+    command = module_command(sys.executable, "mvsep_batch")
     if not state_path.exists():
         if max_paid_jobs == 0:
             return False
@@ -792,7 +786,7 @@ def run(
                     raise RuntimeError("Local model does not support the requested targets")
                 python = assets_root() / "environments" / model["environment"] / "bin/python"
                 command = [
-                    *model_worker_command(python),
+                    *module_command(python, "separation_model_worker", unbuffered=True),
                     "--job",
                     str(job_path),
                 ] + (["--validate"] if validate else [])
@@ -914,10 +908,7 @@ def main() -> None:
         with (base / "orchestrator.log").open("ab", buffering=0) as log:
             worker = subprocess.Popen(
                 [
-                    sys.executable,
-                    "-u",
-                    "-m",
-                    f"{__package__}.separation_orchestrator",
+                    *module_command(sys.executable, "separation_orchestrator", unbuffered=True),
                     "run",
                     "--plan",
                     str(args.plan.resolve()),
@@ -925,7 +916,7 @@ def main() -> None:
                     str(args.mvsep_max_paid_jobs),
                 ],
                 cwd=ROOT,
-                env=process_environment(engine_path=True),
+                env=process_environment(),
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,

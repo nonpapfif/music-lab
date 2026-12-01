@@ -8,8 +8,8 @@ homr adapter. The original skill still holds its original invocation and procedu
 
 The previous local run root is `/Users/elsholtzia/Music/score-analysis`. Historical outputs
 stay there with their existing paths and hashes. Their reports distinguish source review,
-notation corrections, XML analysis, rendering, and listening. The ignored local data links
-in this checkout point to the archived evidence on this host.
+notation corrections, XML analysis, rendering, and listening. Ignored local data links in
+the original checkout point to the archived evidence on this host.
 
 | Local relative path under the previous run root | Evidence |
 | --- | --- |
@@ -20,11 +20,12 @@ in this checkout point to the archived evidence on this host.
 | `runs/universe-midi-delivery/`, `runs/universe-score-session-midi/` | Prior MIDI packages and their scope. |
 | `runs/kickback-rearrange-comparison-20261118/`, `runs/kickback-rearrange-revision-20261118/` | Score-to-arrangement comparison and revision evidence. |
 | `runs/kickback-minifreak-bridge-20261122/` | Original and later two-hand arrangement materials and review. |
-| `tests/fixtures/*.musicxml` in this checkout | Small generated MusicXML fixtures copied from `audit-20261104/code`. |
+| `studio/tests/fixtures/*.musicxml` in this checkout | Small generated MusicXML fixtures copied from `audit-20261104/code`. |
 
 ## Local runtime and recovery
 
-The checked PDF runtime is the bundled Python with pdfplumber 0.11.9. The checked MusicXML
+Studio's `pdf` extra locks pdfplumber 0.11.11 and music21 10.5.2.
+The original PDF check used bundled Python with pdfplumber 0.11.9. The original MusicXML
 runtime is `/Users/elsholtzia/Music/rearrange/.venv/bin/python` with music21 10.5.2. The checked
 recognition runtime is `/Users/elsholtzia/Music/rearrange/environments/score-omr/bin/python`
 with homr 0.7.0, RapidOCR 3.10.0, and existing ONNX weights. On this host homr selected

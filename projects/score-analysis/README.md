@@ -92,10 +92,3 @@ On Linux arm64, extracted text, geometry, decoded preview and crop pixels, and d
 matched the host results for the Universe Horns I PDF and a sample MusicXML. Each crop's hash
 matches its own PNG file. A container crop also passed through macOS homr and back to the
 container for analysis. The five recognized measures remain marked for source review.
-
-
-## Local learning and monitoring
-
-Compare draft MusicXML from known pages and group related pages by score edition. Track corrections separately from the draft.
-This on-demand CLI has no persistent job counter. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

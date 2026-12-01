@@ -58,10 +58,3 @@ The preset reader accepts the native state inside supported preset files.
 The command prints the preset name and parameter count. The installed Arturia plugin and
 factory library stay on the Mac. Patch rendering and fitting from render audio use the host
 commands above.
-
-
-## Local learning and monitoring
-
-Keep the frozen run stopped. Obtain new independent evaluation targets before considering formal promotion; synthetic rounds can only improve the offline model.
-The original LaunchAgent observation and bank ledger report execution and progress separately. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

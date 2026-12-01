@@ -107,45 +107,22 @@ export interface Session {
 	}[];
 	demo?: boolean;
 }
-export function formatCells(cells: number[][] | null): string {
-	return cells === null
-		? "?"
-		: cells.map((c) => (c.length ? c.join("+") : "-")).join(" ");
+export interface Decision {
+	bar: number;
+	player?: string;
+	phrase: string;
+	status: string;
+	reason?: string;
 }
-export function parseCells(
-	input: string,
-	size: number,
-	audible = size,
-): number[][] | null {
-	if (input.trim() === "?") return null;
-	const steps = input.trim().split(/\s+/);
-	if (steps.length !== size && steps.length !== audible)
-		throw Error(`Enter ${size} steps, or ? for missing evidence.`);
-	if (steps.slice(audible).some((step) => step !== "-"))
-		throw Error(
-			`Only the first ${audible} steps sound in this bar. Leave padding empty.`,
-		);
-	while (steps.length < size) steps.push("-");
-	return steps.map((s) => {
-		if (s === "-") return [];
-		const tokens = s.split("+");
-		const notes = tokens.map(Number);
-		if (
-			tokens.some((n) => !/^\d+$/.test(n)) ||
-			notes.some((n) => n < 12 || n > 127) ||
-			new Set(notes).size !== notes.length
-		)
-			throw Error("Use distinct MIDI pitches from 12 to 127.");
-		return notes;
-	});
+export type PhraseEdit = Pick<Phrase, "bar" | "id" | "cells" | "required">;
+
+export interface Draft {
+	revision: number;
+	profile: Profile;
+	preset: string;
+	edits: [string, PhraseEdit][];
+	drafts: [string, string][];
+	invalid: string[];
 }
-export function uncertain(p: Phrase): boolean {
-	return (
-		p.review_required ||
-		p.cells === null ||
-		(p.confidence !== undefined && p.confidence < 0.65)
-	);
-}
-export function time(value: number): string {
-	return `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, "0")}`;
-}
+
+export type SessionStatus = Pick<Session, "status" | "revision" | "error">;

@@ -36,8 +36,9 @@ The CLI validates the bundle and preserves its prepared audio, exact grid, secti
 timing evidence and revision in the Studio source. An audio path still uses the existing entry point.
 The arrangement and source JSON paths are printed on success. Run `make check` for offline checks.
 
-To use the shared legacy source renderer, install the local recording-timeline checkout into
-the Music Copy runtime. A compatibility implementation remains available in standalone checkouts.
+Music Copy and Recording Timeline share the legacy FLAC encoder and signal measurements.
+Music Copy also accepts an installed Recording Timeline package in its runtime and preserves
+the source preparation behavior for that path.
 
 ## Generate a rehearsal tone set
 

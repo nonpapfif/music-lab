@@ -3,4 +3,7 @@
 !minifreak_lab
 !minifreak_lab/__init__.py
 !minifreak_lab/presets.py
-!minifreak_lab/match_midi.py
+!experiments
+!experiments/continuous-blind-20261122T023035Z
+!experiments/continuous-blind-20261122T023035Z/shared
+!experiments/continuous-blind-20261122T023035Z/shared/match_midi.py

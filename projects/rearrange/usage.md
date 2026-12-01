@@ -131,7 +131,7 @@ evidence. See [Music Copy setup and commands](docs/music-copy.md).
 | `acoustic/` | Analysis facade and pluggable separation/transcription strategies. Return timed bar/phrase evidence, model outputs and media provenance. |
 | `arrangement/`, `arrangement/score/` | Validate source and profile, plan playable performer assignments and export concert-pitch scores, TAB, PDF, MIDI, synthesized practice WAV and effect cues. |
 | `musiccopy/` | Music Copy pipeline, separation, transcription, and score verification. Each workflow emits its own run records and artifacts. |
-| `frontend/`, `web/` | TypeScript views and committed browser assets. The browser edits performers and phrases, auditions media and reads versioned results. |
+| `web/`, `frontend/` | Browser modules, HTML and CSS are served directly from `web/`. The type declarations live in `frontend/`. The browser edits performers and phrases, auditions media and reads versioned results. |
 
 ## Development and tests
 
@@ -143,9 +143,11 @@ npm ci
 make check
 ```
 
-This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks, compilation and Node
-tests, including the Music Copy regression suite. Regenerate the committed browser JavaScript with `npm run build`. To run the real browser
-scenario, install Playwright Chromium or choose an installed Google Chrome:
+This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks and Node tests,
+including the Music Copy regression suite. Edit the browser modules in `web/` and run
+`npm run build` to type-check them. Studio serves these files directly and needs only the
+Python runtime. To run the real browser scenario, install Playwright Chromium or choose an
+installed Google Chrome:
 
 ```sh
 uv run --locked playwright install chromium

@@ -11,15 +11,16 @@ import soundfile as sf
 from common import (
     Json,
     average,
-    canonical,
     file_hash,
     fingerprint,
     load,
     match_times,
     paired_metrics,
+    publish_scores,
 )
 from recording import (
     PROJECT,
+    SOURCE_FILES,
     SOURCE_RATE,
     TOLERANCE,
     decode_reference,
@@ -55,10 +56,7 @@ def case_groups(cases: list[Json]) -> list[str]:
 
 def source_hashes() -> dict[str, str]:
     paths = [Path(__file__), HERE / "common.py", HERE / "recording.py"]
-    paths.extend(
-        PROJECT / "recording_timeline" / name
-        for name in ("audio.py", "bundle.py", "features.py", "rhythm.py", "sections.py")
-    )
+    paths.extend(PROJECT / name for name in SOURCE_FILES)
     return {str(path): file_hash(path) for path in paths}
 
 
@@ -253,41 +251,7 @@ def main() -> None:
         raise ValueError(
             "Baseline repeat variation meets or exceeds the frozen minimum gain"
         )
-    artifact = Path("benchmark.json")
-    with artifact.open("xb") as stream:
-        stream.write(
-            canonical(
-                {
-                    "schema": "local-benchmark-preset/v1",
-                    "project": request["project"],
-                    "benchmark": request["benchmark"],
-                    "baseline": request["baseline"],
-                    "candidate": request["candidate"],
-                    "input": request["input"],
-                    "evaluation": request["evaluation"],
-                    "evidence": evidence,
-                }
-            )
-            + b"\n"
-        )
-    print(
-        json.dumps(
-            {
-                "outcome": "evaluated",
-                "artifact": artifact.name,
-                **{
-                    key: evidence[key]
-                    for key in (
-                        "baseline_score",
-                        "candidate_score",
-                        "baseline_metrics",
-                        "candidate_metrics",
-                    )
-                },
-            },
-            allow_nan=False,
-        )
-    )
+    print(json.dumps(publish_scores(request, evidence), allow_nan=False))
 
 
 if __name__ == "__main__":

@@ -1,9 +1,13 @@
+import errno
 import fcntl
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from threading import Event
+from types import SimpleNamespace
+from typing import Any, BinaryIO, TextIO
 from unittest.mock import Mock
 
 import pytest
@@ -66,6 +70,65 @@ def test_status_uses_the_workflow_lock_without_writing(
     assert json.loads(capsys.readouterr().out) == {**expected, "worker_alive": False}
     assert state.read_bytes() == before
     assert sorted(base.iterdir()) == [state, lock_path]
+
+
+def test_worker_waits_for_an_in_progress_status_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock_path = tmp_path / "workflow.lock"
+    lock_path.touch()
+    probed, contended = Event(), Event()
+    flock = fcntl.flock
+
+    def observe(file: BinaryIO | TextIO, operation: int) -> None:
+        try:
+            flock(file, operation)
+        except BlockingIOError:
+            contended.set()
+            raise
+        if operation == fcntl.LOCK_SH | fcntl.LOCK_NB:
+            probed.set()
+            assert contended.wait(5)
+
+    monkeypatch.setattr(orchestrator.fcntl, "flock", observe)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        status = pool.submit(orchestrator.workflow_worker_alive, lock_path)
+        assert probed.wait(5)
+        orchestrator.run({"work_dir": str(tmp_path), "local_jobs": []}, {})
+        assert status.result(timeout=5) is False
+
+    assert json.loads((tmp_path / "workflow.json").read_text())["status"] == "complete"
+
+
+@pytest.mark.parametrize("validate", [False, True])
+def test_worker_exits_with_the_old_error_when_the_lock_stays_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, validate: bool
+) -> None:
+    elapsed = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal elapsed
+        assert 0 < seconds <= 0.1
+        elapsed += seconds
+
+    monkeypatch.setattr(
+        orchestrator, "time", SimpleNamespace(monotonic=lambda: elapsed, sleep=advance)
+    )
+    name = "model-validation" if validate else "workflow"
+    lock_path = tmp_path / f"{name}.lock"
+    state_path = tmp_path / f"{name}.json"
+    state = b'{"status": "running", "jobs": {}}'
+    state_path.write_bytes(state)
+
+    with lock_path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with pytest.raises(BlockingIOError) as error:
+            orchestrator.run({"work_dir": str(tmp_path), "local_jobs": []}, {}, validate=validate)
+
+    assert error.value.errno == errno.EAGAIN
+    assert elapsed == pytest.approx(0 if validate else 1)
+    assert state_path.read_bytes() == state
+    assert sorted(tmp_path.iterdir()) == [state_path, lock_path]
 
 
 @pytest.mark.parametrize("saved", [False, True])

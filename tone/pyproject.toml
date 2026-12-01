@@ -32,8 +32,3 @@ ignore_missing_imports = true
 # The standalone measurement scripts did not have a mypy gate.
 module = ["scripts.measure_fx", "scripts.measure_rate"]
 ignore_errors = true
-
-[[tool.mypy.overrides]]
-# Keep the codec's existing untyped test double.
-module = "tests.test_neural_preset"
-disable_error_code = ["no-untyped-def"]

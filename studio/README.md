@@ -36,8 +36,8 @@ server per library. Ctrl-C stops it. Use `--port` to change the port.
 Local assets and runs remain in their current directories. Music Copy defaults to
 `studio/runs/music-copy`, with assets under `studio/`. Set `MCOPY_RUN_ROOT` or pass
 `--run-root` for existing runs and set `MCOPY_ASSETS_ROOT` for existing models, tools and
-worker environments. Studio uses `STEM_ANALYSIS_ASSETS_ROOT` if `MCOPY_ASSETS_ROOT` is unset.
-If both are set, they must point to the same directory. Set `MCOPY_PYTHON` for an existing
+worker environments. Use an absolute assets path for children that run from another directory.
+Set `MCOPY_PYTHON` for an existing
 Music Copy interpreter and `MCOPY_CONFIG` for a custom configuration. Basic Pitch and the
 default Demucs cache use the same assets root. Set `TORCH_HOME` for a different Demucs cache.
 See [audio setup](docs/audio.md) and [Music Copy setup](docs/music-copy.md).

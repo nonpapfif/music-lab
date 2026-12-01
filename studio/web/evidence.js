@@ -34,6 +34,19 @@ export function sourceSummary(source, target, base) {
 	}
 	if (source.key_candidate)
 		target.append(el("p", `Key candidate · ${source.key_candidate}`));
+	const status = source.note_model_status;
+	if (status === "checkpoint_absent" || status === "runtime_absent") {
+		const missing =
+			status === "checkpoint_absent"
+				? "model checkpoint"
+				: "runtime package onnxruntime";
+		target.append(
+			el(
+				"p",
+				`The Basic Pitch ${missing} is missing. Results use the simpler DSP analysis.`,
+			),
+		);
+	}
 	/** @type {Map<string, number>} */
 	const roles = new Map();
 	for (const p of source.phrases)

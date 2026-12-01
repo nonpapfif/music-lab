@@ -51,6 +51,7 @@ export interface Document {
 	}[];
 	phrases: Phrase[];
 	limitations?: string[];
+	note_model_status?: string;
 	key_candidate?: unknown;
 	first_downbeat?: {
 		seconds: number;

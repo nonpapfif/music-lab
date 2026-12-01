@@ -1,1 +1,0 @@
-../../rearrange/acoustic/guitar_reference.py

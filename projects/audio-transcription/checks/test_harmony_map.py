@@ -1,1 +1,0 @@
-../../rearrange/tests/test_harmony_map.py

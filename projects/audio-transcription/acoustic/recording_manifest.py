@@ -1,1 +1,0 @@
-../../rearrange/acoustic/recording_manifest.py

@@ -18,7 +18,7 @@ import requests
 import soundfile as sf
 
 from . import runtime
-from .runtime import assets_root, engine_environment, keep_awake_until_exit, now, output_path_key
+from .runtime import keep_awake_until_exit, module_command, now, output_path_key
 from .separation_model_worker import file_sha256
 
 BASE = Path()
@@ -499,21 +499,15 @@ def launch(max_paid_jobs: int = 0) -> None:
         for job in state["jobs"]:
             if job.get("hash") and job["status"] != "downloaded":
                 verify_saved_request(job, state)
-        env = engine_environment(exclude=BASE.resolve())
         # Keep the same open file description locked throughout the launch and worker run.
         with (BASE / "worker.log").open("ab", buffering=0) as output, ExitStack() as cleanup:
             child_lock_fd = lock.fileno()
             if child_lock_fd < 3:
                 child_lock_fd = fcntl.fcntl(child_lock_fd, fcntl.F_DUPFD_CLOEXEC, 3)
                 cleanup.callback(os.close, child_lock_fd)
-            env[WORKER_LOCK_FD] = str(child_lock_fd)
             worker = subprocess.Popen(
                 [
-                    sys.executable,
-                    "-u",
-                    "-P",
-                    "-m",
-                    "stem_separation.mvsep_batch",
+                    *module_command(sys.executable, "mvsep_batch", unbuffered=True),
                     "run",
                     "--work-dir",
                     str(BASE),
@@ -525,7 +519,7 @@ def launch(max_paid_jobs: int = 0) -> None:
                 stdout=output,
                 stderr=output,
                 cwd=BASE,
-                env=env,
+                env={**os.environ, WORKER_LOCK_FD: str(child_lock_fd)},
                 start_new_session=True,
                 pass_fds=(child_lock_fd,),
             )
@@ -590,7 +584,6 @@ if __name__ == "__main__":
     if args.action in {"launch", "run"}:
         KEY_FILE = args.key_file.expanduser().resolve() if args.key_file else DEFAULT_KEY_FILE
     try:
-        assets_root()
         if args.action == "run":
             inherited = os.environ.pop(WORKER_LOCK_FD, None)
             run(

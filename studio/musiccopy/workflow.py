@@ -37,7 +37,7 @@ from musiccopy.local_arrangement import (
 )
 from musiccopy.runtime import ROOT, assets_root, configuration
 from stem_separation.registry import read_models
-from stem_separation.runtime import now
+from stem_separation.runtime import module_command, now
 from stem_separation.separation_model_worker import model_identity_sha256
 
 STAGES = ("source", "analysis", "separation", "score", "effects")
@@ -378,9 +378,7 @@ def separation_stage(run: Path, request: dict) -> dict:
         try:
             command(
                 [
-                    str(python),
-                    "-m",
-                    "stem_separation.local_separate",
+                    *module_command(python, "local_separate"),
                     "--model",
                     name,
                     "--input",

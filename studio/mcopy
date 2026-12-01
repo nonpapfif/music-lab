@@ -1,11 +1,9 @@
 #!/bin/sh
 set -eu
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-assets=${MCOPY_ASSETS_ROOT-${STEM_ANALYSIS_ASSETS_ROOT-$project_dir}}
-python=${MCOPY_PYTHON:-${assets:-.}/environments/musiccopy/bin/python}
+python=${MCOPY_PYTHON:-${MCOPY_ASSETS_ROOT:-$project_dir}/environments/musiccopy/bin/python}
 if [ ! -x "$python" ]; then
     printf 'Music Copy Python is unavailable at %s. Set MCOPY_PYTHON.\n' "$python" >&2
     exit 1
 fi
-export PYTHONPATH="$project_dir${PYTHONPATH:+:$PYTHONPATH}"
-exec "$python" -P -m musiccopy.workflow "$@"
+exec "$python" "$project_dir/music_copy.py" "$@"

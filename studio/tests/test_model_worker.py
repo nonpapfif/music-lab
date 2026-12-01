@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import venv
@@ -9,8 +10,9 @@ from unittest.mock import Mock
 import imageio_ffmpeg
 import pytest
 
+from stem_separation import runtime
 from stem_separation import separation_model_worker as worker
-from stem_separation.separation_orchestrator import ROOT, model_worker_command
+from stem_separation.runtime import module_command
 
 
 @pytest.mark.parametrize(
@@ -89,7 +91,14 @@ def test_worker_repairs_only_missing_ffmpeg(
     separate.assert_called_once_with(json.loads(job.read_text()), None, None)
 
 
-def test_plan_model_worker_loads_its_own_torch(tmp_path: Path) -> None:
+def test_plan_model_worker_loads_its_own_torch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = tmp_path / "studio"
+    package = studio / "stem_separation"
+    shutil.copytree(runtime.PACKAGE, package)
+    monkeypatch.setattr(runtime, "PACKAGE", package)
+    (studio / "yaml.py").write_text("raise RuntimeError('checkout YAML was imported')\n")
     environment = tmp_path / "msst"
     venv.create(environment)
     python = environment / "bin/python"
@@ -143,8 +152,13 @@ def test_plan_model_worker_loads_its_own_torch(tmp_path: Path) -> None:
         )
     )
     result = subprocess.run(
-        [*model_worker_command(python), "--job", str(job), "--validate"],
-        cwd=ROOT,
+        [
+            *module_command(python, "separation_model_worker", isolated=True, unbuffered=True),
+            "--job",
+            str(job),
+            "--validate",
+        ],
+        cwd=studio,
         env={"MCOPY_ASSETS_ROOT": str(tmp_path), "PYTHONPATH": str(overrides)},
         capture_output=True,
         text=True,

@@ -12,12 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .runtime import assets_root
-
-
-def file_sha256(path: Path) -> str:
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
+from .runtime import assets_root, file_sha256
 
 
 def model_identity_sha256(model: dict[str, Any], assets: dict[str, str]) -> str:

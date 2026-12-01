@@ -1,31 +1,32 @@
 # Mantra Vocal
 
-Review vocal roles for arrangement work, build Mantra presets, and measure their response to
-controlled inputs. These tasks run on demand on macOS.
+Edit Mantra presets and measure their response to controlled inputs. These tasks run on demand.
 
 ## Create and check a preset
 
-Run from this project root. Python 3.12 uses the binary preset codec from the sibling
-Quad Cortex Tone project. The default template is the installed
-`/Library/Audio/Presets/Neural DSP/Mantra/Default.xml`. `mantra_presets.py` also accepts aligned
-section presets as input. The example generates one new preset in a temporary directory.
+Run from this project root with Python 3.12. The builder uses the binary preset codec from the
+sibling Quad Cortex Tone project. The example edits a copy of the installed preset and writes
+it to a temporary directory. Pass another Mantra preset as `source` to use a different template.
 
 ```sh
 work=$(mktemp -d)
 PYTHONPATH="$PWD:$PWD/../quad-cortex-tone" python3 - "$work" <<'PY'
 import sys
 from pathlib import Path
-from mantra_presets import save_vocal
+
+from mantra_presets import build_mantra
 from neural_preset import load
 
-output = Path(sys.argv[1])
-save_vocal(output, "Room Preview", {"space": "room"}, 0.1)
-preset = load(output / "Room Preview.xml", "mantra")
+source = Path("/Library/Audio/Presets/Neural DSP/Mantra/Default.xml")
+target = Path(sys.argv[1]) / "Room Preview.xml"
+build_mantra(source, target, {"reverbActive": "true", "reverbAmountMain": "0.18"})
+preset = load(target, "mantra")
 print(preset.field("reverbActive")[1], preset.field("reverbAmountMain")[1])
 PY
 ```
 
 The read-back prints `true 0.18`. The file uses Neural DSP preset bytes despite its XML suffix.
+Run the preset test with `PYTHONPATH=../quad-cortex-tone python3 -m unittest discover -s tests`.
 
 ## Measure Mantra FX
 
@@ -45,25 +46,6 @@ The FX smoke runs the three Harmonies Level conditions and writes `raw.csv` and 
 Omit `--group` to measure the full matrix and produce the A/B WAV and its cues. The modulation
 run writes 27 measurements to a separate CSV. Keep measurement output outside Git. See the
 [measurement method](references/fx-measurements.md) for interpreting each column.
-
-## Vocal profiles and playback
-
-The local KICK BACK and Universe profile records the segment timebase, model inputs, lead and
-backing overlap, and proposed pitch intervals. Restore this profile at
-`profiles/kick-back-and-universe.json` from the local reference collection when needed. A pitch
-tracked in a separated stem remains a candidate. Distinct entries with separate lyrics or timing
-need staging as separate sung roles. Harmonies and Doubler are optional recreation choices.
-
-- The working preset banks, section notes, playback examples, and original evidence live in
-  `~/Music/mantra-kick-back-and-universe-reference`. Its `kick-back/` and `universe/`
-  subdirectories hold the section presets. The existing arrangement batch uses `kick-back/`.
-- Preserve `~/Music/kick-back-and-universe-vocal-analysis` for earlier stereo-side comparisons
-  and original stem measurements. The sources and measured values predate the project split.
-- The canonical Mantra skill remains in the local iCloud Skills directory. Its reference
-  folder keeps the original measurement tables. Its `assets/fx-ab.wav` is the A/B reference.
-
-Next, compare one representative lead/backing phrase with its dry recording and log the plugin
-read-back and the listening decision separately.
 
 ## Docker preset editing
 

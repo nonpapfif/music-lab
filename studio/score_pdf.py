@@ -44,10 +44,7 @@ def prepare(args: argparse.Namespace) -> None:
             text = page.extract_text() or ""
             (args.output / f"{stem}.txt").write_text(text, encoding="utf-8")
             glyphs = [
-                {
-                    key: char.get(key)
-                    for key in ("text", "fontname", "x0", "top", "x1", "bottom")
-                }
+                {key: char.get(key) for key in ("text", "fontname", "x0", "top", "x1", "bottom")}
                 for char in page.chars
             ]
             geometry = {
@@ -131,9 +128,7 @@ def omr(args: argparse.Namespace) -> None:
     if sidecar.is_file():
         with sidecar.open(encoding="utf-8") as stream:
             crop_source = json.load(stream)
-        recorded_image = (
-            crop_source.get("image") if isinstance(crop_source, dict) else None
-        )
+        recorded_image = crop_source.get("image") if isinstance(crop_source, dict) else None
         if (
             not isinstance(recorded_image, dict)
             or recorded_image.get("sha256") != image_info["sha256"]
@@ -249,9 +244,7 @@ def _part_instrument(part: Any) -> dict[str, Any] | None:
     return {
         "class": type(item).__name__,
         "name": item.instrumentName,
-        "transposition_semitones": item.transposition.semitones
-        if item.transposition
-        else None,
+        "transposition_semitones": item.transposition.semitones if item.transposition else None,
         "status": "not_reviewed" if item.instrumentName else "not_specified",
     }
 
@@ -288,9 +281,7 @@ def inspect_score(args: argparse.Namespace) -> None:
             for event_index, event in enumerate(measure.recurse().notesAndRests, 1):
                 event_ids[id(event)] = f"p{index}-m{position + 1}-e{event_index}"
         for position, measure in enumerate(measures):
-            signature = measure.timeSignature or measure.getContextByClass(
-                meter.TimeSignature
-            )
+            signature = measure.timeSignature or measure.getContextByClass(meter.TimeSignature)
             actual = float(measure.highestTime)
             expected = float(signature.barDuration.quarterLength) if signature else None
             if expected is None or abs(actual - expected) > 0.00001:
@@ -312,9 +303,7 @@ def inspect_score(args: argparse.Namespace) -> None:
                 harmonies.append(
                     {
                         "measure": measure.number,
-                        "offset_in_measure": float(
-                            symbol.getOffsetInHierarchy(measure)
-                        ),
+                        "offset_in_measure": float(symbol.getOffsetInHierarchy(measure)),
                         "figure": symbol.figure,
                     }
                 )
@@ -327,10 +316,7 @@ def inspect_score(args: argparse.Namespace) -> None:
                 duration = float(event.duration.quarterLength)
                 if event_pitches and duration > 0:
                     durations.append(duration)
-                names = [
-                    type(item).__name__
-                    for item in (*event.articulations, *event.expressions)
-                ]
+                names = [type(item).__name__ for item in (*event.articulations, *event.expressions)]
                 techniques.update(names)
                 kind = "rest" if event.isRest else "pitched"
                 if isinstance(event, note.Unpitched):
@@ -418,9 +404,7 @@ def inspect_score(args: argparse.Namespace) -> None:
             slurs.append(
                 {
                     "type": type(item).__name__,
-                    "start_event_id": event_ids.get(id(spanned[0]))
-                    if spanned
-                    else None,
+                    "start_event_id": event_ids.get(id(spanned[0])) if spanned else None,
                     "end_event_id": event_ids.get(id(spanned[-1])) if spanned else None,
                     "status": "not_reviewed"
                     if isinstance(item, spanner.Slur)
@@ -432,12 +416,8 @@ def inspect_score(args: argparse.Namespace) -> None:
                 "part_index": index,
                 "name": part.partName,
                 "measure_count": len(measures),
-                "written_pitch_range_midi": [min(pitches), max(pitches)]
-                if pitches
-                else None,
-                "shortest_pitched_quarter_length": min(durations)
-                if durations
-                else None,
+                "written_pitch_range_midi": [min(pitches), max(pitches)] if pitches else None,
+                "shortest_pitched_quarter_length": min(durations) if durations else None,
                 "notations": dict(techniques),
                 "key_signatures": [
                     {
@@ -453,11 +433,7 @@ def inspect_score(args: argparse.Namespace) -> None:
                         "offset_in_measure": float(
                             item.getOffsetInHierarchy(
                                 next(
-                                    (
-                                        m
-                                        for m in measures
-                                        if m.number == item.measureNumber
-                                    ),
+                                    (m for m in measures if m.number == item.measureNumber),
                                     part,
                                 )
                             )
@@ -541,25 +517,19 @@ def positive_int(value: str) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    prepare_parser = commands.add_parser(
-        "prepare", help="Render pages and extract positioned text"
-    )
+    prepare_parser = commands.add_parser("prepare", help="Render pages and extract positioned text")
     prepare_parser.add_argument("pdf", type=Path)
     prepare_parser.add_argument("--output", type=Path, required=True)
     prepare_parser.add_argument("--dpi", type=positive_int, default=130)
     prepare_parser.set_defaults(run=prepare)
-    crop_parser = commands.add_parser(
-        "crop", help="Render a source-linked region for recognition"
-    )
+    crop_parser = commands.add_parser("crop", help="Render a source-linked region for recognition")
     crop_parser.add_argument("pdf", type=Path)
     crop_parser.add_argument("--page", type=positive_int, required=True)
     crop_parser.add_argument("--box", nargs=4, type=float, required=True)
     crop_parser.add_argument("--output", type=Path, required=True)
     crop_parser.add_argument("--dpi", type=positive_int, default=300)
     crop_parser.set_defaults(run=crop)
-    omr_parser = commands.add_parser(
-        "omr", help="Recognize a PNG crop locally with homr"
-    )
+    omr_parser = commands.add_parser("omr", help="Recognize a PNG crop locally with homr")
     omr_parser.add_argument("image", type=Path)
     omr_parser.add_argument("--output", type=Path, required=True)
     omr_parser.add_argument("--homr-python", type=Path, default=Path(sys.executable))

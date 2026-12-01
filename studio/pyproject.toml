@@ -10,6 +10,7 @@ demucs = ["demucs==4.0.1", "torch==2.5.1", "torchaudio==2.5.1"]
 separation = ["rearrange-studio[demucs]", "onnxruntime"]
 youtube = ["yt-dlp"]
 measurements = ["librosa"]
+pdf = ["pdfplumber", "music21"]
 
 [dependency-groups]
 dev = [
@@ -28,7 +29,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 include-package-data = false
-py-modules = ["stem_analysis"]
+py-modules = ["homr_offline", "score_pdf", "stem_analysis"]
 packages = ["acoustic", "recording_timeline", "stem_separation"]
 
 [tool.setuptools.package-data]
@@ -53,11 +54,11 @@ exclude = ["^out/", "^runs/", "^node_modules/", "^\\.venv/"]
 pythonpath = ["."]
 testpaths = ["tests"]
 
-# Optional audio libraries and model workers are loaded in their own runtimes.
+# Optional libraries and model workers may be absent from the Studio environment.
 [[tool.mypy.overrides]]
 module = [
-    "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
-    "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
+    "homr.main", "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
+    "muscriptor.*", "onnxruntime", "pdfplumber", "pretty_midi", "soundfile", "torch.*",
     "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true

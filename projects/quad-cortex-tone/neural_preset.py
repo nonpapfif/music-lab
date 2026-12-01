@@ -44,6 +44,7 @@ class Node:
     attrs: dict[str, bytes]
     children: list[Node]
     _source: os.stat_result | None = field(default=None, init=False, repr=False, compare=False)
+    _source_path: Path | None = field(default=None, init=False, repr=False, compare=False)
 
     @classmethod
     def read(cls, stream: BytesIO) -> Node:
@@ -90,9 +91,11 @@ def _decode(raw: bytes, tag: str, path: Path) -> Node:
 
 
 def load(path: Path, tag: str) -> Node:
-    with path.open("rb") as stream:
+    source_path = path.absolute()
+    with source_path.open("rb") as stream:
         node = _decode(stream.read(), tag, path)
         node._source = os.fstat(stream.fileno())
+        node._source_path = source_path
     return node
 
 
@@ -114,8 +117,18 @@ def write_preset(preset: Node, target: Path, edits: dict[str, str]) -> None:
         if not os.path.samestat(existing, destination.stat()):
             raise ValueError(f"Preset target symlink changed during resolution: {target}")
 
+    current_source = None
+    if preset._source_path is not None:
+        try:
+            current_source = preset._source_path.stat()
+        except FileNotFoundError:
+            pass
+
     if existing is not None:
-        if preset._source is not None and os.path.samestat(preset._source, existing):
+        if any(
+            source is not None and os.path.samestat(source, existing)
+            for source in (preset._source, current_source)
+        ):
             raise ValueError(f"Preset target is the same file as the source: {target}")
         # Honor the existing file's access permissions without truncating it.
         with destination.open("r+b"):

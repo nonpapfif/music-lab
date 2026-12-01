@@ -407,11 +407,13 @@ def verify_saved_request(job: dict, state: dict) -> None:
 
 def run(max_paid_jobs: int = 0, *, inherited_lock: int | None = None) -> None:
     lock_path = BASE / "worker.lock"
+    if inherited_lock is not None:
+        if inherited_lock <= 2:
+            raise RuntimeError("Invalid inherited worker lock descriptor")
+        if not os.path.samestat(os.fstat(inherited_lock), lock_path.stat()):
+            raise RuntimeError("Inherited descriptor does not match the batch worker lock")
+        os.set_inheritable(inherited_lock, False)
     with lock_path.open("a") if inherited_lock is None else os.fdopen(inherited_lock, "a") as lock:
-        if inherited_lock is not None:
-            if not os.path.samestat(os.fstat(inherited_lock), lock_path.stat()):
-                raise RuntimeError("Inherited descriptor does not match the batch worker lock")
-            os.set_inheritable(inherited_lock, False)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

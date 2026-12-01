@@ -243,11 +243,42 @@ class PipelineTests(unittest.TestCase):
                 app.execute(run)
                 source.assert_not_called()
 
-    def assert_paid_run_unchanged(self, action: str, *, locked: bool) -> None:
+    def saved_run_command(self, action: str, run: Path) -> subprocess.CompletedProcess[str]:
+        entry = [sys.executable, str(app.ROOT / "music_copy.py")]
+        if action == "worker":
+            entry = [sys.executable, "-m", "musiccopy.workflow"]
+        return subprocess.run(
+            [*entry, action, run.name, "--run-root", str(run.parent)],
+            cwd=app.ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_resume_and_worker_run_locally_with_invalid_or_nonpositive_budgets(self) -> None:
+        for action in ("resume", "worker"):
+            for budget in (None, "0", "5", "invalid", True, float("nan"), float("-inf")):
+                with (
+                    self.subTest(action=action, budget=budget),
+                    tempfile.TemporaryDirectory() as temp,
+                ):
+                    run = self.source_run(temp)
+                    request = run / "request.json"
+                    app.write_json(
+                        request,
+                        app.read_json(request) | {"paid_authorized": True, "budget_usd": budget},
+                    )
+                    result = self.saved_run_command(action, run)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    self.assertEqual(json.loads(result.stdout)["status"], "completed")
+                    self.assertTrue((run / "source/input.flac").is_file())
+
+    def assert_paid_run_unchanged(self, action: str, budget: float, *, locked: bool) -> None:
         with tempfile.TemporaryDirectory() as temp:
             run = self.source_run(temp)
             request_path = run / "request.json"
-            request = app.read_json(request_path) | {"paid_authorized": True, "budget_usd": 5}
+            request = app.read_json(request_path) | {"paid_authorized": True, "budget_usd": budget}
             app.write_json(request_path, request)
             app.write_json(run / "source.json", {"status": "partial", "artist": "Fixture"})
             app.write_json(run / "usage.json", {"calls": [{"stage": "source"}]})
@@ -266,17 +297,8 @@ class PipelineTests(unittest.TestCase):
                 }
 
             before = snapshot()
-            argv = [run.name, "--run-root", str(run.parent)]
-            entry = [sys.executable, str(app.ROOT / "music_copy.py")]
-            worker = [sys.executable, "-m", "musiccopy.workflow"]
             state = app.read_json(run / "workflow.json")
-            blocked = subprocess.run(
-                [*(worker if action == "worker" else entry), action, *argv],
-                cwd=app.ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            blocked = self.saved_run_command(action, run)
             self.assertEqual(blocked.returncode, 1)
             self.assertEqual(blocked.stdout, "")
             self.assertEqual(
@@ -285,22 +307,21 @@ class PipelineTests(unittest.TestCase):
                 "Start a new run with --input or --url.\n",
             )
             self.assertEqual(snapshot(), before)
-            status = subprocess.run(
-                [*entry, "status", *argv],
-                cwd=app.ROOT,
-                capture_output=True,
-                text=True,
-                check=True,
-            )
+            status = self.saved_run_command("status", run)
+            self.assertEqual(status.returncode, 0)
             self.assertEqual(status.stderr, "")
             self.assertEqual(status.stdout, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
             self.assertEqual(snapshot(), before)
 
     def test_resume_refuses_paid_request_without_writing(self) -> None:
-        self.assert_paid_run_unchanged("resume", locked=False)
+        for budget in (5, 2.5, float("inf")):
+            with self.subTest(budget=budget):
+                self.assert_paid_run_unchanged("resume", budget, locked=False)
 
     def test_worker_refuses_paid_request_without_writing(self) -> None:
-        self.assert_paid_run_unchanged("worker", locked=True)
+        for budget in (5, 2.5, float("inf")):
+            with self.subTest(budget=budget):
+                self.assert_paid_run_unchanged("worker", budget, locked=True)
 
     def test_silent_source_and_symbolic_delivery_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

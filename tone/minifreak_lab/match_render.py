@@ -322,8 +322,6 @@ class MiniFreakRenderer:
         if current.name != preset.name:
             raise RuntimeError(f"MiniFreak did not load preset {preset.name!r}")
         self._check_loaded_engines(plugin, preset, current)
-        if vst is not None:
-            _unchanged_settings(preset, current, {})
         if edits:
             for slot, domain in self._engine_domains.items():
                 key = f"Osc{slot}_Type"

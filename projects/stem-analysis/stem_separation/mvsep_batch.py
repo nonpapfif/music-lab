@@ -17,7 +17,7 @@ import requests
 import soundfile as sf
 
 from . import runtime
-from .runtime import ROOT, engine_environment, keep_awake_until_exit, now
+from .runtime import ROOT, engine_environment, keep_awake_until_exit, now, output_path_key
 from .separation_model_worker import file_sha256
 
 BASE = Path()
@@ -119,8 +119,8 @@ def download_target(folder: Path, job: dict, kind: str, residuals: bool) -> Path
 
 
 def check_download_targets(state: dict) -> None:
-    claimed: set[Path] = set()
-    residual_jobs: dict[str, list[dict]] = {}
+    claimed: dict[str, set[str]] = {}
+    residual_jobs: dict[str, list[tuple[Path, str]]] = {}
     for job in state["jobs"]:
         song, stem = job["song"], job["stem"]
         folder = BASE / song
@@ -130,27 +130,37 @@ def check_download_targets(state: dict) -> None:
                 continue
             target = download_target(folder, job, kind, state["download_residuals"])
             if target is not None:
-                if target in claimed:
+                parent, name = output_path_key(target)
+                names = claimed.setdefault(parent, set())
+                if name in names:
                     raise RuntimeError(f"MVSep output collision: {target}")
-                claimed.add(target)
+                names.add(name)
         if selected is None and state["download_residuals"]:
-            residual_jobs.setdefault(song, []).append(job)
-    for song, jobs in residual_jobs.items():
+            removed = folder / "removed"
+            parent, _ = output_path_key(removed / f"{stem}_")
+            residual_jobs.setdefault(parent, []).append((removed, stem))
+    for parent, jobs in residual_jobs.items():
         # The provider supplies residual labels after submission. Check whether two
         # prefixes can produce the same filename using valid normalized labels.
-        ordered = sorted(jobs, key=lambda job: len(job["stem"]))
-        for index, shorter in enumerate(ordered):
-            prefix = shorter["stem"] + "_"
-            for longer in ordered[index + 1 :]:
-                stem = longer["stem"]
-                if not stem.startswith(prefix) or stem[len(prefix) :].startswith("-"):
+        ordered = sorted(jobs, key=lambda item: len(item[1]))
+        for index, (removed, stem) in enumerate(ordered):
+            prefix = stem + "_"
+            for name in sorted(claimed.get(parent, ())):
+                if name.startswith(prefix):
+                    kind = name[len(prefix) :].removesuffix(".flac")
+                    if kind and kind != stem and kind == kind.strip("-"):
+                        raise RuntimeError(f"MVSep residual output collision: {removed / name}")
+            for other_folder, other in ordered[index + 1 :]:
+                other_prefix = other + "_"
+                remainder = other_prefix.removeprefix(prefix)
+                if remainder == other_prefix or remainder.startswith("-"):
                     continue
                 kind = next(
                     label
                     for label in ("other", "residual", "remainder")
-                    if label != stem and stem[len(prefix) :] + "_" + label != shorter["stem"]
+                    if label != other and remainder + label != stem
                 )
-                target = download_target(BASE / song, longer, kind, True)
+                target = other_folder / f"{other_prefix}{kind}.flac"
                 raise RuntimeError(f"MVSep residual output collision: {target}")
 
 

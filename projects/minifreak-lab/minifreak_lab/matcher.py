@@ -21,7 +21,7 @@ from zipfile import BadZipFile
 import numpy as np
 
 from .__main__ import output_directory, write_json
-from .experiments import sha
+from ._file_hash import sha
 from .match_features import CLIP_PEAK, WEIGHTS, Audio, PhraseFeatures, distance, measure, read_wav
 from .match_midi import read_midi
 from .match_render import (

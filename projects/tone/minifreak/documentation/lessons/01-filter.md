@@ -1,1 +1,0 @@
-../../../../minifreak-lab/documentation/lessons/01-filter.md

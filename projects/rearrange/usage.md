@@ -99,8 +99,8 @@ The cue sheet identifies the device, measurement and bypass point. Personal FLAC
 
 ## Music Copy workflows
 
-Use the Studio CLI to prepare or resume a recording, run a local-first stem plan, and verify
-score candidates. Music Copy uses its own Python environment and checkpoints. Its default run
+Use the Studio CLI to prepare or resume a recording and run a local-first stem plan.
+Music Copy uses its own Python environment and checkpoints. Its default run
 directory is `runs/music-copy/` under this checkout.
 
 ```sh
@@ -108,8 +108,6 @@ uv run --locked python -m studio copy run "Artist - Song" \
   --input /path/to/reference.flac --run-root /path/to/copy-runs
 uv run --locked python -m studio copy status RUN_ID --run-root /path/to/copy-runs
 uv run --locked python -m studio separation check --plan /path/to/separation.json
-uv run --locked python -m studio verify --help
-uv run --locked python -m studio supervise --help
 ```
 
 Studio can import the prepared `source/input.flac` and aligned FLAC stems from the same run.
@@ -129,7 +127,7 @@ evidence. See [Music Copy setup and commands](docs/music-copy.md).
 | `rearrange_studio/workflow.py`, `rearrange_studio/demo.py` | Analyze or synthesize reference evidence. Apply scoped edits to a new revision and hand the result and lineup to the renderer. Original analysis and older variants retain their artifacts. |
 | `acoustic/` | Analysis facade and pluggable separation/transcription strategies. Return timed bar/phrase evidence, model outputs and media provenance. |
 | `arrangement/`, `arrangement/score/` | Validate source and profile, plan playable performer assignments and export concert-pitch scores, TAB, PDF, MIDI, synthesized practice WAV and effect cues. |
-| `musiccopy/` | Music Copy pipeline, separation, transcription, and score verification. Each workflow emits its own run records and artifacts. |
+| `musiccopy/` | Music Copy pipeline, separation, transcription, and engraving. Each workflow emits its own run records and artifacts. |
 | `web/`, `frontend/` | Browser modules, HTML and CSS are served directly from `web/`. The type declarations live in `frontend/`. The browser edits performers and phrases, auditions media and reads versioned results. |
 
 ## Development and tests

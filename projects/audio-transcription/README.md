@@ -57,7 +57,7 @@ Use `--method basic-pitch --checkpoint /models/nmp.onnx` and a fresh output dire
 Check the output manifest, note JSON and MIDI on the host. The DSP arrangement source can
 refer to absolute paths inside the container. Use the same mount paths for downstream tools
 that resolve those references. Use the isolated host environments in the migration inventory
-for the legacy model and score-verification commands.
+for the legacy model commands.
 
 In the Linux arm64 smoke test, Basic Pitch produced identical note JSON and MIDI on macOS
 and Linux when both used the same input bundle and checkpoint.
@@ -73,8 +73,7 @@ docker run --rm --network none audio-transcription:test
 
 `audio_transcription.py` validates the input bundle and dispatches the selected action.
 `stem_transcription.py` uses the extracted note grid, Basic Pitch and source MIDI writer under
-`acoustic/`. The optional `musiccopy.transcription` and `musiccopy.verification` modules
-keep the previous isolated worker commands.
+`acoustic/`. The optional `musiccopy.transcription` modules provide the isolated worker commands.
 
 ## Results
 

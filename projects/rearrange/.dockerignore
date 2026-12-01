@@ -29,5 +29,4 @@
 !tests/test_audio_note_grid.py
 !tests/test_harmony_map.py
 !tests/legacy
-!tests/legacy/score_comparison.py
 !tests/legacy/test_tabcnn_transcription.py

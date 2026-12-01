@@ -2,7 +2,7 @@
 
 Music Copy prepares a reference recording, tracks its source and instrument evidence, runs
 local-first separation, and generates guitar, keyboard, and bass performance drafts. It keeps
-resumable run state, native score verification, and an optional remote fallback.
+resumable run state and an optional remote fallback.
 
 ## Runtime and assets
 
@@ -93,16 +93,13 @@ verified lossless storage and MP3 recovery retain the recorded input and output 
 | `musiccopy/workflow.py` | Source preparation and resumable workflow with duration checks and delivery |
 | `musiccopy/separation/` | Compatibility imports for the shared stem-analysis workflows |
 | `musiccopy/transcription/` | Local analysis, transcription, engraving and experimental TabCNN |
-| `musiccopy/verification/` | Score checks, calibration and holdout evaluator, test supervisor |
 | `tests/legacy/` | Music Copy regression tests |
 
 Use `studio separation` for plan checks, status, launch, execution, or validation. See
-[TabCNN](tabcnn-pilot.md) for its model and usage. Use `studio verify` for the frozen score
-comparison and `studio supervise` for the [supervisor workflow](test-supervisor.md).
+[TabCNN](tabcnn-pilot.md) for its model and usage.
 The compatibility commands `./mcopy`, `./run-mvsep.command`, and the existing
 `scripts/*.py` paths remain available. When running a Python module directly, invoke its
 canonical dotted path from the checkout with the appropriate Music Copy interpreter.
 
-Run `make check` from Rearrange to include the Music Copy regression tests. Set
-`MUSICCOPY_TEST_NATIVE_SANDBOX=1` on native macOS to exercise the sandboxed verification tests.
+Run `make check` from Rearrange to include the Music Copy regression tests.
 The optional LilyPond tests use the compiler under the assets root.

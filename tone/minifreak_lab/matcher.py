@@ -9,7 +9,7 @@ import secrets
 import shutil
 import time
 from collections import defaultdict, deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from itertools import combinations, zip_longest
 from pathlib import Path
@@ -660,6 +660,7 @@ def _verify(
     edits: Mapping[str, float],
     *,
     source: Path,
+    record_render: Callable[[float], None],
 ) -> dict[str, Any]:
     final = output / f"{label}.vstpreset"
     before = output / f"reloads/{label}-before.wav"
@@ -671,19 +672,27 @@ def _verify(
 
     def verify_render(path: Path | None) -> tuple[dict[str, Any], PhraseFeatures | None]:
         started = time.monotonic()
+        row: dict[str, Any] = {}
         try:
             rendered = (
                 renderer.render_candidate(source, edits=edits)
                 if path is None
                 else renderer.render(final)
             )
-            if abs(rendered.audio.shape[1] - reference.frame_count) > 1:
-                stage = "Pre-save" if path is None else "Reloaded"
-                raise RuntimeError(f"{stage} render did not match the comparison timeline")
         except SilentRenderError:
-            return {"status": "silence", "elapsed_seconds": time.monotonic() - started}, None
+            row["status"] = "silence"
+            return row, None
         except (BadZipFile, OSError, RuntimeError, ValueError) as exc:
-            return {"error": str(exc), "elapsed_seconds": time.monotonic() - started}, None
+            row["error"] = str(exc)
+            return row, None
+        finally:
+            elapsed = time.monotonic() - started
+            row["elapsed_seconds"] = elapsed
+            record_render(elapsed)
+        if abs(rendered.audio.shape[1] - reference.frame_count) > 1:
+            stage = "Pre-save" if path is None else "Reloaded"
+            row["error"] = f"{stage} render did not match the comparison timeline"
+            return row, None
         if path is not None:
             write_raw_wav(path, rendered.audio, rendered.sample_rate)
         actual = rendered.raw_readback
@@ -704,11 +713,9 @@ def _verify(
         raw_peak = float(np.max(np.abs(rendered.audio)))
         clipped = raw_peak >= CLIP_PEAK
         usable = features.status == "ok" and not clipped
-        row: dict[str, Any] = {}
         if path is not None:
             row.update(file=str(path.relative_to(output)), sha256=sha(path))
         row.update(
-            elapsed_seconds=time.monotonic() - started,
             state_mismatches=mismatches,
             audio={**features.summary(), "raw_peak": raw_peak, "clipping_or_full_scale": clipped},
         )
@@ -896,6 +903,12 @@ def match(
     cache: RenderCache | None = None
     verification_renders = 0
     verification_seconds = 0.0
+
+    def record_verification_render(elapsed: float) -> None:
+        nonlocal verification_renders, verification_seconds
+        verification_renders += 1
+        verification_seconds += elapsed
+
     try:
         inputs = output / "inputs"
         inputs.mkdir()
@@ -1032,12 +1045,10 @@ def match(
             for label, candidate, changes in (("A", baseline, {}), ("B", revised, edits)):
                 candidate_source = baseline.artifacts.preset if changes else source
                 verified = _verify(
-                    output, label, candidate, renderer, reference, changes, source=candidate_source
+                    output, label, candidate, renderer, reference, changes,
+                    source=candidate_source, record_render=record_verification_render,
                 )
                 report[label] = verified
-                verification = verified["pre_save_repeats"] + verified["fresh_reloads"]
-                verification_renders += len(verification)
-                verification_seconds += sum(item["elapsed_seconds"] for item in verification)
             a, b = report["A"], report["B"]
             validated = a["reload_validation_passed"] and b["reload_validation_passed"]
             separated = validated and b["reference_score_range"][1] < a["reference_score_range"][0]

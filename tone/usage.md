@@ -87,6 +87,8 @@ are excluded, and presets that require external audio are listed separately.
 - `manifest.json` records input and preset hashes, trial edits and outcomes, scores, settings
   bounds, skipped presets, render counts, and timing. Format `minifreak-lab.match.v2` records
   `reload_distance_gap` and `reload_distance_gap_limit` in place of the v1 distance limit.
+  Verification counts and render time include each render attempt even if a later file write
+  fails. Verification render time excludes file writes and feature measurement.
   The comparison reports insufficient evidence of improvement when B stays at the baseline,
   A/B reload ranges overlap, or reload validation fails.
 

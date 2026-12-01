@@ -3,12 +3,15 @@ import tempfile
 import unittest
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from itertools import count
 from pathlib import Path
+from shutil import copyfile
 from typing import Any
 from unittest.mock import Mock, call, patch
 from zipfile import BadZipFile
 
 import numpy as np
+from numpy.typing import NDArray
 
 from minifreak_lab.match_features import PhraseFeatures, distance, measure, read_wav
 from minifreak_lab.match_midi import MidiPhrase
@@ -225,7 +228,7 @@ class ReloadValidationTest(unittest.TestCase):
             audio, RATE, b"preset", {"Vcf_Cutoff": 0.5, "Macro4_TotalValue1": 0.1}, "test"
         )
 
-    def verify(
+    def run_match(
         self,
         before: Sequence[RenderedPhrase | Exception],
         after: Sequence[RenderedPhrase | Exception],
@@ -270,12 +273,22 @@ class ReloadValidationTest(unittest.TestCase):
                 max_trials=int(tuned),
                 search_mode="filter",
             )
-            report = json.loads((output / "manifest.json").read_text())
-            self.assertIn(report["status"], ("partial_shortlist", "reload_validation_failed"))
-            if tuned:
-                self.assertEqual(report["tuning"]["selected_edits"], {"Vcf_Cutoff": 0.3625})
-            verification: dict[str, Any] = report["B" if tuned else "A"]
-            return verification
+            report: dict[str, Any] = json.loads((output / "manifest.json").read_text())
+            return report
+
+    def verify(
+        self,
+        before: Sequence[RenderedPhrase | Exception],
+        after: Sequence[RenderedPhrase | Exception],
+        *,
+        tuned: bool = False,
+    ) -> dict[str, Any]:
+        report = self.run_match(before, after, tuned=tuned)
+        self.assertIn(report["status"], ("partial_shortlist", "reload_validation_failed"))
+        if tuned:
+            self.assertEqual(report["tuning"]["selected_edits"], {"Vcf_Cutoff": 0.3625})
+        verification: dict[str, Any] = report["B" if tuned else "A"]
+        return verification
 
     def verify_distances(
         self,
@@ -392,6 +405,43 @@ class ReloadValidationTest(unittest.TestCase):
                 self.assertFalse(report["reload_validation_passed"])
                 self.assertIsNone(report["reload_distance_gap"])
                 self.assertIsNone(report["reload_distance_gap_limit"])
+
+    def test_verification_totals_survive_file_errors(self) -> None:
+        take = self.take()
+        for fail_name, attempts in (
+            ("source.native", 0), ("A.vstpreset", 4), ("A-5.wav", 9), ("B.vstpreset", 13),
+        ):
+            with self.subTest(failure=fail_name):
+                def copy(source: Path, target: Path, name: str = fail_name) -> None:
+                    if target.name == name:
+                        raise OSError(f"cannot copy {name}")
+                    copyfile(source, target)
+
+                def write(
+                    target: Path, audio: NDArray[np.float32], rate: int, name: str = fail_name
+                ) -> None:
+                    if target.name == name:
+                        raise OSError(f"cannot write {name}")
+                    write_raw_wav(target, audio, rate)
+
+                with (
+                    patch("minifreak_lab.matcher.shutil.copyfile", side_effect=copy),
+                    patch("minifreak_lab.matcher.write_raw_wav", side_effect=write),
+                    patch("minifreak_lab.matcher.time.monotonic", side_effect=count()),
+                ):
+                    report = self.run_match([take] * 5, [take] * 5)
+                self.assertEqual(report["status"], "failed")
+                self.assertIn(fail_name, report["error"])
+                self.assertEqual(report["timing"]["verification_render_attempts"], attempts)
+                self.assertEqual(report["timing"]["verification_render_seconds"], float(attempts))
+
+    def test_verification_totals_include_handled_render_errors(self) -> None:
+        take = self.take()
+        with patch("minifreak_lab.matcher.time.monotonic", side_effect=count()):
+            report = self.run_match([take] * 5, [take] * 4 + [RuntimeError("no render")])
+        self.assertEqual(report["status"], "reload_validation_failed")
+        self.assertEqual(report["timing"]["verification_render_attempts"], 18)
+        self.assertEqual(report["timing"]["verification_render_seconds"], 18.0)
 
     def test_extra_and_reload_takes_must_each_pass_all_checks(self) -> None:
         take = self.take()
@@ -675,7 +725,10 @@ class MatchArtifactsTest(unittest.TestCase):
                     RenderedPhrase(audio * gain, RATE, b"preset", settings, "test")
                     for gain in gains
                 ]
-                report = _verify(root, "B", candidate, renderer, reference, {}, source=source)
+                report = _verify(
+                    root, "B", candidate, renderer, reference, {},
+                    source=source, record_render=Mock(),
+                )
                 self.assertEqual(report["reload_validation_passed"], expected)
                 self.assertEqual(report["reload_rms_validation_passed"], expected)
                 for take in report["fresh_reloads"]:

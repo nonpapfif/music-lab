@@ -52,25 +52,27 @@ Inspect a pending receipt under the Git common directory's `song-analysis/` befo
 
 ## Code and results
 
-Development source lives under [`projects/`](projects/) and [`local-learning/`](local-learning/).
-Find launch, verification, and result paths in each component's README.
+Find launch commands, verification steps, and result paths in each component's README.
 
 | Task | Checkout |
 | --- | --- |
-| Recording version and timeline, stems, audio transcription | `recording-timeline`, `stem-analysis`, `audio-transcription` |
-| PDF or MusicXML, playable arrangement, rehearsal comparison | `score-analysis`, `rearrange`, `rehearsal-review` |
+| Recording timeline, audio transcription, playable arrangements, and Music Copy | [`studio/`](studio/README.md) |
+| Stem separation and layer evidence | [`projects/stem-analysis/`](projects/stem-analysis/README.md) |
+| PDF score analysis and MusicXML export | [`projects/score-analysis/`](projects/score-analysis/README.md) |
 | MiniFreak patches and matching, Mantra presets and measurements, Neural DSP preset editing | [`tone/`](tone/README.md) |
-| ToneDesk set generation and compatibility CLI | `tone` |
-| Guitar transcription research | `guitar-transcription-lab` |
-| Local benchmarks and frozen holdouts | `local-learning` |
 
-In `recording-timeline`, `python -m recording_timeline` enters `recording_timeline/__main__.py`
-and calls `bundle.prepare`. It publishes `audio.flac` and `manifest.json`. Trace the manifest into
-`stem-analysis` when changing the audio clock or schema.
+The [timeline setup](studio/docs/recording-timeline.md) shows how to run
+`python -m recording_timeline` from `studio/`. Its [entry point](studio/recording_timeline/__main__.py)
+calls `bundle.prepare` to publish `audio.flac` and `manifest.json`. Trace the manifest into
+[`stem-analysis`](projects/stem-analysis/README.md#inspect-a-recording-timeline) when changing
+the audio clock or schema.
 
 Shared results go in `analysis/<artist>-<song>/<version>.md`. Reference audio and run artifacts by path.
 See the [KICK BACK official MV record](analysis/kenshi-yonezu-kick-back/official-mv.md).
 See [source history and local recovery](docs/import-history.md) for upstream revisions and snapshots.
+The Git tag `archive/music-lab/pre-compaction-20261201` preserves the source before the removals.
+Archived research results and benchmark evidence are under
+`~/Music/repository-backups/research-results-20261201` on the original Mac.
 
 ## Verify
 
@@ -84,6 +86,7 @@ python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
 
 Both imports point to the shared file. The lookup prints the existing KICK BACK record.
 
-For changes to the Studio, run `make check` in `projects/rearrange/` after installing its
-Python and npm development dependencies. Run `make browser-check` there to exercise loading a
-demo, editing a phrase, rendering scores and downloading the PDF in Chromium.
+From `studio/`, install the [Python and npm development dependencies](studio/usage.md#development-and-tests)
+and run `make check` for the offline tests and static checks. Run `make browser-check` from the
+same directory with a compatible browser installed to exercise the Studio demo, editing and
+score downloads.

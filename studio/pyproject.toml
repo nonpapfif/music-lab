@@ -1,0 +1,61 @@
+[project]
+name = "rearrange-studio"
+version = "0.1.0"
+description = "A local band arrangement and rehearsal studio"
+requires-python = ">=3.11"
+dependencies = ["imageio-ffmpeg", "numpy", "scipy", "soundfile"]
+
+[project.optional-dependencies]
+separation = ["stem-analysis[demucs]", "onnxruntime"]
+youtube = ["yt-dlp"]
+measurements = ["librosa"]
+
+[dependency-groups]
+dev = [
+    "pytest", "httpx", "mypy", "ruff", "scipy-stubs", "playwright",
+    "librosa", "music21", "onnxruntime",
+    "pretty-midi", "requests", "types-requests",
+]
+studio = [
+    "fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20",
+    "reportlab", "verovio", "resvg-py", "pypdf", "mido", "stem-analysis",
+]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["acoustic", "recording_timeline"]
+
+[tool.uv]
+default-groups = ["dev", "studio"]
+
+[tool.uv.sources]
+stem-analysis = { path = "../projects/stem-analysis", editable = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+exclude_gitignore = true
+exclude = ["^out/", "^runs/", "^node_modules/", "^\\.venv/", "^scripts/(?!_entry\\.py$)"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+# Optional audio libraries and model workers are loaded in their own runtimes.
+[[tool.mypy.overrides]]
+module = [
+    "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
+    "musiccopy.separation.*",
+    "stem_analysis", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
+    "utils.model_utils", "utils.settings", "yaml",
+]
+ignore_missing_imports = true

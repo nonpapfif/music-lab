@@ -1,1 +1,0 @@
-../../rearrange/acoustic/note_model.py

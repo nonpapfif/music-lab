@@ -7,9 +7,9 @@ from musiccopy.runtime import ROOT
 
 
 def _engine_paths() -> list[str]:
-    sibling = ROOT.parent / "projects/stem-analysis/stem_separation"
-    if (sibling / "__init__.py").is_file():
-        return [str(sibling)]
+    source = ROOT / "stem_separation"
+    if (source / "__init__.py").is_file():
+        return [str(source)]
 
     spec = find_spec("stem_separation")
     if spec and spec.submodule_search_locations:

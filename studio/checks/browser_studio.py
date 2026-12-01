@@ -10,7 +10,7 @@ from unittest.mock import patch
 from urllib.parse import urljoin
 
 import uvicorn
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, TimeoutError, expect, sync_playwright
 
 from acoustic import analyzer
 from rearrange_studio import service as studio_service
@@ -21,34 +21,88 @@ from rearrange_studio.store import Data
 def check_audition(page: Page, key: str, bar: Data) -> None:
     row = page.locator(".phrase").filter(has_text=re.compile(rf"^Bar {bar['bar']} ·")).first
     row.locator("summary").click()
+    listen = row.get_by_role("button", name="Listen", exact=False)
     player = page.locator("#player")
-    player.evaluate("""player => {
-        player.auditionTrace = {};
-        for (const event of ['play', 'playing', 'pause']) {
-            player.addEventListener(event, () => {
-                player.auditionTrace[event] = {
-                    time: player.currentTime, src: player.currentSrc, paused: player.paused,
-                    ended: player.ended, duration: player.duration,
-                };
-            }, {once: true});
+    listen.evaluate("""button => {
+        const player = document.getElementById('player');
+        const observer = new AbortController();
+        const {signal} = observer;
+        const events = [];
+        const trace = {events, stoppedAt: null, disconnect: () => observer.abort()};
+        player.auditionTrace = trace;
+        const record = type => {
+            const sample = {
+                type, time: player.currentTime, src: player.currentSrc, paused: player.paused,
+                seeking: player.seeking, muted: player.muted || player.volume === 0,
+                ended: player.ended, duration: player.duration,
+            };
+            events.push(sample);
+            return sample;
+        };
+        button.addEventListener('click', () => record('click'), {signal, once: true});
+        for (const type of ['play', 'playing', 'seeking', 'seeked', 'pause', 'ended', 'error']) {
+            player.addEventListener(type, () => {
+                if (!events.length) return;
+                record(type);
+                if (type === 'pause') trace.stoppedAt ??= performance.now();
+            }, {signal, capture: true});
         }
+        // Read the clock before Studio handles timeupdate and its pause state afterward.
+        let update;
+        player.addEventListener('timeupdate', () => {
+            if (events.length) update = record('timeupdate');
+        }, {signal, capture: true});
+        player.addEventListener('timeupdate', () => {
+            if (!update) return;
+            const sample = update;
+            queueMicrotask(() => { sample.pausedAfter = player.paused; });
+        }, {signal});
     }""")
-    row.get_by_role("button", name="Listen", exact=False).click()
-    trace = page.wait_for_function(
-        """() => {
-            const trace = document.getElementById('player').auditionTrace;
-            return trace.playing && trace.pause && trace;
-        }""",
-        timeout=5000,
-    ).json_value()
+    try:
+        listen.click()
+        # Keep observing across browser frames after the pause, when media time is frozen.
+        page.wait_for_function(
+            """() => {
+                const {stoppedAt} = document.getElementById('player').auditionTrace;
+                return stoppedAt !== null && performance.now() - stoppedAt >= 250;
+            }""",
+            timeout=5000,
+        )
+    except TimeoutError as error:
+        error.add_note(f"Audition events: {player.evaluate('p => p.auditionTrace.events')}")
+        raise
+    trace = player.evaluate("""player => {
+        const {events, disconnect} = player.auditionTrace;
+        disconnect();
+        return {events, paused: player.paused, time: player.currentTime};
+    }""")
+    events = trace["events"]
+    assert events[0]["type"] == "click", trace
+    assert abs(events[0]["time"] - bar["start"]) <= 0.02, trace
+    types = [event["type"] for event in events]
+    assert types.count("play") == types.count("playing") == types.count("pause") == 1, trace
+    assert "ended" not in types and "error" not in types, trace
+    playing_at, pause_at = types.index("playing"), types.index("pause")
+    seeks = [kind for kind in types[:playing_at] if kind in {"seeking", "seeked"}]
+    assert seeks in ([], ["seeking", "seeked"]), trace
+    assert not {"seeking", "seeked"}.intersection(types[playing_at:]), trace
     reference = urljoin(page.url, f"/api/runs/{key}/media/Reference")
-    assert trace["playing"]["src"] == trace["pause"]["src"] == reference, trace
-    assert abs(trace["play"]["time"] - bar["start"]) <= 0.1, trace
-    assert not trace["playing"]["paused"] and trace["pause"]["paused"], trace
-    assert trace["playing"]["time"] < trace["pause"]["time"], trace
-    # timeupdate is periodic, so the pause can land slightly past the requested end.
-    assert bar["end"] <= trace["pause"]["time"] <= bar["end"] + 0.4, trace
-    assert trace["pause"]["time"] < trace["pause"]["duration"] and not trace["pause"]["ended"]
+    playing, pause = events[playing_at], events[pause_at]
+    assert all(event["src"] == reference for event in events[playing_at:]), trace
+    assert not any(event["muted"] or event["seeking"] for event in events[playing_at:]), trace
+    boundary_at = next(
+        (
+            i
+            for i, event in enumerate(events)
+            if event["type"] == "timeupdate" and event["time"] >= bar["end"]
+        ),
+        None,
+    )
+    assert boundary_at is not None and playing_at < boundary_at < pause_at, trace
+    boundary = events[boundary_at]
+    assert not playing["paused"] and not boundary["paused"] and boundary["pausedAfter"], trace
+    assert playing["time"] < boundary["time"] <= pause["time"] < pause["duration"], trace
+    assert pause["paused"] and trace["paused"] and trace["time"] == pause["time"], trace
     expect(page.locator("#track")).to_have_value("Reference")
 
 
@@ -202,6 +256,14 @@ def main() -> None:
                 expect(warning).to_be_visible()
                 expect(warning).to_have_role("paragraph")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                stem_key = page.locator("#history").input_value()
+                stem_run = urljoin(page.url, f"/api/runs/{stem_key}")
+                stem_source = page.request.get(stem_run).json()["document"]
+                page.locator("#track").select_option("guitar")
+                expect(page.locator("#player")).to_have_js_property(
+                    "currentSrc", f"{stem_run}/media/guitar"
+                )
+                check_audition(page, stem_key, stem_source["timeline"][0])
                 page.locator("#history").select_option(demo_key)
                 expect(page.locator("#status")).to_contain_text("Window Steps")
                 expect(summary).to_contain_text("beats per bar")

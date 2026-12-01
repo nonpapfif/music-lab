@@ -636,7 +636,18 @@ def run(
     state_path = base / f"{name}.json"
     local_first = plan.get("execution_order") == "local_first" and not validate
     with (base / f"{name}.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # A status reader may briefly hold the workflow lock in shared mode.
+        deadline = time.monotonic() + 1
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                remaining = deadline - time.monotonic()
+                if validate or remaining <= 0:
+                    raise
+                time.sleep(min(0.05, remaining))
+            else:
+                break
         jobs = plan["local_jobs"]
         if validate:
             jobs = list(

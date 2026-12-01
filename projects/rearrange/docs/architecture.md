@@ -145,9 +145,8 @@ rule remains clear.
 
 ## Validation and completion
 
-The [automatic verification plan](automatic-verification.md) defines the proposed review interface,
-independent evidence checks, known-answer tests, and model adoption gates. It reuses installed
-models before adding weights and keeps development supervision separate from per-song correction.
+The Music Copy regression tests check notation exports. The November 2026 tool inventory and
+synthetic checks are recorded in the [historical score verification notes](automatic-verification.md).
 
 | Check | Evidence it provides | What it does not prove |
 | --- | --- | --- |
@@ -179,9 +178,6 @@ work. Timeline or arrangement changes must invalidate all affected review scope,
 - The score exporter preserves section offsets and silence across MusicXML, PDF, and guides.
   The score manifest selects the current revision's sections and required output formats.
   Guitar and bass retain their standard-tuning TAB assignments. Keyboard hands keep two staves.
-- The supervisor binds source, candidate, input, evaluator, and output evidence. Candidate
-  execution is isolated from references. Development cycles use calibration evidence and a
-  frozen candidate receives a final held-out evaluation.
 - Vocal notation and drum deliverables are not yet supported by the local production path.
   The runtime profile uses five performers. Older linked six-person references describe the
   legacy workflow and are superseded by the current versioned runtime profile.

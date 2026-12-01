@@ -1,9 +1,9 @@
-# Automatic verification plan
+# Historical score verification notes
 
-Status: proposed implementation plan. The inventory and scoped checks below are evidence of
-available tools, not a completed automatic reviewer or a verified five-part score.
+These notes preserve the November 2026 tool inventory, synthetic checks, and original review
+design. Music Lab retired the automated score verification tools.
 
-## Start with existing tools
+## Original tool selection
 
 The first verification milestone does not require another model download. Reuse the installed
 separation, transcription, beat, and rendering tools to measure what is missing. Follow the
@@ -56,7 +56,7 @@ Pitch, and larger beat models remain conditional experiments.
 These checks used existing local assets and synthetic inputs. They did not install models or
 dependencies or call a paid processing endpoint.
 
-## Keep a small review interface
+## Archived review interface proposal
 
 The review module accepts the arrangement revision, its rendered artifacts, and the evidence
 for the selected recording. It returns a report scoped to a part, measure, and recording-time
@@ -99,7 +99,7 @@ The musical comparison report records measurement coverage and uncertainty. File
 automated musical comparison, human listening, and rehearsal findings remain distinct. A
 pass on one dimension never marks the other dimensions complete.
 
-## Prove the reviewer before using it unattended
+## Archived reviewer test plan
 
 Use known events and synthetic mixes to exercise the review interface. Deliberately alter pitch,
 octave, onset, duration, hand assignment, and effect timing; remove a required
@@ -116,18 +116,3 @@ Add a checkpoint only if an existing path misses a material requirement, a pinne
 candidate improves the held-out result, and its licensing, memory, time, and CPU/MPS behavior
 fit the existing machine. Keep package and weight provenance, explicit local paths, and
 offline inference checks. Do not rely on a model alias that can fetch weights during a song run.
-
-## Use the test supervisor for development validation
-
-The Python controller runs finite local tests and persists the exact tested source, inputs,
-criterion versions, output evidence, and child exit records. Luna low chooses the next
-necessary test; Sol medium implements the focused check or fix; Astra medium independently
-reviews the evidence and decides whether the milestone advances. Verify that the configured
-models can run before deployment. These are development roles, separate from per-song audio
-models and their cost policy.
-
-Start with the existing audit regressions and the reviewer's known-answer checks. Advance to
-representative guitar and keyboard passages, then a full-song run for the approved scope.
-A song's proposed arrangement revision is data. Development fixes follow the repository's
-isolated branch and review workflow. Stop when the acceptance criteria are met or a blocker
-is confirmed. Preserve evidence if a process or result identity is uncertain.

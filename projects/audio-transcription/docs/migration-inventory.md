@@ -14,10 +14,8 @@ source and should be kept with their input, constraints, and review records. The
 | Legacy timekeeping and section evidence | `source.json` reads prepared bars and section estimates | Rearrange `acoustic/rhythm.py` and the extracted recording-timeline project. |
 | Known-answer attacks and pitch matching | `acoustic/quality.py`, `checks/guitar_accuracy.py`, `checks/test_audio_accuracy.py` | Rearrange `python -m acoustic.quality` and the complete EGSet12 evaluation `python -m checks.guitar_accuracy` remain runnable from the original checkout with its dataset and models. |
 | Basic Pitch | `acoustic/note_model.py` | Model at `rearrange/models/basic-pitch/nmp.onnx`. SHA-256 `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec`. [Spotify source revision](https://github.com/spotify/basic-pitch/tree/fa5997af0a8210982619003269994a1be25eddf3) |
-| Tsumugi note candidates and score pilot engraving | `musiccopy/transcription/audio_worker.py` | `rearrange/vendor/tsumugi`, `rearrange/models/transcription`, the original `environments/musiccopy`, and local LilyPond for engraving. |
+| Tsumugi note candidates and score engraving | `musiccopy/transcription/audio_worker.py` | `rearrange/vendor/tsumugi`, `rearrange/models/transcription`, the original `environments/musiccopy`, and local LilyPond for engraving. |
 | TabCNN fret and string candidates | `musiccopy/transcription/transcribe_tabcnn.py` and the migrated decoder tests | `rearrange/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx`; saved pilot and environment evidence under `kick-back-tabcnn-test-2026-10-30`. [Original pilot notes](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/tabcnn-pilot.md) |
-| Independent model agreement | `musiccopy/verification/check_real_score.py` and native-candidate source | Original `prepare_score_pilot.py` and `supervisor.py` own frozen-input preparation and supervised runs. Saved score-pilot data live under the historical Music Copy Lab run roots. |
-| Keyboard staff and TAB output checks | `musiccopy/verification/check_keyboard_staff.py` and `check_tablature_export.py` | Use the same LilyPond tool bundle and audio worker runtime. |
 | MuScriptor, model comparisons and vocal pilots | Historical source and evidence links below | Legacy isolated runtime. Model or pilot labels are machine evidence and listening review remains unresolved. |
 | Paused guitar research | Separate source checkout `local-data/paused-guitar-source` when restored | Tagged repository and restart guide below. |
 
@@ -25,7 +23,7 @@ source and should be kept with their input, constraints, and review records. The
 
 Run from this checkout. `legacy_python` refers to the earlier worker environment with the
 required model libraries. Tsumugi uses `environments/musiccopy/bin/python`. TabCNN uses
-`environments/muscriptor/bin/python`. The engraving checks use `.venv/bin/python`.
+`environments/muscriptor/bin/python`.
 `legacy_root` points to the verified local assets checkout
 `/Users/elsholtzia/Music/rearrange`. Set `MCOPY_ASSETS_ROOT` explicitly to load its vendor code,
 checkpoints and tools. The prior isolated environment and models are local assets.
@@ -44,17 +42,6 @@ Tsumugi emits JSON machine candidates for supported parts. TabCNN emits JSON, pe
 and raw frame evidence in NPZ. It covers standard tuning and frets 0–19. Compare only equivalent
 passages using the recorded model, input and output hashes. Tabs with other tunings, bends,
 mutes or slides still require direct musical evidence.
-
-The legacy verification command reads an existing frozen run and evaluates it with the native
-macOS sandbox. It never starts the development supervisor. The local tests exercise its scoring
-criteria with fixed notes.
-
-```sh
-python -m musiccopy.verification.check_real_score \
-  --run /path/to/frozen-score-pilot --output runs/score-model-agreement
-MCOPY_ASSETS_ROOT="$legacy_root" "$legacy_python" -m musiccopy.verification.check_keyboard_staff
-MCOPY_ASSETS_ROOT="$legacy_root" "$legacy_python" -m musiccopy.verification.check_tablature_export
-```
 
 ## Saved pilots and recovery
 

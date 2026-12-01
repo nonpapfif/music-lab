@@ -87,10 +87,3 @@ The Docker image provides the
 web app, local DSP and arrangement exports; launch the plugin-dependent ToneDesk CLI and macOS
 workers using their documented host commands. Use the native route for paid integrations or
 model workers with their own runtimes.
-
-
-## Local learning and monitoring
-
-Check assignment alternatives for required parts and physical playability. Record player decisions during an at-tempo rehearsal.
-Studio reports HTTP availability. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

@@ -1,1 +1,0 @@
-../../../rearrange/musiccopy/verification/check_keyboard_staff.py

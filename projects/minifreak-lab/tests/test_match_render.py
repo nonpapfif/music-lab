@@ -127,6 +127,9 @@ class MiniFreakPhraseIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(direct_audio.shape, (2, 48000))
             self.assertTrue(np.isfinite(direct_audio).all())
+            peak = float(np.max(np.abs(direct_audio)))
+            self.assertGreater(peak, 1e-7)
+            self.assertLess(peak, 1.0)
 
         variation = float(np.sqrt(np.mean((reopened.audio - repeat.audio) ** 2)))
         distance = float(np.sqrt(np.mean((reopened.audio - candidate.audio) ** 2)))

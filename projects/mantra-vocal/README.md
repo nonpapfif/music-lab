@@ -79,10 +79,3 @@ docker run --rm --network none \
 The image uses the existing binary preset codec and requires an explicit input template.
 Mantra AU rendering and FX measurement use the macOS host. The image produces the edited preset
 in the output mount, which the host can read back before auditioning it.
-
-
-## Local learning and monitoring
-
-Use existing AU measurements to predict an unseen setting and score it on a different dry phrase. Keep singer acceptance separate.
-This on-demand CLI has no persistent job counter. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

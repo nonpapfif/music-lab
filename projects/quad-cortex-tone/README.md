@@ -74,10 +74,3 @@ explicit paths using the image's Python entry point. Chain planning and the bina
 Linux. To run the saved KICK BACK slot recipe in the container, also mount
 `kick-back-presets.json` read-only at `/app/reference/kick-back-presets.json`. The native helpers,
 hardware recall, Logic, and the Neural DSP Audio Unit worker run on the Mac. Pass preset files to the host when applying them to a device.
-
-
-## Local learning and monitoring
-
-Use completed Neural DSP receipts and existing repeats to measure unseen control changes. Validate device claims with an independent hardware reamp.
-The Neural DSP LaunchAgent reports execution separately from preset receipts. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

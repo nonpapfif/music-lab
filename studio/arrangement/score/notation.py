@@ -2,9 +2,12 @@
 
 import io
 import re
+from contextlib import ExitStack
+from functools import cached_property
 from importlib.resources import files
 from pathlib import Path
-from typing import Any
+from pickle import load
+from typing import IO, Any
 from xml.etree import ElementTree as ET
 
 from arrangement.domain import Cells, Record
@@ -14,6 +17,7 @@ from arrangement.score.clock import ScoreClock
 from arrangement.score.live_effects import measured_cues
 from arrangement.score.markings import ChordMark, ScoreMarkings, key_signature
 from arrangement.score.performance import Tracks, sounding_events
+from arrangement.score.raster import page_worker, rasterize_page, send
 
 PITCH = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
@@ -469,9 +473,10 @@ def score_xml(
 
 
 class PdfEngraver:
-    def __init__(self) -> None:
+    def __init__(self, resources: ExitStack) -> None:
         import verovio
 
+        self._resources = resources
         self.toolkit: Any = verovio.toolkit(False)
         self.toolkit.setResourcePath(str(files("verovio") / "data"))
         self.toolkit.setOptions(
@@ -487,8 +492,24 @@ class PdfEngraver:
             }
         )
 
+    @cached_property
+    def _worker(self) -> tuple[IO[bytes], IO[bytes]]:
+        return self._resources.enter_context(page_worker())
+
+    def _page_svg(self, page: int, drum_staves: set[str]) -> str:
+        svg: str = self.toolkit.renderToSVG(page)
+        if drum_staves:
+            # Verovio promotes a MusicXML key change to all staves in its internal score.
+            page_svg = ET.fromstring(svg)
+            for staff_svg in page_svg.findall(".//*[@class='staff']"):
+                if staff_svg.get("data-n") in drum_staves:
+                    for parent in staff_svg.iter():
+                        for signature in parent.findall("./*[@class='keySig']"):
+                            parent.remove(signature)
+            svg = ET.tostring(page_svg, encoding="unicode")
+        return svg
+
     def render(self, score: bytes, destination: Path) -> None:
-        import resvg_py
         from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
         from reportlab.lib.utils import ImageReader  # type: ignore[import-untyped]
         from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
@@ -547,18 +568,28 @@ class PdfEngraver:
         canvas = Canvas(str(destination), pagesize=A4)
         canvas.setTitle(title)
         width, height = A4
+        if drum_staves and tree.find(".//key") is None:
+            drum_staves.clear()
+        worker = self._worker if pages > 1 else None
+        if worker is not None:
+            send(worker[0], self._page_svg(1, drum_staves))
         for page in range(1, pages + 1):
-            svg = self.toolkit.renderToSVG(page)
-            if drum_staves and tree.find(".//key") is not None:
-                # Verovio promotes a MusicXML key change to all staves in its internal score.
-                page_svg = ET.fromstring(svg)
-                for staff_svg in page_svg.findall(".//*[@class='staff']"):
-                    if staff_svg.get("data-n") in drum_staves:
-                        for parent in staff_svg.iter():
-                            for signature in parent.findall("./*[@class='keySig']"):
-                                parent.remove(signature)
-                svg = ET.tostring(page_svg, encoding="unicode")
-            png = resvg_py.svg_to_bytes(svg_string=svg, width=2480, background="#ffffff")
+            next_error = None
+            if worker is None:
+                png = rasterize_page(self._page_svg(page, drum_staves))
+            else:
+                try:
+                    png = load(worker[1])
+                except EOFError as exc:
+                    raise RuntimeError("Score rasterizer exited before returning a page.") from exc
+                if isinstance(png, Exception):
+                    raise png
+                if page < pages:
+                    # Rasterize one page ahead while ReportLab embeds this page.
+                    try:
+                        send(worker[0], self._page_svg(page + 1, drum_staves))
+                    except Exception as exc:  # noqa: BLE001 - report in page order
+                        next_error = exc
             canvas.drawImage(
                 ImageReader(io.BytesIO(png)),
                 18,
@@ -574,4 +605,6 @@ class PdfEngraver:
             canvas.drawString(32, height - 48, f"{part}  |  {bpm} BPM")
             canvas.drawRightString(width - 32, 18, f"{page} / {pages}")
             canvas.showPage()
+            if next_error is not None:
+                raise next_error
         canvas.save()

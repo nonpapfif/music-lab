@@ -870,12 +870,9 @@ def test_named_guitar_sources_keep_identity_and_tacets() -> None:
 def test_held_estimated_chords_are_respelled_at_key_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from unittest.mock import Mock
-
-    import resvg_py
-
     from arrangement.score.clock import ScoreClock
     from arrangement.score.markings import ScoreMarkings
+    from arrangement.score.notation import PdfEngraver
 
     source: Record = {
         "title": "Held chords",
@@ -909,8 +906,15 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
     }
     original = json.dumps(source)
     roster = {"name": "Guitar", "players": [profile("six-two-guitars")["players"][1]]}
-    rasterize = Mock(wraps=resvg_py.svg_to_bytes)
-    monkeypatch.setattr(resvg_py, "svg_to_bytes", rasterize)
+    svg_pages = []
+    page_svg = PdfEngraver._page_svg
+
+    def capture_page(engraver: PdfEngraver, page: int, drum_staves: set[str]) -> str:
+        svg = page_svg(engraver, page, drum_staves)
+        svg_pages.append(svg)
+        return svg
+
+    monkeypatch.setattr(PdfEngraver, "_page_svg", capture_page)
     review = render_arrangement(source, roster, tmp_path)
     assert json.dumps(review["source"]) == json.dumps(source) == original
     marks = ScoreMarkings(source, ScoreClock.from_source(source, 9))
@@ -939,7 +943,6 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
             assert chord is not None and chord.get("type") == "implied"
             assert chord.find("offset") is None
         assert xml.findtext(".//measure[@number='8']/harmony[2]/offset") == "2"
-    svg_pages = [call.kwargs["svg_string"] for call in rasterize.call_args_list]
     for label in ("Eb/Bb?", "Ab/Eb?"):
         assert sum(label in page for page in svg_pages) >= 2
     assert PdfReader(tmp_path / "score.pdf").pages

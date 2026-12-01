@@ -45,6 +45,7 @@ RELOAD_COUNT = 5
 RELOAD_DISTANCE_GAP_FLOOR = 0.005
 RELOAD_DISTANCE_GAP_FACTOR = 0.5
 RELOAD_RMS_DB_FLOOR = 0.1
+RELOAD_RMS_DB_SHIFT_FACTOR = 3.0
 TUNING_RADII = {
     "Vcf_Cutoff": 0.25,
     "Env_Attack": 0.20,
@@ -764,11 +765,19 @@ def _verify(
     pre_save_rms_db = [20 * math.log10(a.rms / candidate.features.rms) for a in pre_save_measured]
     varied_rms_db = [abs(left - right) for left, right in combinations(rms_db, 2)]
     pre_save_varied_rms_db = [abs(a - b) for a, b in combinations(pre_save_rms_db, 2)]
-    rms_limit = max(
-        RELOAD_RMS_DB_FLOOR, 1.25 * max(varied_rms_db + pre_save_varied_rms_db, default=0.0)
-    )
+    rms_spreads = varied_rms_db + pre_save_varied_rms_db
+    rms_limit = max(RELOAD_RMS_DB_FLOOR, 1.25 * max(rms_spreads, default=0.0))
     pre_save_rms_center = median(pre_save_rms_db)
-    rms_passed = enough_takes and all(abs(db - pre_save_rms_center) <= rms_limit for db in rms_db)
+    rms_shift = rms_shift_limit = None
+    if enough_takes:
+        rms_shift = abs(median(rms_db) - pre_save_rms_center)
+        rms_shift_limit = max(RELOAD_RMS_DB_FLOOR, RELOAD_RMS_DB_SHIFT_FACTOR * median(rms_spreads))
+    rms_passed = (
+        rms_shift is not None
+        and rms_shift_limit is not None
+        and rms_shift <= rms_shift_limit
+        and all(abs(db - pre_save_rms_center) <= rms_limit for db in rms_db)
+    )
     scores = [r["reference_distance"]["score"] for r in repeats if r.get("reference_distance")]
     passed = (
         gap is not None
@@ -796,6 +805,8 @@ def _verify(
         "repeat_pairwise_rms_db": varied_rms_db,
         "reload_rms_db_limit": rms_limit,
         "reload_rms_db_difference_range": [min(rms_db), max(rms_db)] if rms_db else None,
+        "reload_rms_db_shift": rms_shift,
+        "reload_rms_db_shift_limit": rms_shift_limit,
         "reload_rms_validation_passed": rms_passed,
         "reload_validation_passed": passed and rms_passed,
         "reference_score_range": [min(scores), max(scores)] if scores else None,

@@ -1,7 +1,7 @@
 import json
 import tempfile
 import unittest
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -227,8 +227,10 @@ class ReloadValidationTest(unittest.TestCase):
 
     def verify(
         self,
-        before: list[RenderedPhrase | Exception],
-        after: list[RenderedPhrase | Exception],
+        before: Sequence[RenderedPhrase | Exception],
+        after: Sequence[RenderedPhrase | Exception],
+        *,
+        tuned: bool = False,
     ) -> dict[str, Any]:
         with (
             tempfile.TemporaryDirectory() as temp,
@@ -245,8 +247,18 @@ class ReloadValidationTest(unittest.TestCase):
             renderer.midi_info = phrase
             renderer.inspect.return_value = PatchInspection("Test", {}, {}, (), ())
             write_raw_wav(target, self.take(offset=-0.01).audio, RATE)
-            renderer.render_candidate.side_effect = before[:1] + before[1:] * 2
-            renderer.render.side_effect = after * 2
+            renderer.render_candidate.side_effect = list(before[:1]) + list(before[1:]) * 2
+            renderer.render.side_effect = list(after) * 2
+            if tuned:
+                baseline = self.take(frequency=560)
+                cutoff = RawParameter("Vcf_Cutoff", "Cutoff", 0.5)
+                renderer.inspect.return_value = PatchInspection(
+                    "Test", baseline.raw_readback, {cutoff.name: cutoff}, (), ()
+                )
+                renderer.render_candidate.side_effect = (
+                    [baseline, before[0]] + [baseline] * 4 + list(before[1:])
+                )
+                renderer.render.side_effect = [baseline] * 5 + list(after)
             output = root / "out"
             match(
                 target,
@@ -255,11 +267,14 @@ class ReloadValidationTest(unittest.TestCase):
                 root / "cache",
                 presets=(str(source),),
                 tail_seconds=0.045,
-                max_trials=0,
+                max_trials=int(tuned),
+                search_mode="filter",
             )
             report = json.loads((output / "manifest.json").read_text())
             self.assertIn(report["status"], ("partial_shortlist", "reload_validation_failed"))
-            verification: dict[str, Any] = report["A"]
+            if tuned:
+                self.assertEqual(report["tuning"]["selected_edits"], {"Vcf_Cutoff": 0.3625})
+            verification: dict[str, Any] = report["B" if tuned else "A"]
             return verification
 
     def verify_distances(
@@ -430,9 +445,78 @@ class ReloadValidationTest(unittest.TestCase):
         report = self.verify([take, shorter, close, take, take], [longer, take, close, take, take])
         self.assertTrue(report["reload_validation_passed"])
 
+    def test_last_reload_must_match_requested_edit_as_well_as_saved_candidate(self) -> None:
+        take = self.take()
+        candidate = replace(take, raw_readback={**take.raw_readback, "Vcf_Cutoff": 0.3626})
+        last = replace(take, raw_readback={**take.raw_readback, "Vcf_Cutoff": 0.36271})
+        report = self.verify([candidate] * 5, [candidate] * 4 + [last], tuned=True)
+        self.assertEqual(report["fresh_reloads"][-1]["state_mismatches"], ["Vcf_Cutoff"])
+        self.assertFalse(report["reload_validation_passed"])
+
+    def test_rms_shift_rejects_level_drop_despite_outlier_in_either_group(self) -> None:
+        for before, after in (
+            ((1, 1, 1, 1, 2), (0.5,) * 5),
+            ((1,) * 5, (0.5, 0.5, 0.5, 0.5, 0.9)),
+        ):
+            with self.subTest(before=before, after=after):
+                report = self.verify(
+                    [self.take(gain=gain) for gain in before],
+                    [self.take(gain=gain) for gain in after],
+                )
+                self.assertFalse(report["reload_rms_validation_passed"])
+                self.assertFalse(report["reload_validation_passed"])
+                self.assertAlmostEqual(report["reload_rms_db_shift"], 20 * np.log10(2))
+                self.assertEqual(report["reload_rms_db_shift_limit"], 0.1)
+
+    def test_rms_accepts_unchanged_medians_with_one_outlier_in_either_group(self) -> None:
+        take, outlier = self.take(), self.take(gain=2.0)
+        for before, after in (
+            ([outlier] + [take] * 4, [take] * 5), ([take] * 5, [take] * 4 + [outlier])
+        ):
+            with self.subTest(outlier_before_save=before[0] is outlier):
+                report = self.verify(before, after)
+                self.assertTrue(report["reload_rms_validation_passed"])
+                self.assertEqual(report["reload_rms_db_shift"], 0.0)
+                self.assertEqual(report["reload_rms_db_shift_limit"], 0.1)
+
+    def test_rms_compares_to_the_pre_save_median_even_if_the_candidate_is_an_outlier(self) -> None:
+        take, candidate = self.take(), self.take(gain=10 ** (0.2 / 20))
+        reload = self.take(gain=10 ** (-0.075 / 20))
+        report = self.verify([candidate] + [take] * 4, [reload] * 5)
+        self.assertTrue(report["reload_rms_validation_passed"])
+
+    def test_rms_checks_last_reload_even_if_the_group_shift_passes(self) -> None:
+        usual = self.take(gain=10 ** (-0.075 / 20))
+        last = self.take(gain=10 ** (-0.275 / 20))
+        report = self.verify([self.take()] * 5, [usual] * 4 + [last])
+        self.assertLess(report["reload_rms_db_shift"], report["reload_rms_db_shift_limit"])
+        self.assertFalse(report["reload_rms_validation_passed"])
+
+    def test_rms_shift_limit_uses_all_twenty_within_group_pairs(self) -> None:
+        before, after = (0, 0, 0, 0.3, 0.6), (0, 0, 0, 0, 0.2)
+        report = self.verify(
+            [self.take(gain=10 ** (db / 20)) for db in before],
+            [self.take(gain=10 ** (db / 20)) for db in after],
+        )
+        for values, field in (
+            (before, "pre_save_repeat_pairwise_rms_db"), (after, "repeat_pairwise_rms_db")
+        ):
+            pairs = [abs(left - right) for i, left in enumerate(values) for right in values[i + 1:]]
+            self.assertEqual(len(report[field]), 10)
+            np.testing.assert_allclose(report[field], pairs, atol=1e-6)
+        self.assertAlmostEqual(report["reload_rms_db_shift_limit"], 0.6, places=5)
+
+    def test_rms_shift_equal_to_floor_passes(self) -> None:
+        take = self.take()
+        with patch("minifreak_lab.matcher.math.log10", side_effect=([-0.005] * 5 + [0.0] * 5) * 2):
+            report = self.verify([take] * 5, [take] * 5)
+        self.assertEqual(report["reload_rms_db_shift"], report["reload_rms_db_shift_limit"])
+        self.assertEqual(report["reload_rms_db_shift"], 0.1)
+        self.assertTrue(report["reload_rms_validation_passed"])
+
     def test_rms_uses_pre_save_center_and_detects_diff_in_noisy_preset(self) -> None:
         for before, after, passed in (
-            ((1.0, 1.05, 1.05, 1.05, 1.06), (1.07,) * 5, True),
+            ((1.0, 1.05, 1.05, 1.05, 1.06), (1.07,) * 5, False),
             ((1.0,) * 5, (0.5,) * 5, False),
             ((0.98, 1.01, 1.02, 1.035, 0.97), (0.75, 0.78, 0.79, 0.80, 0.76), False),
         ):

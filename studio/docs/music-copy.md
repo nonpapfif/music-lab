@@ -19,11 +19,11 @@ run root:
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `MCOPY_PYTHON` | Absolute path to the Music Copy Python interpreter. On an existing MusicCopyLab installation this can be its `.venv/bin/python`. | `environments/musiccopy/bin/python` under the assets root |
-| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | `STEM_ANALYSIS_ASSETS_ROOT` if set, then `studio/` |
+| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | `studio/` |
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
 | `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
 
-If both asset variables are set, they must point to the same directory.
+Replace `STEM_ANALYSIS_ASSETS_ROOT`, which Studio no longer reads, with `MCOPY_ASSETS_ROOT`.
 
 To use an old MusicCopyLab environment, set its interpreter and keep its existing assets:
 

@@ -16,6 +16,7 @@ and vendor patch. The plan runner and Music Copy use a custom
 Plans may explicitly name another registry, including an existing absolute path.
 Timeline extraction uses the packaged registry.
 
+Launchers load only the separation package and preserve the inherited environment.
 The separate model worker uses isolated Python, which ignores inherited `PYTHONPATH`,
 `PYTHONHASHSEED`, and the user site.
 
@@ -37,7 +38,6 @@ quality needs listening review.
 | `python -m studio separation` | Check previous outputs, run local jobs, and route eligible gaps |
 | `python -m stem_separation.separation_model_worker` | Extract selected outputs through a local model |
 | `python -m stem_separation.mvsep_batch` | Prepare, submit, poll, and download explicit API jobs |
-| `python -m stem_separation.audio_storage` | Verify all samples when converting WAV to FLAC |
 | `./run-mvsep.command` | Launch a separation plan in the background |
 
 MVSep uses the `MVSEP_API_TOKEN` environment variable first and may read the specified key file.
@@ -91,9 +91,8 @@ model commands with the separate MSST Python.
 | `python -m stem_separation.separation_model_worker --job /path/to/job.json --validate` | Confirm `model_loaded` in the job output directory's `validation.json`. Omit `--validate` to render its requested stems. |
 | `python -m stem_separation.local_separate --model guitar-bsroformer --input /path/to/audio.flac --output /path/to/output --targets guitar` | Check the Music Copy single-job manifest and stem hashes. |
 
-Maintenance receipts and logs use the [assets root](music-copy.md#runtime-and-assets).
-Find earlier Studio receipts in the old checkout's `runs/mvsep-model-setup/` and earlier
-stem-analysis receipts under the assets root used for those runs.
+Maintenance receipts and logs go under `runs/mvsep-model-setup/` in the
+[assets root](music-copy.md#runtime-and-assets).
 
 ## Review and storage
 
@@ -102,7 +101,9 @@ failures, and technical validation failures qualify for automatic fallback selec
 a sound quality concern with listening or user feedback. The `not_reviewed` state alone
 does not qualify for a new API job.
 
-Check duration, channels, sample rate, finite samples, silence, and decoding. Exclude silent
+Check duration, channels, sample rate, finite samples, silence, and decoding. The
+`stem_separation.audio_storage.verify_flac` function checks the WAV-to-FLAC sample conversion.
+Exclude silent
 outputs from delivery. Keep FLAC and 320 kbps MP3. Remove WAV after verifying all FLAC samples.
 Delivery ZIPs contain MP3. Residual tracks are excluded by default and can be compared with
 the mix and extracted stems when needed.

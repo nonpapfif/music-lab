@@ -14,7 +14,7 @@ import pytest
 import soundfile as sf
 
 from stem_separation import mvsep_batch, separation_orchestrator
-from stem_separation.runtime import ROOT
+from stem_separation.runtime import module_command
 
 
 @pytest.mark.parametrize("closed_fd", [0, 2])
@@ -36,7 +36,7 @@ from pathlib import Path
 
 base = Path(os.environ["TEST_BATCH_DIR"])
 state = base / "state.json"
-if sys.argv[1:2] == ["launch"] and not os.environ.get("TEST_DUPLICATE"):
+if "launch" in sys.argv[1:] and not os.environ.get("TEST_DUPLICATE"):
     popen = subprocess.Popen
 
     def spawn(command, **kwargs):
@@ -47,8 +47,7 @@ if sys.argv[1:2] == ["launch"] and not os.environ.get("TEST_DUPLICATE"):
         try:
             env = {**os.environ, "TEST_DUPLICATE": "1"}
             with popen(
-                [sys.executable, "-m", "stem_separation.mvsep_batch", "launch",
-                 "--work-dir", str(base)],
+                [*json.loads(os.environ["TEST_BATCH_COMMAND"]), "launch", "--work-dir", str(base)],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
             ) as duplicate:
                 try:
@@ -69,7 +68,8 @@ if sys.argv[1:2] == ["launch"] and not os.environ.get("TEST_DUPLICATE"):
         return worker
 
     subprocess.Popen = spawn
-elif sys.argv[1:2] == ["run"]:
+elif "run" in sys.argv[1:]:
+    assert os.environ["PYTHONPATH"] == str(base.parent / "hooks")
     read_text = Path.read_text
 
     def record_read(path, *args, **kwargs):
@@ -82,12 +82,14 @@ elif sys.argv[1:2] == ["run"]:
 """
     )
     bootstrap = """
+import json
 import os
 import sys
 
 for fd in sys.argv[1].split(","):
     os.close(int(fd))
-os.execv(sys.executable, [sys.executable, "-u", "-m", "stem_separation.mvsep_batch", *sys.argv[2:]])
+command = json.loads(os.environ["TEST_BATCH_COMMAND"])
+os.execv(sys.executable, [*command, *sys.argv[2:]])
 """
     with subprocess.Popen(
         [
@@ -104,7 +106,10 @@ os.execv(sys.executable, [sys.executable, "-u", "-m", "stem_separation.mvsep_bat
             str(tmp_path / "unused-key"),
         ],
         env={
-            "PYTHONPATH": os.pathsep.join([str(hooks), str(ROOT)]),
+            "PYTHONPATH": str(hooks),
+            "TEST_BATCH_COMMAND": json.dumps(
+                module_command(sys.executable, "mvsep_batch", unbuffered=True)
+            ),
             "PATH": str(tmp_path),
             "TEST_BATCH_DIR": str(tmp_path),
         },
@@ -138,7 +143,6 @@ def test_launch_reserves_the_worker_lock_across_startup(
     state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
     monkeypatch.setattr(mvsep_batch, "BASE", tmp_path)
     monkeypatch.setattr(mvsep_batch, "STATE", state)
-    monkeypatch.setattr(mvsep_batch, "engine_environment", dict)
     monkeypatch.setattr(mvsep_batch, "keep_awake_until_exit", Mock())
     token, submit = Mock(), Mock()
     monkeypatch.setattr(mvsep_batch, "read_token", token)
@@ -178,12 +182,9 @@ def test_ensure_api_waits_for_the_existing_worker(
     state.write_text(json.dumps(saved))
     monkeypatch.setattr(mvsep_batch, "BASE", tmp_path)
     monkeypatch.setattr(mvsep_batch, "STATE", state)
-    monkeypatch.setattr(mvsep_batch, "engine_environment", dict)
     monkeypatch.setattr(mvsep_batch, "keep_awake_until_exit", Mock())
     spawn = Mock(return_value=Mock(pid=20))
     monkeypatch.setattr(mvsep_batch.subprocess, "Popen", spawn)
-    batch_env = {"PYTHONPATH": str(ROOT)}
-    monkeypatch.setattr(separation_orchestrator, "engine_environment", lambda: batch_env)
     launch = Mock(side_effect=lambda *args, **kwargs: mvsep_batch.launch(1))
     monkeypatch.setattr(separation_orchestrator.subprocess, "run", launch)
     monkeypatch.setattr(
@@ -197,7 +198,7 @@ def test_ensure_api_waits_for_the_existing_worker(
         assert separation_orchestrator.ensure_api({"api_work_dir": str(tmp_path)}, 1)
     spawn.assert_not_called()
     launch.assert_called_once()
-    assert launch.call_args.kwargs == {"check": True, "env": batch_env}
+    assert launch.call_args.kwargs == {"check": True}
     assert launch.call_args.args[0][-4:] == ["--work-dir", str(tmp_path), "--max-paid-jobs", "1"]
 
 

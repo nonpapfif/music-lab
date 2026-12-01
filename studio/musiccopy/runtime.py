@@ -4,14 +4,11 @@ import os
 import subprocess
 from pathlib import Path
 
-from stem_separation.runtime import ROOT, assets_root, engine_environment
+from stem_separation.runtime import ROOT, assets_root, module_command
 
 COMMANDS = {
-    "copy": ("musiccopy.workflow", "Run the Music Copy pipeline and inspect or resume a run"),
-    "separation": (
-        "stem_separation.separation_orchestrator",
-        "Check or run a local-first stem plan",
-    ),
+    "copy": ("music_copy.py", "Run the Music Copy pipeline and inspect or resume a run"),
+    "separation": ("separation_orchestrator", "Check or run a local-first stem plan"),
 }
 
 
@@ -21,7 +18,6 @@ def legacy_python() -> Path:
 
 
 def configuration() -> Path:
-    assets_root()
     return Path(os.environ.get("MCOPY_CONFIG", str(ROOT / "config.json"))).expanduser()
 
 
@@ -30,4 +26,7 @@ def launch(command: str, args: list[str]) -> int:
     python = legacy_python()
     if not python.is_file():
         raise FileNotFoundError(f"Music Copy Python is unavailable at {python}. Set MCOPY_PYTHON.")
-    return subprocess.call([str(python), "-P", "-m", entry, *args], env=engine_environment())
+    target = (
+        [str(python), str(ROOT / entry)] if command == "copy" else module_command(python, entry)
+    )
+    return subprocess.call([*target, *args])

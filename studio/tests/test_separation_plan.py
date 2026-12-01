@@ -18,25 +18,22 @@ from stem_separation.demucs import torch_home
 from stem_separation.separation_model_worker import file_sha256
 
 
-def test_asset_root_precedence_and_conflict(
+def test_asset_root_retains_music_copy_path_semantics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("MCOPY_ASSETS_ROOT", raising=False)
-    monkeypatch.delenv("STEM_ANALYSIS_ASSETS_ROOT", raising=False)
     monkeypatch.delenv("TORCH_HOME", raising=False)
     assert runtime.assets_root() == runtime.ROOT
-    monkeypatch.setenv("STEM_ANALYSIS_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", "")
     assert runtime.assets_root() == tmp_path
     assert torch_home() == tmp_path / "models/torch"
     monkeypatch.setenv("TORCH_HOME", str(tmp_path / "cache"))
     assert torch_home() == tmp_path / "cache"
-    alias = tmp_path / "alias"
-    alias.symlink_to(tmp_path)
-    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(alias))
-    assert runtime.assets_root() == alias
-    monkeypatch.setenv("STEM_ANALYSIS_ASSETS_ROOT", str(tmp_path / "different"))
-    with pytest.raises(RuntimeError, match="MCOPY_ASSETS_ROOT and STEM_ANALYSIS_ASSETS_ROOT"):
-        runtime.assets_root()
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", "relative")
+    assert runtime.assets_root() == tmp_path / "relative"
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", "~/assets")
+    assert runtime.assets_root() == Path.home() / "assets"
 
 
 def test_registry_custom_default_and_legacy_packaged_path(

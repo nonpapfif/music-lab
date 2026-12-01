@@ -13,7 +13,7 @@ import soundfile as sf
 from .demucs import DemucsSeparator, torch_home
 from .layers import measure_layers
 from .registry import PACKAGED_REGISTRY, read_models
-from .runtime import RESOURCES, assets_root, model_worker_command
+from .runtime import RESOURCES, assets_root, module_command
 from .separation_model_worker import file_sha256, model_sha256
 from .separation_orchestrator import (
     STEM_ALIASES,
@@ -93,7 +93,11 @@ def _extract(
     save(job_path, job)
     with (work / "worker.log").open("a") as log:
         completed = subprocess.run(
-            [*model_worker_command(python), "--job", str(job_path)],
+            [
+                *module_command(python, "separation_model_worker", isolated=True, unbuffered=True),
+                "--job",
+                str(job_path),
+            ],
             env=process_environment(),
             stdin=subprocess.DEVNULL,
             stdout=log,
@@ -132,7 +136,6 @@ def _guitar_outputs(source: Path, work: Path, targets: list[str]) -> dict[str, P
 def separate_bundle(
     record: dict[str, Any], output: Path, model_id: str, targets: list[str]
 ) -> dict[str, Any]:
-    assets_root()
     if (
         not targets
         or len(set(targets)) != len(targets)

@@ -1,9 +1,10 @@
-"""Resolve the model assets and the optional legacy workflow root."""
+"""Resolve model assets and start separation modules in their own interpreters."""
 
 import hashlib
 import os
 import shutil
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from unicodedata import normalize
@@ -39,43 +40,30 @@ def keep_awake_until_exit(pid: int) -> None:
 
 
 def assets_root() -> Path:
-    primary = os.environ.get("MCOPY_ASSETS_ROOT")
-    secondary = os.environ.get("STEM_ANALYSIS_ASSETS_ROOT")
-    if (
-        primary is not None
-        and secondary is not None
-        and (Path(primary).expanduser().resolve() != Path(secondary).expanduser().resolve())
-    ):
-        raise RuntimeError(
-            "MCOPY_ASSETS_ROOT and STEM_ANALYSIS_ASSETS_ROOT point to different paths"
-        )
-    selected = primary if primary is not None else secondary
-    return ROOT if selected is None else Path(selected).expanduser().absolute()
+    return Path(os.environ.get("MCOPY_ASSETS_ROOT", str(ROOT))).expanduser().absolute()
 
 
-def engine_environment(*, exclude: Path | None = None) -> dict[str, str]:
-    env = os.environ.copy()
-    inherited = env.get("PYTHONPATH")
-    paths = inherited.split(os.pathsep) if inherited else []
-    if exclude is not None:
-        paths = [path for path in paths if not (exclude / path).resolve().is_relative_to(exclude)]
-    env["PYTHONPATH"] = os.pathsep.join([str(ROOT), *paths])
-    return env
+def module_command(
+    python: Path | str, name: str, *, isolated: bool = False, unbuffered: bool = False
+) -> list[str]:
+    return [
+        str(python),
+        "-I" if isolated else "-P",
+        *(["-u"] if unbuffered else []),
+        str(PACKAGE / "runtime.py"),
+        name,
+    ]
 
 
-def model_worker_command(python: Path) -> list[str]:
-    # Make only this package visible to the dedicated model interpreter.
-    bootstrap = """
-import importlib.util
-import runpy
-import sys
-from pathlib import Path
+if __name__ == "__main__":
+    import importlib.util
+    import runpy
 
-package = Path(sys.argv.pop(1))
-spec = importlib.util.spec_from_file_location("stem_separation", package / "__init__.py")
-module = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = module
-spec.loader.exec_module(module)
-runpy.run_module("stem_separation.separation_model_worker", run_name="__main__")
-"""
-    return [str(python), "-I", "-u", "-c", bootstrap, str(PACKAGE)]
+    # Make only this package visible to the child interpreter.
+    name = sys.argv.pop(1)
+    spec = importlib.util.spec_from_file_location("stem_separation", PACKAGE / "__init__.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    runpy.run_module(f"stem_separation.{name}", run_name="__main__", alter_sys=True)

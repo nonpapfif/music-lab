@@ -26,9 +26,8 @@ from .registry import read_models
 from .runtime import (
     ROOT,
     assets_root,
-    engine_environment,
     keep_awake_until_exit,
-    model_worker_command,
+    module_command,
     now,
     output_path_key,
 )
@@ -135,8 +134,7 @@ def check(plan: dict[str, Any], models: dict[str, dict]) -> dict[str, Any]:
 def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
     work = Path(plan["api_work_dir"])
     state_path = work / "state.json"
-    python = sys.executable
-    command = [python, "-P", "-m", "stem_separation.mvsep_batch"]
+    command = module_command(sys.executable, "mvsep_batch")
     if not state_path.exists():
         if max_paid_jobs == 0:
             return False
@@ -150,7 +148,6 @@ def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
                 plan["api_plan"],
             ],
             check=True,
-            env=engine_environment(),
         )
     state = json.loads(state_path.read_text())
     if state["status"] in {"complete", "stopped"}:
@@ -170,7 +167,6 @@ def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
             ]
             + (["--key-file", plan["key_file"]] if plan.get("key_file") else []),
             check=True,
-            env=engine_environment(),
         )
         for _ in range(60):
             state = json.loads(state_path.read_text())
@@ -790,7 +786,9 @@ def run(
                     raise RuntimeError("Local model does not support the requested targets")
                 python = assets_root() / "environments" / model["environment"] / "bin/python"
                 command = [
-                    *model_worker_command(python),
+                    *module_command(
+                        python, "separation_model_worker", isolated=True, unbuffered=True
+                    ),
                     "--job",
                     str(job_path),
                 ] + (["--validate"] if validate else [])
@@ -877,7 +875,6 @@ def main() -> None:
     args = parser.parse_args()
     if args.mvsep_max_paid_jobs < 0:
         parser.error("--mvsep-max-paid-jobs must be nonnegative")
-    assets_root()
     plan = load_plan(args.plan)
     if plan.get("execution_order") != "local_first":
         raise SystemExit("Only instrument-map local-first plans are supported")
@@ -913,10 +910,7 @@ def main() -> None:
         with (base / "orchestrator.log").open("ab", buffering=0) as log:
             worker = subprocess.Popen(
                 [
-                    sys.executable,
-                    "-u",
-                    "-m",
-                    "stem_separation.separation_orchestrator",
+                    *module_command(sys.executable, "separation_orchestrator", unbuffered=True),
                     "run",
                     "--plan",
                     str(args.plan.resolve()),

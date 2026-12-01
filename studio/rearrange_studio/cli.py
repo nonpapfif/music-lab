@@ -9,10 +9,7 @@ from pathlib import Path
 
 from musiccopy.runtime import COMMANDS, launch
 from rearrange_studio.audit import safe_message
-from rearrange_studio.service import AnalysisOptions, ArrangementRequest, Recording, StudioService
 from rearrange_studio.store import ROOT, read
-from rearrange_studio.workflow import presets
-from stem_analysis import inspect_timeline
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] in COMMANDS:
         try:
             return launch(argv[0], argv[1:])
-        except (OSError, RuntimeError) as error:
+        except OSError as error:
             print(safe_message(error), file=sys.stderr)
             return 1
 
@@ -52,6 +49,15 @@ def main(argv: list[str] | None = None) -> int:
 
         uvicorn.run(create_app(args.data), host=args.host, port=args.port)
         return 0
+    from rearrange_studio.service import (
+        AnalysisOptions,
+        ArrangementRequest,
+        Recording,
+        StudioService,
+    )
+    from rearrange_studio.workflow import presets
+    from stem_analysis import inspect_timeline
+
     service = StudioService(args.output)
     key = uuid.uuid4().hex
     try:

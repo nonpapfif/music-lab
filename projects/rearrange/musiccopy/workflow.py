@@ -49,6 +49,11 @@ SCORE_FORMATS = {
     "mid": "guide.mid",
     "mp3": "guide.mp3",
 }
+DOCTOR_SKILLS = {
+    "separation": "music-copy-orchestrator/references/separation.md",
+    "score": "music-score-generation/SKILL.md",
+    "orchestrator": "music-copy-orchestrator/SKILL.md",
+}
 
 
 class Record(BaseModel):
@@ -963,6 +968,10 @@ def main() -> None:
             json.dumps(
                 {
                     "root": str(ROOT),
+                    "skills": {
+                        stage: (assets_root() / ".agents/skills" / path).is_file()
+                        for stage, path in DOCTOR_SKILLS.items()
+                    },
                     "model_environments": {
                         n: (assets_root() / "environments/msst/bin/python").exists()
                         for n in config()["local_models"]

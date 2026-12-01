@@ -101,7 +101,7 @@ Use `studio separation` for plan checks, status, launch, execution, or validatio
 [TabCNN](tabcnn-pilot.md) for its model and usage.
 The compatibility commands `./mcopy`, `./run-mvsep.command`, and the existing
 `scripts/*.py` paths remain available. When running a Python module directly, invoke its
-canonical dotted path from the checkout with the appropriate Music Copy interpreter.
+canonical dotted path from `studio/` with the appropriate Music Copy interpreter.
 
-Run `make check` from Rearrange to include the Music Copy regression tests.
+Run `make check` from `studio/` to include the Music Copy regression tests.
 The optional LilyPond tests use the compiler under the assets root.

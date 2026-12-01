@@ -17,15 +17,17 @@ The input is never edited. See [usage and the file contract](recording-timeline-
 
 ## Prepare a reference locally
 
-From `studio/`, use Python 3.11 or later and uv. To use an existing Studio environment,
-run the command without the `UV_PROJECT_ENVIRONMENT` override or the
-`--no-default-groups` flag. This separate environment installs only timeline dependencies.
+From `studio/`, use Python 3.11 or later and uv. The subshell selects a separate environment
+for timeline dependencies. To use an existing Studio environment, run the timeline command
+with that environment's Python.
 
 ```sh
-export UV_PROJECT_ENVIRONMENT="$PWD/environments/timeline"
-uv sync --locked --no-default-groups
-uv run --locked --no-default-groups python -m recording_timeline runs/example \
-  --title Example --input /path/to/mix.flac
+(
+  export UV_PROJECT_ENVIRONMENT="$PWD/environments/timeline"
+  uv sync --locked --no-default-groups &&
+    uv run --locked --no-default-groups python -m recording_timeline runs/example \
+      --title Example --input /path/to/mix.flac
+)
 ```
 
 The CLI in `recording_timeline/__main__.py` writes the audio and manifest into the new directory.
@@ -42,7 +44,8 @@ After syncing, its interpreter can run `python -m recording_timeline` from anoth
 ## Verify
 
 Check the manifest with [stem-analysis](../../projects/stem-analysis/README.md#inspect-a-recording-timeline).
-Use the Studio development environment to run the generated-audio tests and static checks.
+Run the generated-audio tests and static checks from `studio/`. These commands use the Studio
+development environment selected in your shell, or `.venv` by default.
 
 ```sh
 uv run --locked pytest -q tests/test_recording_timeline.py

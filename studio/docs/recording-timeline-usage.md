@@ -3,11 +3,13 @@
 Install Python 3.11 or later and uv, then run from `studio/`.
 
 ```sh
-export UV_PROJECT_ENVIRONMENT="$PWD/environments/timeline"
-uv sync --locked --no-default-groups
-uv run --locked --no-default-groups python -m recording_timeline outputs/example \
-  --title "Example recording" --input /absolute/path/to/reference.wav \
-  --start 1.3 --end 4.8 --bpm 120 --meter 4 --first-downbeat 0 --steps-per-beat 4
+(
+  export UV_PROJECT_ENVIRONMENT="$PWD/environments/timeline"
+  uv sync --locked --no-default-groups &&
+    uv run --locked --no-default-groups python -m recording_timeline outputs/example \
+      --title "Example recording" --input /absolute/path/to/reference.wav \
+      --start 1.3 --end 4.8 --bpm 120 --meter 4 --first-downbeat 0 --steps-per-beat 4
+)
 ```
 
 Trim arguments use seconds on the original. The manual downbeat and all timeline fields use
@@ -17,14 +19,14 @@ Trim bounds align to source samples, and the manifest retains the requested boun
 Boundary selection does not imply listening review. Preparation retains the original -4 dB gain,
 44.1 kHz stereo FLAC, and whole-file validity checks.
 
-For a selected YouTube video, install the `youtube` extra with
-`uv sync --locked --no-default-groups --extra youtube` and replace `--input` with `--url`.
-Include the same extra in the `uv run` command. The saved download is
-kept as `download.wav`. Attach a provenance URL to a local file with `--source-url`.
+For a selected YouTube video, add `--extra youtube` to both uv commands in the subshell and
+replace `--input` with `--url`. The saved download is kept as `download.wav`.
+Attach a provenance URL to a local file with `--source-url`.
 Music Copy also accepts an explicit local recording or YouTube URL.
 For the legacy ten-second RMS and spectral-centroid measurements and librosa beat
-candidates, run with `uv run --locked --no-default-groups --extra measurements` and pass
-`--legacy-measurements`. The result is `measurements.json`, separate from the primary clock.
+candidates, add `--extra measurements` to both uv commands in the subshell and pass
+`--legacy-measurements` to the timeline command. The result is `measurements.json`, separate
+from the primary clock.
 
 For an existing Music Copy or separation run, pass its prepared FLAC as `--input` and its
 `source.json` as `--prepared-source`. The FLAC is copied byte for byte after its hash and
@@ -53,10 +55,15 @@ clock. Its phrase evidence changes the timeline revision.
 - The bundle can be relocated as a directory. A consumer checks the relative path, audio
   SHA-256 and timeline revision before using it.
 
-From the [stem-analysis checkout](../../projects/stem-analysis/README.md), verify a bundle with:
+From `studio/`, verify a bundle using the default environment for
+[stem-analysis](../../projects/stem-analysis/README.md).
 
 ```sh
-uv run --locked python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json
+(
+  unset UV_PROJECT_ENVIRONMENT
+  cd ../projects/stem-analysis &&
+    uv run --locked python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json
+)
 ```
 
 ## Extraction provenance

@@ -14,6 +14,11 @@ Performer assignments, part charts, practice audio, tone requests, and timed per
 
 ## Start Studio on the Mac
 
+If this checkout already has a MusicCopyLab `.venv`, set `UV_PROJECT_ENVIRONMENT` and
+`MCOPY_PYTHON` as shown in [Start the studio](usage.md#start-the-studio) before the first
+`uv sync` or `uv run`. This keeps Studio's environment separate and preserves the Torch
+packages used by Music Copy workers.
+
 From this checkout with Python 3.12, uv and FFmpeg available, run:
 
 ```sh
@@ -24,12 +29,15 @@ uv run --locked python -m studio serve
 Open <http://127.0.0.1:8765>. To verify startup, run
 `curl -f --max-time 3 http://127.0.0.1:8765/api/profiles` from another terminal.
 The library defaults to `runs/` and holds sessions, uploads, the audit log, and generated parts.
+Sessions, uploads, audit logs, and generated parts from the old Compose setup are stored in its
+`studio-data` volume, separate from the native `runs/` library.
 Use `--data /path/to/library` to select another library and `--port` to change the port.
 Use one Studio instance per library. Press Ctrl-C to stop the server and use the same library
 path when restarting. The locked environment uses the sibling `stem-analysis` checkout as an
 editable dependency. Both versions are identified by the Music Lab revision.
 
-[Studio usage](usage.md) covers optional model setup, Music Copy and other workflows.
+[Studio usage](usage.md) covers Music Copy and optional model setup. On macOS, use Python 3.12
+on Apple Silicon for the optional `separation` extra.
 
 ## Existing stem separation jobs
 

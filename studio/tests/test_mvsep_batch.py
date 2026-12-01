@@ -25,7 +25,7 @@ def test_cli_launch_with_a_closed_standard_descriptor(tmp_path: Path, closed_fd:
     tmp_path.mkdir()
     state = tmp_path / "state.json"
     state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
-    (tmp_path / "fcntl.py").write_text("raise AssertionError('loaded from the batch folder')")
+    (tmp_path / "requests.py").write_text("raise AssertionError('loaded from the batch folder')")
     (hooks / "sitecustomize.py").write_text(
         """
 import json

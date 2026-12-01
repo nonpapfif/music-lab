@@ -143,7 +143,7 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
         with urlopen(request, timeout=300) as response:
             raw = response.read().decode()
     except HTTPError as exc:
-        if exc.code in (400, 401, 403, 404, 413, 429):
+        if exc.code in (400, 401, 402, 403, 404, 413, 429):
             receipt.unlink()
         raise
     metadata["raw"] = raw

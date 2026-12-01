@@ -12,6 +12,7 @@ from urllib.parse import urljoin
 import uvicorn
 from playwright.sync_api import Page, expect, sync_playwright
 
+from acoustic import analyzer
 from rearrange_studio import service as studio_service
 from rearrange_studio.server import create_app
 from rearrange_studio.store import Data
@@ -67,7 +68,10 @@ def main() -> None:
         host = threading.Thread(target=server.run, kwargs={"sockets": [endpoint]})
         host.start()
         try:
-            with sync_playwright() as playwright:
+            with (
+                sync_playwright() as playwright,
+                patch.object(analyzer, "MODEL", Path(temp) / "missing-note-model.onnx"),
+            ):
                 browser = playwright.chromium.launch(
                     channel=args.channel,
                     executable_path=args.executable_path,
@@ -181,6 +185,27 @@ def main() -> None:
                 page.locator("select[name=steps_per_beat]").select_option("4")
                 page.locator("#reanalyze").click()
                 expect(page.locator("#source-summary")).to_contain_text("0.250 s", timeout=30000)
+                page.get_by_role("button", name="Add aligned stem").click()
+                page.get_by_label("Stem label").fill("guitar")
+                page.get_by_label("Stem audio").set_input_files(str(reference))
+                page.locator("select[name=backend]").select_option("auto")
+                page.locator("input[name=first_downbeat]").fill("0.375")
+                page.locator("#analyze").click()
+                expect(page.locator("#history")).not_to_have_value(key, timeout=15000)
+                summary = page.locator("#source-summary")
+                expect(summary).to_contain_text("0.375 s", timeout=30000)
+                warning = summary.get_by_text(
+                    "The Basic Pitch model checkpoint is missing. "
+                    "Results use the simpler DSP analysis.",
+                    exact=True,
+                )
+                expect(warning).to_be_visible()
+                expect(warning).to_have_role("paragraph")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.locator("#history").select_option(demo_key)
+                expect(page.locator("#status")).to_contain_text("Window Steps")
+                expect(summary).to_contain_text("beats per bar")
+                expect(warning).to_have_count(0)
                 assert not failures, failures
                 browser.close()
         finally:

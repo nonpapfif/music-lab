@@ -98,12 +98,24 @@ def main(argv: list[str] | None = None) -> int:
         state = service.jobs.state(key)
         if state["status"] != "ready":
             raise ValueError(state["error"])
+        folder = service.repo.folder(key)
+        if args.backend == "auto":
+            status = read(folder / state["source"]).get("note_model_status")
+            if status == "checkpoint_absent":
+                from acoustic.analyzer import MODEL
+
+                missing = f"the Basic Pitch model checkpoint is missing at {MODEL}"
+            elif status == "runtime_absent":
+                missing = "the Basic Pitch runtime package onnxruntime is missing"
+            else:
+                missing = None
+            if missing:
+                print(f"Warning: {missing}. Results use the simpler DSP analysis.", file=sys.stderr)
         job = service.render(key, ArrangementRequest(state["revision"], profile, []))
         job.future.result()
         state = service.jobs.state(key)
         if state["status"] != "ready":
             raise ValueError(state["error"])
-        folder = service.repo.folder(key)
         print(
             json.dumps(
                 {

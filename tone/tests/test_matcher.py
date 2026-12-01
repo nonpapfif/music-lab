@@ -445,6 +445,28 @@ class ReloadValidationTest(unittest.TestCase):
         report = self.verify([take, shorter, close, take, take], [longer, take, close, take, take])
         self.assertTrue(report["reload_validation_passed"])
 
+    def test_clipping_in_trimmed_frame_fails_before_save_and_on_reload(self) -> None:
+        take = self.take()
+        audio = np.pad(take.audio, ((0, 0), (0, 1)))
+        audio[1, -1] = -1.25
+        clipped = replace(take, audio=audio)
+        for before, after, field in (
+            ([take] * 4 + [clipped], [take] * 5, "pre_save_repeats"),
+            ([take] * 5, [take] * 4 + [clipped], "fresh_reloads"),
+        ):
+            with self.subTest(field=field):
+                report = self.verify(before, after)
+                self.assertFalse(report["reload_validation_passed"])
+                self.assertIsNone(report["reload_distance_gap"])
+                analysis = report[field][-1]["audio"]
+                self.assertEqual(analysis["raw_peak"], 1.25)
+                self.assertTrue(analysis["clipping_or_full_scale"])
+                self.assertEqual(analysis["raw_rms"], report[field][0]["audio"]["raw_rms"])
+
+        search = self.verify([clipped] + [take] * 4, [take] * 5)
+        self.assertTrue(search["reload_validation_passed"])
+        self.assertEqual(search["pre_save"]["audio"]["raw_peak"], float(take.audio[0, 0]))
+
     def test_last_reload_must_match_requested_edit_as_well_as_saved_candidate(self) -> None:
         take = self.take()
         candidate = replace(take, raw_readback={**take.raw_readback, "Vcf_Cutoff": 0.3626})

@@ -77,6 +77,10 @@ are excluded, and presets that require external audio are listed separately.
   greater of 0.1 dB and three times the median of all 20 within-group RMS differences. Small
   level changes can be missed in presets that vary a lot. The manifest records the four extra
   pre-save renders without saving their WAVs.
+- Verification repeats report and check `raw_peak` over every rendered sample, including an
+  extra frame at the end. Distances and RMS use the aligned timeline. Search candidates,
+  including `pre_save`, and the reference's `raw_peak` report the aligned peak. The reference's
+  `original_peak` covers the entire input file before resampling or alignment.
 - `blind/01.wav` is the reference. `blind/02.wav` and `blind/03.wav` are shuffled A/B copies
   matched by RMS for listening. The answer key is beside the folder. Use `--blind-seed` to
   reproduce the shuffle across runs.

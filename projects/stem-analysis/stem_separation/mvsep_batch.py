@@ -6,19 +6,18 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
 import requests
 import soundfile as sf
 
-from .runtime import ROOT, engine_environment
+from . import runtime
+from .runtime import ROOT, engine_environment, keep_awake_until_exit, now
 from .separation_model_worker import file_sha256
 
 BASE = Path()
@@ -27,10 +26,7 @@ DEFAULT_KEY_FILE = Path.home() / ".config/secrets/MVSEP_API_TOKEN"
 PLAN_FILE = Path()
 STATE = Path()
 API = "https://mvsep.com/api"
-
-
-def now() -> str:
-    return datetime.now(UTC).isoformat()
+shutil = runtime.shutil
 
 
 def save(state: dict) -> None:
@@ -120,7 +116,7 @@ def prepare() -> None:
     state = {
         "status": "prepared",
         "created_at": now(),
-        "plan_sha256": hashlib.sha256(PLAN_FILE.read_bytes()).hexdigest(),
+        "plan_sha256": file_sha256(PLAN_FILE),
         "poll_seconds": 60,
         "automatic_notifications": False,
         "tracks": {},
@@ -462,14 +458,7 @@ def launch(max_paid_jobs: int = 0) -> None:
             start_new_session=True,
             close_fds=True,
         )
-    if shutil.which("caffeinate"):
-        subprocess.Popen(
-            ["caffeinate", "-i", "-w", str(worker.pid)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+    keep_awake_until_exit(worker.pid)
     (BASE / "worker.pid").write_text(str(worker.pid) + "\n")
     log("launched", pid=worker.pid)
 
@@ -498,7 +487,7 @@ def status() -> None:
 
 def mp3() -> None:
     state = json.loads(STATE.read_text())
-    from .separation_orchestrator import make_mp3
+    from .separation_orchestrator import make_verified_api_mp3
 
     for job in state["jobs"]:
         if job["status"] != "downloaded":
@@ -507,10 +496,7 @@ def mp3() -> None:
             if item["stem"] not in job.get("selected_outputs", [job["stem"]]):
                 continue
             source = Path(item["path"])
-            if not item.get("sha256"):
-                raise RuntimeError("Saved API output lacks its content identity")
-            validate_output(source, state["tracks"][job["song"]], item["sha256"])
-            target = make_mp3(source, expected_sha256=item.get("mp3_sha256"))
+            target = make_verified_api_mp3(source, state, job, item)
             log("mp3", song=job["song"], stem=item["stem"], path=str(target))
 
 

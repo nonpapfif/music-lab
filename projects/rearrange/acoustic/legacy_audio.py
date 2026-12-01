@@ -1,10 +1,13 @@
 """Inspect audio and prepare the Music Copy source FLAC."""
 
-import hashlib
+import re
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from .file_identity import file_sha256 as file_hash
 
 Command = Callable[[list[str]], None]
 
@@ -21,11 +24,6 @@ def ffmpeg_executable() -> str:
     import imageio_ffmpeg
 
     return imageio_ffmpeg.get_ffmpeg_exe()
-
-
-def file_hash(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def inspect_audio(path: Path) -> dict[str, Any]:
@@ -56,6 +54,70 @@ def inspect_audio(path: Path) -> dict[str, Any]:
     }
 
 
+def is_youtube_url(url: str) -> bool:
+    return (
+        re.fullmatch(r"https://(?:www\.)?(?:youtube\.com/watch\?[^\s]+|youtu\.be/[^\s]+)", url)
+        is not None
+    )
+
+
+def youtube_download_command(url: str, folder: Path, ffmpeg: str) -> list[str]:
+    return [
+        sys.executable,
+        "-m",
+        "yt_dlp",
+        "--no-playlist",
+        "--extract-audio",
+        "--audio-format",
+        "wav",
+        "--ffmpeg-location",
+        ffmpeg,
+        "--output",
+        str(folder / "download.%(ext)s"),
+        "--",
+        url,
+    ]
+
+
+def validate_crop(start: float | None, end: float | None, duration: float) -> None:
+    if start is not None and not 0 <= start < duration:
+        raise ValueError("Crop start must be inside source duration")
+    if end is not None and not (start or 0) < end <= duration + 0.1:
+        raise ValueError("Crop end must be after start and inside source duration")
+
+
+def reference_flac_command(
+    ffmpeg: str,
+    source: Path | str,
+    target: Path,
+    start: float | None,
+    duration: float | None,
+    *,
+    first_stream: bool = False,
+) -> list[str]:
+    args = [ffmpeg, "-nostdin", "-v", "error", "-y"]
+    if start is not None:
+        args += ["-ss", str(start)]
+    args += ["-i", str(source)]
+    if duration is not None:
+        args += ["-t", str(duration)]
+    if first_stream:
+        args += ["-map", "0:a:0"]
+    return args + [
+        "-af",
+        "volume=-4dB",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
+        "-c:a",
+        "flac",
+        "-sample_fmt",
+        "s32",
+        str(target),
+    ]
+
+
 def prepare_legacy_audio(
     original: Path | str,
     target: Path,
@@ -73,34 +135,16 @@ def prepare_legacy_audio(
     info = inspect_audio(source)
     original_hash = file_hash(source)
     duration = info["duration_seconds"]
-    if start is not None and not 0 <= start < duration:
-        raise ValueError("Crop start must be inside source duration")
-    if end is not None and not (start or 0) < end <= duration + 0.1:
-        raise ValueError("Crop end must be after start and inside source duration")
+    validate_crop(start, end, duration)
     if create_parent:
         target.parent.mkdir(parents=True, exist_ok=True)
     if temporary is None:
         temporary = target.with_suffix(".tmp.flac")
-    args = [ffmpeg(), "-nostdin", "-v", "error", "-y"]
-    if start is not None:
-        args += ["-ss", str(start)]
-    args += ["-i", str(original)]
-    if end is not None:
-        args += ["-t", str(end - (start or 0))]
-    args += [
-        "-af",
-        "volume=-4dB",
-        "-ar",
-        "44100",
-        "-ac",
-        "2",
-        "-c:a",
-        "flac",
-        "-sample_fmt",
-        "s32",
-        str(temporary),
-    ]
-    execute(args)
+    execute(
+        reference_flac_command(
+            ffmpeg(), original, temporary, start, end - (start or 0) if end is not None else None
+        )
+    )
     audio = inspect_audio(temporary)
     audio.pop("format")
     audio.pop("frames")

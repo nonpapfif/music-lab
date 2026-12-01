@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import time
@@ -19,6 +18,9 @@ import numpy as np
 import onnxruntime as ort
 import soundfile as sf
 from numpy.typing import NDArray
+
+from acoustic.file_identity import file_sha256
+from acoustic.midi_events import append_pitched_notes
 
 SAMPLE_RATE = 22050
 HOP = 512
@@ -156,18 +158,7 @@ def write_midi(notes: list[dict[str, Any]], path: Path) -> None:
             ]:
                 tick = round(mido.second2tick(note[time_key], midi.ticks_per_beat, tempo))
                 events.append((tick, kind, note["pitch"]))
-        previous = 0
-        for tick, kind, pitch in sorted(events):
-            track.append(
-                mido.Message(
-                    "note_on" if kind else "note_off",
-                    channel=string - 1,
-                    note=pitch,
-                    velocity=85 if kind else 0,
-                    time=tick - previous,
-                )
-            )
-            previous = tick
+        append_pitched_notes(track, events, string - 1, 85)
     midi.save(str(path))
 
 
@@ -180,7 +171,7 @@ def transcribe(
 ) -> dict[str, Any]:
     if start < 0 or duration <= 0:
         raise ValueError("Start must be nonnegative and duration positive")
-    model_hash = hashlib.sha256(model.read_bytes()).hexdigest()
+    model_hash = file_sha256(model)
     if model_hash != MODEL_SHA256:
         raise ValueError("Expected the pinned GuitarProFX model, not vanilla TabCNN")
     output.mkdir(parents=True, exist_ok=True)
@@ -214,7 +205,7 @@ def transcribe(
     record = {
         "status": "model_candidates_not_listening_verified",
         "source": str(source.resolve()),
-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "source_sha256": file_sha256(source),
         "target_instrument": "guitar",
         "model": "cstr/tabcnn-onnx/tabcnn-gpfx.onnx",
         "model_sha256": model_hash,

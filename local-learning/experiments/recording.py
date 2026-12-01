@@ -20,6 +20,7 @@ SOURCE_FILES = (
     "recording_timeline/bundle.py",
     "recording_timeline/clock_features.py",
     "recording_timeline/features.py",
+    "recording_timeline/file_identity.py",
     "recording_timeline/legacy_audio.py",
     "recording_timeline/recording_manifest.py",
     "recording_timeline/rhythm.py",

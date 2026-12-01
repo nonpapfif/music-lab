@@ -11,44 +11,16 @@ from pathlib import Path
 
 from musiccopy.verification import check_real_score as evaluator
 from musiccopy.verification import supervisor
+from tests.legacy import score_comparison
+from tests.legacy.git_fixture import GitFixture
+from tests.legacy.score_comparison import notes
 
 HISTORICAL_CANDIDATE = Path(__file__).resolve().parents[2] / "scripts/score_pilot_candidate.py"
 
 
-def notes(duration: float = 0.1) -> list[dict]:
-    return [
-        {"pitch": 60 + index, "start_seconds": index / 2, "end_seconds": index / 2 + duration}
-        for index in range(10)
-    ]
-
-
-class ScoreComparisonTests(unittest.TestCase):
+class ScoreComparisonTests(score_comparison.ScoreComparisonTests):
     def test_historical_candidate_path_contains_standalone_source(self) -> None:
         self.assertEqual(HISTORICAL_CANDIDATE.read_bytes(), evaluator.CANDIDATE.read_bytes())
-
-    def test_release_gate_rejects_long_notes_with_correct_onsets(self) -> None:
-        result = evaluator.comparison(notes(5), notes(), details=False)
-        self.assertEqual(result["precision"], 1)
-        self.assertEqual(result["recall"], 1)
-        self.assertEqual(result["median_onset_error_ms"], 0)
-        self.assertEqual(result["median_release_error_ms"], 4900)
-        self.assertFalse(result["passed"])
-
-    def test_required_role_rejects_missing_riff_despite_passing_recall(self) -> None:
-        candidate = notes()[:6]
-        self.assertTrue(evaluator.comparison(candidate, notes(), details=True)["passed"])
-        result = evaluator.comparison(
-            candidate, notes(), details=True, essential_roles={"riff": [[6, 7], [8, 9]]}
-        )
-        self.assertEqual(result["missing_essential_roles"], ["riff"])
-        self.assertFalse(result["passed"])
-
-    def test_essential_role_accepts_a_frozen_alternative(self) -> None:
-        result = evaluator.comparison(
-            notes()[:6], notes(), details=True, essential_roles={"riff": [[6, 7], [4, 5]]}
-        )
-        self.assertTrue(result["passed"])
-        self.assertTrue(result["essential_roles_reviewed"])
 
 
 @unittest.skipUnless(
@@ -82,20 +54,7 @@ class NativeScoreBoundaryTests(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(source.read_bytes())
 
-            def git(*args: str) -> str:
-                return subprocess.check_output(["git", *args], cwd=checkout, text=True).strip()
-
-            git("init", "-q")
-            git("add", ".")
-            git(
-                "-c",
-                "user.name=Offline Test",
-                "-c",
-                "user.email=test@example.invalid",
-                "commit",
-                "-qm",
-                "Test revision",
-            )
+            repo = GitFixture(checkout)
             frozen = {}
             for window in ("calibration", "holdout"):
                 folder = run / "inputs" / window
@@ -117,7 +76,7 @@ class NativeScoreBoundaryTests(unittest.TestCase):
                     "frozen_inputs_sha256": frozen,
                 },
             )
-            args = (run, checkout, git("rev-parse", "HEAD"), Path("/unused-codex"))
+            args = (run, checkout, repo.git("rev-parse", "HEAD"), Path("/unused-codex"))
             OfflinePilot(*args).run()
             state = supervisor.read(run / "state.json")
             self.assertEqual(state["phase"], "blocked")

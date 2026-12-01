@@ -2,33 +2,18 @@
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
-from xml.etree import ElementTree
 
-from musiccopy.transcription.audio_worker import engrave
+from musiccopy.verification.check_keyboard_staff import engrave_section
 
 
 class TablatureExportTest(unittest.TestCase):
     def check_part(self, part: str, events: list[dict], expected: list[tuple]) -> str:
         with tempfile.TemporaryDirectory() as scratch:
             folder = Path(scratch) / part
-            folder.mkdir()
-            (folder / "section-01.json").write_text(
-                json.dumps(
-                    {
-                        "bpm": 120,
-                        "meter": "4/4",
-                        "source_offset_seconds": 0,
-                        "events": events,
-                    }
-                )
-            )
-            target = folder / "score.musicxml"
-            engrave(folder, target)
-            root = ElementTree.parse(target).getroot()
+            root = engrave_section(folder, events)
             measures = root.findall("part/measure")
             actual = [
                 (

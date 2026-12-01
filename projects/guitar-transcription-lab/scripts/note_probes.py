@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from typing import Any
 
@@ -9,6 +8,7 @@ from numpy.typing import NDArray
 from scipy.signal import butter, sosfilt, stft
 
 from scripts.continuous_research import timestamp, write_json
+from scripts.diagnostic_artifacts import file_sha256
 from scripts.evaluate_notes import score_notes
 from scripts.note_model import decode_notes, note_targets
 from scripts.prepare_research_data import OPEN_PITCHES
@@ -132,7 +132,7 @@ def oracle_probe() -> dict[str, Any]:
         rows.append({"id": case["id"], "group": case["group"], "scores": scores})
     return {
         "cases": len(rows),
-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "source_sha256": file_sha256(source),
         "cases_with_missed_notes": {
             name: sum(row["scores"][name]["false_negatives"] > 0 for row in rows)
             for name in ("legacy", "current")

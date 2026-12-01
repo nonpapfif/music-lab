@@ -8,8 +8,7 @@ MIDI, rehearsal cues and phrase-by-phrase decisions.
 ## Start the studio
 
 Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats.
-Installation requires Git access to the pinned
-[stem-analysis](https://github.com/nonpapfif/stem-analysis) dependency.
+uv installs [stem-analysis](../stem-analysis/README.md) from the sibling checkout directory.
 
 If this checkout already has a MusicCopyLab `.venv`, select a separate environment for Studio
 before the first `uv sync` or `uv run`. Keep these variables set for Studio commands in that checkout:

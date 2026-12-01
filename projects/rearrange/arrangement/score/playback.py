@@ -11,6 +11,7 @@ import numpy as np
 import soundfile as sf
 from numpy.typing import NDArray
 
+from acoustic.midi_events import append_timed
 from arrangement.domain import PROGRAM, Record
 from arrangement.score.clock import ScoreClock
 from arrangement.score.live_effects import EffectCue, add_player_effects
@@ -101,12 +102,13 @@ def midi(
         if index == 0:
             scheduled.append((0, 2, mido.MetaMessage("set_tempo", tempo=tempo_us)))
         scheduled.append((len(boundaries) - 1, 4, mido.MetaMessage("end_of_track")))
-        previous_tick = 0
-        for step, _, msg in sorted(scheduled, key=lambda item: (item[0], item[1])):
-            tick = boundaries[step]
-            msg.time = tick - previous_tick
-            track.append(msg)
-            previous_tick = tick
+        append_timed(
+            track,
+            (
+                (boundaries[step], msg)
+                for step, _, msg in sorted(scheduled, key=lambda item: item[:2])
+            ),
+        )
     stream = io.BytesIO()
     song.charset = "utf-8"
     song.save(file=stream)

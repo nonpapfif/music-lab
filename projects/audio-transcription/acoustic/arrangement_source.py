@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .features import RATE, _db, mix_support
+from .features import RATE, mix_support
 from .harmony_map import apply_harmony_map
 from .media import decode
+from .source_evidence import SourceEvidence, track_evidence
 from .structure import rank_phrases
 
 Record = dict[str, Any]
@@ -24,24 +25,12 @@ def build_source(
     timeline = recording["timeline"]
     bars = timeline["bars"]
     mix = decode(reference)
-    mix_energy = [
-        _db(mix[round(bar["start"] * RATE) : round(bar["end"] * RATE)]) for bar in bars
-    ]
-    phrases = []
+    source_evidence = SourceEvidence(mix, bars)
     tracks = []
-    chords = []
-    uncertain = []
     for layer in layers:
         name = layer["layer_id"]
         evidence = json.loads((output / layer["notes"]["path"]).read_bytes())
-        for phrase in evidence["phrases"]:
-            index = phrase["bar"] - 1
-            energy = evidence["energy"][index]
-            phrase["bar_rms_dbfs"] = energy
-            phrase["relative_bar_db"] = round(energy - mix_energy[index], 2)
-        phrases.extend(evidence["phrases"])
-        chords.extend(evidence["chords"])
-        uncertain.extend(evidence["uncertain"])
+        source_evidence.add_track(evidence)
         mix_support(mix, evidence["events"])
         tracks.append(
             {
@@ -51,23 +40,11 @@ def build_source(
                 "origin": "aligned_stem",
                 "midi_path": layer["midi"]["path"],
                 "midi_kind": layer["note_kind"],
-                "bar_rms_dbfs": evidence["energy"],
-                **{
-                    key: evidence[key]
-                    for key in (
-                        "events",
-                        "passage_effects",
-                        "model_notes",
-                        "spectral_candidates",
-                        "grid_collisions",
-                        "transcription_backend",
-                        "effects",
-                    )
-                },
+                **track_evidence(evidence),
             }
         )
 
-    rank_phrases(phrases, bars)
+    rank_phrases(source_evidence.phrases, bars)
     provenance = recording.get("source", {})
     source = {
         "title": recording.get("title", "Prepared recording"),
@@ -76,7 +53,7 @@ def build_source(
         "steps_per_beat": timeline["steps_per_beat"],
         "timeline": bars,
         "sections": timeline.get("sections", []),
-        "phrases": phrases,
+        "phrases": source_evidence.phrases,
         "tracks": tracks,
         "duration_seconds": bundle["frames"] / bundle["sample_rate"],
         "mix_path": str(reference),
@@ -95,8 +72,8 @@ def build_source(
         "tempo_candidates": timeline.get("tempo_candidates", []),
         "first_downbeat": timeline.get("first_downbeat"),
         "tempo_source": timeline.get("tempo_source"),
-        "chord_candidates": chords,
-        "uncertain_regions": uncertain,
+        "chord_candidates": source_evidence.chords,
+        "uncertain_regions": source_evidence.uncertain,
         "section_basis": timeline.get("section_basis"),
         "listening_verified": False,
     }

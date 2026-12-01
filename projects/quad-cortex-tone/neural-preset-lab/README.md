@@ -46,6 +46,10 @@ that evidence and writes its own `evidence.json` and knob comparison WAVs. For t
 native hosting path, build the local executable with
 `xcrun swiftc -O neural-preset-lab/native_render.swift -o neural-preset-lab/native_render`.
 
+Use fresh output directories for checks with the development workers. Resume saved knob studies
+with the recorded worker generation because direction recovery checks worker and baseline hashes.
+Development evidence also records the hash of the loaded `tone_common.py` helper.
+
 The Logic builders expose their inputs with `--help`. Run the deployed scripts from
 `$live/logic-build/` with the existing Python environment to use the local queue and two-track
 `template.logicx`. `build_projects.py OUTPUT --plugin 'Archetype Cory Wong X' --limit 2`

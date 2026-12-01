@@ -38,6 +38,9 @@ The external deployment matches the 21 Python hashes in its source manifest. Use
 The active package links to its identical `match_features.py` and `match_midi.py` sources.
 Before changing either active module, replace its package symlink with a copy. If changing
 `match_midi.py`, point the Dockerfile and its build allowlist at that active copy as well.
+The active preset reader also uses this codec through `_preset_codec.py`. Its catalog opens the
+current SQLite library without the archived immutable flag. Keep the original codec file for
+deployment verification and update the Docker copy if the active codec diverges.
 The manifest's 22nd entry, `shared/init.native`, stays with the installed plugin input state.
 `runner/status.json` and `runner/generation-state.json` record progress.
 `datasets/synthetic-osc-v1/` contains bank manifests and data. Preserve `models/`,

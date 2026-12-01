@@ -16,6 +16,7 @@ from .harmony_map import apply_harmony_map
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
 from .note_model import MODEL, BasicPitch
 from .rhythm import _grid, source_timeline
+from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
 from .structure import rank_phrases, section_candidates
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
@@ -86,14 +87,9 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
-        energies = [
-            _db(mix[round(bar["start"] * RATE) : round(bar["end"] * RATE)]) for bar in timeline
-        ]
-        phrases: list[dict[str, Any]] = []
+        evidence = SourceEvidence(mix, timeline)
         manifest: list[dict[str, Any]] = []
         hist = np.zeros(12)
-        chords: list[dict[str, Any]] = []
-        uncertain: list[dict[str, Any]] = []
 
         eligible = any(source_family(t.name) in PITCHED_MODEL_TRACKS for t in tracks)
         if self.transcriber:
@@ -142,19 +138,12 @@ class AudioAnalyzer:
             result = transcriber.transcribe(
                 name, origin, x, timeline, beats_per_bar, steps_per_beat
             )
-            for phrase in result["phrases"]:
-                index = phrase["bar"] - 1
-                phrase["bar_rms_dbfs"] = result["energy"][index]
-                phrase["relative_bar_db"] = round(result["energy"][index] - energies[index], 2)
-            phrases.extend(result["phrases"])
-            chords.extend(result["chords"])
-            uncertain.extend(result["uncertain"])
+            evidence.add_track(result)
             hist += result["hist"]
-            energy, events, fx = result["energy"], result["events"], result["effects"]
             n = min(len(mix), len(x))
             if origin != "unseparated_mix":
                 residual[:n] -= x[:n]
-            mix_support(mix, events)
+            mix_support(mix, result["events"])
             mix_db = _db(mix[:n])
             midi_path = folder / f"{name}-source.mid"
             midi_kind = SourceMidiWriter().write(midi_path, name, tempo, result, seconds)
@@ -166,20 +155,13 @@ class AudioAnalyzer:
                     "midi_path": midi_path.relative_to(output).as_posix(),
                     "midi_kind": midi_kind,
                     "sha256": _digest(dest),
-                    "bar_rms_dbfs": energy,
-                    "events": events,
-                    "passage_effects": result["passage_effects"],
-                    "model_notes": result["model_notes"],
-                    "spectral_candidates": result["spectral_candidates"],
-                    "grid_collisions": result["grid_collisions"],
-                    "transcription_backend": result["transcription_backend"],
-                    "effects": fx,
+                    **track_evidence(result),
                     "mix_relative_rms_db": round(_db(x[:n]) - mix_db, 2),
                 }
             )
-        rank_phrases(phrases, timeline)
+        rank_phrases(evidence.phrases, timeline)
         sections = (
-            section_candidates(timeline, energies, phrases)
+            section_candidates(timeline, evidence.mix_levels, evidence.phrases)
             if prepared_reference is None
             else shared["sections"]
         )
@@ -190,7 +172,7 @@ class AudioAnalyzer:
             "steps_per_beat": steps_per_beat,
             "timeline": timeline,
             "sections": sections,
-            "phrases": phrases,
+            "phrases": evidence.phrases,
             "mix_path": mix_path.relative_to(output).as_posix(),
             "duration_seconds": seconds,
             "mix_sha256": mix_digest,
@@ -207,8 +189,8 @@ class AudioAnalyzer:
             "first_downbeat": downbeat,
             "tempo_source": clock,
             "key_candidate": _key(hist),
-            "chord_candidates": chords,
-            "uncertain_regions": uncertain,
+            "chord_candidates": evidence.chords,
+            "uncertain_regions": evidence.uncertain,
             "section_basis": "bar chroma, rhythmic attacks, ensemble density, level and recurrence",
             "limitations": [
                 "Meter phase is an accent-based candidate unless a first downbeat was supplied.",

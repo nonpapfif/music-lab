@@ -19,7 +19,7 @@ from .separation_orchestrator import (
     STEM_ALIASES,
     MP3RecoveryError,
     export_local,
-    link_file,
+    link_outputs,
     restore_output,
     save,
 )
@@ -51,8 +51,7 @@ def run(args: argparse.Namespace, model: dict) -> None:
                 continue
             available[item["name"]] = item
             destination = output / "by-part" / "local" / item["name"]
-            for key in ("flac", "mp3"):
-                link_file(Path(item[key]), destination / (model["id"] + "." + key))
+            link_outputs(Path(item["flac"]), Path(item["mp3"]), destination, model["id"])
         record = {**previous, "status": "running", "stems": list(available.values())}
         record.pop("error", None)
     elif any(output.glob("*.flac")) or any(output.glob("*.wav")) or any(output.glob("*.mp3")):

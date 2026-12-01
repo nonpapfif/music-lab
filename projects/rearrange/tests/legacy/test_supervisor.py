@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import patch
 
 from musiccopy.verification import supervisor
+from tests.legacy.git_fixture import GitFixture
 
 
 class SupervisorTests(unittest.TestCase):
@@ -25,24 +26,8 @@ class SupervisorTests(unittest.TestCase):
         self.criteria = self.checkout / supervisor.Supervisor.criteria_file
         self.criteria.parent.mkdir(parents=True, exist_ok=True)
         self.criteria.write_text('print("acceptance fixture")\n')
-        self.git("init", "-q")
-        self.commit()
+        self.repo = GitFixture(self.checkout)
         self.controller = self.new_controller()
-
-    def git(self, *args: str) -> str:
-        return subprocess.check_output(["git", *args], cwd=self.checkout, text=True).strip()
-
-    def commit(self) -> None:
-        self.git("add", ".")
-        self.git(
-            "-c",
-            "user.name=Offline Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "-qm",
-            "Test revision",
-        )
 
     def require_process_identity(self) -> None:
         try:
@@ -54,7 +39,7 @@ class SupervisorTests(unittest.TestCase):
 
     def new_controller(self) -> supervisor.Supervisor:
         return supervisor.Supervisor(
-            self.output, self.checkout, self.git("rev-parse", "HEAD"), Path("/unused-codex")
+            self.output, self.checkout, self.repo.git("rev-parse", "HEAD"), Path("/unused-codex")
         )
 
     def job(self, controller: supervisor.Supervisor) -> int:
@@ -68,7 +53,7 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(self.job(self.new_controller()), 0)
         self.assertEqual(receipt.read_bytes(), original)
         self.candidate.write_text("raise SystemExit(7)\n")
-        self.commit()
+        self.repo.commit()
         result = subprocess.run([sys.executable, self.candidate], check=False)
         self.assertEqual(result.returncode, 7)
         with self.assertRaisesRegex(RuntimeError, "Run identity changed"):
@@ -89,9 +74,9 @@ class SupervisorTests(unittest.TestCase):
 
     def test_terminal_criteria_digest_ignores_git_assume_unchanged(self) -> None:
         self.controller.phase("complete")
-        self.git("update-index", "--assume-unchanged", str(self.criteria))
+        self.repo.git("update-index", "--assume-unchanged", str(self.criteria))
         self.criteria.write_text("raise SystemExit(7)\n")
-        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.repo.git("status", "--porcelain"), "")
         with self.assertRaisesRegex(RuntimeError, "Acceptance criteria changed"):
             self.new_controller()
 

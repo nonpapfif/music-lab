@@ -33,6 +33,7 @@ Use the steps below in every client.
    result, files, and pending review.
 
 For old benchmarks, use `archive/music-lab/pre-compaction-20261201` and the
-[research backup](docs/import-history.md#2026-12-02-compaction). Reuse baseline receipts.
-Restart removed benchmarks or open reserved evaluation data only at the user's explicit request.
-Report scope and any pending review on real recordings or hardware.
+[research backup](docs/import-history.md#2026-12-02-compaction). Reuse baseline receipts and preserve
+reserved holdouts even when access is allowed. Restart removed benchmarks or open reserved evaluation
+data only at the user's explicit request. Report scope and any pending review on real recordings or
+hardware.

@@ -23,7 +23,8 @@ pre-compaction tag, and backup paths, see [import history and recovery](docs/imp
 
 ## Open a session
 
-Open agent sessions in the checkout you are working on. Codex reads [AGENTS.md](AGENTS.md).
+Open agent sessions from the checkout root. Run `agy` there for interactive use. See
+[Listen with agy](#listen-with-agy) for one-shot audio questions. Codex and `agy` read [AGENTS.md](AGENTS.md).
 Claude Code and Gemini CLI import it through [`CLAUDE.md`](CLAUDE.md) and [`GEMINI.md`](GEMINI.md).
 For chat clients without workspace discovery, attach the guide and the matching song note.
 
@@ -37,8 +38,12 @@ The lookup prints the [KICK BACK official MV note](analysis/kenshi-yonezu-kick-b
 
 ## Gemini audio analysis
 
-Check the song note and its evidence first. Give an audio-capable Gemini session the remaining
-question, relevant evidence, and exact time range. Other chat clients may need the clip attached.
+Follow the user's audio-sharing limits for every receiving service or client, including `agy`,
+chat attachments, and the Gemini API for new notes.
+
+Check the song note and its evidence first. For a gap, send only the clip for the requested time
+range with the remaining question and relevant evidence. Other chat clients may need an attachment.
+Confirm the session received the clip as audio and record the method actually used in the same note.
 
 ### Listen with agy
 
@@ -49,8 +54,7 @@ agy -p "<prompt with absolute paths>" --model gemini-4-neon-high \
 
 - `agy` uses the Antigravity quota. Check it with `agy -p /usage`. Run one call at a time and ask
   the user before retrying a timeout.
-- Give `agy` the needed clip's absolute path. This sends audio to Google. Follow the user's limits.
-  Ask it to use only its file reader.
+- Give `agy` the clip's absolute path. This sends audio to Google. Ask it to use only its file reader.
   Check the event log for `read_file` as the only tool used and confirm the path it read.
 - On 2026-12-01, using agy 1.5.20 with one run per test, Neon high got a four-chord progression and
   the entry bar right. It missed tempo (120 for 96 BPM) and entry time in seconds. Stereo was uncertain.
@@ -71,7 +75,7 @@ python3 tools/song_analysis.py artist-song/official-audio --analyze-new \
 ```
 
 The tool reads `GEMINI_API_KEY` from the environment or `~/.config/secrets/GEMINI_API_KEY`.
-It sends supported audio files up to 14 MB and saves the note and a local submission receipt.
+It sends the whole supported audio file (up to 14 MB) and saves the note and a local submission receipt.
 Inspect a pending receipt under the Git common directory's `song-analysis/` before re-submitting.
 
 ## Verify

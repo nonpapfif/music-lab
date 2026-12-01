@@ -56,11 +56,14 @@ this repository. External audio, models, plugin installations, and existing run 
 needed separately for a historical run.
 
 ```sh
-archive="$HOME/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/local-addon"
-restore_dir="$(mktemp -d)"
-(cd "$archive" && shasum -a 256 -c music-lab-local-addon.bundle.sha256)
-git clone --branch local-recovery "$archive/music-lab-local-addon.bundle" "$restore_dir"
-(cd "$restore_dir" && shasum -a 256 -c MANIFEST.sha256 && git fsck --full --strict)
+(
+  archive="$HOME/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/local-addon" &&
+  (cd "$archive" && shasum -a 256 -c music-lab-local-addon.bundle.sha256) &&
+  restore_dir="$(mktemp -d)" &&
+  git clone --branch local-recovery "$archive/music-lab-local-addon.bundle" "$restore_dir" &&
+  (cd "$restore_dir" && shasum -a 256 -c MANIFEST.sha256 && git fsck --full --strict) &&
+  printf 'Restored to %s\n' "$restore_dir"
+)
 ```
 
 Use the recovered `projects/` paths in an isolated workspace. The original archived run

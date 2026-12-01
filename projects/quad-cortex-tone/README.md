@@ -30,13 +30,3 @@ file are not copied. Hard links continue to point to the old file.
 An output symlink stays in place and its existing referent is the destination. Dangling output
 symlinks are rejected. The destination directory must allow the temporary file and replacement.
 Run `python3 -m unittest discover -s tests` to verify a synthetic preset byte for byte.
-
-## Docker preset editing
-
-```sh
-docker build -t quad-cortex-tone:local .
-docker run --rm --network none quad-cortex-tone:local
-```
-
-The default command checks that the codec imports. To edit a preset, mount the source
-read-only and a separate output directory. Run the codec with the image's Python entry point.

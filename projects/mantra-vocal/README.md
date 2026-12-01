@@ -55,18 +55,3 @@ of `~/Music/mantra-kick-back-and-universe-reference`. Earlier stereo-side compar
 original stem measurements are in `~/Music/kick-back-and-universe-vocal-analysis`.
 Pitch intervals inferred from separated stems are candidates. Harmonies and Doubler settings
 are suggestions for recreating the vocal parts.
-
-## Docker preset editing
-
-From this checkout with the sibling Quad Cortex Tone project present:
-
-```sh
-docker build --build-context qc_src=../quad-cortex-tone -t mantra-vocal:local .
-docker run --rm --network none \
-  -v "/absolute/path/to/presets:/inputs:ro" -v "/absolute/path/to/output:/outputs" \
-  mantra-vocal:local -c 'from pathlib import Path; from mantra_presets import build_mantra; build_mantra(Path("/inputs/source.xml"), Path("/outputs/result.xml"), {"reverbActive": "false"})'
-```
-
-The image uses the existing binary preset codec and requires an explicit input template.
-Mantra AU rendering and FX measurement use the macOS host. The image produces the edited preset
-in the output mount, which the host can read back before auditioning it.

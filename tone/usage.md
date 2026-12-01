@@ -73,8 +73,10 @@ are excluded, and presets that require external audio are listed separately.
   The score can miss small sound changes in presets that vary a lot between renders. Every
   render's settings are still checked. Each reload's raw RMS is compared to the median pre-save
   RMS in dB. The allowed difference is the greater of 0.1 dB and 1.25 times the largest
-  within-group RMS difference. The manifest records the four extra pre-save renders without
-  saving their WAVs.
+  within-group RMS difference. The median level shift between groups must also be at most the
+  greater of 0.1 dB and three times the median of all 20 within-group RMS differences. Small
+  level changes can be missed in presets that vary a lot. The manifest records the four extra
+  pre-save renders without saving their WAVs.
 - `blind/01.wav` is the reference. `blind/02.wav` and `blind/03.wav` are shuffled A/B copies
   matched by RMS for listening. The answer key is beside the folder. Use `--blind-seed` to
   reproduce the shuffle across runs.

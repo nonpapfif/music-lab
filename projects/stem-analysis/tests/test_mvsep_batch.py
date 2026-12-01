@@ -211,3 +211,35 @@ def test_prepare_compares_portable_song_and_removed_paths(
         with pytest.raises(RuntimeError, match=collision):
             mvsep_batch.prepare()
         assert not state.exists()
+
+
+@pytest.mark.parametrize("descriptor", [0, 1, 2, "wrong"])
+def test_invalid_inherited_lock_is_never_wrapped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, descriptor: int | str
+) -> None:
+    (tmp_path / "worker.lock").touch()
+    monkeypatch.setattr(mvsep_batch, "BASE", tmp_path)
+    wrap = Mock(side_effect=AssertionError("fdopen must not be called"))
+    monkeypatch.setattr(mvsep_batch.os, "fdopen", wrap)
+    with (tmp_path / "unrelated").open("a") as other:
+        with pytest.raises(RuntimeError, match="descriptor"):
+            mvsep_batch.run(
+                inherited_lock=descriptor if isinstance(descriptor, int) else other.fileno()
+            )
+        assert os.path.samestat(os.fstat(other.fileno()), (tmp_path / "unrelated").stat())
+    wrap.assert_not_called()
+
+
+def test_correct_inherited_descriptor_still_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = tmp_path / "state.json"
+    state.write_text('{"status": "complete", "jobs": []}')
+    monkeypatch.setattr(mvsep_batch, "BASE", tmp_path)
+    monkeypatch.setattr(mvsep_batch, "STATE", state)
+    with (tmp_path / "worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        mvsep_batch.run(inherited_lock=os.dup(lock.fileno()))
+        with (tmp_path / "worker.lock").open("a") as contender, pytest.raises(BlockingIOError):
+            fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    assert state.read_text() == '{"status": "complete", "jobs": []}'

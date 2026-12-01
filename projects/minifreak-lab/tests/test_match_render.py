@@ -2,15 +2,24 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, call, patch
 
 import numpy as np
 from numpy.typing import NDArray
 from pedalboard.io import AudioFile
 
+from minifreak_lab.audio import snapshot
 from minifreak_lab.match_midi import MidiPhrase, read_midi
 from minifreak_lab.match_render import MiniFreakRenderer, RenderConfig, write_raw_wav
-from minifreak_lab.presets import LIBRARY, PLUGIN, Preset, resolve_preset, wrap_vstpreset
+from minifreak_lab.presets import (
+    LIBRARY,
+    PLUGIN,
+    Preset,
+    read_preset,
+    resolve_preset,
+    wrap_vstpreset,
+)
 from tests.test_presets import fixture
 
 
@@ -91,6 +100,8 @@ class MidiAndAudioTests(unittest.TestCase):
 @unittest.skipUnless(PLUGIN.exists() and LIBRARY.is_dir(), "Requires the local MiniFreak V")
 class MiniFreakPhraseIntegrationTests(unittest.TestCase):
     def test_candidate_audio_matches_an_independent_open_of_its_exact_bytes(self) -> None:
+        from pedalboard import load_plugin  # type: ignore[attr-defined]
+
         renderer = MiniFreakRenderer(config=RenderConfig(tail_seconds=0.15))
         source = resolve_preset("Default")
         phrase = MidiPhrase(((b"\x90\x45p", 0.1), (b"\x80\x45\x00", 0.8)), ((0.1, 0.8),), 0.85)
@@ -101,6 +112,21 @@ class MiniFreakPhraseIntegrationTests(unittest.TestCase):
             saved.write_bytes(candidate.preset_state)
             reopened = renderer.render(saved, phrase)
             repeat = renderer.render(saved, phrase)
+            expected = read_preset(saved)
+            plugin: Any = load_plugin(str(PLUGIN))
+            plugin.load_preset(str(saved))
+            plugin.raw_state = plugin.raw_state
+            loaded = snapshot(plugin)
+            self.assertEqual(loaded.name, expected.name)
+            for control, value in expected.values.items():
+                with self.subTest(control=control):
+                    self.assertIn(control, loaded.values)
+                    self.assertAlmostEqual(loaded.values[control], value, delta=0.0002)
+            direct_audio = plugin(
+                list(phrase.events), duration=1.0, sample_rate=48000, buffer_size=512, reset=True
+            )
+            self.assertEqual(direct_audio.shape, (2, 48000))
+            self.assertTrue(np.isfinite(direct_audio).all())
 
         variation = float(np.sqrt(np.mean((reopened.audio - repeat.audio) ** 2)))
         distance = float(np.sqrt(np.mean((reopened.audio - candidate.audio) ** 2)))

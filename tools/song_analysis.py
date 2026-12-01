@@ -6,12 +6,14 @@ import hashlib
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,14 +45,21 @@ def atomic_write(path: Path, data: str, *, exclusive: bool = False) -> None:
 
 def render(record: str, saved: dict[str, str], receipt: Path) -> str:
     result = json.loads(saved["raw"])
-    candidate: dict[str, Any] = next(iter(result.get("candidates", [])), {})
-    parts = candidate.get("content", {}).get("parts", [])
+    candidate: dict[str, Any] = next(iter(result.get("candidates") or []), {})
+    parts = (candidate.get("content") or {}).get("parts") or []
     notes = "\n".join(
         p["text"] for p in parts if p.get("text") and not p.get("thought")
     )
-    if candidate.get("finishReason") != "STOP" or not notes.strip():
+    finish = candidate.get("finishReason")
+    if finish != "STOP" or not notes.strip():
+        block = (result.get("promptFeedback") or {}).get("blockReason")
+        reason = ""
+        if block:
+            reason = f" (block reason: {block})"
+        elif finish:
+            reason = f" (finish reason: {finish})"
         raise ValueError(
-            f"Response incomplete. Inspect the saved response at {receipt}."
+            f"Response incomplete{reason}. Inspect the saved response at {receipt}."
         )
     model = result.get("modelVersion") or saved["model"]
     report = (
@@ -140,12 +149,35 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
     }
     atomic_write(receipt, json.dumps(metadata), exclusive=True)
     try:
-        with urlopen(request, timeout=300) as response:
-            raw = response.read().decode()
+        response = urlopen(request, timeout=300)
     except HTTPError as exc:
-        if exc.code in (400, 401, 402, 403, 404, 413, 429):
+        message = str(exc).replace(key, "[redacted]")
+        try:
+            with exc:
+                error_body = exc.read(4096)
+                # A bounded HTTPResponse read may return early at EOF without raising.
+                if isinstance(exc.fp, HTTPResponse) and exc.fp.length and len(error_body) < 4096:
+                    raise IncompleteRead(error_body, exc.fp.length)
+        except (OSError, HTTPException) as read_error:
+            detail = f"Error reading response body: {type(read_error).__name__}: {read_error}"
+        else:
+            detail = error_body.decode(errors="replace")
+            if exc.code in (400, 401, 402, 403, 404, 413, 429) and not hasattr(
+                request, "redirect_dict"
+            ):
+                receipt.unlink()
+        excerpt = " ".join(detail.replace(key, "[redacted]").split())[:240]
+        raise ValueError(f"{message}\n{excerpt}" if excerpt else message) from None
+    except OSError as exc:
+        reason = exc.reason if isinstance(exc, URLError) else exc
+        # urllib marks the original request before following a redirect.
+        if isinstance(reason, (socket.gaierror, ConnectionRefusedError)) and not hasattr(
+            request, "redirect_dict"
+        ):
             receipt.unlink()
         raise
+    with response:
+        raw = response.read().decode()
     metadata["raw"] = raw
     atomic_write(receipt, json.dumps(metadata))
     return render(args.record, metadata, receipt)
@@ -200,5 +232,5 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, HTTPException, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

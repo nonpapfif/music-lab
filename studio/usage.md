@@ -8,7 +8,7 @@ MIDI, rehearsal cues and phrase-by-phrase decisions.
 ## Start the studio
 
 Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats.
-uv installs [stem-analysis](../projects/stem-analysis/README.md) from the same Git revision.
+Studio includes the [stem bundle and separation commands](docs/stem-bundles.md).
 
 If you have an old MusicCopyLab `.venv`, select a separate environment for Studio
 before the first `uv sync` or `uv run`. Set these variables from `studio/`:
@@ -30,8 +30,9 @@ Open <http://127.0.0.1:8765>. The bundled browser interface needs no build step.
 listens on loopback. Use one server process per library. Set `--data /path/to/library` or
 `--port 8766` if needed. Default sessions live in `runs/`. No cloud service or API key is used.
 
-The optional separation extra installs CPU Demucs, Torch, Torchaudio and ONNX Runtime. The
-setup command downloads and verifies the Basic Pitch checkpoint. Demucs may download its
+The optional `separation` extra installs CPU Demucs, Torch, Torchaudio and ONNX Runtime. The
+optional `demucs` extra provides the same pinned Demucs runtime for stem bundle extraction.
+The setup command downloads and verifies the Basic Pitch checkpoint. Demucs may download its
 checkpoint the first time a selected model runs. Default model storage is `models/`.
 To use only the bundled demo, supplied stems or spectral estimates:
 
@@ -144,9 +145,9 @@ make check
 ```
 
 This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks and Node tests,
-including the timeline, inspect-stems, and Music Copy regression suites. Use
-`uv run --locked pytest -q checks/test_stem_transcription.py` for the separate DSP command
-check. The [audio checks](docs/audio.md#reproducible-quality-check) describe model and dataset exercises.
+including the timeline, stem analysis, DSP transcription and Music Copy regression suites.
+Run `uv run --locked pytest -q checks/test_stem_transcription.py` to check the DSP command alone.
+The [audio checks](docs/audio.md#reproducible-quality-check) describe model and dataset exercises.
 Edit the browser modules in `web/` and run
 `npm run build` to type-check them. Studio serves these files directly and needs only the
 Python runtime. To run the real browser scenario, install Playwright Chromium or choose an

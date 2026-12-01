@@ -19,7 +19,8 @@ original channel count, rate and format.
 | `auto` | Use supplied stems first. With Demucs installed, prefer a cached six-source checkpoint and otherwise select four-source. Use DSP if Demucs is absent. |
 
 A selected model failure raises an error. The default checkpoint cache is `models/torch`
-under the project. Set `TORCH_HOME` to use another cache. Demucs downloads its public
+under the [assets root](music-copy.md#runtime-and-assets). Set `TORCH_HOME` to use another cache.
+Demucs downloads its public
 checkpoint on first use unless it already exists. To prepare the six-source cache, explicitly choose `demucs-6s` once. Choose `demucs` to prepare or force four-source. The input audio is processed on this
 computer. Install the project dependencies and optional model extra with
 `uv sync --extra separation`. The model extra pins Demucs 4.0.1, Torch 2.5.1 and Torchaudio

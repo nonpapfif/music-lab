@@ -55,15 +55,11 @@ clock. Its phrase evidence changes the timeline revision.
 - The bundle can be relocated as a directory. A consumer checks the relative path, audio
   SHA-256 and timeline revision before using it.
 
-From `studio/`, verify a bundle using the default environment for
-[stem-analysis](../../projects/stem-analysis/README.md).
+From `studio/`, verify the bundle with Python 3.11 or later.
+See [stem analysis](stem-bundles.md#inspect-a-recording-timeline) for validation details.
 
 ```sh
-(
-  unset UV_PROJECT_ENVIRONMENT
-  cd ../projects/stem-analysis &&
-    uv run --locked python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json
-)
+python -S -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json
 ```
 
 ## Extraction provenance

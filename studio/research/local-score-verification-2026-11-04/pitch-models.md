@@ -28,7 +28,7 @@ family. Neither pair supplies a second independent model opinion.
 
 ## Existing route and lead vocal checkpoint
 
-- **Local inspection.** `scripts/audio_worker.py` accepts guitar, bass, drums, and
+- **Local inspection.** `python -m musiccopy.transcription.audio_worker` accepts guitar, bass, drums, and
   several keyboard/other families. It maps these to four local Tsumugi weights.
   It rejects a vocal part and writes timestamped notes as `machine_candidates`.
   The `models/transcription` inventory has no dedicated Tsumugi vocal weights.

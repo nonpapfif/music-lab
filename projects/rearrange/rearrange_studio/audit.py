@@ -1,0 +1,55 @@
+"""Append-only local event log shared by the web, CLI and session service."""
+
+import json
+import re
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+
+
+def safe_message(exc: BaseException) -> str:
+    message = re.sub(r"(?:[A-Za-z]:)?[/\\][^\s'\"]+", "[path]", str(exc))
+    return " ".join(message.split())[:400] or type(exc).__name__
+
+
+class AuditLog:
+    def __init__(self, root: Path):
+        self.path = root / "audit.jsonl"
+        self.lock = threading.Lock()
+
+    def record(
+        self,
+        job: str,
+        operation: str,
+        status: str,
+        *,
+        revision: int = 0,
+        backend: str | None = None,
+        error: BaseException | None = None,
+    ) -> None:
+        cause = error.__cause__ or error.__context__ if error else None
+        event = {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "job": job,
+            "operation": operation,
+            "status": status,
+            "revision": revision,
+            "backend": backend,
+            "error_type": type(error).__name__ if error else None,
+            "message": safe_message(error) if error else None,
+            "cause": safe_message(cause) if cause else None,
+        }
+        with self.lock, self.path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(event) + "\n")
+
+    def events(self, job: str) -> list[dict[str, object]]:
+        from collections import deque
+
+        latest: deque[dict[str, object]] = deque(maxlen=100)
+        if self.path.exists():
+            with self.lock, self.path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    event = json.loads(line)
+                    if event.get("job") == job:
+                        latest.append(event)
+        return list(latest)

@@ -1,0 +1,1 @@
+../../../minifreak-lab/minifreak_lab/__main__.py

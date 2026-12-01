@@ -1,0 +1,17 @@
+{
+  "generator": "generated-rhythm-v1",
+  "development": [
+    {"seed": 18774, "bpm": 113, "meter": 4, "trim_samples": 5645, "mode": "steady"},
+    {"seed": 43142, "bpm": 127, "meter": 4, "trim_samples": 11312, "mode": "pickup"},
+    {"seed": 23847, "bpm": 96, "meter": 3, "trim_samples": 6820, "mode": "drift"},
+    {"seed": 49199, "bpm": 117, "meter": 4, "trim_samples": 3531, "mode": "drift"}
+  ],
+  "holdout": [
+    {"seed": 99561, "bpm": 102, "meter": 4, "trim_samples": 8189, "mode": "steady"},
+    {"seed": 61589, "bpm": 122, "meter": 3, "trim_samples": 15200, "mode": "pickup"},
+    {"seed": 61516, "bpm": 108, "meter": 4, "trim_samples": 6285, "mode": "drift"},
+    {"seed": 87646, "bpm": 132, "meter": 4, "trim_samples": 12503, "mode": "drift"},
+    {"seed": 70138, "bpm": 96, "meter": 3, "trim_samples": 8133, "mode": "drift"},
+    {"seed": 18094, "bpm": 139, "meter": 4, "trim_samples": 4452, "mode": "drift"}
+  ]
+}

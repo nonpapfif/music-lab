@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniFreak preset explorer</title>
+<style>
+body{font:16px system-ui;margin:40px auto;max-width:1200px;padding:0 24px;background:#f5f7fa;color:#17212d}
+h1{margin-bottom:8px}p{line-height:1.6}.muted{color:#546475}a{color:#0069b0}
+input,select{font:inherit;padding:10px;border:1px solid #bac5d1;border-radius:6px;max-width:100%}
+input{width:290px}select{width:440px}article{background:white;padding:20px;border-radius:10px;margin:20px 0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4e8ee}
+td{vertical-align:top}details{margin:8px 0}summary{cursor:pointer}pre{white-space:pre-wrap;font-size:13px}
+.bar{height:9px;background:#2083c0;border-radius:4px}.number{font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:750px){.grid{display:block}}
+</style>
+<h1>MiniFreak preset explorer</h1>
+<p>Find presets with similar settings and inspect the parameters behind their differences.</p>
+<p class="muted">This is a settings distance, not a validated measure of sound similarity or tone requirements.
+See tutorial scope and excluded fields in the <a href="model.json">model definition</a>.</p>
+<label>Search <input id="search" placeholder="Preset name, bank or category"></label>
+<label>Select <select id="preset"></select></label>
+<article id="selected"></article>
+<article><h2>10 nearest presets</h2><div id="neighbors"></div></article>
+<article><h2>Setting groups</h2><p class="muted">Group count is exploratory. The representative has the smallest average distance within its group.</p>
+<div id="clusters"></div></article>
+<p><a href="distances.csv">All pair distances (CSV)</a> · <a href="features.json">Vector coordinates</a> ·
+<a href="vectors.jsonl">Vectors (JSONL)</a> · <a href="clusters.json">Group statistics (JSON)</a> ·
+<a href="category-profiles.json">Designer category profiles (JSON)</a></p>
+<script>
+const data=__DATA__;
+const names={oscillator_1:'Oscillator 1',oscillator_2:'Oscillator 2',filter:'Filter',envelope:'Envelope',
+cycling_envelope:'Cycling envelope',lfo_1:'LFO 1',lfo_2:'LFO 2',voices:'Voices',
+effect_1:'FX 1',effect_2:'FX 2',effect_3:'FX 3',fixed_modulation:'Fixed modulation',assigned_modulation:'Assigned modulation'};
+const select=document.querySelector('#preset');
+const escape=x=>String(x??'None').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const display=x=>typeof x==='number'?Number(x.toFixed(5)):x;
+function options(){const q=document.querySelector('#search').value.toLowerCase();
+ const current=select.value;select.replaceChildren();
+ data.presets.filter(p=>[p.name,p.bank,p.category].join(' ').toLowerCase().includes(q)).forEach(p=>{
+ const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' · '+p.bank;select.append(o);});
+ if([...select.options].some(o=>o.value===current))select.value=current;show();}
+function show(){const p=data.presets.find(p=>p.id===select.value);
+ if(!p){document.querySelector('#selected').textContent='No matching presets.';document.querySelector('#neighbors').replaceChildren();return;}
+ document.querySelector('#selected').innerHTML=`<h2>${escape(p.name)}</h2><p>${escape(p.bank)} · ${escape(p.category)} · Group ${p.cluster}</p><a href="${p.json_link.split('/').map(encodeURIComponent).join('/')}">Open editable JSON</a>`;
+ const list=data.neighbors.find(x=>x.id===p.id).neighbors;
+ document.querySelector('#neighbors').innerHTML=list.map((n,i)=>{
+ const total=n.squared_distance;
+ const blocks=Object.entries(n.group_squared_contributions).filter(([k,v])=>v>1e-14).slice(0,5).map(([k,v])=>
+ `<p>${escape(names[k]||k)} ${(100*v/total).toFixed(1)}%<div class="bar" style="width:${100*v/total}%"></div></p>`).join('');
+ const fields=n.parameters.map(f=>`<tr><td>${escape(f.parameter)}${f.context_parameter?'<br><small>'+escape(f.left_context)+' → '+escape(f.right_context)+'</small>':''}</td><td>${escape(display(f.left))}</td><td>${escape(display(f.right))}</td><td>${(100*f.share).toFixed(1)}%</td></tr>`).join('');
+ return `<details><summary>${i+1}. ${escape(n.name)} — distance <span class="number">${n.distance.toFixed(5)}</span></summary><div class="grid"><div><h3>Share of squared distance by group</h3>${blocks||'No difference in the selected features.'}</div><div><h3>Top contributors</h3><table><tr><th>Parameter / context</th><th>Selected</th><th>Neighbor</th><th>Share</th></tr>${fields}</table></div></div></details>`;
+ }).join('');}
+document.querySelector('#clusters').innerHTML=data.clusters.map(c=>
+ `<details><summary>Group ${c.cluster} · ${c.count} presets · representative ${escape(c.medoid_name)}</summary><p>Designer categories: ${escape(JSON.stringify(c.designer_categories))}</p><pre>${escape(JSON.stringify(c.type_counts,null,2))}</pre><p>Normalized setting ranges: 25th percentile, median, 75th percentile</p><pre>${escape(JSON.stringify(c.normalized_ranges,null,2))}</pre></details>`).join('');
+document.querySelector('#search').addEventListener('input',options);select.addEventListener('change',show);options();
+</script>
+</html>

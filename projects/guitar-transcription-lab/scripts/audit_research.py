@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import time
@@ -8,7 +7,6 @@ from collections import Counter
 from typing import Any
 
 import librosa
-import mir_eval.transcription
 import numpy as np
 import soundfile as sf
 import torch
@@ -16,7 +14,9 @@ from numpy.typing import NDArray
 from scipy.signal import butter, find_peaks, resample_poly, sosfilt
 
 from scripts.continuous_research import save_checkpoint, timestamp, write_json
-from scripts.evaluate_notes import note_arrays, score_notes
+from scripts.diagnostic_artifacts import file_sha256
+from scripts.diagnostic_scoring import matches
+from scripts.evaluate_notes import score_notes
 from scripts.midi_to_notes import read_midi
 from scripts.prepare_research_data import OPEN_PITCHES
 from scripts.research_model import (
@@ -131,16 +131,6 @@ def decoder_metrics(
         "mean_note_f1": float(np.mean([row["f1"] for row in by_kind.values()])),
         "false_notes_on_absent_origins": dict(absent_counts),
     }
-
-
-def matches(reference: Notes, estimate: Notes, tolerance: float) -> list[tuple[int, int]]:
-    if not reference or not estimate:
-        return []
-    ri, rp = note_arrays(reference)
-    ei, ep = note_arrays(estimate)
-    return mir_eval.transcription.match_notes(
-        ri, rp, ei, ep, onset_tolerance=tolerance, pitch_tolerance=50, offset_ratio=None
-    )
 
 
 def error_details(reference: Notes, estimate: Notes) -> dict[str, Any]:
@@ -358,7 +348,7 @@ def inspect_checkpoint(
             "step": checkpoint["step"],
             "settings": checkpoint["settings"],
             "fingerprint": checkpoint["fingerprint"],
-            "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
+            "sha256": file_sha256(snapshot),
         },
         "synthetic_original": baseline,
         "decoder_sweep": sweep,

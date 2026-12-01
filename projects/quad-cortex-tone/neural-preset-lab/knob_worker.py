@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import json
 import math
 import sys
@@ -21,6 +20,10 @@ import worker as base
 FACTORY = Path("/Library/Audio/Presets/Neural DSP")
 DESIGN = "P3"
 HOLDOUTS = ("P1", "P5")
+HOLDOUT_FEATURES = (
+    "active_rms_dbfs", "active_crest_db", "high_low_ratio_db", "stereo_difference_db",
+    "tail_first_second_relative_db",
+)
 # Select continuous controls and leave mode selectors (even numeric ones) alone.
 PREFERRED = (
     "gain", "drive", "compression", "threshold", "blend", "mix", "spread", "feedback",
@@ -122,25 +125,13 @@ def plan_control(
     return selected, center, domain, directions
 
 
-def feature_changes(reference: dict[str, Any], changed: dict[str, Any]) -> dict[str, float]:
-    keys = (
-        "active_rms_dbfs", "active_crest_db", "high_low_ratio_db", "stereo_difference_db",
-        "tail_first_second_relative_db",
-    )
-    return {
-        key: changed[key] - reference[key]
-        for key in keys
-        if changed.get(key) is not None and reference.get(key) is not None
-    }
-
-
 def measured_difference(ablation: dict[str, Any], evidence: dict[str, Any]) -> bool:
     if ablation["status"] == "measured_weak":
         return True
     measured = ablation["relative_waveform_difference_db"]
     repeat = evidence["baseline_repeat"]
     changes = ablation["raw_delta"]
-    if measured > max(-80, repeat["relative_waveform_difference_db"] + 3):
+    if measured > base.waveform_variation_limit(repeat["relative_waveform_difference_db"]):
         return True
     comparison = ablation.get("metric_repeatability")
     if comparison is not None:
@@ -172,24 +163,19 @@ def render_change(
     stock_audio: np.ndarray,
     local_repeat: dict[str, Any],
 ) -> tuple[dict[str, Any], np.ndarray]:
-    changed = copy.deepcopy(original)
-    item = changed
-    for tag in field[0][1:]:
-        item = item.find(tag)
-        if item is None:
-            raise ValueError(f"Cannot locate active control {base.field_name(field)}")
     requested = format(target, ".6g")
-    item.set(field[1], requested)
+    changed = base.changed_state(
+        original, field, requested,
+        missing_message=f"Cannot locate active control {base.field_name(field)}",
+    )
     expect = base.fields(changed)
     base.set_state(plugin, envelope, changed)
-    _, readback = base.au_state(plugin.raw_state)
-    readback_fields = base.fields(readback)
+    readback_fields = base.readback_fields(plugin)
     observed = base.compare_state(expect, readback_fields, plugin_name)
     if observed["differences"]:
         raise ValueError(f"AU did not retain single control set: {observed['differences']}")
     wet, noise = base.render(plugin, dry)
-    _, rendered_state = base.au_state(plugin.raw_state)
-    after = base.compare_state(expect, base.fields(rendered_state), plugin_name)
+    after = base.compare_state(expect, base.readback_fields(plugin), plugin_name)
     if after["differences"]:
         raise ValueError(f"AU control state changed while rendering {position}: {after['differences']}")
     measure = base.metrics(wet)
@@ -203,7 +189,7 @@ def render_change(
         baseline_repeat["relative_waveform_difference_db"],
         local_repeat["relative_waveform_difference_db"],
     )
-    waveform_floor = max(-80, waveform_repeat + 3)
+    waveform_floor = base.waveform_variation_limit(waveform_repeat)
     record = {
         "position": position,
         "requested": target,
@@ -224,7 +210,9 @@ def render_change(
         },
     }
     if record["status"] == "measured":
-        record["feature_changes_db"] = feature_changes(raw, measure)
+        record["feature_changes_db"] = {
+            key: changes[key] for key in HOLDOUT_FEATURES if changes[key] is not None
+        }
     else:
         recovery = base.check_restored_signal(plugin, envelope, original, dry, plugin_name)
         record["original_state_recovery"] = recovery
@@ -258,7 +246,11 @@ def archived_controls(
             if (
                 saved["job"] == job and saved["baseline_sha256"] == baseline_hash
                 and saved_code["knob_worker.py"] in compatible_worker_hashes
-                and all(saved_code[key] == code[key] for key in ("worker.py", "au_host.py"))
+                and all(
+                    saved_code[key] == digest
+                    for key, digest in code.items()
+                    if key != "knob_worker.py"
+                )
                 and isinstance(saved["controls"], dict)
             ):
                 candidates.append(saved["controls"])

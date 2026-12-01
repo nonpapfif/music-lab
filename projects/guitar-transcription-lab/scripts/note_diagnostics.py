@@ -3,17 +3,17 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-from pathlib import Path
 from typing import Any
 
-import mir_eval.transcription
 import numpy as np
 import torch
 from numpy.typing import NDArray
 from scipy.signal import find_peaks
 
 from scripts.continuous_research import timestamp, write_json
-from scripts.evaluate_notes import note_arrays, score_notes
+from scripts.diagnostic_artifacts import file_sha256 as digest_file
+from scripts.diagnostic_scoring import matches
+from scripts.diagnostic_scoring import note_scores as metrics
 from scripts.event_decoder import decode_events
 from scripts.factorial_data import counts_metric
 from scripts.note_data import bandpass, development_cases, load_records
@@ -22,11 +22,6 @@ from scripts.research_model import HOP, LOW, PITCHES, ROOT, SR
 
 RUN = ROOT / "runs/note-diagnostic-v1"
 GRID = [(frame, onset) for frame in (0.5, 0.7, 0.9) for onset in (0.2, 0.4, 0.6, 0.8, 0.95)]
-
-
-def digest_file(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def cases() -> list[dict[str, Any]]:
@@ -72,30 +67,10 @@ def cached_prediction(
     return probability
 
 
-def metrics(reference: NoteRows, estimate: NoteRows) -> dict[str, Any]:
-    return {
-        "onset": score_notes(reference, estimate, 0.05, False),
-        "onset_offset": score_notes(reference, estimate, 0.05, True),
-    }
-
-
 def attribution(
     reference: NoteRows, estimate: NoteRows, probability: NDArray[np.float32]
 ) -> dict[str, Any]:
-    matches = []
-    if reference and estimate:
-        ref_intervals, ref_pitches = note_arrays(reference)
-        est_intervals, est_pitches = note_arrays(estimate)
-        matches = mir_eval.transcription.match_notes(
-            ref_intervals,
-            ref_pitches,
-            est_intervals,
-            est_pitches,
-            onset_tolerance=0.05,
-            pitch_tolerance=50,
-            offset_ratio=None,
-        )
-    matched = {index for _, index in matches}
+    matched = {index for _, index in matches(reference, estimate, 0.05)}
     attacks = {
         pitch: set(find_peaks(np.pad(probability[1, pitch], (1, 1)), height=0.6)[0] - 1)
         for pitch in range(PITCHES)

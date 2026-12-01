@@ -51,7 +51,7 @@ clock. Its phrase evidence changes the timeline revision.
 - The bundle can be relocated as a directory. A consumer checks the relative path, audio
   SHA-256 and timeline revision before using it.
 
-From the [stem-analysis checkout](https://github.com/nonpapfif/stem-analysis), verify a bundle with:
+From the [stem-analysis checkout](../stem-analysis/README.md), verify a bundle with:
 
 ```sh
 python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json

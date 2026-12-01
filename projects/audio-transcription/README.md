@@ -1,8 +1,8 @@
 # audio-transcription
 
 Estimate notes and playing technique from aligned recordings. Status is on demand.
-[recording-timeline](https://github.com/nonpapfif/recording-timeline) supplies the prepared
-audio clock. [stem-analysis](https://github.com/nonpapfif/stem-analysis) supplies the aligned
+[recording-timeline](../recording-timeline/README.md) supplies the prepared
+audio clock. [stem-analysis](../stem-analysis/README.md) supplies the aligned
 audio and machine layer map.
 
 ## Execute
@@ -82,7 +82,7 @@ Each selected layer has a `<stem>.notes.json` and `<stem>.mid`. Result `manifest
 the source and timeline identities, sample clock, separation model evidence, and artifact hashes.
 Note timestamps are seconds on the prepared clock. Positions on the original recording require
 adding the recording manifest's trim offset. DSP also writes `source.json` for the
-[rearrange CLI](https://github.com/nonpapfif/rearrange). It includes aligned source paths,
+[rearrange CLI](../rearrange/README.md). It includes aligned source paths,
 bar-level note and technique candidates, and uncertainty. Keep the matching recording and stem
 bundles with any source file that references them.
 

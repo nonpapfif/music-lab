@@ -61,3 +61,17 @@ git clone --branch local-recovery "$archive/music-lab-local-addon.bundle" "$rest
 
 Use the recovered `projects/` paths in an isolated workspace. The original archived run
 directories identify each run's audio and frozen inputs.
+
+## Consolidation boundaries
+
+The two November 21 and 22 MiniFreak blind experiments each need five identical source files
+inside their own deployment. Their sandbox and sealed-input checks require independent copies.
+The small November 19 and 20 launchers also use their resolved file locations to select the
+correct experiment, including when launched through an external symlink.
+
+The standalone Stem and Audio images have different build contexts. Their manifest readers
+must run with only the modules available in the respective image. Studio and the standalone
+transcriber share the acoustic algorithms and MIDI writers through their existing package paths.
+Guitar training and diagnostics preserve the evaluator fingerprints recorded in checkpoints.
+On the original Mac, the reproducible scan and artifact comparisons are under
+`~/Music/repository-backups/music-lab-20261201T044306Z-KsZiQf/verification/consolidation-closure/`.

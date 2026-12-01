@@ -18,11 +18,15 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def model_identity_sha256(model: dict[str, Any], assets: dict[str, str]) -> str:
+    identity = {"settings": model, "assets": assets}
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
 def model_sha256(model: dict[str, Any]) -> str:
     paths = {asset["path"] for asset in model.get("assets", [])}
     paths.update(model[key] for key in ("config", "checkpoint") if model.get(key))
-    identity = {"settings": model, "assets": {path: file_sha256(Path(path)) for path in paths}}
-    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    return model_identity_sha256(model, {path: file_sha256(Path(path)) for path in paths})
 
 
 def load_model(model: dict[str, Any]) -> tuple[Any, Any]:

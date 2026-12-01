@@ -16,9 +16,21 @@ from acoustic.transcription import GridTranscriber
 
 CHECKPOINT = REARRANGE_ASSETS / "models/basic-pitch/nmp.onnx"
 SOURCE_FILES = (
-    "acoustic/transcription.py",
+    "acoustic/clock_features.py",
+    "acoustic/difficulty.py",
+    "acoustic/features.py",
+    "acoustic/file_identity.py",
+    "acoustic/harmonics.py",
+    "acoustic/instrument_labels.py",
+    "acoustic/instruments.py",
+    "acoustic/media.py",
+    "acoustic/midi_events.py",
+    "acoustic/note_grid.py",
     "acoustic/note_model.py",
+    "acoustic/pcm.py",
+    "acoustic/percussion.py",
     "acoustic/source_midi.py",
+    "acoustic/transcription.py",
 )
 PATCHES = {
     "bright": (0.010, 3.8, (1.0, 0.34, 0.13, 0.08)),

@@ -11,9 +11,7 @@ from xml.etree import ElementTree
 from musiccopy.transcription.audio_worker import engrave
 
 
-def check_case(
-    folder: Path, events: list[dict], right: list[tuple], left: list[tuple]
-) -> list[str]:
+def engrave_section(folder: Path, events: list[dict]) -> ElementTree.Element:
     folder.mkdir()
     (folder / "section-01.json").write_text(
         json.dumps(
@@ -27,7 +25,13 @@ def check_case(
     )
     target = folder / "score.musicxml"
     engrave(folder, target)
-    score = ElementTree.parse(target).getroot()
+    return ElementTree.parse(target).getroot()
+
+
+def check_case(
+    folder: Path, events: list[dict], right: list[tuple], left: list[tuple]
+) -> list[str]:
+    score = engrave_section(folder, events)
     parts = score.findall("part")
     if len(parts) != 1 or parts[0].findtext("measure/attributes/staves") != "2":
         return ["Expected one keyboard part with two aligned staves"]

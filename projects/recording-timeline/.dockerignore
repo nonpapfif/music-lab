@@ -1,9 +1,0 @@
-**
-!Dockerfile
-!.dockerignore
-!pyproject.toml
-!uv.lock
-!recording_timeline/
-!recording_timeline/**/*.py
-!tests/
-!tests/**/*.py

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,8 +21,13 @@ from qc_recipes import guitar_chains
 from studio_presets import SYNTH_TEMPLATES, save_synth
 from tone_common import normalized
 
-from tone_set.generate import digest
-from tone_set.runtime_paths import MODEL_PYTHON, MUSIC, PROFILES, ROOT, SETS
+if Path(__file__).parent.name == "tone-desk":
+    sys.path.insert(0, str(Path(__file__).parent))
+    from generate import digest
+    from runtime_paths import MODEL_PYTHON, MUSIC, PROFILES, ROOT, SETS, music_input
+else:
+    from tone_set.generate import digest
+    from tone_set.runtime_paths import MODEL_PYTHON, MUSIC, PROFILES, ROOT, SETS, music_input
 
 AUDIO_EXTENSIONS = {".wav", ".flac", ".mp3", ".aiff", ".aif", ".m4a", ".ogg"}
 DOMAINS = {
@@ -89,7 +95,7 @@ def song_profiles() -> list[tuple[Path, dict[str, Any]]]:
     profiles = []
     for entry in sorted((PROFILES / "songs").glob("*.json")):
         profile = json.loads(entry.read_text())
-        path = MUSIC / profile["source"] / "reference/input.flac"
+        path = music_input(profile["source"]) / "reference/input.flac"
         if path.is_file():
             profiles.append((path, profile))
     return profiles
@@ -218,7 +224,7 @@ def create(
             reference_presets = None
             if profile:
                 names = sorted({name for row in profile["cues"] for name in row[2:4] if name})
-                bank = MUSIC / profile["vocal_bank"]
+                bank = music_input(profile["vocal_bank"])
                 reference_presets = {name: bank / f"{name}.xml" for name in names}
             assets = save_vocal(folder, label, intent, high, reference_presets)
         elif channel == "QC":

@@ -14,11 +14,11 @@ Aligned stems, a layer map, and evidence for coverage, bleed, and unresolved lay
 
 ## Inspect a recording timeline
 
-From this repository, use Python 3.11 or later to read a bundle written by
+From this repository, use Python 3.11 or later and uv to read a bundle written by
 [recording-timeline](../recording-timeline/README.md).
 
 ```sh
-python -m stem_analysis inspect-timeline /path/to/bundle/manifest.json
+uv run --locked python -m stem_analysis inspect-timeline /path/to/bundle/manifest.json
 ```
 
 The entry point is `stem_analysis.py`. The command verifies the v1 contract, the prepared audio and timeline hashes, the native FLAC
@@ -28,30 +28,6 @@ manifest directory.
 `source.identity_basis` says whether `recording_id` identifies the original or the prepared audio.
 The command leaves the bundle untouched. Errors are reported on standard error with a nonzero
 exit status. Stem separation and layer analysis are outside this command.
-
-Run the offline checks with `uv run --locked pytest -q`.
-
-## Inspect a recording timeline in Docker
-
-From this checkout, build the Linux CLI image and mount the entire recording bundle read-only.
-
-```sh
-docker build -t stem-analysis:local .
-docker run --rm --network none \
-  --mount type=bind,src=/path/to/runs/recording,dst=/recording,readonly \
-  stem-analysis:local inspect-timeline /recording/manifest.json
-```
-
-The command prints a verified timeline manifest. Use the same image for `inspect-layer-map`
-with the directory containing the map mounted read-only.
-
-Run the existing tests offline. They cover timeline validation and bundle publication with
-generated audio and an injected separation worker.
-
-```sh
-docker build --target test -t stem-analysis:test .
-docker run --rm --network none stem-analysis:test
-```
 
 ## Separate selected stems
 
@@ -103,26 +79,22 @@ from [rearrange](https://github.com/nonpapfif/rearrange/tree/693dbce80b3fcbf0f94
 The `separate` command uses local inference. Existing Music Copy plans and MVSep resume state
 continue through the existing plan and batch entry points.
 
-## Separate with Demucs on Linux CPU
+## Separate with cached Demucs checkpoints
 
-Build the optional `demucs` target from this checkout. Mount the existing `TORCH_HOME` directory
-whose `hub/checkpoints/` contains the selected model. The checkpoint is
+From this checkout with FFmpeg available, use the `demucs` extra and the existing `TORCH_HOME`
+directory whose `hub/checkpoints/` contains the selected model. The checkpoint is
 `955717e8-8726e21a.th` for `htdemucs` and `5c90dfd2-34c22ccb.th` for `htdemucs_6s`.
 
 ```sh
-docker build --target demucs -t stem-analysis:demucs .
-docker run --rm --network none \
-  --mount type=bind,src=/path/to/runs/recording,dst=/recording,readonly \
-  --mount type=bind,src=/path/to/runs,dst=/output \
-  --mount type=bind,src=/path/to/torch,dst=/models/torch,readonly \
-  stem-analysis:demucs separate /recording/manifest.json /output/stems \
+TORCH_HOME=/path/to/torch uv run --locked --extra demucs python -m stem_analysis \
+  separate /path/to/runs/recording/manifest.json /path/to/runs/stems \
   --model htdemucs --targets vocals
 ```
 
-The command writes `/path/to/runs/stems/manifest.json` and the aligned stem bundle. Verify
-both bundles with `audio_transcription inspect-stems`. The Linux arm64 smoke test used
-`htdemucs` for vocals and `htdemucs_6s` for piano. The MSST model worker uses the native
-macOS interpreter and runtime, including Metal via MPS for the backends configured to use it.
+The command runs Demucs on CPU and writes `/path/to/runs/stems/manifest.json` and the aligned
+stem bundle. For piano, use `--model htdemucs_6s --targets piano`. Verify the stem and recording
+bundles together with `audio_transcription inspect-stems` as shown above. The separate MSST
+worker uses its macOS interpreter, with Metal via MPS for backends configured to use it.
 
 ## Run a saved separation plan
 
@@ -181,7 +153,23 @@ Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance comm
 
 ## Review legacy layer evidence
 
-Use `python -m stem_analysis inspect-layer-map /path/to/instrument-map.json` to inventory a
-historical manual map while keeping its labels and review state. The command in
-`stem_analysis.py` emits JSON on standard output. Original imported stems and manual maps
-are referenced from the local data inventory. Run `uv run --locked pytest -q` for local checks.
+Inventory a historical manual map while keeping its labels and review state.
+
+```sh
+uv run --locked python -m stem_analysis inspect-layer-map /path/to/instrument-map.json
+```
+
+The command in `stem_analysis.py` emits JSON on standard output. The local data inventory
+references the original imported stems and manual maps.
+
+## Verify
+
+The offline tests cover timeline validation and bundle publication with generated audio and
+an injected separation worker.
+
+```sh
+uv run --locked pytest -q
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy .
+```

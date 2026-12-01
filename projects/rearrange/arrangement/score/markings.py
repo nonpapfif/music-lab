@@ -10,6 +10,7 @@ from arrangement.score.clock import ScoreClock
 
 NATURAL_PITCH = dict(zip("CDEFGAB", (0, 2, 4, 5, 7, 9, 11)))
 ACCIDENTAL = {"#": 1, "b": -1, "": 0}
+SHARP_ORDER = "FCGDAEB"
 SHARP_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 FLAT_NAMES = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
 
@@ -21,21 +22,13 @@ class ChordMark:
     estimated: bool
 
 
-def _key_fifths(name: str) -> tuple[int, str] | None:
+def key_signature(name: str) -> tuple[int, str] | None:
     match = re.fullmatch(r"([A-G])([#b]?) (major|minor)", name)
     if not match:
         return None
     step, alter, mode = match.groups()
     fifths = {"C": 0, "D": 2, "E": 4, "F": -1, "G": 1, "A": 3, "B": 5}[step]
     fifths += {"#": 7, "b": -7, "": 0}[alter] - (3 if mode == "minor" else 0)
-    return fifths, mode
-
-
-def key_signature(name: str) -> tuple[int, str] | None:
-    signature = _key_fifths(name)
-    if signature is None:
-        return None
-    fifths, mode = signature
     if abs(fifths) > 7:
         fifths += -12 if fifths > 0 else 12
     return fifths, mode
@@ -45,29 +38,28 @@ def _pitch_class(note: str) -> int:
     return (NATURAL_PITCH[note[0]] + ACCIDENTAL[note[1:]]) % 12
 
 
+def _key_accidentals(fifths: int) -> dict[str, str]:
+    if fifths > 0:
+        return dict.fromkeys(SHARP_ORDER[:fifths], "#")
+    return dict.fromkeys(SHARP_ORDER[::-1][:-fifths], "b")
+
+
 def _key_spellings(key: str | None) -> dict[int, str]:
     if not key:
         return {}
-    signature = _key_fifths(key)
+    signature = key_signature(key)
     if signature is None:
         return {}
-    fifths, mode = signature
+    fifths, _ = signature
     names: dict[int, str] = {}
     if fifths > 0:
         names = dict(enumerate(SHARP_NAMES))
     elif fifths < 0:
         names = dict(enumerate(FLAT_NAMES))
-    tonic = key.split()[0]
-    tonic_pitch = _pitch_class(tonic)
-    start = "CDEFGAB".index(tonic[0])
-    scale = (0, 2, 4, 5, 7, 9, 11) if mode == "major" else (0, 2, 3, 5, 7, 8, 10)
-    for index, interval in enumerate(scale):
-        letter = "CDEFGAB"[(start + index) % 7]
-        pitch = (tonic_pitch + interval) % 12
-        alter = (pitch - NATURAL_PITCH[letter]) % 12
-        accidental = {0: "", 1: "#", 11: "b"}.get(alter)
-        if accidental is not None:
-            names[pitch] = letter + accidental
+    accidentals = _key_accidentals(fifths)
+    for letter in NATURAL_PITCH:
+        note = letter + accidentals.get(letter, "")
+        names[_pitch_class(note)] = note
     return names
 
 
@@ -204,4 +196,13 @@ class ScoreMarkings:
         key = self.key_changes[bar]
         if key is None:
             return "Local key uncertain"
-        return ("Estimated key: " if self.key_estimated else "Key: ") + key
+        if not self.key_estimated:
+            return "Key: " + key
+        signature = key_signature(key)
+        if signature is not None:
+            fifths, mode = signature
+            # C major and A minor are the zero-accidental starts of their circles of fifths.
+            start = SHARP_ORDER.index("C" if mode == "major" else "A")
+            tonic = SHARP_ORDER[(start + fifths) % len(SHARP_ORDER)]
+            key = f"{tonic}{_key_accidentals(fifths).get(tonic, '')} {mode}"
+        return "Estimated key: " + key

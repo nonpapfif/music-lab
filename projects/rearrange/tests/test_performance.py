@@ -670,20 +670,23 @@ def test_cue_sheet_names_local_fermatas_without_repeating_ensemble_holds() -> No
 def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Path) -> None:
     from music21 import converter, harmony
 
-    candidates = ["Dbm/Ab", "Ab", "B/E", "Dbm/Ab", "F/Bb", "C/F", "Dbm/Ab", "Bb7/Eb"]
-    expected = ["C#m/G#", "G#", "Cb/Fb", "Dbm/Ab", "E#/A#", "B#/E#", "Dbm/Ab", "A#7/D#"]
-    pitches = [(1, 8), (8, 8), (11, 4), (1, 8), (5, 10), (0, 5), (1, 8), (10, 3)]
+    candidates = ["Dbm/Ab", "Ab", "B/E", "Dbm/Ab", "F/Bb", "C/F", "Dbm/Ab", "Bb7/Eb", "D#/G#"]
+    expected = ["C#m/G#", "G#", "Cb/Fb", "Dbm/Ab", "E#/A#", "B#/E#", "Dbm/Ab", "A#7/D#", "Eb/Ab"]
+    pitches = [(1, 8), (8, 8), (11, 4), (1, 8), (5, 10), (0, 5), (1, 8), (10, 3), (3, 8)]
     source: Record = {
         "title": "Changing keys",
         "tempo": 120,
-        "phrases": [phrase(f"line-{bar}", bar, [[60], [], [], []]) for bar in range(1, 9)],
+        "phrases": [
+            phrase(f"line-{bar}", bar, [[60], [], [], []]) for bar in range(1, len(candidates) + 1)
+        ],
         "key_candidate": "F# major",
         "local_key_candidates": [
             {"start_bar": 1, "end_bar": 2, "name": "C# minor"},
             {"start_bar": 3, "end_bar": 3, "name": "Cb major"},
             {"start_bar": 5, "end_bar": 5, "name": "F# major"},
             {"start_bar": 6, "end_bar": 7, "name": "C# major"},
-            {"start_bar": 8, "end_bar": 8, "name": "C# minor"},
+            {"start_bar": 8, "end_bar": 8, "name": "Db minor"},
+            {"start_bar": 9, "end_bar": 9, "name": "D# major"},
         ],
         "chords": [{"bar": 7, "symbol": "Dbm/Ab"}],
         "ensemble_chord_candidates": [
@@ -700,7 +703,13 @@ def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Pat
 
     for name in ("score", "parts/P1", "parts/P1.tab"):
         path = tmp_path / (name + ".musicxml")
-        elements = ET.parse(path).findall(".//harmony")
+        xml = ET.parse(path)
+        assert xml.findtext(".//measure[@number='8']/attributes/key/fifths") == "4"
+        assert xml.findtext(".//measure[@number='9']/attributes/key/fifths") == "-3"
+        words = [node.text for node in xml.findall(".//words")]
+        assert "Estimated key: Eb major" in words
+        assert "Estimated key: D# major" not in words
+        elements = xml.findall(".//harmony")
         accidental = {"0": "", "1": "#", "-1": "b"}
         symbols = []
         for chord in elements:
@@ -716,7 +725,9 @@ def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Pat
                 root + kind.attrib["text"].removesuffix("?") + ("/" + bass + suffix if bass else "")
             )
         assert symbols == expected
-        assert [item.get("type") for item in elements] == ["implied"] * 6 + ["explicit", "implied"]
+        assert [item.get("type") for item in elements] == ["implied"] * 6 + ["explicit"] + [
+            "implied"
+        ] * 2
     parsed = converter.parse(tmp_path / "score.musicxml")
     chords = parsed.recurse().getElementsByClass(harmony.ChordSymbol)
     assert [(item.root().pitchClass, item.bass().pitchClass) for item in chords] == pitches
@@ -726,6 +737,7 @@ def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Pat
     cues = (tmp_path / "cues.md").read_text()
     for symbol in expected:
         assert symbol in tab_text and symbol in cues
+    assert "Estimated key: Eb major" in tab_text and "Estimated key: Eb major" in cues
     timing_only = {key: source[key] for key in ("title", "tempo", "phrases")}
     rows = arrange(timing_only, roster)
     assert (tmp_path / "guide.mid").read_bytes() == midi(
@@ -742,7 +754,9 @@ def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Pat
         ("Bb minor", "F#/A", "Gb/A"),
         ("A minor", "Ab/F#", "Ab/F#"),
         ("A# minor", "C/F", "B#/E#"),
-        ("G# major", "Ab/G", "G#/G"),
+        ("G# major", "Ab/G", "Ab/G"),
+        ("D# major", "F#/C#", "Gb/Db"),
+        ("Db minor", "Dbm/Ab", "C#m/G#"),
     ],
 )
 def test_estimated_chord_spelling_uses_global_key_or_existing_symbol(
@@ -758,6 +772,85 @@ def test_estimated_chord_spelling_uses_global_key_or_existing_symbol(
     }
     marks = ScoreMarkings(source, ScoreClock.from_source(source, 1))
     assert marks.chords[1] == [ChordMark(0, expected, True)]
+
+
+@pytest.mark.parametrize("field", ["key", "key_candidate"])
+def test_d_sharp_major_chart_uses_e_flat_major_chord_spelling(field: str) -> None:
+    from arrangement.score.clock import ScoreClock
+    from arrangement.score.markings import ScoreMarkings
+
+    symbols = ["Cm", "Eb", "Ab", "Bb"]
+    source = {
+        "tempo": 120,
+        field: "D# major",
+        "chords": [{"bar": 2, "symbol": "D#m/G#"}],
+        "ensemble_chord_candidates": [
+            {"bar": 1, "through_bar": 1, "step": step, "symbol": symbol}
+            for step, symbol in enumerate(symbols)
+        ],
+    }
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, 2))
+    assert [mark.symbol for mark in marks.chords[1]] == symbols
+    assert [mark.symbol for mark in marks.chords[2]] == ["D#m/G#"]
+    assert marks.key_label(1) == ("Key: D# major" if field == "key" else "Estimated key: Eb major")
+    assert source[field] == "D# major"
+
+
+@pytest.mark.parametrize("mode", ["major", "minor"])
+@pytest.mark.parametrize(
+    "tonic", [step + accidental for step in "ABCDEFG" for accidental in ("", "#", "b")]
+)
+def test_diatonic_chord_roots_and_basses_match_every_printed_key(tonic: str, mode: str) -> None:
+    from music21 import converter, harmony, key, pitch
+
+    from arrangement.score.markings import key_signature
+    from arrangement.score.notation import score_xml
+
+    name = f"{tonic} {mode}"
+    signature = key_signature(name)
+    assert signature is not None
+    fifths, _ = signature
+    printed_key = key.KeySignature(fifths).asKey(mode)
+    assert printed_key.tonic.pitchClass == pitch.Pitch(tonic.replace("b", "-")).pitchClass
+    roots = printed_key.pitches[:7]
+    basses = roots[1:] + roots[:1]
+    input_names = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+    source: Record = {
+        "title": "Diatonic harmony",
+        "tempo": 120,
+        "beats_per_bar": 7,
+        "key_candidate": name,
+        "phrases": [phrase("line", 1, [[60], [], [], [], [], [], []])],
+        "ensemble_chord_candidates": [
+            {
+                "bar": 1,
+                "through_bar": 1,
+                "step": step,
+                "symbol": f"{input_names[root.pitchClass]}/{input_names[bass.pitchClass]}",
+            }
+            for step, (root, bass) in enumerate(zip(roots, basses))
+        ],
+    }
+    roster = {"name": "Guitar", "players": [profile("six-two-guitars")["players"][1]]}
+    rows = arrange(source, roster)
+    xml = score_xml(
+        source["title"], source["tempo"], list(parts(source, roster, rows)), rows, source
+    )
+    tree = ET.fromstring(xml)
+    assert tree.findtext(".//key/fifths") == str(fifths)
+    assert tree.findtext(".//key/mode") == mode
+    parsed = converter.parseData(xml.decode(), format="musicxml")
+    chords = parsed.recurse().getElementsByClass(harmony.ChordSymbol)
+    assert [(chord.root().name, chord.bass().name) for chord in chords] == [
+        (root.name, bass.name) for root, bass in zip(roots, basses)
+    ]
+    assert [(chord.root().pitchClass, chord.bass().pitchClass) for chord in chords] == [
+        (root.pitchClass, bass.pitchClass) for root, bass in zip(roots, basses)
+    ]
+    printed_tonic = printed_key.tonic.name.replace("-", "b")
+    assert f"Estimated key: {printed_tonic} {mode}" in [
+        node.text for node in tree.findall(".//words")
+    ]
 
 
 def test_named_guitar_sources_keep_identity_and_tacets() -> None:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 from musiccopy.separation.demucs import (
@@ -18,7 +17,7 @@ from musiccopy.runtime import ROOT
 from musiccopy.separation import demucs
 
 from .features import RATE, Audio
-from .pcm import _decode, _digest
+from .pcm import _digest, decode_audio
 
 __all__ = [
     "RATE",
@@ -51,7 +50,4 @@ def archive(path: Path, destination: Path) -> Path:
 
 
 def decode(path: Path, *, side: bool = False) -> Audio:
-    try:
-        return _decode(path, side=side)
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
-        raise AudioStageError("decode", path, exc) from exc
+    return decode_audio(path, side=side, stage_error=AudioStageError)

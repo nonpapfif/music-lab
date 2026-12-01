@@ -15,7 +15,7 @@ Aligned stems, a layer map, and evidence for coverage, bleed, and unresolved lay
 ## Inspect a recording timeline
 
 From this repository, use Python 3.11 or later to read a bundle written by
-[recording-timeline](https://github.com/nonpapfif/recording-timeline).
+[recording-timeline](../recording-timeline/README.md).
 
 ```sh
 python -m stem_analysis inspect-timeline /path/to/bundle/manifest.json
@@ -91,7 +91,7 @@ analysis signal is mono at 22.05 kHz.
 The residual also contains the parts that were left out of a partial extraction. Audibility and
 instrument attribution remain unresolved until corroborated.
 
-Read the completed bundle in [audio-transcription](https://github.com/nonpapfif/audio-transcription).
+Read the completed bundle in [audio-transcription](../audio-transcription/README.md).
 
 ```sh
 python -m audio_transcription inspect-stems /path/to/stem-bundle/manifest.json \

@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 import mido
 
 from .instruments import source_family
+from .midi_events import append_pitched_notes
 from .note_model import NoteSpan
 
 
@@ -88,18 +89,7 @@ class SourceMidiWriter:
             start = round(span.start * ticks_per_second)
             end = max(start + 1, round(span.end * ticks_per_second))
             messages.extend([(start, 1, span.pitch), (end, 0, span.pitch)])
-        previous = 0
-        for tick, on, pitch in sorted(messages):
-            track.append(
-                mido.Message(
-                    "note_on" if on else "note_off",
-                    note=pitch,
-                    velocity=80 if on else 0,
-                    channel=channel,
-                    time=tick - previous,
-                )
-            )
-            previous = tick
+        previous = append_pitched_notes(track, messages, channel, 80)
         track.append(
             mido.MetaMessage(
                 "end_of_track",

@@ -80,7 +80,7 @@ class RenderCache:
             raise ValueError("Cache must be outside the Arturia installation")
         self.root.mkdir(parents=True, exist_ok=True)
         self.renderer = renderer
-        modules = ("match_render.py", "match_midi.py", "audio.py", "presets.py")
+        modules = ("match_render.py", "match_midi.py", "audio.py", "presets.py", "_preset_codec.py")
         self.inputs = {
             "format": CACHE_FORMAT,
             "midi_sha256": midi_sha256,

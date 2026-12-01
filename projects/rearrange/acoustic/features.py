@@ -7,13 +7,11 @@ from typing import Any
 import numpy as np
 from scipy import signal
 
+from . import clock_features
 from .clock_features import HOP, RATE, Audio, _onsets, _rms
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-
-
-def _db(x: Audio) -> float:
-    return round(20 * math.log10(max(1e-6, _rms(x))), 2)
+_db = clock_features._db
 
 
 def _tones(x: Audio, low: int, high: int) -> tuple[list[int], float]:

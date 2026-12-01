@@ -5,12 +5,10 @@ import fcntl
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -19,16 +17,25 @@ import imageio_ffmpeg
 import numpy as np
 import soundfile as sf
 
+from . import runtime
 from .audio_storage import verify_flac
 from .mvsep_batch import can_run as can_run_api
 from .mvsep_batch import validate_output as validate_api_output
 from .mvsep_batch import verify_saved_request
 from .registry import read_models
-from .runtime import ROOT, assets_root, engine_environment, model_worker_command
+from .runtime import (
+    ROOT,
+    assets_root,
+    engine_environment,
+    keep_awake_until_exit,
+    model_worker_command,
+    now,
+)
 from .separation_model_worker import file_sha256, model_sha256
 
 DEFAULT_PLAN = ROOT / "config/separation-local-first.json"
 STEM_ALIASES = {"vocal": "vocals", "bowed_strings": "strings", "woodwinds": "wind"}
+shutil = runtime.shutil
 
 
 def load_plan(path: Path) -> dict[str, Any]:
@@ -48,10 +55,6 @@ def load_plan(path: Path) -> dict[str, Any]:
         for key in ("flac", "mp3", "provenance"):
             output[key] = str(ROOT / output[key])
     return plan
-
-
-def now() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def save(path: Path, value: Any) -> None:
@@ -181,6 +184,11 @@ def link_file(source: Path, destination: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def link_outputs(flac: Path, mp3: Path, destination: Path, model_id: str) -> None:
+    link_file(flac, destination / (model_id + ".flac"))
+    link_file(mp3, destination / (model_id + ".mp3"))
+
+
 def valid_mp3(path: Path, source_info: Any, expected_sha256: str | None = None) -> bool:
     try:
         if path.is_symlink() or (expected_sha256 and file_sha256(path) != expected_sha256):
@@ -245,6 +253,13 @@ def make_mp3(
     return target
 
 
+def make_verified_api_mp3(path: Path, state: dict, job: dict, item: dict) -> Path:
+    if not item.get("sha256"):
+        raise RuntimeError("Saved API output lacks its content identity")
+    validate_api_output(path, state["tracks"][job["song"]], item["sha256"])
+    return make_mp3(path, expected_sha256=item.get("mp3_sha256"))
+
+
 class MP3RecoveryError(RuntimeError):
     pass
 
@@ -285,10 +300,7 @@ def collect_api(plan: dict[str, Any], state: dict) -> set[tuple[str, str]]:
             if plan.get("execution_order") == "local_first" and stem != job["stem"]:
                 continue
             try:
-                if not item.get("sha256"):
-                    raise RuntimeError("Saved API output lacks its content identity")
-                validate_api_output(path, state["tracks"][job["song"]], item["sha256"])
-                mp3 = make_mp3(path, expected_sha256=item.get("mp3_sha256"))
+                mp3 = make_verified_api_mp3(path, state, job, item)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
                 print(json.dumps({"event": "api_output_unavailable", "error": str(error)}))
                 continue
@@ -409,8 +421,7 @@ def export_local(
             flac = Path(record["flac"])
             mp3 = make_mp3(flac, force=True)
             destination = Path(plan["work_dir"]) / "by-part" / job["song"] / record["stem"]
-            for path in (flac, mp3):
-                link_file(path, destination / (model["id"] + path.suffix))
+            link_outputs(flac, mp3, destination, model["id"])
             record["mp3_sha256"] = file_sha256(mp3)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             delivery_errors.append(f"{record['stem']}: {error}")
@@ -674,8 +685,7 @@ def run(
                     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                         continue
                     destination = base / "by-part" / job["song"] / item["stem"]
-                    for key in ("flac", "mp3"):
-                        link_file(Path(item[key]), destination / (model["id"] + "." + key))
+                    link_outputs(Path(item["flac"]), Path(item["mp3"]), destination, model["id"])
                     restored.append(item)
                 if len(restored) != len(previous_outputs) and not local_first:
                     block_reuse("Saved local output failed verification")
@@ -869,14 +879,7 @@ def main() -> None:
                 stderr=log,
                 start_new_session=True,
             )
-        if shutil.which("caffeinate"):
-            subprocess.Popen(
-                ["caffeinate", "-i", "-w", str(worker.pid)],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
+        keep_awake_until_exit(worker.pid)
         print(json.dumps({"pid": worker.pid, "log": str(base / "orchestrator.log")}))
     else:
         path = base / "workflow.json"

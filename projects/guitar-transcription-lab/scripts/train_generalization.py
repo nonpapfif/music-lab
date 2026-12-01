@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import stat
@@ -12,8 +11,9 @@ import numpy as np
 import torch
 from numpy.typing import NDArray
 
+from scripts import diagnostic_scoring
 from scripts.continuous_research import timestamp, write_json
-from scripts.evaluate_notes import score_notes
+from scripts.diagnostic_artifacts import file_sha256 as digest
 from scripts.event_decoder import decode_events
 from scripts.factorial_data import counts_metric
 from scripts.note_data import development_cases, load_records, training_batch
@@ -24,11 +24,7 @@ from scripts.research_model import HOP, ROOT, SR
 
 RUN = ROOT / "runs/train-generalization-v1"
 SEEN_STEPS = (0, 500, 1000, 1500, 2000, 2500, 2999)
-
-
-def digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+note_scores = diagnostic_scoring.note_scores
 
 
 def pitch_coverage(cohorts: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
@@ -83,13 +79,6 @@ def cell_counts(probability: NDArray[np.float32], target: NDArray[np.float32]) -
     active = probability >= 0.5
     truth = target > 0.5
     return [int(np.sum(active & truth)), int(np.sum(active & ~truth)), int(np.sum(~active & truth))]
-
-
-def note_scores(reference: list[dict[str, Any]], estimate: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "onset": score_notes(reference, estimate, 0.05, False),
-        "onset_offset": score_notes(reference, estimate, 0.05, True),
-    }
 
 
 def summarize_cases(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -298,6 +287,7 @@ def run() -> None:
         "created_at": timestamp(),
         "source_manifest_sha256": digest(DATA / "manifest.json"),
         "analysis_source_sha256": digest(Path(__file__)),
+        "diagnostic_scoring_sha256": digest(Path(diagnostic_scoring.__file__)),
         "cohorts": {split: [r["id"] for r in records] for split, records in cohorts.items()},
         "pitch_coverage": pitch_coverage(cohorts),
         "models": results,

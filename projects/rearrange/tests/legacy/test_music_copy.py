@@ -42,6 +42,26 @@ def arrangement(**changes: Any) -> app.Arrangement:
     return app.Arrangement.model_validate(data)
 
 
+def plan_response(summary: str) -> tuple[dict[str, Any], SimpleNamespace]:
+    report = {
+        "status": "partial",
+        "summary": summary,
+        "evidence": [],
+        "issues": [],
+        "parts": ["guitar"],
+        "review_priorities": [],
+    }
+    response = SimpleNamespace(
+        status="completed",
+        output=[],
+        usage=None,
+        id="mock",
+        output_text=json.dumps(report),
+        model_dump=lambda **kwargs: {"mock": True},
+    )
+    return report, response
+
+
 class PipelineTests(unittest.TestCase):
     def test_playable_guitar(self) -> None:
         self.assertEqual(app.score_errors(arrangement()), [])
@@ -298,14 +318,7 @@ class PipelineTests(unittest.TestCase):
             run = Path(temp)
             app.write_json(run / "request.json", {"budget_usd": 5, "paid_authorized": True})
             payload = {"song": "Test"}
-            report = {
-                "status": "partial",
-                "summary": "Current",
-                "evidence": [],
-                "issues": [],
-                "parts": ["guitar"],
-                "review_priorities": [],
-            }
+            report, response = plan_response("Current")
             signature = app.hashlib.sha256(
                 ("source" + json.dumps(payload, ensure_ascii=False)).encode()
             ).hexdigest()
@@ -320,14 +333,6 @@ class PipelineTests(unittest.TestCase):
                         }
                     ]
                 },
-            )
-            response = SimpleNamespace(
-                status="completed",
-                output=[],
-                usage=None,
-                id="mock",
-                output_text=json.dumps(report),
-                model_dump=lambda **kwargs: {"mock": True},
             )
             with (
                 patch("openai.OpenAI") as client,
@@ -431,22 +436,7 @@ class PipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)
             app.write_json(run / "request.json", {"budget_usd": 5, "paid_authorized": True})
-            report = {
-                "status": "partial",
-                "summary": "Plan",
-                "evidence": [],
-                "issues": [],
-                "parts": ["guitar"],
-                "review_priorities": [],
-            }
-            response = SimpleNamespace(
-                status="completed",
-                output=[],
-                usage=None,
-                id="mock",
-                output_text=json.dumps(report),
-                model_dump=lambda **kwargs: {"mock": True},
-            )
+            _, response = plan_response("Plan")
             with (
                 patch("openai.OpenAI") as client,
                 patch.object(app, "api_key", return_value="test"),

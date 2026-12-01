@@ -13,7 +13,20 @@ COMMON_CHORDS = (
     {0, 2, 4, 7},
     {0, 2, 3, 7},
 )
-TUNINGS = {"guitar": [64, 59, 55, 50, 45, 40], "bass": [43, 38, 33, 28]}
+STANDARD_TUNINGS = {"guitar": (64, 59, 55, 50, 45, 40), "bass": (43, 38, 33, 28)}
+TUNINGS = {part: list(tuning) for part, tuning in STANDARD_TUNINGS.items()}
+
+
+def tab_position_error(
+    pitch: int, string: int, fret: int, tuning: list[int] | tuple[int, ...]
+) -> str | None:
+    if not 1 <= string <= len(tuning):
+        return "invalid string"
+    if not 0 <= fret <= 21:
+        return "outside 21 frets"
+    if tuning[string - 1] + fret != pitch:
+        return "TAB pitch mismatch"
+    return None
 
 
 def guitar_grip(frets: list[int]) -> bool:

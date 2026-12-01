@@ -11,7 +11,7 @@ uses uv Python 3.12.15, Torch 2.11.0, and Torchaudio 2.11.0 in both environments
 versions when reusing the original setup. Each environment has its own site-packages.
 
 The bundled model registry, MSST requirements and vendor patch come from
-[stem-analysis](https://github.com/nonpapfif/stem-analysis). Existing plans may still use
+[stem-analysis](../../stem-analysis/README.md). Existing plans may still use
 `config/separation-models.json` to select the default registry. A custom registry remains usable
 at the path set in the plan.
 

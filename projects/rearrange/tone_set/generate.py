@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import re
@@ -19,6 +18,7 @@ from mantra_presets import build_mantra
 from pedalboard.io import AudioFile
 from qc_recipes import build_nolly
 from studio_presets import build_synth
+from tone_common import file_sha256 as digest
 from tone_common import shifted
 
 if Path(__file__).parent.name == "tone-desk":
@@ -26,11 +26,6 @@ if Path(__file__).parent.name == "tone-desk":
     from runtime_paths import PROFILES, SETS, music_input
 else:
     from tone_set.runtime_paths import PROFILES, SETS, music_input
-
-
-def digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def measure(path: Path, bounds: list[float], rate: float, frames: int) -> list[float]:

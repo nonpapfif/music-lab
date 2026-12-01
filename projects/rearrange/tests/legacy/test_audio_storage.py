@@ -37,47 +37,33 @@ class AudioStorageTests(unittest.TestCase):
             self.assertAlmostEqual(records[0]["listening_gain"], 0.98 / 1.5)
             self.assertTrue((output / "flac-validation.json").is_file())
 
-    def test_late_sample_corruption_retains_wav(self) -> None:
+    def assert_invalid_flac(self, source: np.ndarray, encoded: np.ndarray, error: str) -> None:
         with tempfile.TemporaryDirectory() as folder:
             raw = Path(folder) / "audio.wav"
             flac = raw.with_suffix(".flac")
-            audio = np.full((441010, 2), 0.25, dtype=np.float32)
-            sf.write(raw, audio, 44100, subtype="FLOAT")
-            audio[-1, 1] += 0.01
-            sf.write(flac, audio, 44100, subtype="PCM_24")
-            with self.assertRaisesRegex(ValueError, "samples differ"):
+            sf.write(raw, source, 44100, subtype="FLOAT")
+            sf.write(flac, encoded, 44100, subtype="PCM_24")
+            with self.assertRaisesRegex(ValueError, error):
                 verify_flac(raw, flac)
             self.assertTrue(raw.is_file())
+
+    def test_late_sample_corruption_retains_wav(self) -> None:
+        audio = np.full((441010, 2), 0.25, dtype=np.float32)
+        damaged = audio.copy()
+        damaged[-1, 1] += 0.01
+        self.assert_invalid_flac(audio, damaged, "samples differ")
 
     def test_wrong_duration_retains_wav(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
-            raw = Path(folder) / "audio.wav"
-            flac = raw.with_suffix(".flac")
-            sf.write(raw, np.ones((1000, 2)) * 0.25, 44100, subtype="FLOAT")
-            sf.write(flac, np.ones((999, 2)) * 0.25, 44100, subtype="PCM_24")
-            with self.assertRaisesRegex(ValueError, "dimensions differ"):
-                verify_flac(raw, flac)
-            self.assertTrue(raw.is_file())
+        audio = np.full((1000, 2), 0.25)
+        self.assert_invalid_flac(audio, audio[:-1], "dimensions differ")
 
     def test_wrong_channel_count_retains_wav(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
-            raw = Path(folder) / "audio.wav"
-            flac = raw.with_suffix(".flac")
-            sf.write(raw, np.zeros((1000, 2)), 44100, subtype="FLOAT")
-            sf.write(flac, np.zeros(1000), 44100, subtype="PCM_24")
-            with self.assertRaisesRegex(ValueError, "dimensions differ"):
-                verify_flac(raw, flac)
-            self.assertTrue(raw.is_file())
+        audio = np.zeros((1000, 2))
+        self.assert_invalid_flac(audio, audio[:, 0], "dimensions differ")
 
     def test_replaced_with_silence_retains_wav(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
-            raw = Path(folder) / "audio.wav"
-            flac = raw.with_suffix(".flac")
-            sf.write(raw, np.ones((1000, 2)) * 0.25, 44100, subtype="FLOAT")
-            sf.write(flac, np.zeros((1000, 2)), 44100, subtype="PCM_24")
-            with self.assertRaisesRegex(ValueError, "samples differ"):
-                verify_flac(raw, flac)
-            self.assertTrue(raw.is_file())
+        audio = np.full((1000, 2), 0.25)
+        self.assert_invalid_flac(audio, np.zeros_like(audio), "samples differ")
 
     def test_pcm16_conversion_respects_quantization(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

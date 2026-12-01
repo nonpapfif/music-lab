@@ -54,3 +54,27 @@ datasets/
 /experiments/osc1-texture-20261120T055118Z/all-engines/trial.py
 /experiments/pad-pitch-chorus-20261120T054753Z/finish.py
 /experiments/pad-pitch-chorus-20261120T054753Z/probe.py
+
+# Mantra measurements and Neural DSP local work.
+*.m4a
+*.ogg
+*.mp4
+*.mov
+*.pdf
+.build/
+/profiles/kick-back-and-universe.json
+/references/fx-rates.csv
+/references/fx-sweep.csv
+/neural-preset-lab/native_render
+/neural-preset-lab/queue.json
+/neural-preset-lab/jobs/
+/neural-preset-lab/state/
+/neural-preset-lab/preflight/
+/neural-preset-lab/preset-settings/
+/neural-preset-lab/logic-build/template.logicx
+/reference/qc-setup.local.json
+/neural-preset-lab/phase-labels.json
+/neural-preset-lab/result-template.txt
+/neural-preset-lab/status-template.txt
+/documentation/fx-rates.csv
+/documentation/fx-sweep.csv

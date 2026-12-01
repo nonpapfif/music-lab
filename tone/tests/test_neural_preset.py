@@ -4,9 +4,11 @@ import pickle
 import stat
 import tempfile
 import unittest
+from collections.abc import Iterator
 from contextlib import chdir, contextmanager
 from copy import copy, deepcopy
 from pathlib import Path
+from typing import IO, Any
 from unittest.mock import patch
 
 from neural_preset import load, write_preset
@@ -167,7 +169,9 @@ class NeuralPresetTests(unittest.TestCase):
         real_open = Path.open
 
         @contextmanager
-        def interrupted_open(path, mode="r", *args, **kwargs):
+        def interrupted_open(
+            path: Path, mode: str = "r", *args: Any, **kwargs: Any
+        ) -> Iterator[IO[str] | IO[bytes]]:
             with real_open(path, mode, *args, **kwargs) as stream:
                 if mode in {"wb", "xb"}:
                     emit = stream.write

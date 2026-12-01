@@ -24,3 +24,8 @@ runs/
 
 # Local files left over from ToneDesk.
 /projects/tone/
+
+# Local files left over from the preset-tool move.
+/projects/minifreak-lab/
+/projects/mantra-vocal/
+/projects/quad-cortex-tone/

@@ -1,12 +1,13 @@
 [project]
-name = "minifreak-lab"
+name = "music-lab-tone"
 version = "0.1.0"
-description = "Study MiniFreak presets and build editable starting tones"
+description = "MiniFreak patches, Mantra measurements, and Neural DSP preset editing"
 requires-python = ">=3.12"
 dependencies = ["pedalboard==0.9.22", "numpy>=2.0,<3"]
 
 [dependency-groups]
 dev = ["ruff", "mypy"]
+measurements = ["scipy==1.18.1"]
 
 [tool.ruff]
 line-length = 100
@@ -26,3 +27,8 @@ strict = true
 [[tool.mypy.overrides]]
 module = ["pedalboard", "pedalboard.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# The standalone measurement scripts did not have a mypy gate.
+module = ["scripts.measure_fx", "scripts.measure_rate"]
+ignore_errors = true

@@ -1,5 +1,8 @@
 # Mantra 1.2.1 measurement method
 
+The historical measurements used Python 3.12.15, NumPy 2.5.5, and SciPy 1.18.1.
+See the [measurement commands](../README.md#mantra-measurements) for the current environment.
+
 Run the FX sweep to generate `fx-sweep.csv`. The offline AU host uses 48 kHz mono input,
 512-frame blocks, and stereo output. It uses a short calibration pulse followed by four synthetic
 vowel notes. The full matrix includes MIDI Hold and post-vocal decay. Use `display_value` to
@@ -13,6 +16,5 @@ Interpret them with the effect type, since modulation and host latency can also 
 Run the modulation rate sweep to create `fx-rates.csv` for Chorus, Flanger, and Phaser.
 The strongest measured amplitude cycle can be a multiple of the displayed free-running rate.
 
-The local canonical Mantra skill includes the original measurement tables, control mappings,
-A/B timeline, and preset notes. The workspace exposes its references through
-`local-data/skill-references`.
+The installed Mantra skill's `references/` directory includes the original measurement tables,
+control mappings, A/B timeline, and preset notes.

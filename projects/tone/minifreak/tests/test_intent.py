@@ -1,1 +1,0 @@
-../../../minifreak-lab/tests/test_intent.py

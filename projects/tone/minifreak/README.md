@@ -1,1 +1,0 @@
-../../minifreak-lab/usage.md

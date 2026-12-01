@@ -1,1 +1,0 @@
-../../quad-cortex-tone/_qc_catalog.py

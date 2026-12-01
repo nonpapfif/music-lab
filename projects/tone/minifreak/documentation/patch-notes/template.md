@@ -1,1 +1,0 @@
-../../../../minifreak-lab/documentation/patch-notes/template.md

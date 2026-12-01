@@ -55,6 +55,7 @@ venv/
 *.pt
 *.safetensors
 *.onnx
+/build/
 out/
 inputs/
 outputs/

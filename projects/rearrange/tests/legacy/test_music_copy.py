@@ -1,11 +1,13 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from argparse import Namespace
 from collections.abc import Iterator
-from contextlib import chdir, contextmanager
+from contextlib import chdir, contextmanager, redirect_stdout
+from io import StringIO
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -40,26 +42,6 @@ def arrangement(**changes: Any) -> app.Arrangement:
     }
     data.update(changes)
     return app.Arrangement.model_validate(data)
-
-
-def plan_response(summary: str) -> tuple[dict[str, Any], SimpleNamespace]:
-    report = {
-        "status": "partial",
-        "summary": summary,
-        "evidence": [],
-        "issues": [],
-        "parts": ["guitar"],
-        "review_priorities": [],
-    }
-    response = SimpleNamespace(
-        status="completed",
-        output=[],
-        usage=None,
-        id="mock",
-        output_text=json.dumps(report),
-        model_dump=lambda **kwargs: {"mock": True},
-    )
-    return report, response
 
 
 class PipelineTests(unittest.TestCase):
@@ -137,21 +119,6 @@ class PipelineTests(unittest.TestCase):
             note.update(start_seconds=0.0, end_seconds=60 / score.bpm)
         self.assertEqual(app.score_evidence_errors(score, "guitar", notes, 4), [])
 
-    def test_output_cost_includes_all_generated_tokens(self) -> None:
-        usage = {
-            "input_tokens": 10_000,
-            "output_tokens": 2_000,
-            "output_tokens_details": {"reasoning_tokens": 1_500},
-        }
-        self.assertAlmostEqual(app.spend(usage, "gpt-6.1-sol", app.config()), 0.04)
-
-    def test_long_input_cost(self) -> None:
-        usage = {"input_tokens": 300_000, "output_tokens": 2_000}
-        self.assertAlmostEqual(app.spend(usage, "gpt-6.1-sol", app.config()), 1.23)
-
-    def test_search_cost(self) -> None:
-        self.assertAlmostEqual(app.spend({}, "gpt-6-luna", app.config(), 3), 0.03)
-
     def test_failed_stage_does_not_block_independent_effects(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)
@@ -177,7 +144,64 @@ class PipelineTests(unittest.TestCase):
     def test_default_run_includes_scores_and_effects(self) -> None:
         self.assertEqual(app.DEFAULT_STAGES, app.STAGES)
         self.assertEqual(app.SCORE_PARTS, ("guitar", "keyboard", "bass", "vocals"))
-        self.assertEqual(app.config()["default_budget_usd"], 0)
+
+    def test_run_help_omits_paid_options(self) -> None:
+        output = StringIO()
+        with (
+            patch("sys.argv", ["music_copy.py", "run", "--help"]),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as exit_info,
+        ):
+            app.main()
+        self.assertEqual(exit_info.exception.code, 0)
+        self.assertNotIn("--allow-paid", output.getvalue())
+        self.assertNotIn("--budget", output.getvalue())
+
+    def test_music_copy_has_no_openai_request_path(self) -> None:
+        sources = [app.ROOT / "music_copy.py", app.ROOT / "mcopy", app.ROOT / "config.json"]
+        sources.extend((app.ROOT / "musiccopy").rglob("*.py"))
+        for source in sources:
+            with self.subTest(source=source.relative_to(app.ROOT)):
+                self.assertNotRegex(
+                    source.read_text(), r"api\.openai\.com|\b(from|import) openai\b|OPENAI_API_KEY"
+                )
+
+    def test_doctor_reports_only_local_skill_files(self) -> None:
+        paths = {
+            "separation": "music-copy-orchestrator/references/separation.md",
+            "score": "music-score-generation/SKILL.md",
+            "orchestrator": "music-copy-orchestrator/SKILL.md",
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            for kind in ("missing", "directory", "file"):
+                with self.subTest(kind=kind):
+                    for relative in paths.values():
+                        path = Path(temp) / ".agents/skills" / relative
+                        if kind == "directory":
+                            path.mkdir(parents=True)
+                        elif kind == "file":
+                            path.rmdir()
+                            path.touch()
+                    output = StringIO()
+                    with (
+                        patch("sys.argv", ["music_copy.py", "doctor"]),
+                        patch.dict(
+                            "os.environ",
+                            {
+                                "MCOPY_ASSETS_ROOT": temp,
+                                "MCOPY_CONFIG": str(app.ROOT / "config.json"),
+                            },
+                        ),
+                        redirect_stdout(output),
+                    ):
+                        app.main()
+                    expected = {
+                        "root": str(app.ROOT),
+                        "skills": {key: kind == "file" for key in paths},
+                        "model_environments": {"guitar-bsroformer": False},
+                        "transcriber": False,
+                    }
+                    self.assertEqual(output.getvalue(), json.dumps(expected, indent=2) + "\n")
 
     def test_run_root_uses_checkout_default_and_preserves_overrides(self) -> None:
         with (
@@ -218,13 +242,22 @@ class PipelineTests(unittest.TestCase):
     def test_source_only_no_api_and_missing_artifact_rebuilt(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             run = self.source_run(temp)
-            with patch("openai.OpenAI") as api:
+            request = app.read_json(run / "request.json")
+            self.assertIs(request["paid_authorized"], False)
+            self.assertEqual(request["budget_usd"], 0.0)
+            ledger = run / "usage.json"
+            app.write_json(ledger, {"calls": [{"stage": "source", "status": "uncertain"}]})
+            saved_usage = ledger.read_bytes()
+            with patch(
+                "socket.getaddrinfo", side_effect=AssertionError("Unexpected network")
+            ) as dns:
                 self.assertEqual(app.execute(run)["status"], "completed")
                 source = app.read_json(run / "source.json")
                 self.assertEqual(source["sha256"], app.file_hash(Path(source["file"])))
                 Path(source["file"]).unlink()
                 self.assertEqual(app.execute(run)["status"], "completed")
-                api.assert_not_called()
+                dns.assert_not_called()
+            self.assertEqual(ledger.read_bytes(), saved_usage)
             with ZipFile(run / "delivery.zip") as archive:
                 self.assertEqual(set(archive.namelist()), {"source.json", "delivery-manifest.json"})
 
@@ -246,6 +279,86 @@ class PipelineTests(unittest.TestCase):
             ):
                 app.execute(run)
                 source.assert_not_called()
+
+    def saved_run_command(self, action: str, run: Path) -> subprocess.CompletedProcess[str]:
+        entry = [sys.executable, str(app.ROOT / "music_copy.py")]
+        if action == "worker":
+            entry = [sys.executable, "-m", "musiccopy.workflow"]
+        return subprocess.run(
+            [*entry, action, run.name, "--run-root", str(run.parent)],
+            cwd=app.ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_resume_and_worker_run_locally_with_invalid_or_nonpositive_budgets(self) -> None:
+        for action in ("resume", "worker"):
+            for budget in (None, "0", "5", "invalid", True, float("nan"), float("-inf")):
+                with (
+                    self.subTest(action=action, budget=budget),
+                    tempfile.TemporaryDirectory() as temp,
+                ):
+                    run = self.source_run(temp)
+                    request = run / "request.json"
+                    app.write_json(
+                        request,
+                        app.read_json(request) | {"paid_authorized": True, "budget_usd": budget},
+                    )
+                    result = self.saved_run_command(action, run)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    self.assertEqual(json.loads(result.stdout)["status"], "completed")
+                    self.assertTrue((run / "source/input.flac").is_file())
+
+    def assert_paid_run_unchanged(self, action: str, budget: float, *, locked: bool) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            run = self.source_run(temp)
+            request_path = run / "request.json"
+            request = app.read_json(request_path) | {"paid_authorized": True, "budget_usd": budget}
+            app.write_json(request_path, request)
+            app.write_json(run / "source.json", {"status": "partial", "artist": "Fixture"})
+            app.write_json(run / "usage.json", {"calls": [{"stage": "source"}]})
+            app.write_json(run / "responses/source.json", {"status": "completed"})
+            app.package(run, {"source.json": app.file_hash(run / "source.json")})
+            if locked:
+                (run / ".lock").write_text("saved lock")
+
+            def snapshot() -> dict[Path, tuple[int, bytes | None]]:
+                return {
+                    path.relative_to(run): (
+                        path.stat().st_mtime_ns,
+                        path.read_bytes() if path.is_file() else None,
+                    )
+                    for path in (run, *run.rglob("*"))
+                }
+
+            before = snapshot()
+            state = app.read_json(run / "workflow.json")
+            blocked = self.saved_run_command(action, run)
+            self.assertEqual(blocked.returncode, 1)
+            self.assertEqual(blocked.stdout, "")
+            self.assertEqual(
+                blocked.stderr,
+                "The paid Music Copy stage was removed. Saved files were not changed. "
+                "Start a new run with --input or --url.\n",
+            )
+            self.assertEqual(snapshot(), before)
+            status = self.saved_run_command("status", run)
+            self.assertEqual(status.returncode, 0)
+            self.assertEqual(status.stderr, "")
+            self.assertEqual(status.stdout, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+            self.assertEqual(snapshot(), before)
+
+    def test_resume_refuses_paid_request_without_writing(self) -> None:
+        for budget in (5, 2.5, float("inf")):
+            with self.subTest(budget=budget):
+                self.assert_paid_run_unchanged("resume", budget, locked=False)
+
+    def test_worker_refuses_paid_request_without_writing(self) -> None:
+        for budget in (5, 2.5, float("inf")):
+            with self.subTest(budget=budget):
+                self.assert_paid_run_unchanged("worker", budget, locked=True)
 
     def test_silent_source_and_symbolic_delivery_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -293,85 +406,6 @@ class PipelineTests(unittest.TestCase):
                 members = archive.namelist()
                 self.assertEqual(sum(name.endswith("guide.mid") for name in members), 2)
                 self.assertFalse(any(name.endswith(stale.name) for name in members))
-
-    def test_unknown_api_submission_is_not_repeated(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            app.write_json(run / "request.json", {"budget_usd": 5, "paid_authorized": True})
-            payload = {"song": "Test"}
-            signature = app.hashlib.sha256(
-                ("source" + json.dumps(payload, ensure_ascii=False)).encode()
-            ).hexdigest()
-            app.write_json(
-                run / "usage.json", {"calls": [{"signature": signature, "status": "uncertain"}]}
-            )
-            with (
-                patch("openai.OpenAI") as client,
-                patch.object(app, "skill", return_value="Test instructions"),
-                self.assertRaisesRegex(app.Blocked, "Uncertain"),
-            ):
-                app.call_model(run, "source", payload, app.Source)
-            client.assert_not_called()
-
-    def test_paid_response_cache_requires_matching_execution_context(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            app.write_json(run / "request.json", {"budget_usd": 5, "paid_authorized": True})
-            payload = {"song": "Test"}
-            report, response = plan_response("Current")
-            signature = app.hashlib.sha256(
-                ("source" + json.dumps(payload, ensure_ascii=False)).encode()
-            ).hexdigest()
-            app.write_json(
-                run / "usage.json",
-                {
-                    "calls": [
-                        {
-                            "signature": signature,
-                            "status": "validated",
-                            "result": report | {"summary": "Legacy"},
-                        }
-                    ]
-                },
-            )
-            with (
-                patch("openai.OpenAI") as client,
-                patch.object(app, "api_key", return_value="test"),
-                patch.object(app, "skill", return_value="Original instructions") as skill,
-            ):
-                create = client.return_value.responses.create
-                create.return_value = response
-                first = app.call_model(run, "source", payload, app.Plan)
-                assert isinstance(first, app.Plan)
-                self.assertEqual(first.summary, "Current")
-                app.call_model(run, "source", payload, app.Plan)
-                self.assertEqual(create.call_count, 1)
-                skill.return_value = "Changed instructions"
-                app.call_model(run, "source", payload, app.Plan)
-                app.call_model(run, "source", payload, app.Plan, web=True)
-                self.assertEqual(create.call_count, 3)
-
-    def test_effects_ignores_analysis_from_a_previous_source(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            request = {"budget_usd": 5, "paid_authorized": True}
-            source = {"sha256": "current"}
-            features = {"source_sha256": "current"}
-            app.write_json(run / "features.json", features)
-            app.write_json(
-                run / "analysis.json", {"source_sha256": "previous", "instruments": ["organ"]}
-            )
-            response = SimpleNamespace(model_dump=lambda: {"status": "completed"})
-            with (
-                patch.object(app, "current_source", return_value=source),
-                patch.object(app, "call_model", return_value=response) as call,
-            ):
-                app.effects_stage(run, request)
-                self.assertEqual(call.call_args.args[2]["analysis"], {})
-                analysis = {"source_sha256": "current", "instruments": ["guitar"]}
-                app.write_json(run / "analysis.json", analysis)
-                app.effects_stage(run, request)
-                self.assertEqual(call.call_args.args[2]["analysis"], analysis)
 
     def test_local_worker_manifest_requires_model_and_target_identity(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -431,59 +465,6 @@ class PipelineTests(unittest.TestCase):
                 app.write_json(manifest_path, manifest)
                 self.assertEqual(app.separation_stage(run, request)["status"], "completed")
                 self.assertEqual(worker.call_count, 2)
-
-    def test_validation_escalates_luna_to_sol(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            app.write_json(run / "request.json", {"budget_usd": 5, "paid_authorized": True})
-            _, response = plan_response("Plan")
-            with (
-                patch("openai.OpenAI") as client,
-                patch.object(app, "api_key", return_value="test"),
-                patch.object(app, "skill", return_value="Test instructions"),
-            ):
-                client.return_value.responses.create.return_value = response
-                checker = unittest.mock.Mock(side_effect=[["Conflict"], []])
-                app.call_model(run, "source", {"song": "Test"}, app.Plan, validator=checker)
-                calls = client.return_value.responses.create.call_args_list
-                self.assertEqual([c.kwargs["model"] for c in calls], ["gpt-6-luna", "gpt-6.1-sol"])
-
-    def test_same_credential_stops_after_auth_rejection(self) -> None:
-        import httpx
-        from openai import AuthenticationError
-
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            app.write_json(run / "request.json", {"budget_usd": 5, "paid_authorized": True})
-            failure = AuthenticationError(
-                "reject",
-                response=httpx.Response(
-                    401, request=httpx.Request("POST", "https://invalid.example")
-                ),
-                body=None,
-            )
-            with (
-                patch("openai.OpenAI") as client,
-                patch.object(app, "api_key", return_value="test"),
-                patch.object(app, "skill", return_value="Test instructions"),
-            ):
-                client.return_value.responses.create.side_effect = failure
-                for stage in ("source", "analysis"):
-                    with self.assertRaisesRegex(app.Blocked, "credential"):
-                        app.call_model(run, stage, {"song": "Test"}, app.Plan)
-                client.return_value.responses.create.assert_called_once()
-
-    def test_budget_blocks_before_api_request(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            app.write_json(run / "request.json", {"budget_usd": 0})
-            with (
-                patch("openai.OpenAI") as client,
-                patch.object(app, "api_key", return_value="test"),
-            ):
-                with self.assertRaisesRegex(app.Blocked, "budget"):
-                    app.call_model(run, "source", {"song": "Test"}, app.Plan)
-                client.return_value.responses.create.assert_not_called()
 
 
 if __name__ == "__main__":

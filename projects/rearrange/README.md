@@ -70,5 +70,5 @@ The host environment uses the sibling `stem-analysis` checkout through the locke
 dependency. The Docker build installs source from the same checkout as a named build context.
 Use the Music Lab revision to identify both versions.
 The Docker image provides the web app, local DSP and arrangement exports. Launch macOS
-workers using their documented host commands. Use the native route for paid integrations or
-model workers with their own runtimes.
+workers using their documented host commands. Use the native route for MVSep and model workers
+with their own runtimes.

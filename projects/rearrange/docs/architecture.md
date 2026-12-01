@@ -145,9 +145,8 @@ rule remains clear.
 
 ## Validation and completion
 
-The [automatic verification plan](automatic-verification.md) defines the proposed review interface,
-independent evidence checks, known-answer tests, and model adoption gates. It reuses installed
-models before adding weights.
+The Music Copy regression tests check notation exports. The November 2026 tool inventory and
+synthetic checks are recorded in the [historical score verification notes](automatic-verification.md).
 
 | Check | Evidence it provides | What it does not prove |
 | --- | --- | --- |

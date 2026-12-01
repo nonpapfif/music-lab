@@ -10,11 +10,11 @@ import socket
 import subprocess
 import sys
 import tempfile
-from http.client import HTTPException, HTTPResponse, IncompleteRead
+from http.client import HTTPException, HTTPMessage
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIO_TYPES = {
@@ -25,6 +25,37 @@ AUDIO_TYPES = {
     ".webm": "audio/webm",
     ".m4a": "audio/m4a",
 }
+GOOGLE_ERROR_STATUSES = {
+    "ABORTED",
+    "ALREADY_EXISTS",
+    "CANCELLED",
+    "DATA_LOSS",
+    "DEADLINE_EXCEEDED",
+    "FAILED_PRECONDITION",
+    "INTERNAL",
+    "INVALID_ARGUMENT",
+    "NOT_FOUND",
+    "OUT_OF_RANGE",
+    "PERMISSION_DENIED",
+    "RESOURCE_EXHAUSTED",
+    "UNAUTHENTICATED",
+    "UNAVAILABLE",
+    "UNIMPLEMENTED",
+    "UNKNOWN",
+}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> None:
+        return None
 
 
 def atomic_write(path: Path, data: str, *, exclusive: bool = False) -> None:
@@ -43,16 +74,50 @@ def atomic_write(path: Path, data: str, *, exclusive: bool = False) -> None:
             temp.unlink(missing_ok=True)
 
 
-def render(record: str, saved: dict[str, str], receipt: Path) -> str:
+def api_enum(value: object, key: str | None) -> str | None:
+    if (
+        isinstance(value, str)
+        and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", value)
+        and (not key or key not in value)
+    ):
+        return value
+    return None
+
+
+def transport_type(error: Exception) -> str:
+    if isinstance(error, URLError) and isinstance(error.reason, Exception):
+        error = error.reason
+    name = type(error).__name__
+    number = error.errno if isinstance(error, OSError) else None
+    return f"{name}, errno {number}" if type(number) is int else name
+
+
+def provider_error_status(body: bytes, key: str) -> str | None:
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        return None
+    error = document.get("error") if isinstance(document, dict) else None
+    status = api_enum(error.get("status"), key) if isinstance(error, dict) else None
+    return status if status in GOOGLE_ERROR_STATUSES else None
+
+
+def render(record: str, saved: dict[str, str], receipt: Path, key: str | None) -> str:
     result = json.loads(saved["raw"])
     candidate: dict[str, Any] = next(iter(result.get("candidates") or []), {})
     parts = (candidate.get("content") or {}).get("parts") or []
     notes = "\n".join(
         p["text"] for p in parts if p.get("text") and not p.get("thought")
     )
-    finish = candidate.get("finishReason")
-    if finish != "STOP" or not notes.strip():
-        block = (result.get("promptFeedback") or {}).get("blockReason")
+    finish_reason = candidate.get("finishReason")
+    if finish_reason != "STOP" or not notes.strip():
+        feedback = result.get("promptFeedback")
+        block = (
+            api_enum(feedback.get("blockReason"), key)
+            if isinstance(feedback, dict)
+            else None
+        )
+        finish = api_enum(finish_reason, key)
         reason = ""
         if block:
             reason = f" (block reason: {block})"
@@ -89,7 +154,7 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
                     raise ValueError(
                         f"Cannot match the supplied audio path to {receipt}."
                     )
-            return render(args.record, saved, receipt)
+            return render(args.record, saved, receipt, os.environ.get("GEMINI_API_KEY"))
         raise ValueError(
             f"Prior submission requires inspection before another call: {receipt}"
         )
@@ -149,38 +214,34 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
     }
     atomic_write(receipt, json.dumps(metadata), exclusive=True)
     try:
-        response = urlopen(request, timeout=300)
+        response = build_opener(NoRedirect()).open(request, timeout=300)
     except HTTPError as exc:
-        message = str(exc).replace(key, "[redacted]")
+        message = f"HTTP Error {exc.code}"
         try:
             with exc:
-                error_body = exc.read(4096)
-                # A bounded HTTPResponse read may return early at EOF without raising.
-                if isinstance(exc.fp, HTTPResponse) and exc.fp.length and len(error_body) < 4096:
-                    raise IncompleteRead(error_body, exc.fp.length)
-        except (OSError, HTTPException) as read_error:
-            detail = f"Error reading response body: {type(read_error).__name__}: {read_error}"
-        else:
-            detail = error_body.decode(errors="replace")
-            if exc.code in (400, 401, 402, 403, 404, 413, 429) and not hasattr(
-                request, "redirect_dict"
-            ):
-                receipt.unlink()
-        excerpt = " ".join(detail.replace(key, "[redacted]").split())[:240]
-        raise ValueError(f"{message}\n{excerpt}" if excerpt else message) from None
-    except OSError as exc:
-        reason = exc.reason if isinstance(exc, URLError) else exc
-        # urllib marks the original request before following a redirect.
-        if isinstance(reason, (socket.gaierror, ConnectionRefusedError)) and not hasattr(
-            request, "redirect_dict"
-        ):
+                error_body = exc.read()
+        except (OSError, HTTPException, ValueError) as read_error:
+            raise ValueError(
+                f"{message}. Error reading response body ({transport_type(read_error)})."
+            ) from None
+        if exc.code in (400, 401, 402, 403, 404, 413, 429):
             receipt.unlink()
-        raise
-    with response:
-        raw = response.read().decode()
+        status = provider_error_status(error_body, key)
+        raise ValueError(f"{message}: {status}" if status else message) from None
+    except (OSError, HTTPException, ValueError) as exc:
+        if isinstance(exc, URLError) and isinstance(exc.reason, socket.gaierror):
+            receipt.unlink()
+        raise ValueError(f"Gemini request failed ({transport_type(exc)}).") from None
+    try:
+        with response:
+            raw = response.read().decode()
+    except (OSError, HTTPException, ValueError) as exc:
+        raise ValueError(
+            f"Error reading Gemini response ({transport_type(exc)})."
+        ) from None
     metadata["raw"] = raw
     atomic_write(receipt, json.dumps(metadata))
-    return render(args.record, metadata, receipt)
+    return render(args.record, metadata, receipt, key)
 
 
 def main() -> int:
@@ -232,5 +293,5 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, HTTPException, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

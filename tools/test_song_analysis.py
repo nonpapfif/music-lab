@@ -7,18 +7,20 @@ import json
 import runpy
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from http import client
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import MagicMock, Mock, patch
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request
+from urllib.request import OpenerDirector, urlopen
 
 from tools import song_analysis
 
@@ -26,6 +28,7 @@ KEY = "fake-test-api-key"
 RECORD = "test-artist-song/studio"
 SOURCE = "Test recording"
 MODEL = "gemini-fake"
+OPEN = OpenerDirector.open
 RESPONSE = (
     json.dumps(
         {
@@ -69,6 +72,39 @@ class SongAnalysisTests(unittest.TestCase):
         )
         self.urlopen: Mock = self.enterContext(patch("urllib.request.urlopen"))
         self.urlopen.side_effect = lambda *args, **kwargs: io.BytesIO(RESPONSE.encode())
+        self.enterContext(
+            patch.object(OpenerDirector, "open", side_effect=self.urlopen)
+        )
+        self.enterContext(
+            patch(
+                "socket.create_connection", side_effect=AssertionError("Network access")
+            )
+        )
+
+    @contextmanager
+    def fake_hosts(self, replies: Mapping[str, bytes | Exception]) -> Iterator[Mock]:
+        connections = Mock()
+
+        class FakeHTTPSConnection(client.HTTPConnection):
+            def __init__(self, host: str, *, timeout: float, **kwargs: object) -> None:
+                super().__init__(host, timeout=timeout)
+                sock = Mock()
+                connections(host, sock)
+                reply = replies[host]
+                if isinstance(reply, bytes):
+                    sock.makefile.return_value = io.BytesIO(reply)
+                else:
+                    sock.makefile.side_effect = reply
+                self.sock = sock
+
+        with (
+            patch("urllib.request.urlopen", urlopen),
+            patch("urllib.request._opener", None),
+            patch.object(OpenerDirector, "open", OPEN),
+            patch("urllib.request.getproxies", return_value={}),
+            patch("http.client.HTTPSConnection", FakeHTTPSConnection),
+        ):
+            yield connections
 
     def cli(self, *options: str) -> tuple[int, str, str]:
         argv = [str(self.script), RECORD, "--analyze-new", *options]
@@ -98,6 +134,10 @@ class SongAnalysisTests(unittest.TestCase):
         self.urlopen.assert_called_once()
         req = self.urlopen.call_args.args[0]
         self.assertEqual(req.get_header("X-goog-api-key"), KEY)
+        self.assertEqual(
+            req.full_url,
+            f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
+        )
         self.assertEqual(self.urlopen.call_args.kwargs, {"timeout": 300})
 
     def test_saved_response_rejects_mismatched_source_model_and_audio(self) -> None:
@@ -133,7 +173,6 @@ class SongAnalysisTests(unittest.TestCase):
             atomic_write(path, data, exclusive=exclusive)
 
         with (
-            patch.object(song_analysis, "urlopen", self.urlopen),
             patch.object(song_analysis, "atomic_write", concurrent_write),
             ThreadPoolExecutor(2) as pool,
         ):
@@ -155,32 +194,18 @@ class SongAnalysisTests(unittest.TestCase):
         self.assertFalse(self.receipt.exists())
         self.urlopen.assert_not_called()
 
-    def test_dns_and_refused_connections_clear_pending_receipt(self) -> None:
-        no_dns = socket.gaierror(socket.EAI_NONAME, "Name not known")
-        refused = ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")
-
-        def refused_proxy(request: Request, **kwargs: object) -> None:
-            request.set_proxy("proxy.invalid:443", "https")
-            raise URLError(refused)
-
-        for error in (
-            no_dns,
-            URLError(no_dns),
-            refused,
-            URLError(refused),
-            refused_proxy,
-        ):
-            with self.subTest(error=error):
-                self.receipt.unlink(missing_ok=True)
-                self.urlopen.side_effect = error
-                code, out, err = self.cli(*self.options)
-                self.assertEqual((code, out), (1, ""))
-                self.assertTrue(err)
-                self.assertFalse(self.receipt.exists())
+    def test_wrapped_dns_failure_clears_pending_receipt(self) -> None:
+        self.urlopen.side_effect = URLError(socket.gaierror(socket.EAI_NONAME, KEY))
+        code, out, err = self.cli(*self.options)
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("gaierror", err)
+        self.assertNotIn(KEY, err)
+        self.assertFalse(self.receipt.exists())
         self.urlopen.side_effect = lambda *args, **kwargs: io.BytesIO(RESPONSE.encode())
         self.assertEqual(self.cli(*self.options)[0], 0)
 
     def assert_pending(self) -> None:
+        self.assertTrue(self.receipt.is_file())
         saved = self.receipt.read_bytes()
         self.assertEqual(
             json.loads(saved),
@@ -201,6 +226,10 @@ class SongAnalysisTests(unittest.TestCase):
 
     def test_uncertain_transport_failures_keep_pending_receipt(self) -> None:
         for error in (
+            ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"),
+            URLError(
+                ConnectionRefusedError(errno.ECONNREFUSED, "Proxy connection refused")
+            ),
             TimeoutError("Timed out"),
             URLError(TimeoutError("Timed out")),
             URLError(ConnectionResetError(errno.ECONNRESET, "Connection reset")),
@@ -215,6 +244,55 @@ class SongAnalysisTests(unittest.TestCase):
                 self.assertEqual((code, out), (1, ""))
                 self.assertTrue(err)
                 self.assert_pending()
+
+    def test_errors_reading_status_after_post_keep_pending_receipt(self) -> None:
+        host = "generativelanguage.googleapis.com"
+        for error in (
+            ConnectionRefusedError(errno.ECONNREFUSED, KEY),
+            socket.gaierror(socket.EAI_NONAME, KEY),
+        ):
+            with self.subTest(error=type(error).__name__):
+                self.receipt.unlink(missing_ok=True)
+                with self.fake_hosts({host: error}) as connections:
+                    code, out, err = self.cli(*self.options)
+                self.assertEqual((code, out), (1, ""))
+                sock = connections.call_args.args[1]
+                writes = b"".join(call.args[0] for call in sock.sendall.call_args_list)
+                self.assertIn(b"POST ", writes)
+                self.assertIn(b'"inlineData"', writes)
+                self.assert_pending()
+                self.assertIn(type(error).__name__, err)
+                self.assertNotIn(KEY, err)
+
+    def test_transport_diagnostics_never_emit_exception_text(self) -> None:
+        injected = repr(KEY + "\n")
+
+        class IncompleteReadWithPayload(client.IncompleteRead):
+            def __str__(self) -> str:
+                return injected
+
+        for error in (
+            ssl.SSLError(injected),
+            URLError(ssl.SSLError(injected)),
+            client.BadStatusLine(injected),
+            IncompleteReadWithPayload(KEY.encode()),
+        ):
+            for stage in ("open", "read"):
+                with self.subTest(error=type(error).__name__, stage=stage):
+                    self.receipt.unlink(missing_ok=True)
+                    if stage == "open":
+                        self.urlopen.side_effect = error
+                    else:
+                        response = MagicMock()
+                        response.__enter__.return_value = response
+                        response.read.side_effect = error
+                        self.urlopen.side_effect = None
+                        self.urlopen.return_value = response
+                    code, out, err = self.cli(*self.options)
+                    self.assertEqual((code, out), (1, ""))
+                    self.assertNotIn(KEY, err)
+                    self.assertNotIn("Traceback", err)
+                    self.assert_pending()
 
     def test_incomplete_read_is_reported_and_keeps_pending_receipt(self) -> None:
         response = MagicMock()
@@ -236,85 +314,82 @@ class SongAnalysisTests(unittest.TestCase):
         self.assertEqual(self.cli(*self.options)[0], 1)
         self.assert_pending()
 
-    def test_failures_after_a_redirect_keep_pending_receipt(self) -> None:
-        handler = HTTPRedirectHandler()
-        opener = Mock()
-        handler.add_parent(opener)
+    def test_redirect_does_not_contact_second_host(self) -> None:
+        host = "generativelanguage.googleapis.com"
+        replies = {
+            host: b"HTTP/1.1 302 Found\r\nLocation: https://second.invalid/\r\n"
+            b"Content-Length: 0\r\n\r\n",
+            "second.invalid": b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n",
+        }
+        with self.fake_hosts(replies) as connections:
+            code, out, err = self.cli(*self.options)
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual([call.args[0] for call in connections.call_args_list], [host])
+        self.assertIn("HTTP Error 302", err)
+        self.assert_pending()
 
-        def redirected(request: Request, *, timeout: int) -> None:
-            headers = client.HTTPMessage()
-            headers["Location"] = "https://second.invalid"
-            request.timeout = timeout
-            handler.http_error_302(request, io.BytesIO(), 302, "Redirect", headers)
-
-        self.urlopen.side_effect = redirected
-        for error in (
-            URLError(ConnectionRefusedError(errno.ECONNREFUSED, "Redirect refused")),
-            HTTPError(
-                "https://second.invalid",
-                404,
-                "Redirect target not found",
-                client.HTTPMessage(),
-                io.BytesIO(),
-            ),
-        ):
-            with self.subTest(error=error):
-                self.receipt.unlink(missing_ok=True)
-                opener.open.side_effect = error
-                self.assertEqual(self.cli(*self.options)[0], 1)
-                self.assert_pending()
-
-    def test_http_status_policy_and_sanitized_error_excerpt(self) -> None:
+    def test_http_status_policy_and_safe_error_status(self) -> None:
         clear = (400, 401, 402, 403, 404, 413, 429)
         for status in (*clear, 408, 409, 422, 500, 503):
             with self.subTest(status=status):
                 self.receipt.unlink(missing_ok=True)
-                body = f"Provider detail for {KEY}. " + "Z" * 500
+                escaped_key = f"\\u{ord(KEY[0]):04x}{KEY[1:]}"
+                prefix = '{"error":{"status":"RESOURCE_EXHAUSTED", "message":"'
+                body = prefix.ljust(235, "A") + escaped_key + '"}}'
                 self.urlopen.side_effect = HTTPError(
                     "https://example.invalid",
                     status,
-                    f"Request error {KEY}",
+                    f"Request error {KEY!r}",
                     client.HTTPMessage(),
                     io.BytesIO(body.encode()),
                 )
                 code, out, err = self.cli(*self.options)
                 self.assertEqual((code, out), (1, ""))
                 self.assertIn(f"HTTP Error {status}", err)
-                self.assertIn("Provider detail", err)
+                self.assertIn("RESOURCE_EXHAUSTED", err)
                 self.assertNotIn(KEY, err)
-                self.assertNotIn("Z" * 500, err)
+                self.assertNotIn(escaped_key[:5], err)
+                self.assertNotIn("Request error", err)
                 if status in clear:
                     self.assertFalse(self.receipt.exists())
                 else:
                     self.assert_pending()
 
-    def test_incomplete_http_error_body_keeps_pending_receipt(self) -> None:
-        class BrokenBody(io.BytesIO):
-            def read(self, size: int | None = -1) -> bytes:
-                raise client.IncompleteRead(b"partial")
-
-        sock = Mock()
-        sock.makefile.return_value = io.BytesIO(
-            b"HTTP/1.1 400 Bad Request\r\nContent-Length: 20\r\n\r\npartial"
-        )
-        response = client.HTTPResponse(sock)
-        response.begin()
-        for body in (BrokenBody(), response):
-            with self.subTest(body=type(body).__name__):
+    def test_http_error_status_cannot_echo_key_or_an_invalid_value(self) -> None:
+        for status in ("UNAVAILABLE", "UNAVAIL", "UPPER -- unsafe", 42):
+            with self.subTest(status=status):
                 self.receipt.unlink(missing_ok=True)
+                key = "UNAVAILABLE"
                 self.urlopen.side_effect = HTTPError(
                     "https://example.invalid",
-                    400,
-                    f"Request error {KEY}",
+                    503,
+                    key,
                     client.HTTPMessage(),
-                    body,
+                    io.BytesIO(json.dumps({"error": {"status": status}}).encode()),
                 )
-                code, out, err = self.cli(*self.options)
+                with patch.object(song_analysis.os, "environ", {"GEMINI_API_KEY": key}):
+                    self.assertEqual(
+                        self.cli(*self.options), (1, "", "HTTP Error 503\n")
+                    )
+                self.assert_pending()
+
+    def test_incomplete_http_error_body_keeps_pending_receipt(self) -> None:
+        host = "generativelanguage.googleapis.com"
+        payload = b"x" * 4096
+        for framing in (
+            b"Content-Length: 4097\r\n\r\n" + payload,
+            b"Transfer-Encoding: chunked\r\n\r\n1000\r\n" + payload + b"\r\n",
+        ):
+            with self.subTest(framing=framing.splitlines()[0]):
+                self.receipt.unlink(missing_ok=True)
+                reply = b"HTTP/1.1 400 Secret-" + KEY.encode() + b"\r\n" + framing
+                with self.fake_hosts({host: reply}):
+                    code, out, err = self.cli(*self.options)
                 self.assertEqual((code, out), (1, ""))
                 self.assertIn("HTTP Error 400", err)
+                self.assert_pending()
                 self.assertIn("IncompleteRead", err)
                 self.assertNotIn(KEY, err)
-                self.assert_pending()
 
     def test_incomplete_response_preserves_raw_and_reports_reason_on_replay(
         self,
@@ -343,6 +418,36 @@ class SongAnalysisTests(unittest.TestCase):
                 self.assertEqual(self.urlopen.call_count, calls)
                 self.assertEqual(self.receipt.read_bytes(), saved)
                 self.assertFalse(self.dest.exists())
+
+    def test_incomplete_response_omits_invalid_enum_on_request_and_replay(self) -> None:
+        for value in (
+            KEY,
+            repr(KEY),
+            "X" * 65,
+            "9_BAD",
+            "X_\nREST",
+            42,
+            {"token": KEY},
+        ):
+            for field in ("finishReason", "blockReason"):
+                with self.subTest(field=field, value=value):
+                    self.receipt.unlink(missing_ok=True)
+                    data = (
+                        {"candidates": [{field: value}]}
+                        if field == "finishReason"
+                        else {"promptFeedback": {field: value}}
+                    )
+                    raw = json.dumps(data)
+                    self.urlopen.side_effect = None
+                    self.urlopen.return_value = io.BytesIO(raw.encode())
+                    code, out, err = self.cli(*self.options)
+                    self.assertEqual((code, out), (1, ""))
+                    self.assertNotIn(KEY, err)
+                    self.assertIn("Response incomplete. Inspect", err)
+                    self.assertEqual(json.loads(self.receipt.read_text())["raw"], raw)
+                    calls = self.urlopen.call_count
+                    self.assertEqual(self.cli(), (code, out, err))
+                    self.assertEqual(self.urlopen.call_count, calls)
 
 
 if __name__ == "__main__":

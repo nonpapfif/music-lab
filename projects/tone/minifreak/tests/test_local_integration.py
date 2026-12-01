@@ -1,0 +1,1 @@
+../../../minifreak-lab/tests/test_local_integration.py

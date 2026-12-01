@@ -1,0 +1,46 @@
+{
+  "Mantra": [
+    [
+      "\uc791\uc740 \uc2a4\ud29c\ub514\uc624\ucc98\ub7fc \uc0b4\uc9dd \uc6b8\ub9ac\uace0 \uace0\uc74c\uc774 \uadc0\ub97c \ucc0c\ub974\uc9c0 \uc54a\uac8c.",
+      {
+        "space": "room",
+        "echo": null,
+        "brightness": "dark",
+        "weight": null
+      }
+    ]
+  ],
+  "QC": [
+    [
+      "\uc570\ud504\ub294 \uc18c\ub9ac\uac00 \ubd80\uc11c\uc9c0\uc9c0 \uc54a\uace0 \ub9d1\uc558\uc73c\uba74 \ud574. \uc800\uc74c\uc740 \ud48d\uc131\ud558\uac8c.",
+      {
+        "gain": "clean",
+        "brightness": null,
+        "weight": "full",
+        "space": null,
+        "echo": null
+      }
+    ],
+    [
+      "\uc0b4\uc9dd \uae4c\uc2ac\ud55c \uc5e3\uc9c0\ub9cc \uc788\uace0 \ub9ac\ud504 \ub05d\uc5d0 \ubc18\uc0ac \uc5c6\uc774 \uac19\uc740 \uc74c\uc774 \ub2e4\uc2dc \ub4e4\ub838\uc73c\uba74 \ud574.",
+      {
+        "gain": "light",
+        "brightness": null,
+        "weight": null,
+        "space": "dry",
+        "echo": "on"
+      }
+    ]
+  ],
+  "MiniFreak": [
+    [
+      "\uc55e\uc5d0 \ub098\uc11c\ub294 \uc194\ub85c \uc18c\ub9ac. \uc9e7\uac8c \uc0ac\ub77c\uc9c0\uace0 \uace0\uc74c\uc740 \ubc18\uc9dd\uc600\uc73c\uba74 \ud574.",
+      {
+        "timbre": "lead",
+        "brightness": "bright",
+        "attack": null,
+        "release": "short"
+      }
+    ]
+  ]
+}

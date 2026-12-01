@@ -1,0 +1,85 @@
+{
+  "name": "Five-piece band",
+  "players": [
+    {
+      "id": "Vocals",
+      "instrument": "vocals",
+      "roles": [
+        "melody",
+        "backing"
+      ],
+      "level": 3,
+      "range": [
+        48,
+        81
+      ],
+      "polyphony": 1,
+      "simplify": true
+    },
+    {
+      "id": "Guitar",
+      "instrument": "guitar",
+      "roles": [
+        "hook",
+        "pulse",
+        "harmony",
+        "melody",
+        "backing"
+      ],
+      "level": 3,
+      "range": [
+        40,
+        88
+      ],
+      "polyphony": 5,
+      "simplify": true
+    },
+    {
+      "id": "Keys",
+      "instrument": "keys",
+      "roles": [
+        "harmony",
+        "hook",
+        "melody",
+        "backing",
+        "pulse"
+      ],
+      "level": 3,
+      "range": [
+        36,
+        96
+      ],
+      "polyphony": 8,
+      "simplify": true
+    },
+    {
+      "id": "Bass",
+      "instrument": "bass",
+      "roles": [
+        "bass",
+        "pulse"
+      ],
+      "level": 3,
+      "range": [
+        28,
+        67
+      ],
+      "polyphony": 2,
+      "simplify": true
+    },
+    {
+      "id": "Drums",
+      "instrument": "drums",
+      "roles": [
+        "drums"
+      ],
+      "level": 3,
+      "range": [
+        35,
+        81
+      ],
+      "polyphony": 4,
+      "simplify": true
+    }
+  ]
+}

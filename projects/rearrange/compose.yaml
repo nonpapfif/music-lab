@@ -1,0 +1,25 @@
+services:
+  studio:
+    image: rearrange-studio:local
+    build:
+      context: .
+      additional_contexts:
+        stem_analysis: ../stem-analysis
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-8765}:8765"
+    volumes:
+      - studio-data:/data
+    init: true
+    stop_grace_period: 2m
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/profiles', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  studio-data:

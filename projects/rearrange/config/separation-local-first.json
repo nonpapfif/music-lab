@@ -1,0 +1,558 @@
+{
+  "registry": "config/separation-models.json",
+  "work_dir": "runs/local-first-universe-kick-back-2026-10-20",
+  "execution_order": "local_first",
+  "api_work_dir": "runs/local-first-universe-kick-back-2026-10-20/api",
+  "api_plan": "runs/local-first-universe-kick-back-2026-10-20/api-plan.json",
+  "api_fallback_plan": "config/mvsep-api-fallback.json",
+  "tracks": {
+    "Universe": {
+      "source_id": "universe-official-mv-6lnS-8FVod4",
+      "source_url": "https://www.youtube.com/watch?v=6lnS-8FVod4",
+      "path": "runs/mvsep-universe-kick-back-2026-10-20/Universe/reference/input.flac",
+      "sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "source_start_seconds": 31.0,
+      "source_end_seconds": 314.4,
+      "gain_db": -4,
+      "boundary_basis": "Existing multi-anchor waveform alignment; not listening reviewed.",
+      "in_song_mv_sound_effects_removed": false,
+      "instrument_map": "runs/mvsep-universe-kick-back-2026-10-20/Universe/instrument-map.json",
+      "instrument_map_revision": 1,
+      "targets": [
+        {
+          "stem": "vocals",
+          "target_layer_ids": [
+            "universe-vocals"
+          ]
+        },
+        {
+          "stem": "drums",
+          "target_layer_ids": [
+            "universe-drums"
+          ]
+        },
+        {
+          "stem": "bass",
+          "target_layer_ids": [
+            "universe-bass"
+          ]
+        },
+        {
+          "stem": "guitar",
+          "target_layer_ids": [
+            "universe-guitar"
+          ]
+        },
+        {
+          "stem": "piano",
+          "target_layer_ids": [
+            "universe-piano"
+          ]
+        },
+        {
+          "stem": "wind",
+          "target_layer_ids": [
+            "universe-wind"
+          ]
+        }
+      ]
+    },
+    "KICK_BACK": {
+      "source_id": "kick-back-official-mv-M2cckDmNLMI",
+      "source_url": "https://www.youtube.com/watch?v=M2cckDmNLMI",
+      "path": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/reference/input.flac",
+      "sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "source_start_seconds": 0.0,
+      "source_end_seconds": 192.4,
+      "gain_db": -4,
+      "boundary_basis": "Existing multi-anchor waveform alignment; not listening reviewed.",
+      "in_song_mv_sound_effects_removed": false,
+      "instrument_map": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/instrument-map.json",
+      "instrument_map_revision": 1,
+      "targets": [
+        {
+          "stem": "vocals",
+          "target_layer_ids": [
+            "kick-back-vocals"
+          ]
+        },
+        {
+          "stem": "drums",
+          "target_layer_ids": [
+            "kick-back-drums"
+          ]
+        },
+        {
+          "stem": "bass",
+          "target_layer_ids": [
+            "kick-back-bass"
+          ]
+        },
+        {
+          "stem": "guitar",
+          "target_layer_ids": [
+            "kick-back-guitar"
+          ]
+        },
+        {
+          "stem": "organ",
+          "target_layer_ids": [
+            "kick-back-organ"
+          ]
+        },
+        {
+          "stem": "strings",
+          "target_layer_ids": [
+            "kick-back-strings"
+          ]
+        }
+      ]
+    }
+  },
+  "local_jobs": [
+    {
+      "id": "Universe__bs-roformer-sw-fixed-installed",
+      "song": "Universe",
+      "model_id": "bs-roformer-sw-fixed-installed",
+      "input": "runs/mvsep-universe-kick-back-2026-10-20/Universe/reference/input.flac",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "targets": [
+        "vocals",
+        "drums",
+        "bass",
+        "guitar",
+        "piano"
+      ],
+      "output": "runs/local-first-universe-kick-back-2026-10-20/local/Universe/bs-roformer-sw-fixed-installed"
+    },
+    {
+      "id": "Universe__mvsep-mega-53",
+      "song": "Universe",
+      "model_id": "mvsep-mega-53",
+      "input": "runs/mvsep-universe-kick-back-2026-10-20/Universe/reference/input.flac",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "targets": [
+        "wind"
+      ],
+      "output": "runs/local-first-universe-kick-back-2026-10-20/local/Universe/mvsep-mega-53"
+    },
+    {
+      "id": "KICK_BACK__bs-roformer-sw-fixed-installed",
+      "song": "KICK_BACK",
+      "model_id": "bs-roformer-sw-fixed-installed",
+      "input": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/reference/input.flac",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "targets": [
+        "vocals",
+        "drums",
+        "bass",
+        "guitar"
+      ],
+      "output": "runs/local-first-universe-kick-back-2026-10-20/local/KICK_BACK/bs-roformer-sw-fixed-installed"
+    },
+    {
+      "id": "KICK_BACK__mvsep-mega-53",
+      "song": "KICK_BACK",
+      "model_id": "mvsep-mega-53",
+      "input": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/reference/input.flac",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "targets": [
+        "organ",
+        "strings"
+      ],
+      "output": "runs/local-first-universe-kick-back-2026-10-20/local/KICK_BACK/mvsep-mega-53"
+    }
+  ],
+  "reused_outputs": [
+    {
+      "target_layer_ids": [
+        "universe-vocals"
+      ],
+      "stem": "vocals",
+      "job_hash": "20261017195046-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 40,
+        "add_opt1": 81,
+        "add_opt2": 2,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/Universe/FLAC/vocals.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/Universe/MP3/vocals.mp3",
+      "flac_sha256": "e84b4ad109c505392300529a7a20b7519bc33107bca6fa6b4a983c0e3e7f2dfa",
+      "mp3_sha256": "fa372bdf6615369048298b58eb473a7efe4b9e7e7c7d84cfd0849db43440c33e",
+      "duration_seconds": 283.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.66937255859375,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "Universe",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "universe-drums"
+      ],
+      "stem": "drums",
+      "job_hash": "20261017201448-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 44,
+        "add_opt1": 6,
+        "add_opt2": 0,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/Universe/FLAC/drums.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/Universe/MP3/drums.mp3",
+      "flac_sha256": "478da2d1862811830ef8b9e89bcd764c9277c133ea277efbac167755b0740f8e",
+      "mp3_sha256": "e19f39ad825a2a0db427288bce1c02e35f9f84682450fcd0a6375226efbf0ea2",
+      "duration_seconds": 283.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.8170166015625,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "Universe",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "universe-bass"
+      ],
+      "stem": "bass",
+      "job_hash": "20261017214714-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 41,
+        "add_opt1": 5,
+        "add_opt2": 0,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/Universe/FLAC/bass.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/Universe/MP3/bass.mp3",
+      "flac_sha256": "91f1b56c59b242842c4a647a9be5016e8f0a553ecd17cb5a5f21791758c0febe",
+      "mp3_sha256": "1662f71cbdc208ecb19549f921c089aac59417be4410964bd78a00a6eeb52837",
+      "duration_seconds": 283.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.469879150390625,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "Universe",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "universe-guitar"
+      ],
+      "stem": "guitar",
+      "job_hash": "20261017204356-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 31,
+        "add_opt1": 7,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/Universe/FLAC/guitar.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/Universe/MP3/guitar.mp3",
+      "flac_sha256": "decfd365b3c6855903d1ffe62565b1c99838cc92a255859ed7a163688a18852a",
+      "mp3_sha256": "7c2965fe3d7d9aebd44d43b6d84af98f0adc474a7189921f0e27fe00e7a9f8b1",
+      "duration_seconds": 283.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.33197021484375,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "Universe",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "universe-piano"
+      ],
+      "stem": "piano",
+      "job_hash": "20261017180615-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 29,
+        "add_opt1": 5,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/Universe/FLAC/piano.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/Universe/MP3/piano.mp3",
+      "flac_sha256": "7d0c4640570c2473363d89fc8eac785591eba2be7239607e5831b5eab8233c53",
+      "mp3_sha256": "ec414ecb5f28277f2164cd2f1d0787a03048b85a01dd90b059011b217369103e",
+      "duration_seconds": 283.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.565887451171875,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "Universe",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "universe-wind"
+      ],
+      "stem": "wind",
+      "job_hash": "20261017181938-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 54,
+        "add_opt1": 3,
+        "add_opt2": 0,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/Universe/FLAC/wind.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/Universe/MP3/wind.mp3",
+      "flac_sha256": "c31c2b67b162fa4435e4400ae8817eca220b2b46ec8646b070eb40850e9bc78f",
+      "mp3_sha256": "fd846bb528cf701d0379b5d922c7745ba197a4152a7fb6dda89fdcd1d2a44f0e",
+      "duration_seconds": 283.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.64337158203125,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "Universe",
+      "input_sha256": "f9869385de0171611bbb444729fb16439a0887438c32c812c9563e59fe79e9d5",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "kick-back-vocals"
+      ],
+      "stem": "vocals",
+      "job_hash": "20261017194229-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 40,
+        "add_opt1": 81,
+        "add_opt2": 2,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/vocals.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/MP3/vocals.mp3",
+      "flac_sha256": "40cda52bbfca3331c7adb4dbdfb47edf981062150e7bae4f027011a70c17776c",
+      "mp3_sha256": "bf7c5e82c5fa0e7c6ea8a5552d2c64da8606dcd37a2c8140cca1458fdff60674",
+      "duration_seconds": 192.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.7139892578125,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "KICK_BACK",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "kick-back-drums"
+      ],
+      "stem": "drums",
+      "job_hash": "20261017200734-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 44,
+        "add_opt1": 6,
+        "add_opt2": 0,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/drums.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/MP3/drums.mp3",
+      "flac_sha256": "9088aaba4f4edf149cf46ea486ea11ad9288c90c0f524a488fe9dd344c11a049",
+      "mp3_sha256": "d5886fc06dfc7eb46ce75769a4d19d687b1f265639fc8aff9929be3733c44991",
+      "duration_seconds": 192.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.7694091796875,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "KICK_BACK",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "kick-back-bass"
+      ],
+      "stem": "bass",
+      "job_hash": "20261017213257-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 41,
+        "add_opt1": 5,
+        "add_opt2": 0,
+        "add_opt3": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/bass.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/MP3/bass.mp3",
+      "flac_sha256": "a80d3058931038270a2295b7f6431fbbb98abd817341396992e54d776dcf3962",
+      "mp3_sha256": "7b5a5ecc13ca7e0231f173558fffae837af9ddd372c0dbb62c7c836d421873be",
+      "duration_seconds": 192.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.61395263671875,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "KICK_BACK",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "kick-back-guitar"
+      ],
+      "stem": "guitar",
+      "job_hash": "20261017203135-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 31,
+        "add_opt1": 7,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/guitar.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/MP3/guitar.mp3",
+      "flac_sha256": "960d101068b4d38460feec33603f27989aa9891ae55dc79ac6365db4ad438c05",
+      "mp3_sha256": "7549978aaf474fc4139e4ec8d466d0988bb25ec91a2b044e5cc4550882c51099",
+      "duration_seconds": 192.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.56268310546875,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "KICK_BACK",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "kick-back-organ"
+      ],
+      "stem": "organ",
+      "job_hash": "20261017174342-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 58,
+        "add_opt1": 3,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/organ.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/MP3/organ.mp3",
+      "flac_sha256": "601026293b11f6c27c68c5cc7d4686a35dfbc78185a3c743281cac28d100e160",
+      "mp3_sha256": "37b466cf3332d37ebdde21e412de279f9750f3f220cbbb9583fdb6ca733fc5c3",
+      "duration_seconds": 192.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.370513916015625,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "KICK_BACK",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/separation-plan.json"
+    },
+    {
+      "target_layer_ids": [
+        "kick-back-strings"
+      ],
+      "stem": "strings",
+      "job_hash": "20261017175258-0acb7bb8f3-input.flac",
+      "model_settings": {
+        "sep_type": 52,
+        "add_opt1": 1,
+        "add_opt2": 0,
+        "output_format": 2,
+        "is_demo": 0
+      },
+      "flac": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/strings.flac",
+      "mp3": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/MP3/strings.mp3",
+      "flac_sha256": "f30bd80228d904d9b9b5cb4debef5aa9f464a1b737802d3117dddce5c9b7b2e2",
+      "mp3_sha256": "e0fc515e36e4689e388b1331f25d0af968c4f048f9961b7c5e9787025da0c30d",
+      "duration_seconds": 192.4,
+      "sample_rate": 44100,
+      "channels": 2,
+      "flac_subtype": "PCM_16",
+      "mp3_bitrate_kbps": 320,
+      "peak": 0.604766845703125,
+      "technical_validation": "passed",
+      "validated_at": "2026-10-19T16:21:49.145117+00:00",
+      "reused": true,
+      "listening_review": "not_reviewed",
+      "song": "KICK_BACK",
+      "input_sha256": "8cb8b01ce9d5f80430cb2c3a0beca54f50090e8ac9fd11079eac6d0bf873ea28",
+      "backend": "mvsep_api",
+      "provenance": "runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/separation-plan.json"
+    }
+  ],
+  "drum_subseparation": false,
+  "scores": false,
+  "listening_review": "not_reviewed"
+}

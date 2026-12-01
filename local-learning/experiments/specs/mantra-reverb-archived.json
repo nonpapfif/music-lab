@@ -1,0 +1,5 @@
+{
+  "development_modes": ["Hall"],
+  "holdout_modes": ["Plate", "Ambiance"],
+  "levels": ["0.1", "0.5", "0.9"]
+}

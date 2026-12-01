@@ -1,0 +1,24 @@
+{
+  "models": {
+    "source": {"model": "gpt-6-luna", "effort": "low", "escalate": "gpt-6.1-sol"},
+    "analysis": {"model": "gpt-6.1-sol", "effort": "medium", "escalate": "gpt-6.1-sol"},
+    "separation": {"model": "gpt-6-luna", "effort": "low", "escalate": "gpt-6.1-sol"},
+    "score": {"model": "gpt-6.1-sol", "effort": "medium", "escalate": "gpt-6.1-sol"},
+    "effects": {"model": "gpt-6.1-sol", "effort": "medium", "escalate": "gpt-6.1-sol"},
+    "orchestrator": {"model": "gpt-6.1-sol", "effort": "medium", "escalate": "gpt-6.1-sol"}
+  },
+  "prices_per_million": {
+    "gpt-6-luna": {"input": 0.1, "cached_input": 0.01, "output": 0.5},
+    "gpt-6.1-sol": {"input": 2.0, "cached_input": 0.1, "output": 10.0},
+    "gpt-6-astra": {"input": 10.0, "cached_input": 1.0, "output": 50.0}
+  },
+  "pricing_checked": "2026-10-18",
+  "max_calls_per_stage": 3,
+  "max_output_tokens": 8192,
+  "default_budget_usd": 0.0,
+  "run_root": "runs/music-copy",
+  "web_search_call_usd": 0.01,
+  "max_search_calls": 3,
+  "local_models": ["guitar-bsroformer"],
+  "default_local_model": "guitar-bsroformer"
+}

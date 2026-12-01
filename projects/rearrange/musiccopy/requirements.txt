@@ -1,0 +1,18 @@
+openai>=2,<3
+pydantic>=2,<3
+numpy
+scipy
+soundfile
+stem-analysis @ git+https://github.com/nonpapfif/stem-analysis.git@de9bab7207e5d2b6fb3393dd974e2806a9010aa3
+librosa
+imageio-ffmpeg
+requests
+yt-dlp
+music21
+pretty-midi
+mido
+einops
+pyyaml
+torch==2.11.0
+torchaudio==2.11.0
+dlchordx

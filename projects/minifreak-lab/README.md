@@ -44,10 +44,11 @@ MYPYPATH=../quad-cortex-tone uv run --locked --offline mypy --explicit-package-b
 uv run --locked --offline python -m unittest discover
 ```
 
-The tests use the installed plugin and the generated readable-preset library. On this Mac the
-library at `outputs/readable-library-2026-11-09` points to the existing one under
-`~/Music/minifreak-lab/outputs`. To recreate it on another checkout, follow
-[Regenerate the local library](usage.md#regenerate-the-local-library).
+The tests use the installed plugin and the generated readable-preset library. Reuse the existing
+library by setting `MINIFREAK_READABLE_LIBRARY` to
+`$HOME/Music/minifreak-lab/outputs/readable-library-2026-11-09` before running the Python tests.
+Without that setting, the CLI reads `outputs/readable-library-2026-11-09` in this checkout.
+To recreate the library, follow [Regenerate the local library](usage.md#regenerate-the-local-library).
 
 For a repeatability check, rerun an archived phrase with the recorded MIDI, input WAV,
 factory list, and search settings. Compare the saved preset bytes and check the fresh reload

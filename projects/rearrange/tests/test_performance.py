@@ -919,7 +919,7 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
         2: [(0, "Eb/Bb", True)],
         4: [(0, "D#/A#", True)],
         5: [(0, "C#/G#", False)],
-        7: [(0, "G#/D#", True)],
+        7: [(0, "G#/D#", True), (0, "A/E", True)],
         8: [(0, "Ab/Eb", True), (2, "Bb/F", True)],
     }
     assert {
@@ -933,7 +933,7 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
             int(measure.attrib["number"])
             for measure in xml.findall(".//measure")
             for _ in measure.findall("harmony")
-        ] == [1, 2, 4, 5, 7, 8, 8]
+        ] == [1, 2, 4, 5, 7, 7, 8, 8]
         for bar in (2, 4, 8):
             chord = xml.find(f".//measure[@number='{bar}']/harmony")
             assert chord is not None and chord.get("type") == "implied"
@@ -955,3 +955,108 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
     assert (tmp_path / "guide.mid").read_bytes() == midi(
         source["tempo"], list(parts(timing_only, roster, rows)), rows, timing_only
     )
+
+
+@pytest.mark.parametrize("change_key", [False, True], ids=["same-key", "key-change"])
+def test_real_bass_anticipation_preserves_both_chord_starts(
+    tmp_path: Path, change_key: bool
+) -> None:
+    from acoustic.harmony_map import apply_harmony_map
+
+    source: Record = {
+        "title": "Bass anticipation",
+        "tempo": 120,
+        "steps_per_beat": 2,
+        "key_candidate": "D major",
+        "timeline": [],
+        "phrases": [],
+        "tracks": [{"name": "bass", "events": []}],
+    }
+    bass_lines = ([36] * 6 + [38] * 2, [38] * 8)
+    piano_lines = ([[60, 64, 67]] * 6 + [[62, 66]] * 2, [[59, 66]] * 8)
+    for bar, (bass, piano) in enumerate(zip(bass_lines, piano_lines), 1):
+        start = (bar - 1) * 2
+        times = [start + step / 4 for step in range(8)]
+        source["timeline"].append(
+            {"bar": bar, "start": start, "end": start + 2, "cell_starts": times}
+        )
+        source["phrases"].extend(
+            [
+                {
+                    **phrase(f"bass-{bar}", bar, [[pitch] for pitch in bass], "pulse"),
+                    "instrument": "bass",
+                    "relative_bar_db": -18 if bar == 2 else 0,
+                },
+                {**phrase(f"piano-{bar}", bar, piano, "harmony"), "instrument": "piano"},
+            ]
+        )
+        source["tracks"][0]["events"].extend(
+            {"start": time, "mix_pitch_contrast_db": {str(pitch): 12}}
+            for time, pitch in zip(times, bass)
+        )
+    apply_harmony_map(source)
+    assert [
+        (c["bar"], c["step"], c["symbol"], c["through_bar"])
+        for c in source["ensemble_chord_candidates"]
+    ] == [(1, 0, "C", 1), (1, 6, "D", 1), (1, 6, "Bm/D", 2)]
+    if change_key:
+        source["local_key_candidates"] = [
+            {"start_bar": 1, "end_bar": 1, "name": "D major"},
+            {"start_bar": 2, "end_bar": 2, "name": "Cb major"},
+        ]
+
+    roster = {"name": "Guitar", "players": [profile("six-two-guitars")["players"][1]]}
+    render_arrangement(source, roster, tmp_path)
+    for part in ("score", "parts/P1", "parts/P1.tab"):
+        xml = ET.parse(tmp_path / f"{part}.musicxml")
+        starts = xml.findall(".//measure[@number='1']/harmony")
+        assert [
+            (
+                chord.findtext("root/root-step"),
+                chord.findtext("kind"),
+                chord.findtext("bass/bass-step"),
+                chord.findtext("offset"),
+            )
+            for chord in starts
+        ] == [
+            ("C", "major", None, None),
+            ("D", "major", None, "28800"),
+            ("B", "minor", "D", "28800"),
+        ]
+        repeat = xml.findall(".//measure[@number='2']/harmony")
+        if change_key:
+            assert len(repeat) == 1
+            assert repeat[0].findtext("root/root-step") == "C"
+            assert repeat[0].findtext("root/root-alter") == "-1"
+            assert repeat[0].findtext("kind") == "minor"
+            assert repeat[0].findtext("bass/bass-step") == "D"
+            assert repeat[0].find("offset") is None
+        else:
+            assert not repeat
+
+    tab = "\n".join(page.extract_text() for page in PdfReader(tmp_path / "parts/P1.tab.pdf").pages)
+    cues = (tmp_path / "cues.md").read_text()
+    assert "Step 7: D? | Step 7: Bm/D?" in " ".join(tab.split())
+    assert "step 7: D (estimate) / step 7: Bm/D (estimate)" in cues
+    assert ("Step 1: Cbm/D?" in tab) == change_key
+    assert ("step 1: Cbm/D (estimate)" in cues) == change_key
+
+
+def test_key_change_uses_last_chord_when_shared_start_and_end_tie() -> None:
+    from arrangement.score.clock import ScoreClock
+    from arrangement.score.markings import ChordMark, ScoreMarkings
+
+    source = {
+        "tempo": 120,
+        "local_key_candidates": [
+            {"start_bar": 1, "end_bar": 1, "name": "B major"},
+            {"start_bar": 2, "end_bar": 2, "name": "Eb major"},
+        ],
+        "ensemble_chord_candidates": [
+            {"bar": 1, "through_bar": 2, "step": 2, "symbol": "Eb/Bb"},
+            {"bar": 1, "through_bar": 2, "step": 2, "symbol": "Ab/Eb"},
+        ],
+    }
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, 2))
+    assert marks.chords[1] == [ChordMark(2, "D#/A#", True), ChordMark(2, "G#/D#", True)]
+    assert marks.chords[2] == [ChordMark(0, "Ab/Eb", True)]

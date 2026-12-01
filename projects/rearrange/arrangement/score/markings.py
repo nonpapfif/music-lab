@@ -148,25 +148,27 @@ class ScoreMarkings:
             spellings[bar] = active
 
         supplied = set(by_bar)
-        ensemble: dict[tuple[int, int], tuple[int, str]] = {}
+        continuations: dict[tuple[int, int], tuple[int, str]] = {}
         for chord in source.get("ensemble_chord_candidates", []):
             bar, step, end = chord["bar"], chord["step"], chord["through_bar"]
-            if bar in supplied or end in supplied or (bar, step) in ensemble:
+            if bar in supplied or end in supplied:
                 continue
             original = chord["symbol"]
-            ensemble[bar, step] = (end, original)
             symbol = _spell_chord(original, spellings.get(bar, {}))
             self.chords[bar].append(ChordMark(step, symbol, True))
             by_bar.update(range(bar, end + 1))
+            prior = continuations.get((bar, step))
+            if prior is None or end >= prior[0]:
+                continuations[bar, step] = (end, original)
 
-        starts = sorted(ensemble)
+        starts = sorted(continuations)
         for bar in self.key_changes:
-            if bar in supplied or (bar, 0) in ensemble:
+            if bar in supplied or (bar, 0) in continuations:
                 continue
             previous = bisect_left(starts, (bar, 0)) - 1
             if previous < 0:
                 continue
-            end, original = ensemble[starts[previous]]
+            end, original = continuations[starts[previous]]
             if bar > end:
                 continue
             symbol = _spell_chord(original, spellings[bar])

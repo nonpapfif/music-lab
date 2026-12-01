@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .legacy_audio import file_hash
-from .legacy_measurements import measure
+from acoustic.file_identity import file_sha256 as file_hash
+from acoustic.legacy_measurements import measure
 
 
 def write(path: Path, data: dict[str, Any]) -> None:

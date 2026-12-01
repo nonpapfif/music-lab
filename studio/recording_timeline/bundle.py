@@ -9,10 +9,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from acoustic.clock_features import RATE, _db
+from acoustic.recording_manifest import timeline_hash
+from acoustic.rhythm import _grid, source_timeline
+
 from .audio import decode_reference, download_youtube, file_hash, inspect_audio, render_reference
-from .features import RATE, _db
-from .recording_manifest import timeline_hash
-from .rhythm import _grid, source_timeline
 from .sections import section_candidates
 
 

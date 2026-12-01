@@ -61,3 +61,9 @@ outputs/
 node_modules/
 
 /local-data/
+
+*.egg-info/
+datasets/
+*.pdf
+*.mnfx
+*.vstpreset

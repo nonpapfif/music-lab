@@ -35,9 +35,8 @@ from .presets import (
 )
 
 _HOST_LOCK = threading.Lock()
-_DERIVED_MACRO_VALUE = re.compile(
-    r"__Macro[1-4]|Macro[12]_(?:Amount|(?:Base|Min|Max|Total)Value)\d+|Macro[34]_TotalValue\d+"
-)
+_DERIVED_MACRO_VALUE = re.compile(r"Macro[12]_(?:Amount|(?:Base|Min|Max|Total)Value)\d+")
+_EDIT_DERIVED_MACRO_VALUE = re.compile(r"__Macro[1-4]|Macro[34]_TotalValue\d+")
 _WET_LABELS = {"Dry / Wet", "Dry/Wet"}
 _TIME_LABELS = {"Time", "Decay", "Rate"}
 _OSCILLATOR_PROCESSORS = {
@@ -166,7 +165,9 @@ def _read_source(path: Path) -> tuple[Preset, bytes | None]:
 
 def _unchanged_settings(before: Preset, after: Preset, edits: Mapping[str, float]) -> None:
     for name in (before.values.keys() | after.values.keys()) - edits.keys():
-        if _DERIVED_MACRO_VALUE.fullmatch(name):
+        if _DERIVED_MACRO_VALUE.fullmatch(name) or (
+            edits and _EDIT_DERIVED_MACRO_VALUE.fullmatch(name)
+        ):
             continue
         old, new = before.values.get(name), after.values.get(name)
         if old is None or new is None or not math.isclose(old, new, abs_tol=2e-7):
@@ -321,6 +322,8 @@ class MiniFreakRenderer:
         if current.name != preset.name:
             raise RuntimeError(f"MiniFreak did not load preset {preset.name!r}")
         self._check_loaded_engines(plugin, preset, current)
+        if vst is not None:
+            _unchanged_settings(preset, current, {})
         if edits:
             for slot, domain in self._engine_domains.items():
                 key = f"Osc{slot}_Type"

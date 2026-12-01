@@ -33,8 +33,7 @@ uv run python -m minifreak_lab.tone generate \
   --out outputs/my-dark-bass
 ```
 
-The calibration files are local. To create them on a fresh checkout, regenerate the library
-below and follow the [supervisor guide](documentation/tone-supervisor.md).
+Reuse the plan and calibration files from the local measured run.
 The [tone guide](documentation/natural-language-tone.md) lists the supported directions,
 parser limits, and sample outputs.
 
@@ -111,8 +110,8 @@ browser. See the [audit record](documentation/factory-audit-2026-11-09.md) and t
 ## Validation
 
 ```sh
-uv run ruff check minifreak_lab tests tools/tone_supervisor.py
-uv run mypy --explicit-package-bases minifreak_lab tests tools/tone_supervisor.py
+uv run ruff check minifreak_lab tests
+uv run mypy --explicit-package-bases minifreak_lab tests
 uv run python -m unittest discover -s tests -v
 ```
 

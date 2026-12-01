@@ -67,3 +67,44 @@ def test_rhythm_is_guitar_minus_lead(tmp_path: Path) -> None:
     residual, rate = sf.read(outputs["rhythm-guitar"], dtype="float32")
     assert rate == 44100
     np.testing.assert_array_equal(residual, np.full((256, 2), 0.25))
+
+
+def test_bundle_publishes_one_bass_layer_at_the_timeline_bars(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rate = 22050
+    bars = [{"bar": 4, "start": 0.0, "end": 0.1}, {"bar": 5, "start": 0.1, "end": 0.2}]
+    t = np.arange(rate // 5) / rate
+    tracks = {
+        "bass": 0.125 * np.sin(2 * np.pi * 80 * t),
+        "other": 0.125 * np.sin(2 * np.pi * 440 * t),
+        "drums": 0.0625 * np.sin(2 * np.pi * 140 * t),
+    }
+    source = tmp_path / "mix.flac"
+    sf.write(source, sum(tracks.values()), rate)
+    record = {
+        "audio": {"sha256": file_sha256(source)},
+        "audio_path": str(source),
+        "recording_id": "a" * 64,
+        "timeline_revision": "b" * 64,
+        "timeline": {"bars": bars},
+    }
+
+    def extract(
+        _source: Path, work: Path, model: str, targets: list[str], _source_hash: str
+    ) -> tuple[dict[str, Path], dict[str, str]]:
+        paths = {name: work / f"{name}.wav" for name in targets}
+        for name, path in paths.items():
+            sf.write(path, tracks[name], rate, subtype="FLOAT")
+        return paths, {"id": model}
+
+    monkeypatch.setattr(bundle, "_extract", extract)
+    output = tmp_path / "bundle"
+    result = bundle.separate_bundle(record, output, "msst-6", list(tracks))
+    layers = json.loads((output / result["layer_map"]["path"]).read_text())["layers"]
+    bass = [layer for layer in layers if layer["family"] == "bass"]
+    assert len(bass) == 1
+    assert bass[0]["layer_id"] == "bass"
+    assert [
+        (row["bar"], row["start_seconds"], row["end_seconds"]) for row in bass[0]["regions"]
+    ] == [(4, 0.0, 0.1), (5, 0.1, 0.2)]

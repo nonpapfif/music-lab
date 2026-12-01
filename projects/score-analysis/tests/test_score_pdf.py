@@ -88,3 +88,52 @@ class ScorePdfTests(unittest.TestCase):
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("Crop sidecar does not match", completed.stderr)
         self.assertFalse(output.exists())
+
+    def test_omr_publishes_musicxml_and_worker_log(self) -> None:
+        image = self.root / "input.png"
+        crop = b"fixture crop"
+        image.write_bytes(crop)
+        image_info = {"path": str(image.resolve()), "sha256": hashlib.sha256(crop).hexdigest()}
+        source = {"page": 2, "image": image_info}
+        image.with_suffix(".source.json").write_text(json.dumps(source), encoding="utf-8")
+        xml = '<score-partwise version="4.0"/>\n'
+        worker = self.root / "fake-homr"
+        worker.write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' '{xml.rstrip()}' "
+            '> "${3%.png}.musicxml"\n'
+            "printf '%s\\n' 'fake worker finished' >&2\n",
+            encoding="utf-8",
+        )
+        worker.chmod(0o700)
+        output = self.root / "omr"
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "score_pdf",
+                "omr",
+                str(image),
+                "--output",
+                str(output),
+                "--homr-python",
+                str(worker),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        manifest_path = output / "manifest.json"
+        self.assertEqual(completed.stdout.strip(), str(manifest_path))
+        manifest = json.loads(manifest_path.read_text())
+        self.assertEqual(manifest["status"], "not_reviewed")
+        self.assertEqual(manifest["image"], image_info)
+        self.assertEqual(manifest["pdf_crop"], source)
+        self.assertEqual((output / "crop.png").read_bytes(), crop)
+        self.assertEqual(
+            manifest["musicxml"],
+            {"path": "crop.musicxml", "sha256": hashlib.sha256(xml.encode()).hexdigest()},
+        )
+        self.assertEqual((output / "crop.musicxml").read_text(), xml)
+        self.assertEqual(manifest["log"], "homr.log")
+        self.assertEqual((output / "homr.log").read_text(), "fake worker finished\n")

@@ -1,8 +1,7 @@
 # Quad Cortex Tone
 
-Build native Quad Cortex signal chains and compare installed Neural DSP guitar presets against
-the same recorded dry guitar. The native chain tools are available on demand. The installed artist
-preset study uses a macOS LaunchAgent and is currently stopped with its queue preserved.
+Build native Quad Cortex signal chains and edit installed Neural DSP Nolly X presets. The native
+chain tools are available on demand.
 
 ## Generate a chain or a Nolly X preset
 
@@ -51,14 +50,6 @@ The helper build accepts a custom output directory as its first
 argument. Both binaries compiled locally. Hardware verification requires the intended connected
 device, preset slots, and routing.
 
-## Measure guitar presets
-
-See the [artist preset study runbook](neural-preset-lab/README.md) for the workers, Audio Unit
-host, the Logic comparison project builders, and the installed service and recovery paths.
-The one-preset baseline and knob runs completed in a temporary directory, and both Logic
-builders validated two local AU tracks. Before service cutover, validate resume behavior on an
-isolated copy of the run state. A comparison with the connected Quad Cortex remains open.
-
 ## Docker catalog and preset codec
 
 ```sh
@@ -72,12 +63,7 @@ The default command prints the device catalog count from the mounted file. For a
 template read-only and mount a separate output directory. Call `qc_recipes.build_nolly` with
 explicit paths using the image's Python entry point. Chain planning and the binary codec run in
 Linux. To run the saved KICK BACK slot recipe in the container, also mount
-`kick-back-presets.json` read-only at `/app/reference/kick-back-presets.json`. The native helpers,
-hardware recall, Logic, and the Neural DSP Audio Unit worker run on the Mac. Pass preset files to the host when applying them to a device.
+`kick-back-presets.json` read-only at `/app/reference/kick-back-presets.json`. The native helpers
+and hardware recall run on the Mac. Pass preset files to the host when applying them to a device.
 
-
-## Local learning and monitoring
-
-Use completed Neural DSP receipts and existing repeats to measure unseen control changes. Validate device claims with an independent hardware reamp.
-The Neural DSP LaunchAgent reports execution separately from preset receipts. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.
+Run `python3 -m unittest discover -s tests` from this project to verify the preset codec.

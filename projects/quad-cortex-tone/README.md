@@ -45,7 +45,9 @@ mounted path.
 Run `./build-helpers.command` from this project on macOS with Apple command-line tools.
 `cortex-driver.swift` builds `.build/cortex-driver` for Cortex Control. `qc-recall.m` builds
 `.build/qc-recall` for MIDI. `qc_control.py` handles report validation and application from the
-arrangement tone-set CLI. The helper build accepts a custom output directory as its first
+arrangement tone-set CLI. ToneDesk uses the same driver source and builds its own model-list
+interaction through its existing `quad-cortex/build-helpers.command` launcher.
+The helper build accepts a custom output directory as its first
 argument. Both binaries compiled locally. Hardware verification requires the intended connected
 device, preset slots, and routing.
 

@@ -18,6 +18,7 @@ from common import (
     fingerprint,
     load,
     paired_metrics,
+    write_benchmark,
 )
 from rehearsal import PROJECT, apply_gate, review
 from rehearsal_review import Audio
@@ -307,30 +308,7 @@ def evaluate(request: Json, split: str) -> Json:
         report[f"{field}_p90_delay_error_ms"] = (
             float(np.percentile(delay_errors, 90)) if delay_errors else None
         )
-    with Path(report["artifact"]).open("xb") as stream:
-        stream.write(
-            canonical(
-                {
-                    "schema": "local-benchmark-preset/v1",
-                    **{
-                        key: request[key]
-                        for key in (
-                            "project",
-                            "benchmark",
-                            "candidate",
-                            "baseline",
-                            "input",
-                            "evaluation",
-                        )
-                    },
-                    "split": split,
-                    "source_groups": sources,
-                    "cases": rows,
-                    **report,
-                }
-            )
-            + b"\n"
-        )
+    write_benchmark(request, split=split, source_groups=sources, cases=rows, **report)
     return report
 
 

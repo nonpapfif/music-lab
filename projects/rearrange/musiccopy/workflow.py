@@ -20,6 +20,8 @@ from zipfile import ZIP_STORED, ZipExtFile, ZipFile
 
 from pydantic import BaseModel, ConfigDict
 
+from acoustic.legacy_audio import ffmpeg_executable, prepare_legacy_audio
+from acoustic.legacy_audio import inspect_audio as inspect_audio_metadata
 from musiccopy.local_arrangement import GRID, TUNINGS, active_notes, guitar_grip, reduce_notes
 from musiccopy.runtime import ROOT, assets_root, configuration
 from musiccopy.separation.registry import read_models
@@ -401,46 +403,25 @@ def command(args: list[str], log: Path) -> None:
 
 
 def ffmpeg() -> str:
-    import imageio_ffmpeg
-
-    return imageio_ffmpeg.get_ffmpeg_exe()
+    return ffmpeg_executable()
 
 
 def inspect_audio(path: Path) -> dict:
-    import numpy as np
-    import soundfile as sf
-
-    info = sf.info(path)
-    peak = 0.0
-    power = 0.0
-    samples = 0
-    for block in sf.blocks(path, blocksize=441000, always_2d=True):
-        if not np.isfinite(block).all():
-            raise ValueError("Audio contains non-finite samples")
-        peak = max(peak, float(np.abs(block).max()))
-        power += float(np.sum(block * block))
-        samples += block.size
-    if not samples or samples != info.frames * info.channels or peak <= 1e-7:
-        raise ValueError("Audio is empty, truncated, or silent")
-    return {
-        "path": str(path),
-        "duration_seconds": info.duration,
-        "sample_rate": info.samplerate,
-        "channels": info.channels,
-        "peak": peak,
-        "rms": (power / max(1, samples)) ** 0.5,
-    }
+    audio = inspect_audio_metadata(path)
+    del audio["format"], audio["frames"]
+    return audio
 
 
 def _prepare_source_audio(
     original: str, target: Path, start: float | None, end: float | None, log: Path
 ) -> dict[str, Any]:
     if find_spec("recording_timeline") is not None and find_spec("recording_timeline.legacy"):
-        from recording_timeline.legacy import SourceChangedError, prepare_legacy_audio
+        from recording_timeline.legacy import SourceChangedError as InstalledSourceChangedError
+        from recording_timeline.legacy import prepare_legacy_audio as prepare_installed_audio
 
         try:
             return dict(
-                prepare_legacy_audio(
+                prepare_installed_audio(
                     Path(original),
                     target,
                     start=start,
@@ -448,50 +429,20 @@ def _prepare_source_audio(
                     execute=lambda args: command(args, log),
                 )
             )
-        except SourceChangedError as error:
+        except InstalledSourceChangedError as error:
             raise Blocked(str(error)) from error
-    info = inspect_audio(Path(original))
-    original_hash = file_hash(Path(original))
-    if start is not None and not 0 <= start < info["duration_seconds"]:
-        raise ValueError("Crop start must be inside source duration")
-    if end is not None and not (start or 0) < end <= info["duration_seconds"] + 0.1:
-        raise ValueError("Crop end must be after start and inside source duration")
-    temporary = target.with_name("input.tmp.flac")
-    args = [ffmpeg(), "-nostdin", "-v", "error", "-y"]
-    if start is not None:
-        args += ["-ss", str(start)]
-    args += ["-i", original]
-    if end is not None:
-        args += ["-t", str(end - (start or 0))]
-    args += [
-        "-af",
-        "volume=-4dB",
-        "-ar",
-        "44100",
-        "-ac",
-        "2",
-        "-c:a",
-        "flac",
-        "-sample_fmt",
-        "s32",
-        str(temporary),
-    ]
-    command(args, log)
-    audio = inspect_audio(temporary)
-    if file_hash(Path(original)) != original_hash:
-        raise Blocked("Source changed during preparation")
-    prepared_hash = file_hash(temporary)
-    temporary.replace(target)
-    return {
-        "file": str(target),
-        "original_file": original,
-        "start_seconds": start or 0,
-        "end_seconds": end or info["duration_seconds"],
-        "gain_db": -4,
-        "original_sha256": original_hash,
-        "sha256": prepared_hash,
-        "audio": audio | {"path": str(target)},
-    }
+
+    return prepare_legacy_audio(
+        original,
+        target,
+        start=start,
+        end=end,
+        execute=lambda args: command(args, log),
+        ffmpeg=ffmpeg,
+        temporary=target.with_name("input.tmp.flac"),
+        create_parent=False,
+        source_changed_error=Blocked,
+    )
 
 
 def source_stage(run: Path, request: dict) -> dict:

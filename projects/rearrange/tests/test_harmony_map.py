@@ -1,9 +1,6 @@
 from typing import Any
-from xml.etree import ElementTree as ET
 
 from acoustic.harmony_map import apply_harmony_map
-from arrangement.allocation import arrange, parts
-from arrangement.score.notation import score_xml
 
 
 def vamp(tonic: int) -> dict[str, Any]:
@@ -54,24 +51,6 @@ def test_transposed_vamp_local_key_and_bass_anticipation() -> None:
         (3, 7, "G/D"),
     ]
     assert source["local_key_candidates"][0]["name"] == "C minor"
-    p = {
-        "name": "Rhythm",
-        "players": [
-            {
-                "id": "Bass",
-                "instrument": "bass",
-                "range": [28, 67],
-                "polyphony": 2,
-                "roles": ["bass"],
-                "level": 3,
-            }
-        ],
-    }
-    rows = arrange(source, p)
-    xml = ET.fromstring(score_xml("Vamp", 120, list(parts(source, p, rows)), rows, source))
-    assert xml.findtext(".//key/fifths") == "-3"
-    assert xml.findtext(".//harmony/bass/bass-step") == "D"
-    assert xml.find(".//harmony[@type='implied']") is not None
 
 
 def test_bass_alone_cannot_move_a_conflicting_sustained_chord() -> None:

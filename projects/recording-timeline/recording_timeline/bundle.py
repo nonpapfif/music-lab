@@ -11,15 +11,9 @@ from typing import Any
 
 from .audio import decode_reference, download_youtube, file_hash, inspect_audio, render_reference
 from .features import RATE, _db
+from .recording_manifest import timeline_hash
 from .rhythm import _grid, source_timeline
 from .sections import section_candidates
-
-
-def timeline_hash(timeline: dict[str, Any]) -> str:
-    payload = json.dumps(
-        timeline, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _adopt(

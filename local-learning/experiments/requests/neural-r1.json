@@ -1,0 +1,30 @@
+{
+  "id": "neural-cory-wong-transfer-r1",
+  "project": "quad-cortex-tone",
+  "benchmark": "neural-pickup-transfer",
+  "baseline": {
+    "method": "unchanged-p3"
+  },
+  "candidate": {
+    "method": "shrink-large-changes"
+  },
+  "input": {
+    "path": "/Users/elsholtzia/Music/local-learning/experiments/specs/neural-cory-wong-0185.json",
+    "sha256": "0e173d423bbfc05fef2d76f28aa94b8994deb8a83299c4f7985465c060ebd628"
+  },
+  "evaluation": {
+    "evaluator_id": "neural-heldout-preset-mae:418a6c57327fc1a3020740914ffd299e78773ecd8f0da5e1be0aa6aa762d7676",
+    "holdout_id": "ab0e87122c65b6aeaf7d20d5c0273ff1e40280a314e654320f25c111dfdf7c48",
+    "min_gain": 0.01,
+    "no_regression": [
+      "negative_mae_p1",
+      "negative_mae_p5"
+    ]
+  },
+  "command": [
+    "/Users/elsholtzia/.local/bin/python3",
+    "/Users/elsholtzia/Music/local-learning/experiments/neural_prediction.py"
+  ],
+  "timeout_seconds": 60,
+  "preset_kind": "benchmark"
+}

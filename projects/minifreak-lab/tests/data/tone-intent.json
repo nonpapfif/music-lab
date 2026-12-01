@@ -1,0 +1,9 @@
+[
+  {"prompt": "\ubc1d\uc9c0 \uc54a\uc740 \ubca0\uc774\uc2a4", "status": "needs_clarification", "negation": "\ubc1d\uc9c0 \uc54a\uc740"},
+  {"prompt": "\ubc1d\uace0 \uc5b4\ub450\uc6b4 \ub9ac\ub4dc", "status": "needs_clarification", "conflict": "brightness"},
+  {"prompt": "pad-like bass", "status": "needs_clarification", "conflict": "family"},
+  {"prompt": "\ub530\ub73b\ud55c \ud328\ub4dc", "status": "unsupported_measurement", "unknown": "\ub530\ub73b\ud55c"},
+  {"prompt": "a dark analog bass", "status": "unsupported_measurement", "unknown": "analog"},
+  {"prompt": "not bright but darker bass", "status": "parsed", "negation": "not bright"},
+  {"prompt": "dark and not dark bass", "status": "needs_clarification", "conflict": "brightness"}
+]

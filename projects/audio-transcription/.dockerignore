@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!.dockerignore
+!requirements.txt
+!audio_transcription.py
+!stem_transcription.py
+!acoustic/
+!acoustic/**/*.py
+!checks/
+!checks/**/*.py
+!musiccopy/
+!musiccopy/**/*.py
+!tests/
+!tests/**/*.py

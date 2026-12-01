@@ -1,0 +1,33 @@
+{
+  "families": {
+    "bass": ["bass", "\ubca0\uc774\uc2a4"],
+    "lead": ["lead", "\ub9ac\ub4dc"],
+    "pluck": ["pluck", "\ud50c\ub7ed", "\ud50c\ub7ec\ud06c"],
+    "pad": ["pad", "\ud328\ub4dc"]
+  },
+  "axes": {
+    "brightness": {
+      "higher": ["bright", "brighter", "\ubc1d\uc740", "\ubc1d\uac8c", "\ubc1d\uc9c0", "\ubc1d\uace0"],
+      "lower": ["dark", "darker", "\uc5b4\ub450\uc6b4", "\uc5b4\ub461\uac8c", "\uc5b4\ub461\uc9c0", "\uc5b4\ub461\uace0"]
+    },
+    "onset": {
+      "higher": ["slower attack", "slow attack", "slow onset", "\ub290\ub9b0 \uc5b4\ud0dd", "\uc5b4\ud0dd\uc774 \ub290\ub9b0"],
+      "lower": ["faster attack", "fast attack", "fast onset", "\ube60\ub978 \uc5b4\ud0dd", "\uc5b4\ud0dd\uc774 \ube60\ub978"]
+    },
+    "release": {
+      "higher": ["longer release", "long release", "\uae34 \ub9b4\ub9ac\uc988", "\uae34 \ub9b4\ub9ac\uc2a4", "\ub9b4\ub9ac\uc988\uac00 \uae34"],
+      "lower": ["shorter release", "short release", "\uc9e7\uc740 \ub9b4\ub9ac\uc988", "\uc9e7\uc740 \ub9b4\ub9ac\uc2a4", "\ub9b4\ub9ac\uc988\uac00 \uc9e7\uc740"]
+    },
+    "effect_tail": {
+      "higher": ["more reverb", "with reverb", "reverb", "\ub9ac\ubc84\ube0c", "\ub9ac\ubc84\ube0c\ub97c \ub123\uc740", "\uc794\ud5a5\uc744 \ub354\ud55c"],
+      "lower": ["dry", "without reverb", "no reverb", "\ub9ac\ubc84\ube0c \uc5c6\ub294", "\uc794\ud5a5 \uc5c6\ub294", "\ub4dc\ub77c\uc774"]
+    }
+  },
+  "prefix_negations": ["not", "no"],
+  "suffix_negations": ["\uc54a\uc740", "\uc54a\uac8c", "\uc54a\uace0", "\uc54a\uc740\ub370", "\uc544\ub2cc", "\ub9d0\uace0", "\uc5c6\uc774"],
+  "negation_stems": ["\ubc1d\uc9c0", "\uc5b4\ub461\uc9c0"],
+  "connectors": [
+    "a", "an", "the", "and", "with", "but", "make", "me", "please", "tone", "sound",
+    "like", "\ub354", "\uc880", "\uadf8\ub9ac\uace0", "\ud1a4", "\uc18c\ub9ac", "\ub9cc\ub4e4\uc5b4\uc918", "\uc6d0\ud574", "\ubd80\ud0c1\ud574"
+  ]
+}

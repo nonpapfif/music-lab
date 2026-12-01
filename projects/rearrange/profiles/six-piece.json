@@ -1,0 +1,158 @@
+{
+  "name": "Six-piece band with guitar/synth switch",
+  "players": [
+    {
+      "id": "Vocals",
+      "instrument": "vocals",
+      "roles": [
+        "melody",
+        "backing"
+      ],
+      "level": 3,
+      "range": [
+        48,
+        81
+      ],
+      "polyphony": 1,
+      "simplify": true
+    },
+    {
+      "id": "Guitar 1 / Synth",
+      "instrument": "guitar",
+      "roles": [
+        "hook",
+        "melody",
+        "pulse",
+        "harmony"
+      ],
+      "level": 3,
+      "range": [
+        40,
+        88
+      ],
+      "polyphony": 5,
+      "simplify": true,
+      "alternates": [
+        {
+          "instrument": "synth",
+          "roles": [
+            "hook",
+            "harmony",
+            "backing",
+            "melody"
+          ],
+          "range": [
+            36,
+            96
+          ],
+          "polyphony": 6,
+          "equipment": "MiniFreak",
+          "model": "Arturia MiniFreak",
+          "available_effects": [
+            "delay",
+            "modulation",
+            "reverb"
+          ],
+          "processor": "MiniFreak effects"
+        }
+      ],
+      "switch_rest_bars": 1,
+      "model": "Fender Miyavi Telecaster",
+      "processor": "Quad Cortex",
+      "available_effects": [
+        "delay",
+        "modulation",
+        "reverb"
+      ]
+    },
+    {
+      "id": "Guitar 2",
+      "instrument": "guitar",
+      "roles": [
+        "hook",
+        "pulse",
+        "harmony",
+        "melody",
+        "backing"
+      ],
+      "level": 3,
+      "range": [
+        40,
+        88
+      ],
+      "polyphony": 5,
+      "simplify": true
+    },
+    {
+      "id": "Keys",
+      "instrument": "keys",
+      "roles": [
+        "harmony",
+        "hook",
+        "melody",
+        "backing",
+        "pulse"
+      ],
+      "level": 3,
+      "range": [
+        36,
+        96
+      ],
+      "polyphony": 8,
+      "simplify": true,
+      "switch_rest_bars": 0,
+      "alternates": [
+        {
+          "instrument": "synth",
+          "model": "Arturia MiniFreak",
+          "equipment": "MiniFreak",
+          "processor": "MiniFreak effects",
+          "available_effects": [
+            "delay",
+            "modulation",
+            "reverb"
+          ],
+          "roles": [
+            "hook",
+            "backing",
+            "harmony"
+          ],
+          "range": [
+            36,
+            84
+          ],
+          "polyphony": 6
+        }
+      ]
+    },
+    {
+      "id": "Bass",
+      "instrument": "bass",
+      "roles": [
+        "bass",
+        "pulse"
+      ],
+      "level": 3,
+      "range": [
+        28,
+        67
+      ],
+      "polyphony": 2,
+      "simplify": true
+    },
+    {
+      "id": "Drums",
+      "instrument": "drums",
+      "roles": [
+        "drums"
+      ],
+      "level": 3,
+      "range": [
+        35,
+        81
+      ],
+      "polyphony": 4,
+      "simplify": true
+    }
+  ]
+}

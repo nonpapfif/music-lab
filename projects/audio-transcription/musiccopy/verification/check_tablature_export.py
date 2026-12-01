@@ -1,0 +1,1 @@
+../../../rearrange/musiccopy/verification/check_tablature_export.py

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>LC_ALL</key>
+		<string>C</string>
+		<key>OMP_NUM_THREADS</key>
+		<string>1</string>
+		<key>OPENBLAS_NUM_THREADS</key>
+		<string>1</string>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/bin:/bin</string>
+		<key>PYTHONDONTWRITEBYTECODE</key>
+		<string>1</string>
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+		<key>VECLIB_MAXIMUM_THREADS</key>
+		<string>1</string>
+	</dict>
+	<key>KeepAlive</key>
+	<false/>
+	<key>Label</key>
+	<string>local.minifreak.pretender.20261121t030559z</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/caffeinate</string>
+		<string>-i</string>
+		<string>/Users/elsholtzia/Music/tone/minifreak/.venv/bin/python</string>
+		<string>-B</string>
+		<string>/Volumes/external/MiniFreak/pretender-20261121T030559Z/runner/run_experiment.py</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/elsholtzia/Library/Logs/MiniFreak/local.minifreak.pretender.20261121t030559z.err</string>
+	<key>StandardOutPath</key>
+	<string>/Users/elsholtzia/Library/Logs/MiniFreak/local.minifreak.pretender.20261121t030559z.out</string>
+	<key>WorkingDirectory</key>
+	<string>/</string>
+</dict>
+</plist>

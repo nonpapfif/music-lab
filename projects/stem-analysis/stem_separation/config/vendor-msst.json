@@ -1,0 +1,5 @@
+{
+  "repository": "https://github.com/ZFTurbo/Music-Source-Separation-Training.git",
+  "revision": "6fdad13686bb7e84d029ec66f9dbe76e65c93ebf",
+  "patch": "vendor-msst.patch"
+}

@@ -1,8 +1,8 @@
 # Music Lab
 
-Shared development instructions and recording-version notes for the music projects. This local
-workspace is ready for agent sessions. Existing project code and execution live in their own
-checkouts.
+Develop the music tools and share recording-version notes in one place. Each component retains
+its own environment and entry points. Installed jobs and existing sessions run from their
+recorded deployments.
 
 ## Open a session
 
@@ -30,16 +30,39 @@ Use the same prompt in any client.
 > pitched backing line? Check the shared record first. Ask Gemini only about the missing
 > evidence and add the result to the same record.
 
+## Find a recording note
+
+```sh
+python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
+```
+
+Lookup reads the existing note locally. For gaps in an existing note, use the scoped Gemini
+handoff above. After checking past reports, a first full analysis of an undocumented recording
+can use the Gemini API. Supply the original recording, version, and model explicitly.
+
+```sh
+python3 tools/song_analysis.py artist-song/official-audio --analyze-new \
+  --audio /path/to/recording.flac --source 'Official audio release' \
+  --model "${GEMINI_MODEL:?Set a Gemini API model ID}"
+```
+
+The tool reads `GEMINI_API_KEY` from the environment or `~/.config/secrets/GEMINI_API_KEY`.
+It sends supported audio files up to 14 MB and saves the note and a local submission receipt.
+Inspect a pending receipt under the Git common directory's `song-analysis/` before re-submitting.
+
 ## Code and results
 
-Current development checkouts live under [`~/Music/projects`](../projects/). Find the launch,
-verification, and result paths in the owning checkout's README.
+Development source lives under [`projects/`](projects/) and [`local-learning/`](local-learning/).
+Find launch, verification, and result paths in each component's README.
 
 | Task | Checkout |
 | --- | --- |
 | Recording version and timeline, stems, audio transcription | `recording-timeline`, `stem-analysis`, `audio-transcription` |
 | PDF or MusicXML, playable arrangement, rehearsal comparison | `score-analysis`, `rearrange`, `rehearsal-review` |
 | Quad Cortex or Neural DSP guitar, MiniFreak, Mantra vocal | `quad-cortex-tone`, `minifreak-lab`, `mantra-vocal` |
+| ToneDesk set generation and compatibility CLI | `tone` |
+| Guitar transcription research | `guitar-transcription-lab` |
+| Local benchmarks and frozen holdouts | `local-learning` |
 
 In `recording-timeline`, `python -m recording_timeline` enters `recording_timeline/__main__.py`
 and calls `bundle.prepare`. It publishes `audio.flac` and `manifest.json`. Trace the manifest into
@@ -47,6 +70,7 @@ and calls `bundle.prepare`. It publishes `audio.flac` and `manifest.json`. Trace
 
 Shared results go in `analysis/<artist>-<song>/<version>.md`. Reference audio and run artifacts by path.
 See the [KICK BACK official MV record](analysis/kenshi-yonezu-kick-back/official-mv.md).
+See [source history and local recovery](docs/import-history.md) for upstream revisions and snapshots.
 
 ## Verify
 
@@ -55,6 +79,7 @@ From this directory, check the three client entry files and the shared document.
 ```sh
 test -s AGENTS.md && test "$(cat CLAUDE.md)" = '@AGENTS.md' && \
   test "$(cat GEMINI.md)" = '@./AGENTS.md'
+python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
 ```
 
-The command exits successfully when both imports point to the shared file.
+Both imports point to the shared file. The lookup prints the existing KICK BACK record.

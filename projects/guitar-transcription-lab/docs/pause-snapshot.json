@@ -1,0 +1,577 @@
+{
+  "created_at": "2026-11-01T17:18:11.053442+09:00",
+  "project_status": "paused_by_user",
+  "repo": "https://github.com/nonpapfif/guitar-transcription-lab",
+  "source_revision_before_pause": "f5863b4c4d96b9c617d21f4d367a2f200921eb7c",
+  "release_tag": "pause-2026-11-01-v2",
+  "release_url": "https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01-v2",
+  "stopped_worker": {
+    "status": "stopped",
+    "updated_at": "2026-11-01T17:15:37.034823+09:00",
+    "source_revision": "f5863b4c4d96b9c617d21f4d367a2f200921eb7c",
+    "fingerprint": "bf9712bd0b2198d16cc5c328c071382e0e2257b7333e9d25db642962fdca78d0",
+    "trial": 182,
+    "step": 2775,
+    "total_steps": 548775,
+    "service_loaded": false,
+    "worker_pid_alive": false
+  },
+  "completed_trials": 182,
+  "complete_paired_seeds": 91,
+  "partial_trial_excluded_from_means": 182,
+  "all_completed_pair_means": {
+    "wide_negatives": {
+      "groups": {
+        "clean": {
+          "onset": {
+            "f1": 0.3816478304382581,
+            "precision": 0.31402278855819316,
+            "recall": 0.4925481250866945
+          },
+          "onset_offset": {
+            "f1": 0.23235866903364122,
+            "precision": 0.1914128586254962,
+            "recall": 0.29928486660604475
+          }
+        },
+        "drive": {
+          "onset": {
+            "f1": 0.361319603496606,
+            "precision": 0.2918916715982234,
+            "recall": 0.480156589553504
+          },
+          "onset_offset": {
+            "f1": 0.21445808188741514,
+            "precision": 0.17346179520968483,
+            "recall": 0.28438111677943373
+          }
+        },
+        "bandpass_guitar": {
+          "onset": {
+            "f1": 0.37340697011801377,
+            "precision": 0.2964155003427405,
+            "recall": 0.511482206433118
+          },
+          "onset_offset": {
+            "f1": 0.2248369288066175,
+            "precision": 0.1786533292432751,
+            "recall": 0.30741488525499744
+          }
+        },
+        "quiet_drive": {
+          "onset": {
+            "f1": 0.37289426844708257,
+            "precision": 0.307859414666848,
+            "recall": 0.4787463588305103
+          },
+          "onset_offset": {
+            "f1": 0.22292355514854847,
+            "precision": 0.18430585127757237,
+            "recall": 0.2855216312439314
+          }
+        }
+      },
+      "noise_false_events_per_minute": {
+        "noise:bandpass": {
+          "mean": 666.291083916084,
+          "median": 150.3409090909091,
+          "maximum": 6163.977272727273
+        },
+        "noise:brown": {
+          "mean": 0.1652097902097902,
+          "median": 0.0,
+          "maximum": 15.03409090909091
+        },
+        "noise:controlled_narrow": {
+          "mean": 432.5892857142857,
+          "median": 43.125,
+          "maximum": 5032.5
+        },
+        "noise:controlled_wide": {
+          "mean": 2.142857142857143,
+          "median": 0.0,
+          "maximum": 155.625
+        },
+        "noise:hum": {
+          "mean": 0.3304195804195804,
+          "median": 0.0,
+          "maximum": 15.03409090909091
+        },
+        "noise:pink": {
+          "mean": 1.1564685314685315,
+          "median": 0.0,
+          "maximum": 30.06818181818182
+        },
+        "noise:pops": {
+          "mean": 30.3986013986014,
+          "median": 0.0,
+          "maximum": 150.3409090909091
+        },
+        "noise:silence": {
+          "mean": 0.1652097902097902,
+          "median": 0.0,
+          "maximum": 15.03409090909091
+        },
+        "noise:white": {
+          "mean": 2.4781468531468533,
+          "median": 0.0,
+          "maximum": 90.20454545454545
+        }
+      },
+      "candidate_onset": {
+        "clean": {
+          "f1": 0.46825326791480004,
+          "precision": 0.531818686422485,
+          "recall": 0.42276867592435613
+        },
+        "drive": {
+          "f1": 0.45281188188611904,
+          "precision": 0.5068002320909974,
+          "recall": 0.4140761062219688
+        },
+        "bandpass_guitar": {
+          "f1": 0.46832695341925573,
+          "precision": 0.4920790162814623,
+          "recall": 0.4525530570411356
+        },
+        "quiet_drive": {
+          "f1": 0.45737650201170743,
+          "precision": 0.5278578241665894,
+          "recall": 0.4078880446341877
+        }
+      }
+    },
+    "matched_negatives": {
+      "groups": {
+        "clean": {
+          "onset": {
+            "f1": 0.3821370796819196,
+            "precision": 0.3161148683208921,
+            "recall": 0.4878242374736063
+          },
+          "onset_offset": {
+            "f1": 0.23541493179890596,
+            "precision": 0.1949459948384608,
+            "recall": 0.3000477783086479
+          }
+        },
+        "drive": {
+          "onset": {
+            "f1": 0.3629378749198355,
+            "precision": 0.2952411213309917,
+            "recall": 0.47530940307938907
+          },
+          "onset_offset": {
+            "f1": 0.2194007233841002,
+            "precision": 0.17867300073077647,
+            "recall": 0.28683168164234085
+          }
+        },
+        "bandpass_guitar": {
+          "onset": {
+            "f1": 0.37423622099634857,
+            "precision": 0.2990629751773252,
+            "recall": 0.5039686820892992
+          },
+          "onset_offset": {
+            "f1": 0.22699910155506228,
+            "precision": 0.18148163563044187,
+            "recall": 0.30546522201501164
+          }
+        },
+        "quiet_drive": {
+          "onset": {
+            "f1": 0.3739538809397265,
+            "precision": 0.3113316498255265,
+            "recall": 0.4732518533360048
+          },
+          "onset_offset": {
+            "f1": 0.22791782205413882,
+            "precision": 0.1900214234372762,
+            "recall": 0.28782577870936915
+          }
+        }
+      },
+      "noise_false_events_per_minute": {
+        "noise:bandpass": {
+          "mean": 65.7534965034965,
+          "median": 0.0,
+          "maximum": 1894.2954545454547
+        },
+        "noise:brown": {
+          "mean": 5.121503496503497,
+          "median": 0.0,
+          "maximum": 390.8863636363636
+        },
+        "noise:controlled_narrow": {
+          "mean": 38.63324175824176,
+          "median": 0.0,
+          "maximum": 1194.375
+        },
+        "noise:controlled_wide": {
+          "mean": 3.0288461538461537,
+          "median": 0.0,
+          "maximum": 116.25
+        },
+        "noise:hum": {
+          "mean": 1.8173076923076923,
+          "median": 0.0,
+          "maximum": 75.17045454545455
+        },
+        "noise:pink": {
+          "mean": 11.895104895104895,
+          "median": 0.0,
+          "maximum": 811.8409090909091
+        },
+        "noise:pops": {
+          "mean": 36.84178321678322,
+          "median": 15.03409090909091,
+          "maximum": 405.92045454545456
+        },
+        "noise:silence": {
+          "mean": 1.4868881118881119,
+          "median": 0.0,
+          "maximum": 45.10227272727273
+        },
+        "noise:white": {
+          "mean": 27.920454545454547,
+          "median": 0.0,
+          "maximum": 1834.159090909091
+        }
+      },
+      "candidate_onset": {
+        "clean": {
+          "f1": 0.46963982118924064,
+          "precision": 0.5381699265317287,
+          "recall": 0.4199328021207404
+        },
+        "drive": {
+          "f1": 0.45501499961251624,
+          "precision": 0.5147715326637523,
+          "recall": 0.41131729420649477
+        },
+        "bandpass_guitar": {
+          "f1": 0.46804288632138197,
+          "precision": 0.49865020109061275,
+          "recall": 0.4442149715642002
+        },
+        "quiet_drive": {
+          "f1": 0.4595441534835393,
+          "precision": 0.5364342779788459,
+          "recall": 0.4051985882280412
+        }
+      }
+    }
+  },
+  "training_fit_frozen_primary_matched_models": {
+    "train": {
+      "recordings": {
+        "clean": {
+          "original": {
+            "onset": {
+              "f1": 0.7417184727580368,
+              "precision": 0.5955627885237855,
+              "recall": 0.9919156922188538,
+              "macro_recording_f1": 0.7566232246665886
+            },
+            "onset_offset": {
+              "f1": 0.5891331666682137,
+              "precision": 0.4737063165400725,
+              "recall": 0.7858380251190992,
+              "macro_recording_f1": 0.6304297954230244
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.8295700276919812,
+              "precision": 0.7153416350692993,
+              "recall": 0.990688609787787,
+              "macro_recording_f1": 0.847627259198724
+            },
+            "onset_offset": {
+              "f1": 0.658699713989321,
+              "precision": 0.56860234526442,
+              "recall": 0.7854049372022521,
+              "macro_recording_f1": 0.705731653435544
+            }
+          },
+          "frame_cell_f1": 0.9015654564526013
+        },
+        "drive": {
+          "original": {
+            "onset": {
+              "f1": 0.7194730761415377,
+              "precision": 0.5687940147233876,
+              "recall": 0.9916991482604303,
+              "macro_recording_f1": 0.7278847024418118
+            },
+            "onset_offset": {
+              "f1": 0.5628614194513495,
+              "precision": 0.4457980504393264,
+              "recall": 0.7730619315721091,
+              "macro_recording_f1": 0.598128814407219
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.8137941692655671,
+              "precision": 0.6931977708297531,
+              "recall": 0.9906164284683124,
+              "macro_recording_f1": 0.827060283219386
+            },
+            "onset_offset": {
+              "f1": 0.6361499892416842,
+              "precision": 0.542674317088067,
+              "recall": 0.7726288436552619,
+              "macro_recording_f1": 0.6791220135821984
+            }
+          },
+          "frame_cell_f1": 0.893457301336194
+        },
+        "bandpass_guitar": {
+          "original": {
+            "onset": {
+              "f1": 0.716238223679885,
+              "precision": 0.56420654588439,
+              "recall": 0.9909773350656851,
+              "macro_recording_f1": 0.7291663576251514
+            },
+            "onset_offset": {
+              "f1": 0.5607399006288564,
+              "precision": 0.44246298645179616,
+              "recall": 0.7732784755305326,
+              "macro_recording_f1": 0.6008169802185134
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.8125558816174863,
+              "precision": 0.6917642971743293,
+              "recall": 0.9898224339540928,
+              "macro_recording_f1": 0.8303800554935634
+            },
+            "onset_offset": {
+              "f1": 0.6361255150696411,
+              "precision": 0.5423662070698158,
+              "recall": 0.7731341128915837,
+              "macro_recording_f1": 0.6837585470727198
+            }
+          },
+          "frame_cell_f1": 0.890599277552321
+        },
+        "quiet_drive": {
+          "original": {
+            "onset": {
+              "f1": 0.7457262295909767,
+              "precision": 0.6005919322990426,
+              "recall": 0.9913382416630575,
+              "macro_recording_f1": 0.761781766611454
+            },
+            "onset_offset": {
+              "f1": 0.5907796457843278,
+              "precision": 0.4764473326415304,
+              "recall": 0.7834560415764401,
+              "macro_recording_f1": 0.6352125028908482
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.8334105429666187,
+              "precision": 0.7210434928948731,
+              "recall": 0.9903998845098888,
+              "macro_recording_f1": 0.8535889603893095
+            },
+            "onset_offset": {
+              "f1": 0.6599397628032345,
+              "precision": 0.5715465356221148,
+              "recall": 0.7830951349790674,
+              "macro_recording_f1": 0.7117570982189961
+            }
+          },
+          "frame_cell_f1": 0.9021875615370231
+        }
+      },
+      "windows": {
+        "foreground_weighted_bce": 0.027685252417411127,
+        "background_weighted_bce": 4.890574661917113e-05,
+        "frame_cell_f1": 0.8866611260495496,
+        "target_map_onset_f1": 0.7174793293755165
+      }
+    },
+    "development": {
+      "recordings": {
+        "clean": {
+          "original": {
+            "onset": {
+              "f1": 0.3529712917046943,
+              "precision": 0.28164962663793713,
+              "recall": 0.482468443197756,
+              "macro_recording_f1": 0.4485383025311968
+            },
+            "onset_offset": {
+              "f1": 0.21348994974534138,
+              "precision": 0.1706086953242573,
+              "recall": 0.29102384291725103,
+              "macro_recording_f1": 0.3263588613205662
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.44862567528888,
+              "precision": 0.4920025922015552,
+              "recall": 0.4167835437120149,
+              "macro_recording_f1": 0.5674860502967918
+            },
+            "onset_offset": {
+              "f1": 0.28639716456038844,
+              "precision": 0.3142073625334763,
+              "recall": 0.2660121552127162,
+              "macro_recording_f1": 0.41816356537969107
+            }
+          },
+          "frame_cell_f1": 0.5442733022930323
+        },
+        "drive": {
+          "original": {
+            "onset": {
+              "f1": 0.32860852639833416,
+              "precision": 0.258694495738884,
+              "recall": 0.4600280504908836,
+              "macro_recording_f1": 0.4173371011196832
+            },
+            "onset_offset": {
+              "f1": 0.19654243394655876,
+              "precision": 0.1551265208053437,
+              "recall": 0.2739597942964002,
+              "macro_recording_f1": 0.30050644883765276
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.427192651531961,
+              "precision": 0.4633006339777315,
+              "recall": 0.4011220196353436,
+              "macro_recording_f1": 0.54202746781695
+            },
+            "onset_offset": {
+              "f1": 0.26812151955099006,
+              "precision": 0.2914471474059066,
+              "recall": 0.2512856474988312,
+              "macro_recording_f1": 0.3954457822054143
+            }
+          },
+          "frame_cell_f1": 0.5369188353230562
+        },
+        "bandpass_guitar": {
+          "original": {
+            "onset": {
+              "f1": 0.34628716205194504,
+              "precision": 0.27356917782988915,
+              "recall": 0.4780271154745208,
+              "macro_recording_f1": 0.4299046742159552
+            },
+            "onset_offset": {
+              "f1": 0.20998819083637268,
+              "precision": 0.16586544154922248,
+              "recall": 0.2898550724637681,
+              "macro_recording_f1": 0.31150169943533057
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.4461429691923353,
+              "precision": 0.46362126589245484,
+              "recall": 0.4331463300607761,
+              "macro_recording_f1": 0.5535913650219588
+            },
+            "onset_offset": {
+              "f1": 0.2831692521889986,
+              "precision": 0.2945088105061871,
+              "recall": 0.27466105656848994,
+              "macro_recording_f1": 0.4067655003600255
+            }
+          },
+          "frame_cell_f1": 0.5436594786386424
+        },
+        "quiet_drive": {
+          "original": {
+            "onset": {
+              "f1": 0.3494649219355343,
+              "precision": 0.2786115705121594,
+              "recall": 0.47709209911173445,
+              "macro_recording_f1": 0.44285139678150515
+            },
+            "onset_offset": {
+              "f1": 0.2086644124104555,
+              "precision": 0.16651108485800423,
+              "recall": 0.2844787283777466,
+              "macro_recording_f1": 0.320298307788588
+            }
+          },
+          "candidate": {
+            "onset": {
+              "f1": 0.44671230936934103,
+              "precision": 0.4983157610953342,
+              "recall": 0.40790088826554466,
+              "macro_recording_f1": 0.5676762449821003
+            },
+            "onset_offset": {
+              "f1": 0.286147822901575,
+              "precision": 0.31918172118670646,
+              "recall": 0.2613370733987845,
+              "macro_recording_f1": 0.4179739771579056
+            }
+          },
+          "frame_cell_f1": 0.5394647685196762
+        }
+      },
+      "windows": {
+        "foreground_weighted_bce": 0.8868006824382713,
+        "background_weighted_bce": 4.890574661917113e-05,
+        "frame_cell_f1": 0.53721370024549,
+        "target_map_onset_f1": 0.34781579007352853
+      }
+    }
+  },
+  "training_fit_historical_reproduction": {
+    "matched_values": 288,
+    "exact_match": true
+  },
+  "latest_checkpoint": {
+    "path": "models/note-noise-v3/latest.pt",
+    "sha256": "bba168886d49c3916cfe33dc794e80f4648d46b8bc6ae33b5b65fe0aacc96a23",
+    "bytes": 9264494
+  },
+  "storage_before_pause_documents": {
+    "regular_files": 26886,
+    "logical_bytes": 2284741639,
+    "categories": {
+      ".venv": {
+        "files": 25014,
+        "logical_bytes": 825030080
+      },
+      "data": {
+        "files": 167,
+        "logical_bytes": 642433749
+      },
+      "models": {
+        "files": 37,
+        "logical_bytes": 102602773
+      },
+      "runs": {
+        "files": 1297,
+        "logical_bytes": 668619573
+      }
+    },
+    "symlinks_not_followed": true
+  },
+  "limits": [
+    "Repeated development data; no untouched final test",
+    "Source labels are not human reviewed",
+    "No successful original-song transcription or listening validation",
+    "No implemented continuous-pitch or effect-origin heads",
+    "Player and musical content change together across split",
+    "Independent 3000-step trials, not one 548775-step model"
+  ],
+  "prepared_waveform_preservation": "30 original FLOAT WAVs retained because PEAK creation timestamps change file hashes on sample-identical regeneration"
+}

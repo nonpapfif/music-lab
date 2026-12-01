@@ -1,0 +1,47 @@
+{
+  "id": "stem-bass-attribution-v2",
+  "project": "stem-analysis",
+  "benchmark": "controlled-bass-attribution",
+  "baseline": {
+    "min_waveform_correlation": 0.0
+  },
+  "candidate": {
+    "min_waveform_correlation": 0.82
+  },
+  "input": {
+    "case_manifest_sha256": "8978530d0672922956a623419ffbf4c70e91fa8f5eb80f541351b5112a0a0fd5",
+    "scope": "Synthetic independent arrangements with aligned estimated and true bass, accompaniment, drums and mix"
+  },
+  "evaluation": {
+    "evaluator_id": "stem-analysis-8b7908921e4f58602dc6f90ac76d1f0aeb4e6ea5a981bff8ef4b7124752cfb1c",
+    "holdout_id": "generated-bass-attribution-v1-b87f96198de20ee876ec0a6ad4f48891c972ae52a7a4ade5b176e8987a61b162",
+    "holdout_groups": [
+      "generated-bass-attribution-v1:23489",
+      "generated-bass-attribution-v1:91620",
+      "generated-bass-attribution-v1:46047",
+      "generated-bass-attribution-v1:77503",
+      "generated-bass-attribution-v1:14868",
+      "generated-bass-attribution-v1:68441",
+      "generated-bass-attribution-v1:94633",
+      "generated-bass-attribution-v1:31354",
+      "generated-bass-attribution-v1:20971",
+      "generated-bass-attribution-v1:70062"
+    ],
+    "min_gain": 0.05,
+    "no_regression": [
+      "bleed_recall",
+      "genuine_bass_specificity",
+      "group.direct-bleed.bleed_recall",
+      "group.filtered-bleed.bleed_recall",
+      "group.drifting-double.genuine_bass_specificity",
+      "group.exact-double.genuine_bass_specificity",
+      "group.hybrid.genuine_bass_specificity"
+    ]
+  },
+  "command": [
+    "/Users/elsholtzia/Music/projects/stem-analysis/.venv/bin/python",
+    "/Users/elsholtzia/Music/local-learning/experiments/run.py"
+  ],
+  "timeout_seconds": 90,
+  "preset_kind": "benchmark"
+}

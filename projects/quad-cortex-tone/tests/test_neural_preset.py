@@ -1,9 +1,11 @@
 import errno
 import os
+import pickle
 import stat
 import tempfile
 import unittest
-from contextlib import contextmanager
+from contextlib import chdir, contextmanager
+from copy import copy, deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +17,7 @@ FIXTURE = (
     b"parameter\0\x01\x01gain\0\x01\x06\x050.25\0\x00"
     b"metadata\0\x01\x01opaque\0\x01\x04\x00\xff\xa1\x40\x00"
 )
+REPLACEMENT = FIXTURE.replace(b"0.25", b"0.75")
 
 
 class NeuralPresetTests(unittest.TestCase):
@@ -52,6 +55,112 @@ class NeuralPresetTests(unittest.TestCase):
                     write_preset(self.preset, target, {"gain": "0.75"})
                 self.assertEqual(self.source.read_bytes(), FIXTURE)
         self.assertEqual(set(self.folder.iterdir()), {self.source, link, hard_link})
+
+    def test_rejects_replaced_source_and_its_aliases(self) -> None:
+        self.target.write_bytes(REPLACEMENT)
+        old_source = self.folder / "original.preset"
+        old_source.hardlink_to(self.source)
+        write_preset(load(self.target, "nolly-x"), self.source, {})
+        self.assertFalse(self.source.samefile(old_source))
+        link = self.folder / "link.preset"
+        link.symlink_to(self.source.name)
+        hard_link = self.folder / "hard-link.preset"
+        hard_link.hardlink_to(self.source)
+        aliases = [self.source, link, hard_link]
+        case_alias = self.source.with_name("INPUT.PRESET")
+        if case_alias.exists():
+            aliases.append(case_alias)
+        for target in aliases:
+            with self.subTest(target=target):
+                with self.assertRaisesRegex(ValueError, "same file"):
+                    write_preset(self.preset, target, {})
+                self.assertEqual(target.read_bytes(), REPLACEMENT)
+        self.assertEqual(old_source.read_bytes(), FIXTURE)
+        self.assertEqual(self.target.read_bytes(), REPLACEMENT)
+        self.assertEqual(
+            set(self.folder.iterdir()), {self.source, self.target, old_source, link, hard_link}
+        )
+
+    def test_relative_source_stays_protected_after_chdir(self) -> None:
+        with chdir(self.folder):
+            preset = load(Path(self.source.name), "nolly-x")
+        self.source.rename(self.target)
+        self.source.write_bytes(REPLACEMENT)
+        other_folder = self.folder / "other"
+        other_folder.mkdir()
+        with chdir(other_folder):
+            with self.assertRaisesRegex(ValueError, "same file"):
+                write_preset(preset, self.source, {})
+        self.assertEqual(self.source.read_bytes(), REPLACEMENT)
+        self.assertEqual(self.target.read_bytes(), FIXTURE)
+        self.assertEqual(set(self.folder.iterdir()), {self.source, self.target, other_folder})
+        self.assertEqual(list(other_folder.iterdir()), [])
+
+    def test_retargeted_source_symlink_protects_both_files(self) -> None:
+        link = self.folder / "source-link.preset"
+        link.symlink_to(self.source.name)
+        preset = load(link, "nolly-x")
+        self.target.write_bytes(REPLACEMENT)
+        link.unlink()
+        link.symlink_to(self.target.name)
+        for target in (self.source, self.target, link):
+            with self.subTest(target=target):
+                with self.assertRaisesRegex(ValueError, "same file"):
+                    write_preset(preset, target, {})
+        self.assertEqual(os.readlink(link), self.target.name)
+        self.assertEqual(self.source.read_bytes(), FIXTURE)
+        self.assertEqual(self.target.read_bytes(), REPLACEMENT)
+        self.assertEqual(set(self.folder.iterdir()), {self.source, self.target, link})
+
+    def test_renamed_source_remains_protected(self) -> None:
+        self.source.rename(self.target)
+        with self.assertRaisesRegex(ValueError, "same file"):
+            write_preset(self.preset, self.target, {"gain": "0.75"})
+        self.assertEqual(self.target.read_bytes(), FIXTURE)
+        self.assertEqual(set(self.folder.iterdir()), {self.target})
+
+    def test_saves_to_deleted_source_path(self) -> None:
+        self.source.unlink()
+        write_preset(self.preset, self.source, {"gain": "0.75"})
+        self.assertEqual(self.source.read_bytes(), REPLACEMENT)
+        self.assertEqual(set(self.folder.iterdir()), {self.source})
+
+    def test_copy_and_pickle_preserve_both_source_checks(self) -> None:
+        equal_source = self.folder / "equal.preset"
+        equal_source.write_bytes(FIXTURE)
+        equal_node = load(equal_source, "nolly-x")
+        self.source.rename(self.target)
+        self.source.write_bytes(REPLACEMENT)
+        for name, preset in (
+            ("copy", copy(self.preset)),
+            ("deepcopy", deepcopy(self.preset)),
+            ("pickle", pickle.loads(pickle.dumps(self.preset))),
+        ):
+            self.assertEqual(preset, equal_node)
+            self.assertEqual(repr(preset), repr(equal_node))
+            for target in (self.target, self.source):
+                with self.subTest(method=name, target=target):
+                    with self.assertRaisesRegex(ValueError, "same file"):
+                        write_preset(preset, target, {})
+        self.assertEqual(self.source.read_bytes(), REPLACEMENT)
+        self.assertEqual(self.target.read_bytes(), FIXTURE)
+        self.assertEqual(set(self.folder.iterdir()), {self.source, self.target, equal_source})
+
+    def test_propagates_source_stat_error_before_writing(self) -> None:
+        real_stat = Path.stat
+        source_error = PermissionError(errno.EACCES, "source stat denied")
+
+        def denied_source_stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+            if path == self.source:
+                raise source_error
+            return real_stat(path, follow_symlinks=follow_symlinks)
+
+        with patch.object(Path, "stat", denied_source_stat):
+            with self.assertRaises(PermissionError) as raised:
+                write_preset(self.preset, self.target, {"gain": "0.75"})
+        self.assertIs(raised.exception, source_error)
+        self.assertEqual(self.source.read_bytes(), FIXTURE)
+        self.assertEqual(set(self.folder.iterdir()), {self.source})
 
     def test_interrupted_write_keeps_existing_target(self) -> None:
         self.target.write_bytes(b"existing target")

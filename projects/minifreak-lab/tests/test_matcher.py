@@ -392,6 +392,14 @@ class MatchArtifactsTest(unittest.TestCase):
             before = [source.read_bytes() for source in sources]
             key = blind_comparison(root, sources[0], sources[1], sources[2], seed=5)
             self.assertEqual(key["clips"]["01.wav"]["source"], "reference")
+            gain = key["clips"]["01.wav"]["playback_gain"]
+            self.assertGreater(gain, 0)
+            reference, _ = read_wav(sources[0])
+            first, rate = read_wav(root / "blind" / "01.wav")
+            self.assertEqual(rate, RATE)
+            np.testing.assert_allclose(
+                first, np.repeat(reference, 2, axis=0) * gain, rtol=0, atol=2e-5
+            )
             self.assertEqual(
                 {row["source"] for row in key["clips"].values()}, {"reference", "A", "B"}
             )

@@ -51,10 +51,3 @@ Run the existing generated-audio tests offline.
 docker build --build-context arrangement_src=../rearrange --target test -t recording-timeline:test .
 docker run --rm --network none recording-timeline:test
 ```
-
-
-## Local learning and monitoring
-
-Measure beat and downbeat errors against generated rhythms with a known clock. Preserve the baseline and source-to-output sample offsets.
-This on-demand CLI has no persistent job counter. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

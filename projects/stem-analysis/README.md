@@ -178,17 +178,7 @@ Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance comm
 
 ## Review legacy layer evidence
 
-Runtime locks and selected original research scripts are documented in
-[legacy separation research](research/legacy-separation/). Historical model inventories and smoke
-reports remain in the local research archives.
 Use `python -m stem_analysis inspect-layer-map /path/to/instrument-map.json` to inventory a
 historical manual map while keeping its labels and review state. The command in
 `stem_analysis.py` emits JSON on standard output. Original imported stems and manual maps
 are referenced from the local data inventory. Run `uv run --locked pytest -q` for local checks.
-
-
-## Local learning and monitoring
-
-Use mixtures with independently known stems to compare separation and leakage. Keep commercial-recording model hypotheses separate from reviewed layer evidence.
-This on-demand CLI has no persistent job counter. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

@@ -25,8 +25,7 @@ Absolute targets, other settings or notes, and subjective sound matching are out
 
 ## Run a request
 
-Use a new output path. This command uses the local measured run. For a fresh checkout,
-generate calibration using the [supervisor guide](tone-supervisor.md).
+Use a new output path. This command uses the plan and calibration from the local measured run.
 
 ```sh
 uv run python -m minifreak_lab.tone generate \
@@ -38,7 +37,7 @@ uv run python -m minifreak_lab.tone generate \
 
 The generator chooses evidence-backed changes and checks the combined candidate at both
 pitches. Each requested attribute must move in the intended direction against its family baseline.
-See the [calibration protocol](tone-milestone.md) and the [supervisor guide](tone-supervisor.md).
+See the [calibration protocol](tone-milestone.md).
 
 ## Inspect the result
 

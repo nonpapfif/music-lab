@@ -1,6 +1,8 @@
 import fcntl
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -10,6 +12,93 @@ import pytest
 import soundfile as sf
 
 from stem_separation import mvsep_batch, separation_orchestrator
+
+
+@pytest.mark.parametrize("closed_fd", [0, 2])
+def test_cli_launch_with_a_closed_standard_descriptor(tmp_path: Path, closed_fd: int) -> None:
+    state = tmp_path / "state.json"
+    state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
+    (tmp_path / "sitecustomize.py").write_text(
+        """
+import atexit
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+base = Path(os.environ["TEST_BATCH_DIR"])
+state = base / "state.json"
+if sys.argv[1:2] == ["launch"] and not os.environ.get("TEST_DUPLICATE"):
+    popen = subprocess.Popen
+
+    def spawn(command, **kwargs):
+        state.write_text('{"status": "complete", "jobs": []}')
+        worker = popen(command, **kwargs)
+        atexit.register(lambda: (base / "worker-exit").write_text(str(worker.wait(timeout=10))))
+        env = {**os.environ, "TEST_DUPLICATE": "1"}
+        with popen(
+            [sys.executable, "-m", "stem_separation.mvsep_batch", "launch", "--work-dir", str(base)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+        ) as duplicate:
+            stdout, _ = duplicate.communicate(timeout=10)
+        (base / "duplicate.json").write_text(json.dumps([duplicate.returncode, json.loads(stdout)]))
+        return worker
+
+    subprocess.Popen = spawn
+elif sys.argv[1:2] == ["run"]:
+    read_text = Path.read_text
+
+    def record_read(path, *args, **kwargs):
+        result = read_text(path, *args, **kwargs)
+        if path == state:
+            (base / "worker-state").write_text(result)
+        return result
+
+    Path.read_text = record_read
+"""
+    )
+    bootstrap = """
+import os
+import sys
+
+for fd in sys.argv[1].split(","):
+    os.close(int(fd))
+os.execv(sys.executable, [sys.executable, "-u", "-m", "stem_separation.mvsep_batch", *sys.argv[2:]])
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            bootstrap,
+            str(closed_fd),
+            "launch",
+            "--work-dir",
+            str(tmp_path),
+            "--max-paid-jobs",
+            "1",
+            "--key-file",
+            str(tmp_path / "unused-key"),
+        ],
+        check=False,
+        env={
+            "PYTHONPATH": os.pathsep.join([str(tmp_path), str(mvsep_batch.ROOT)]),
+            "PATH": str(tmp_path),
+            "TEST_BATCH_DIR": str(tmp_path),
+        },
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=25,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert json.loads(result.stdout)["event"] == "launched"
+    assert (tmp_path / "worker-exit").read_text() == "0", (tmp_path / "worker.log").read_text()
+    assert json.loads((tmp_path / "worker-state").read_text()) == {"status": "complete", "jobs": []}
+    code, duplicate = json.loads((tmp_path / "duplicate.json").read_text())
+    assert code == 0 and duplicate["event"] == "already_running"
+    with (tmp_path / "worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def test_launch_reserves_the_worker_lock_across_startup(

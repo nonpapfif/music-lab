@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
@@ -504,9 +505,13 @@ def launch(max_paid_jobs: int = 0) -> None:
             else ["-m", f"{__package__}.mvsep_batch"]
         )
         env = engine_environment()
-        env[WORKER_LOCK_FD] = str(lock.fileno())
         # Keep the same open file description locked throughout the launch and worker run.
-        with (BASE / "worker.log").open("ab", buffering=0) as output:
+        with (BASE / "worker.log").open("ab", buffering=0) as output, ExitStack() as cleanup:
+            child_lock_fd = lock.fileno()
+            if child_lock_fd < 3:
+                child_lock_fd = fcntl.fcntl(child_lock_fd, fcntl.F_DUPFD_CLOEXEC, 3)
+                cleanup.callback(os.close, child_lock_fd)
+            env[WORKER_LOCK_FD] = str(child_lock_fd)
             worker = subprocess.Popen(
                 [
                     sys.executable,
@@ -525,7 +530,7 @@ def launch(max_paid_jobs: int = 0) -> None:
                 cwd=BASE,
                 env=env,
                 start_new_session=True,
-                pass_fds=(lock.fileno(),),
+                pass_fds=(child_lock_fd,),
             )
         keep_awake_until_exit(worker.pid)
         (BASE / "worker.pid").write_text(str(worker.pid) + "\n")

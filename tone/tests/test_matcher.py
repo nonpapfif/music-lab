@@ -4,7 +4,8 @@ import unittest
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import Mock, patch
+from typing import Any
+from unittest.mock import Mock, call, patch
 from zipfile import BadZipFile
 
 import numpy as np
@@ -20,6 +21,7 @@ from minifreak_lab.match_render import (
     RawParameter,
     RenderConfig,
     RenderedPhrase,
+    SilentRenderError,
     write_raw_wav,
 )
 from minifreak_lab.matcher import (
@@ -213,6 +215,166 @@ class OscillatorSearchTest(unittest.TestCase):
         self.assertTrue(all("oscillator" not in row["kind"] for row in report["trials"]))
 
 
+class ReloadValidationTest(unittest.TestCase):
+    @staticmethod
+    def take(offset: float = 0.0, gain: float = 1.0, frequency: int = 360) -> RenderedPhrase:
+        signal = 0.2 * np.sin(2 * np.pi * frequency * np.arange(RATE // 8) / RATE)
+        signal[0] = 0.3 + offset
+        audio = (np.stack((signal, signal)) * gain).astype(np.float32)
+        return RenderedPhrase(
+            audio, RATE, b"preset", {"Vcf_Cutoff": 0.5, "Macro4_TotalValue1": 0.1}, "test"
+        )
+
+    def verify(
+        self,
+        before: list[RenderedPhrase | Exception],
+        after: list[RenderedPhrase | Exception],
+    ) -> dict[str, Any]:
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
+        ):
+            root = Path(temp)
+            target, midi, source = (root / name for name in ("target.wav", "notes.mid", "A.native"))
+            midi.write_bytes(b"midi")
+            source.write_bytes(b"source")
+            phrase = MidiPhrase((), ((0.01, 0.06),), 0.08)
+            renderer = renderer_type.return_value.__enter__.return_value
+            renderer.plugin_identity = "test VST"
+            renderer.plugin_version = "test"
+            renderer.midi_info = phrase
+            renderer.inspect.return_value = PatchInspection("Test", {}, {}, (), ())
+            write_raw_wav(target, self.take().audio, RATE)
+            renderer.render_candidate.side_effect = before[:1] + before[1:] * 2
+            renderer.render.side_effect = after * 2
+            output = root / "out"
+            match(
+                target,
+                midi,
+                output,
+                root / "cache",
+                presets=(str(source),),
+                tail_seconds=0.045,
+                max_trials=0,
+            )
+            report = json.loads((output / "manifest.json").read_text())
+            self.assertIn(report["status"], ("partial_shortlist", "reload_validation_failed"))
+            verification: dict[str, Any] = report["A"]
+            return verification
+
+    def verify_distances(
+        self, before: tuple[float, float, float], after: tuple[float, float, float]
+    ) -> dict[str, Any]:
+        with patch("minifreak_lab.matcher.distance") as fake_distance:
+            fake_distance.side_effect = lambda a, b: {"score": abs(a.peak - b.peak)}
+            return self.verify([self.take(i) for i in before], [self.take(i) for i in after])
+
+    def test_noisy_unchanged_preset_passes(self) -> None:
+        report = self.verify_distances((0.007, 0.001, 0.002), (0.0015, 0.002, 0.0025))
+        self.assertTrue(report["reload_validation_passed"])
+        self.assertAlmostEqual(report["reload_distance_limit"], 0.0075, places=6)
+        self.assertAlmostEqual(report["pre_save_reload_distance_median"], 0.001, places=6)
+        self.assertAlmostEqual(report["fresh_reloads"][0]["pre_save_distance"]["score"], 0.0055)
+        np.testing.assert_allclose(
+            report["pre_save_repeat_pairwise_distances"], (0.006, 0.005, 0.001), atol=1e-7
+        )
+
+    def test_real_timbre_change_exceeds_stable_and_noisy_variation(self) -> None:
+        for before, after in (
+            ((360, 360, 360), (560, 560, 560)),
+            ((358, 360, 362), (558, 560, 562)),
+        ):
+            with self.subTest(before=before, after=after):
+                report = self.verify(
+                    [self.take(frequency=frequency) for frequency in before],
+                    [self.take(frequency=frequency) for frequency in after],
+                )
+                self.assertTrue(report["reload_rms_validation_passed"])
+                self.assertFalse(report["reload_validation_passed"])
+                self.assertGreater(
+                    report["pre_save_reload_distance_median"], report["reload_distance_limit"]
+                )
+
+    def test_outliers_on_each_side_do_not_decide_the_timbre_result(self) -> None:
+        report = self.verify_distances((0.013, 0.001, 0.001), (-0.011, 0.002, 0.002))
+        self.assertTrue(report["reload_validation_passed"])
+        self.assertAlmostEqual(report["pre_save_reload_distance_median"], 0.011, places=6)
+        self.assertGreater(
+            report["fresh_reloads"][0]["pre_save_distance"]["score"],
+            report["reload_distance_limit"],
+        )
+
+    def test_extra_and_reload_takes_must_each_pass_all_checks(self) -> None:
+        take = self.take()
+        for failed, diagnostic, expected in (
+            (RuntimeError("test failure"), "error", "test failure"),
+            (BadZipFile("damaged source"), "error", "damaged source"),
+            (SilentRenderError(), "status", "silence"),
+            (replace(take, audio=np.zeros_like(take.audio)), "audio", {"status": "silence"}),
+            (replace(take, audio=take.audio * 4), "audio", {"clipping_or_full_scale": True}),
+            (replace(take, audio=take.audio[:, :-2]), "error", "comparison timeline"),
+            (
+                replace(take, raw_readback={**take.raw_readback, "Vcf_Cutoff": 0.501}),
+                "state_mismatches",
+                "Vcf_Cutoff",
+            ),
+            (replace(take, raw_readback={}), "state_mismatches", "Vcf_Cutoff"),
+            (
+                replace(take, raw_readback={**take.raw_readback, "__Macro1": 0.25}),
+                "state_mismatches",
+                "__Macro1",
+            ),
+            (
+                replace(take, raw_readback={**take.raw_readback, "Macro4_TotalValue1": 0.2}),
+                "state_mismatches",
+                "Macro4_TotalValue1",
+            ),
+        ):
+            for group in ("pre_save_repeats", "fresh_reloads"):
+                with self.subTest(group=group, condition=expected):
+                    before: list[RenderedPhrase | Exception] = [take, take, take]
+                    after: list[RenderedPhrase | Exception] = [take, take, take]
+                    if group == "pre_save_repeats":
+                        before[1] = failed
+                    else:
+                        after[0] = failed
+                    report = self.verify(before, after)
+                    self.assertFalse(report["reload_validation_passed"])
+                    self.assertEqual(len(report["pre_save_repeats"]), 2)
+                    self.assertEqual(len(report["fresh_reloads"]), 3)
+                    value = report[group][0][diagnostic]
+                    if isinstance(expected, dict):
+                        self.assertEqual({key: value[key] for key in expected}, expected)
+                    else:
+                        self.assertIn(expected, value)
+
+    def test_one_frame_alignment_and_saved_value_tolerance_are_preserved(self) -> None:
+        take = self.take()
+        shorter = replace(take, audio=take.audio[:, :-1])
+        longer = replace(take, audio=np.pad(take.audio, ((0, 0), (0, 1))))
+        close = replace(take, raw_readback={**take.raw_readback, "Vcf_Cutoff": 0.5001})
+        report = self.verify([take, shorter, close], [longer, take, close])
+        self.assertTrue(report["reload_validation_passed"])
+
+    def test_rms_uses_pre_save_center_and_detects_diff_in_noisy_preset(self) -> None:
+        for before, after, passed in (
+            ((1.0, 1.05, 1.05), (1.07, 1.07, 1.07), True),
+            ((0.98, 1.01, 1.02), (0.75, 0.78, 0.79), False),
+        ):
+            with self.subTest(before=before, after=after):
+                report = self.verify(
+                    [self.take(gain=gain) for gain in before],
+                    [self.take(gain=gain) for gain in after],
+                )
+                self.assertEqual(report["reload_rms_validation_passed"], passed)
+                self.assertEqual(report["reload_validation_passed"], passed)
+                self.assertAlmostEqual(
+                    report["reload_rms_db_difference_range"][0],
+                    20 * np.log10(min(after) / before[0]),
+                    places=5,
+                )
+
+
 class MatchArtifactsTest(unittest.TestCase):
     def test_cache_reopens_and_recovers_a_partial_entry(self) -> None:
         config = RenderConfig()
@@ -321,11 +483,14 @@ class MatchArtifactsTest(unittest.TestCase):
                 candidate = Candidate(artifacts, reference, {"score": 0.0})
                 renderer = Mock(spec=MiniFreakRenderer)
                 renderer.midi_info = phrase
+                renderer.render_candidate.return_value = RenderedPhrase(
+                    audio, RATE, b"preset", settings, "test"
+                )
                 renderer.render.side_effect = [
                     RenderedPhrase(audio * gain, RATE, b"preset", settings, "test")
                     for gain in gains
                 ]
-                report = _verify(root, "B", candidate, renderer, reference, {})
+                report = _verify(root, "B", candidate, renderer, reference, {}, source=source)
                 self.assertEqual(report["reload_validation_passed"], expected)
                 self.assertEqual(report["reload_rms_validation_passed"], expected)
                 for take in report["fresh_reloads"]:
@@ -341,7 +506,7 @@ class MatchArtifactsTest(unittest.TestCase):
             tempfile.TemporaryDirectory() as temp,
             patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
         ):
-            root = Path(temp)
+            root = Path(temp).resolve()
             target, midi, source = (root / name for name in ("target.wav", "notes.mid", "A.native"))
             midi.write_bytes(b"midi")
             source.write_bytes(b"source")
@@ -361,26 +526,75 @@ class MatchArtifactsTest(unittest.TestCase):
             )
             a = RenderedPhrase(baseline_audio, RATE, b"A", {cutoff.name: cutoff.value}, "test")
             b = RenderedPhrase(target_audio, RATE, b"B", {cutoff.name: 0.3625}, "test")
-            renderer.render_candidate.side_effect = [a, b]
-            renderer.render.side_effect = [a, a, a, b, b, b]
+            renderer.render_candidate.side_effect = [a, b, a, a, b, b, a, a, b, b]
+            renderer.render.side_effect = [a, a, a, b, b, b] * 2
             output = root / "out"
-            status = match(
-                target,
-                midi,
-                output,
-                root / "cache",
-                presets=(str(source),),
-                tail_seconds=0.045,
-                max_trials=1,
-                search_mode="filter",
-            )
-            self.assertEqual(status, "partial_shortlist")
+            cache = root / "cache"
+
+            def run(destination: Path) -> None:
+                status = match(
+                    target,
+                    midi,
+                    destination,
+                    cache,
+                    presets=(str(source),),
+                    tail_seconds=0.045,
+                    max_trials=1,
+                    search_mode="filter",
+                )
+                self.assertEqual(status, "partial_shortlist")
+
+            run(output)
             report = json.loads((output / "manifest.json").read_text())
+            self.assertEqual(report["format"], "minifreak-lab.match.v1")
             self.assertEqual(report["candidate_audio_source"], "fresh_reload_of_serialized_state")
             self.assertEqual(report["tuning"]["selected_edits"], {cutoff.name: 0.3625})
             self.assertEqual(report["tuning"]["selected_score"], 0.0)
-            self.assertEqual(renderer.render_candidate.call_count, 2)
-            self.assertEqual(renderer.render.call_count, 6)
+            baseline_key = report["A"]["pre_save"]["cache_key"]
+            baseline = cache / baseline_key[:2] / baseline_key / "rendered.vstpreset"
+            factory_call = call(source, edits={})
+            tuned_call = call(baseline, edits={cutoff.name: 0.3625})
+            repeats = [factory_call] * 2 + [tuned_call] * 2
+            self.assertEqual(
+                renderer.render_candidate.call_args_list, [factory_call, tuned_call, *repeats]
+            )
+            self.assertEqual(
+                renderer.render.call_args_list,
+                [call(output / "A.vstpreset")] * 3 + [call(output / "B.vstpreset")] * 3,
+            )
+
+            def cache_files() -> dict[Path, tuple[int, bytes]]:
+                return {
+                    path: (path.stat().st_mtime_ns, path.read_bytes())
+                    for path in cache.rglob("*")
+                    if path.is_file()
+                }
+
+            original_cache = cache_files()
+            self.assertEqual(len(list(cache.rglob("entry.json"))), 2)
+            cached_output = root / "cached-out"
+            run(cached_output)
+            cached_report = json.loads((cached_output / "manifest.json").read_text())
+            self.assertEqual(renderer.render_candidate.call_args_list[6:], repeats)
+            self.assertEqual(cache_files(), original_cache)
+            self.assertEqual(cached_report["timing"]["cached_renders"], 2)
+            self.assertEqual(cached_report["timing"]["search_render_attempts"], 0)
+            for manifest in (report, cached_report):
+                verification_seconds = sum(
+                    take["elapsed_seconds"]
+                    for label in ("A", "B")
+                    for group in ("pre_save_repeats", "fresh_reloads")
+                    for take in manifest[label][group]
+                )
+                self.assertEqual(manifest["timing"]["verification_render_attempts"], 10)
+                self.assertAlmostEqual(
+                    manifest["timing"]["verification_render_seconds"], verification_seconds
+                )
+            self.assertEqual(
+                (output / "reloads/A-before.wav").read_bytes(),
+                baseline.with_name("raw.wav").read_bytes(),
+            )
+            self.assertEqual(len(list((output / "reloads").glob("*.wav"))), 6)
 
     def test_blind_wavs_preserve_source_and_match_rms(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

@@ -40,6 +40,7 @@ CACHE_FORMAT = "minifreak-lab.match-render.v2"
 REPORT_FORMAT = "minifreak-lab.match.v1"
 FACTORY_COUNT = 48
 SHORTLIST_COUNT = 3
+PRE_SAVE_REPEAT_COUNT = 2
 RELOAD_COUNT = 3
 RELOAD_DISTANCE_FLOOR = 0.005
 RELOAD_RMS_DB_FLOOR = 0.1
@@ -655,33 +656,34 @@ def _verify(
     renderer: MiniFreakRenderer,
     reference: PhraseFeatures,
     edits: Mapping[str, float],
+    *,
+    source: Path,
 ) -> dict[str, Any]:
     final = output / f"{label}.vstpreset"
-    shutil.copyfile(candidate.artifacts.preset, final)
     before = output / f"reloads/{label}-before.wav"
-    shutil.copyfile(candidate.artifacts.wav, before)
     phrase = renderer.midi_info
     if phrase is None:
         raise RuntimeError("MIDI performance was not loaded")
-    repeats: list[dict[str, Any]] = []
-    measured = []
+    note_spans = phrase.note_spans
     expected = candidate.artifacts.settings
-    settings = output / f"{label}-settings.json"
-    write_json(settings, {"requested_edits": dict(edits), "render_readback": expected})
-    for index in range(RELOAD_COUNT):
+
+    def verify_render(path: Path | None) -> tuple[dict[str, Any], PhraseFeatures | None]:
         started = time.monotonic()
         try:
-            rendered = renderer.render(final)
+            rendered = (
+                renderer.render_candidate(source, edits=edits)
+                if path is None
+                else renderer.render(final)
+            )
             if abs(rendered.audio.shape[1] - reference.frame_count) > 1:
-                raise RuntimeError("Reloaded render did not match the comparison timeline")
+                stage = "Pre-save" if path is None else "Reloaded"
+                raise RuntimeError(f"{stage} render did not match the comparison timeline")
         except SilentRenderError:
-            repeats.append({"status": "silence", "elapsed_seconds": time.monotonic() - started})
-            continue
-        except (OSError, RuntimeError, ValueError) as exc:
-            repeats.append({"error": str(exc), "elapsed_seconds": time.monotonic() - started})
-            continue
-        path = output / (f"{label}.wav" if index == 0 else f"reloads/{label}-{index + 1}.wav")
-        write_raw_wav(path, rendered.audio, rendered.sample_rate)
+            return {"status": "silence", "elapsed_seconds": time.monotonic() - started}, None
+        except (BadZipFile, OSError, RuntimeError, ValueError) as exc:
+            return {"error": str(exc), "elapsed_seconds": time.monotonic() - started}, None
+        if path is not None:
+            write_raw_wav(path, rendered.audio, rendered.sample_rate)
         actual = rendered.raw_readback
         mismatches = [
             key
@@ -695,44 +697,80 @@ def _verify(
                 if key not in mismatches:
                     mismatches.append(key)
         features = measure(
-            _align(rendered.audio, reference.frame_count), rendered.sample_rate, phrase.note_spans
+            _align(rendered.audio, reference.frame_count), rendered.sample_rate, note_spans
         )
-        measured.append(features)
         usable = features.status == "ok" and features.peak < CLIP_PEAK
-        repeats.append(
-            {
-                "file": str(path.relative_to(output)),
-                "sha256": sha(path),
-                "elapsed_seconds": time.monotonic() - started,
-                "state_mismatches": mismatches,
-                "audio": features.summary(),
-                "reference_distance": distance(reference, features) if usable else None,
-                "pre_save_distance": (distance(candidate.features, features) if usable else None),
-                "pre_save_rms_difference_db": (
+        row: dict[str, Any] = {}
+        if path is not None:
+            row.update(file=str(path.relative_to(output)), sha256=sha(path))
+        row.update(
+            elapsed_seconds=time.monotonic() - started,
+            state_mismatches=mismatches,
+            audio=features.summary(),
+        )
+        if path is not None:
+            row.update(
+                reference_distance=distance(reference, features) if usable else None,
+                pre_save_distance=distance(candidate.features, features) if usable else None,
+                pre_save_rms_difference_db=(
                     20 * math.log10(features.rms / candidate.features.rms) if usable else None
                 ),
-            }
+            )
+        return row, features if usable else None
+
+    pre_save_repeats = []
+    pre_save_measured = [candidate.features]
+    for _ in range(PRE_SAVE_REPEAT_COUNT):
+        row, take = verify_render(None)
+        pre_save_repeats.append(row)
+        if take is not None:
+            pre_save_measured.append(take)
+
+    shutil.copyfile(candidate.artifacts.preset, final)
+    shutil.copyfile(candidate.artifacts.wav, before)
+    settings = output / f"{label}-settings.json"
+    write_json(settings, {"requested_edits": dict(edits), "render_readback": expected})
+    repeats = []
+    measured = []
+    for index in range(RELOAD_COUNT):
+        path = output / (f"{label}.wav" if index == 0 else f"reloads/{label}-{index + 1}.wav")
+        row, take = verify_render(path)
+        repeats.append(row)
+        if take is not None:
+            measured.append(take)
+
+    enough_takes = (
+        len(pre_save_measured) == PRE_SAVE_REPEAT_COUNT + 1 and len(measured) == RELOAD_COUNT
+    )
+    varied = [distance(a, b)["score"] for a, b in combinations(measured, 2)]
+    pre_save_varied = [distance(a, b)["score"] for a, b in combinations(pre_save_measured, 2)]
+    limit = max(RELOAD_DISTANCE_FLOOR, 1.25 * max(varied + pre_save_varied, default=0.0))
+    cross_median = None
+    if enough_takes:
+        cross_scores = [row["pre_save_distance"]["score"] for row in repeats]
+        cross_scores.extend(
+            distance(a, b)["score"] for a in pre_save_measured[1:] for b in measured
         )
-    varied = [
-        distance(a, b)["score"]
-        for a, b in combinations(measured, 2)
-        if a.status == b.status == "ok" and max(a.peak, b.peak) < CLIP_PEAK
-    ]
-    limit = max(RELOAD_DISTANCE_FLOOR, 1.25 * max(varied, default=0.0))
+        cross_median = median(cross_scores)
+
     rms_db = [
         row["pre_save_rms_difference_db"]
         for row in repeats
         if row.get("pre_save_rms_difference_db") is not None
     ]
+    pre_save_rms_db = [20 * math.log10(a.rms / candidate.features.rms) for a in pre_save_measured]
     varied_rms_db = [abs(left - right) for left, right in combinations(rms_db, 2)]
-    rms_limit = max(RELOAD_RMS_DB_FLOOR, 1.25 * max(varied_rms_db, default=0.0))
-    rms_passed = len(rms_db) == RELOAD_COUNT and max(map(abs, rms_db)) <= rms_limit
+    pre_save_varied_rms_db = [abs(a - b) for a, b in combinations(pre_save_rms_db, 2)]
+    rms_limit = max(
+        RELOAD_RMS_DB_FLOOR, 1.25 * max(varied_rms_db + pre_save_varied_rms_db, default=0.0)
+    )
+    pre_save_rms_center = median(pre_save_rms_db)
+    rms_passed = enough_takes and all(abs(db - pre_save_rms_center) <= rms_limit for db in rms_db)
     scores = [r["reference_distance"]["score"] for r in repeats if r.get("reference_distance")]
-    passed = all(
-        not row.get("state_mismatches")
-        and row.get("pre_save_distance") is not None
-        and row["pre_save_distance"]["score"] <= limit
-        for row in repeats
+    passed = (
+        cross_median is not None
+        and cross_median <= limit
+        and all(not row["state_mismatches"] for row in pre_save_repeats + repeats)
     )
     return {
         "preset": final.name,
@@ -747,6 +785,10 @@ def _verify(
         "fresh_reloads": repeats,
         "repeat_pairwise_distances": varied,
         "reload_distance_limit": limit,
+        "pre_save_repeats": pre_save_repeats,
+        "pre_save_repeat_pairwise_distances": pre_save_varied,
+        "pre_save_repeat_pairwise_rms_db": pre_save_varied_rms_db,
+        "pre_save_reload_distance_median": cross_median,
         "repeat_pairwise_rms_db": varied_rms_db,
         "reload_rms_db_limit": rms_limit,
         "reload_rms_db_difference_range": [min(rms_db), max(rms_db)] if rms_db else None,
@@ -971,12 +1013,14 @@ def match(
             report["tuning"] = tuning
             (output / "reloads").mkdir()
             for label, candidate, changes in (("A", baseline, {}), ("B", revised, edits)):
-                verified = _verify(output, label, candidate, renderer, reference, changes)
-                report[label] = verified
-                verification_renders += len(verified["fresh_reloads"])
-                verification_seconds += sum(
-                    item["elapsed_seconds"] for item in verified["fresh_reloads"]
+                candidate_source = baseline.artifacts.preset if changes else source
+                verified = _verify(
+                    output, label, candidate, renderer, reference, changes, source=candidate_source
                 )
+                report[label] = verified
+                verification = verified["pre_save_repeats"] + verified["fresh_reloads"]
+                verification_renders += len(verification)
+                verification_seconds += sum(item["elapsed_seconds"] for item in verification)
             a, b = report["A"], report["B"]
             validated = a["reload_validation_passed"] and b["reload_validation_passed"]
             separated = validated and b["reference_score_range"][1] < a["reference_score_range"][0]

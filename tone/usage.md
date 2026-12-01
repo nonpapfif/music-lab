@@ -59,14 +59,19 @@ are excluded, and presets that require external audio are listed separately.
   select the effect. The saved patch keeps the effect's slot, algorithm, and mode. Use
   `--search-mode filter` to run the earlier filter, envelope, and FX search with the same budget.
 - `--max-trials 24` is the default bound on B probes and tuning trials, including failed
-  and cached attempts. Factory ranking and fresh A/B reloads use separate render counts.
+  and cached attempts. Factory ranking and A/B verification use separate render counts.
   A larger budget tests more engine choices. The manifest lists choices that were scored,
   choices that produced no usable score, and choices the budget did not reach.
 - `A.wav` and `B.wav` are raw float WAVs from fresh preset reloads. The settings JSONs retain
   the normalized readback and requested edits. Every factory and tuning score uses audio from
   a fresh instance opened from the corresponding saved preset bytes. `reloads/` contains
-  the search WAV and additional fresh reloads. Validation compares timbre and raw RMS in dB
-  with the variation observed across those reloads.
+  the search WAV and additional fresh reloads. A/B verification runs two uncached renders of
+  each selected candidate before saving and three fresh reloads afterward, for ten additional
+  renders. The median of nine timbre distances between the groups must be at most 0.005 or
+  1.25 times the largest within-group distance, whichever is greater. Each reload's raw RMS
+  is compared to the median pre-save RMS in dB. The allowed difference is the greater of
+  0.1 dB and 1.25 times the largest within-group RMS difference. The manifest records the
+  two extra pre-save renders without saving their WAVs.
 - `blind/01.wav` is the reference. `blind/02.wav` and `blind/03.wav` are shuffled A/B copies
   matched by RMS for listening. The answer key is beside the folder. Use `--blind-seed` to
   reproduce the shuffle across runs.

@@ -6,13 +6,15 @@ import hashlib
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
+from http.client import HTTPException, HTTPMessage
 from pathlib import Path
-from typing import Any
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from typing import IO, Any
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIO_TYPES = {
@@ -23,6 +25,37 @@ AUDIO_TYPES = {
     ".webm": "audio/webm",
     ".m4a": "audio/m4a",
 }
+GOOGLE_ERROR_STATUSES = {
+    "ABORTED",
+    "ALREADY_EXISTS",
+    "CANCELLED",
+    "DATA_LOSS",
+    "DEADLINE_EXCEEDED",
+    "FAILED_PRECONDITION",
+    "INTERNAL",
+    "INVALID_ARGUMENT",
+    "NOT_FOUND",
+    "OUT_OF_RANGE",
+    "PERMISSION_DENIED",
+    "RESOURCE_EXHAUSTED",
+    "UNAUTHENTICATED",
+    "UNAVAILABLE",
+    "UNIMPLEMENTED",
+    "UNKNOWN",
+}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> None:
+        return None
 
 
 def atomic_write(path: Path, data: str, *, exclusive: bool = False) -> None:
@@ -41,16 +74,53 @@ def atomic_write(path: Path, data: str, *, exclusive: bool = False) -> None:
             temp.unlink(missing_ok=True)
 
 
+def api_enum(value: object) -> str | None:
+    if isinstance(value, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", value):
+        return value
+    return None
+
+
+def transport_type(error: Exception) -> str:
+    if isinstance(error, URLError) and isinstance(error.reason, Exception):
+        error = error.reason
+    name = type(error).__name__
+    number = error.errno if isinstance(error, OSError) else None
+    return f"{name}, errno {number}" if type(number) is int else name
+
+
+def provider_error_status(body: bytes) -> str | None:
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        return None
+    error = document.get("error") if isinstance(document, dict) else None
+    status = api_enum(error.get("status")) if isinstance(error, dict) else None
+    return status if status in GOOGLE_ERROR_STATUSES else None
+
+
 def render(record: str, saved: dict[str, str], receipt: Path) -> str:
     result = json.loads(saved["raw"])
-    candidate: dict[str, Any] = next(iter(result.get("candidates", [])), {})
-    parts = candidate.get("content", {}).get("parts", [])
+    candidate: dict[str, Any] = next(iter(result.get("candidates") or []), {})
+    parts = (candidate.get("content") or {}).get("parts") or []
     notes = "\n".join(
         p["text"] for p in parts if p.get("text") and not p.get("thought")
     )
-    if candidate.get("finishReason") != "STOP" or not notes.strip():
+    finish_reason = candidate.get("finishReason")
+    if finish_reason != "STOP" or not notes.strip():
+        feedback = result.get("promptFeedback")
+        block = (
+            api_enum(feedback.get("blockReason"))
+            if isinstance(feedback, dict)
+            else None
+        )
+        finish = api_enum(finish_reason)
+        reason = ""
+        if block:
+            reason = f" (block reason: {block})"
+        elif finish:
+            reason = f" (finish reason: {finish})"
         raise ValueError(
-            f"Response incomplete. Inspect the saved response at {receipt}."
+            f"Response incomplete{reason}. Inspect the saved response at {receipt}."
         )
     model = result.get("modelVersion") or saved["model"]
     report = (
@@ -140,12 +210,31 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
     }
     atomic_write(receipt, json.dumps(metadata), exclusive=True)
     try:
-        with urlopen(request, timeout=300) as response:
-            raw = response.read().decode()
+        response = build_opener(NoRedirect()).open(request, timeout=300)
     except HTTPError as exc:
+        message = f"HTTP Error {exc.code}"
+        try:
+            with exc:
+                error_body = exc.read()
+        except (OSError, HTTPException, ValueError) as read_error:
+            raise ValueError(
+                f"{message}. Error reading response body ({transport_type(read_error)})."
+            ) from None
         if exc.code in (400, 401, 402, 403, 404, 413, 429):
             receipt.unlink()
-        raise
+        status = provider_error_status(error_body)
+        raise ValueError(f"{message}: {status}" if status else message) from None
+    except (OSError, HTTPException, ValueError) as exc:
+        if isinstance(exc, URLError) and isinstance(exc.reason, socket.gaierror):
+            receipt.unlink()
+        raise ValueError(f"Gemini request failed ({transport_type(exc)}).") from None
+    try:
+        with response:
+            raw = response.read().decode()
+    except (OSError, HTTPException, ValueError) as exc:
+        raise ValueError(
+            f"Error reading Gemini response ({transport_type(exc)})."
+        ) from None
     metadata["raw"] = raw
     atomic_write(receipt, json.dumps(metadata))
     return render(args.record, metadata, receipt)

@@ -1,1 +1,0 @@
-../../../rearrange/musiccopy/verification/score_pilot_candidate.py

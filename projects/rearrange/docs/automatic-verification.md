@@ -116,18 +116,3 @@ Add a checkpoint only if an existing path misses a material requirement, a pinne
 candidate improves the held-out result, and its licensing, memory, time, and CPU/MPS behavior
 fit the existing machine. Keep package and weight provenance, explicit local paths, and
 offline inference checks. Do not rely on a model alias that can fetch weights during a song run.
-
-## Use the test supervisor for development validation
-
-The Python controller runs finite local tests and persists the exact tested source, inputs,
-criterion versions, output evidence, and child exit records. Luna low chooses the next
-necessary test; Sol medium implements the focused check or fix; Astra medium independently
-reviews the evidence and decides whether the milestone advances. Verify that the configured
-models can run before deployment. These are development roles, separate from per-song audio
-models and their cost policy.
-
-Start with the existing audit regressions and the reviewer's known-answer checks. Advance to
-representative guitar and keyboard passages, then a full-song run for the approved scope.
-A song's proposed arrangement revision is data. Development fixes follow the repository's
-isolated branch and review workflow. Stop when the acceptance criteria are met or a blocker
-is confirmed. Preserve evidence if a process or result identity is uncertain.

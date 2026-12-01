@@ -38,13 +38,36 @@ def poison(folder: Path, *names: str) -> None:
         (folder / f"{name}.py").write_text(f"raise RuntimeError('shadowed {name}')\n")
 
 
+@pytest.fixture(params=("trailing", "dot", "absolute"))
+def hostile_pythonpath(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    shadow = tmp_path / "shadow"
+    shadow.mkdir()
+    poison(shadow, "requests", "torch", "numpy", "yaml", "soundfile")
+    values = {"trailing": f"{tmp_path / 'empty'}{os.pathsep}", "dot": ".", "absolute": str(shadow)}
+    value = values[request.param]
+    monkeypatch.setenv("PYTHONPATH", value)
+    return value
+
+
 def test_detached_batch_ignores_checkout_dependencies(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    studio_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
+    hostile_pythonpath: str,
 ) -> None:
+    python, packages = child_runtime
     batch = tmp_path / "batch"
     batch.mkdir()
     poison(studio_copy, "requests")
     poison(batch, "soundfile")
+    trace = batch / "pythonpath"
+    (packages / "sitecustomize.py").write_text(
+        f"import os\nfrom pathlib import Path\nPath({str(trace)!r}).write_text(os.environ['PYTHONPATH'])\n"
+    )
+    monkeypatch.setattr(sys, "executable", str(python))
     state = batch / "state.json"
     state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
     monkeypatch.setattr(mvsep_batch, "BASE", batch)
@@ -63,25 +86,28 @@ def test_detached_batch_ignores_checkout_dependencies(
     (child,) = children
     with child:
         assert child.wait(timeout=10) == 0, (batch / "worker.log").read_text()
+    assert trace.read_text() == hostile_pythonpath
 
 
 def test_music_copy_job_ignores_checkout_torch(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    studio_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
+    hostile_pythonpath: str,
 ) -> None:
     poison(studio_copy, "torch")
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
-    (hooks / "torch.py").write_text(
+    python, packages = child_runtime
+    (packages / "torch.py").write_text(
+        "import os\n"
         "def set_num_threads(count):\n"
         "    assert count == 4\n"
+        "    print('PYTHONPATH=' + os.environ['PYTHONPATH'], flush=True)\n"
         "    raise RuntimeError('reached the model environment Torch')\n"
     )
-    monkeypatch.setenv("PYTHONPATH", str(hooks))
     monkeypatch.setattr(workflow, "ROOT", studio_copy)
-    python = studio_copy / "environments/msst/bin/python"
-    python.parent.mkdir(parents=True)
-    python.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
-    python.chmod(0o700)
+    (studio_copy / "environments").mkdir()
+    (studio_copy / "environments/msst").symlink_to(python.parent.parent)
     model_file = studio_copy / "fake-model"
     model_file.touch()
     model = {
@@ -101,6 +127,7 @@ def test_music_copy_job_ignores_checkout_torch(
     log = (run / "logs/guitar-bsroformer.log").read_text()
     assert "reached the model environment Torch" in log, log
     assert "shadowed torch" not in log
+    assert f"PYTHONPATH={hostile_pythonpath}\n" in log
 
 
 def test_bootstrap_preserves_arguments_and_relative_imports(
@@ -144,7 +171,7 @@ def test_explicit_timeline_assets_root_reaches_the_worker(
 
     def separate(*args: object) -> None:
         result = subprocess.check_output(
-            runtime.module_command(sys.executable, "probe", isolated=True),
+            runtime.module_command(sys.executable, "probe"),
             cwd=studio_copy,
             text=True,
         )
@@ -170,16 +197,11 @@ def test_explicit_timeline_assets_root_reaches_the_worker(
     stem_analysis.main()
 
 
-@pytest.mark.parametrize("user_pythonpath", [False, True])
 def test_studio_separation_passes_original_pythonpath_to_model(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, user_pythonpath: bool
+    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hostile_pythonpath: str
 ) -> None:
     poison(studio_copy, "numpy")
     monkeypatch.setenv("MCOPY_PYTHON", sys.executable)
-    user_path = tmp_path / "user"
-    user_path.mkdir()
-    if user_pythonpath:
-        monkeypatch.setenv("PYTHONPATH", str(user_path))
     trace = tmp_path / "model-environment"
     python = studio_copy / "environments/fake/bin/python"
     python.parent.mkdir(parents=True)
@@ -214,7 +236,7 @@ def test_studio_separation_passes_original_pythonpath_to_model(
         timeout=10,
     )
     assert trace.read_text().splitlines() == [
-        str(user_path) if user_pythonpath else "unset",
+        hostile_pythonpath,
         str(studio_copy),
         "-I",
         "-u",
@@ -223,11 +245,23 @@ def test_studio_separation_passes_original_pythonpath_to_model(
 
 
 def test_shell_starts_a_detached_plan_without_checkout_imports(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    studio_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
+    hostile_pythonpath: str,
 ) -> None:
     poison(studio_copy, "numpy")
     (tmp_path / "dirname").symlink_to("/usr/bin/dirname")
-    monkeypatch.setenv("MCOPY_PYTHON", sys.executable)
+    python, packages = child_runtime
+    monkeypatch.setenv("MCOPY_PYTHON", str(python))
+    trace = tmp_path / "detached-pythonpath"
+    (packages / "sitecustomize.py").write_text(
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "if 'run' in sys.argv[1:]:\n"
+        f"    Path({str(trace)!r}).write_text(os.environ['PYTHONPATH'])\n"
+    )
     source = tmp_path / "input"
     source.touch()
     registry = tmp_path / "registry.json"
@@ -281,24 +315,32 @@ def test_shell_starts_a_detached_plan_without_checkout_imports(
         time.sleep(0.02)
     assert state.is_file(), (work / "orchestrator.log").read_text()
     assert json.loads(state.read_text())["api_status"] == "budget_blocked"
+    assert trace.read_text() == hostile_pythonpath
 
 
 def test_ensure_api_starts_prepare_and_launch_without_checkout_imports(
-    studio_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    studio_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    child_runtime: tuple[Path, Path],
+    hostile_pythonpath: str,
 ) -> None:
     poison(studio_copy, "requests")
     poison(tmp_path, "soundfile")
     monkeypatch.chdir(tmp_path)
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
-    (hooks / "sitecustomize.py").write_text(
-        "import os, requests\n"
+    python, packages = child_runtime
+    monkeypatch.setattr(sys, "executable", str(python))
+    trace = tmp_path / "api-pythonpath"
+    (packages / "sitecustomize.py").write_text(
+        "import json, os, requests, sys\n"
+        f"with open({str(trace)!r}, 'a') as stream:\n"
+        "    action = next(arg for arg in sys.argv if arg in {'prepare', 'launch', 'run'})\n"
+        "    print(json.dumps([action, os.environ['PYTHONPATH']]), file=stream)\n"
         "def stop():\n"
         "    print(os.getcwd(), os.environ['PYTHONPATH'], flush=True)\n"
         "    raise RuntimeError('test stopped before contacting API')\n"
         "requests.Session = stop\n"
     )
-    monkeypatch.setenv("PYTHONPATH", str(hooks))
     monkeypatch.setenv("MVSEP_API_TOKEN", "synthetic")
     source = tmp_path / "input.flac"
     sf.write(source, [[0.1, 0.1]] * 100, 44100)
@@ -323,5 +365,25 @@ def test_ensure_api_starts_prepare_and_launch_without_checkout_imports(
     )
     state = json.loads((batch / "state.json").read_text())
     assert state["status"] == "stopped" and state["error"] == "test stopped before contacting API"
-    assert f"{batch} {hooks}" in (batch / "worker.log").read_text()
-    assert os.environ["PYTHONPATH"] == str(hooks)
+    assert f"{batch} {hostile_pythonpath}" in (batch / "worker.log").read_text()
+    assert [json.loads(line) for line in trace.read_text().splitlines()] == [
+        [action, hostile_pythonpath] for action in ("prepare", "launch", "run")
+    ]
+    assert os.environ["PYTHONPATH"] == hostile_pythonpath
+
+
+@pytest.mark.parametrize("action", ["copy", "separation"])
+def test_studio_delegates_without_importing_arrangement(
+    studio_copy: Path, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    monkeypatch.setenv("MCOPY_PYTHON", sys.executable)
+    poison(studio_copy / "rearrange_studio", "service", "workflow")
+    (studio_copy / "music_copy.py").write_text("print('delegated to Music Copy')\n")
+    result = subprocess.check_output(
+        [sys.executable, "-m", "studio", action, "--help"],
+        cwd=studio_copy,
+        text=True,
+    )
+    assert (
+        "delegated to Music Copy" if action == "copy" else "separation_orchestrator.py"
+    ) in result

@@ -148,13 +148,31 @@ class ScoreMarkings:
             spellings[bar] = active
 
         supplied = set(by_bar)
+        ensemble: dict[tuple[int, int], tuple[int, str]] = {}
         for chord in source.get("ensemble_chord_candidates", []):
-            bar = chord["bar"]
-            if bar in supplied or chord["through_bar"] in supplied:
+            bar, step, end = chord["bar"], chord["step"], chord["through_bar"]
+            if bar in supplied or end in supplied or (bar, step) in ensemble:
                 continue
-            symbol = _spell_chord(chord["symbol"], spellings.get(bar, {}))
-            self.chords[bar].append(ChordMark(chord["step"], symbol, True))
-            by_bar.update(range(bar, chord["through_bar"] + 1))
+            original = chord["symbol"]
+            ensemble[bar, step] = (end, original)
+            symbol = _spell_chord(original, spellings.get(bar, {}))
+            self.chords[bar].append(ChordMark(step, symbol, True))
+            by_bar.update(range(bar, end + 1))
+
+        starts = sorted(ensemble)
+        for bar in self.key_changes:
+            if bar in supplied or (bar, 0) in ensemble:
+                continue
+            previous = bisect_left(starts, (bar, 0)) - 1
+            if previous < 0:
+                continue
+            end, original = ensemble[starts[previous]]
+            if bar > end:
+                continue
+            symbol = _spell_chord(original, spellings[bar])
+            if symbol != _spell_chord(original, spellings[bar - 1]):
+                self.chords[bar].insert(0, ChordMark(0, symbol, True))
+
         # Per-stem triads can be passing notes. Print only unambiguous runs of at least a beat.
         if not source.get("chord_candidates"):
             return

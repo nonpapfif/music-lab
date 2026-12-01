@@ -9,9 +9,9 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from acoustic.clock_features import RATE
 from recording_timeline import audio
 from recording_timeline.bundle import prepare, timeline_hash
-from recording_timeline.features import RATE
 
 
 def test_tempo_click_track(tmp_path: Path) -> None:

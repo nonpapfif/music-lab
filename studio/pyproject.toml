@@ -3,17 +3,33 @@ name = "rearrange-studio"
 version = "0.1.0"
 description = "A local band arrangement and rehearsal studio"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20", "numpy", "scipy", "soundfile", "reportlab", "verovio", "resvg-py", "pypdf", "mido", "stem-analysis"]
+dependencies = ["imageio-ffmpeg", "numpy", "scipy", "soundfile"]
 
 [project.optional-dependencies]
 separation = ["stem-analysis[demucs]", "onnxruntime"]
+youtube = ["yt-dlp"]
+measurements = ["librosa"]
 
 [dependency-groups]
 dev = [
     "pytest", "httpx", "mypy", "ruff", "scipy-stubs", "playwright",
-    "imageio-ffmpeg", "librosa", "music21", "onnxruntime",
+    "librosa", "music21", "onnxruntime",
     "pretty-midi", "requests", "types-requests",
 ]
+studio = [
+    "fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20",
+    "reportlab", "verovio", "resvg-py", "pypdf", "mido", "stem-analysis",
+]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["acoustic", "recording_timeline"]
+
+[tool.uv]
+default-groups = ["dev", "studio"]
 
 [tool.uv.sources]
 stem-analysis = { path = "../projects/stem-analysis", editable = true }
@@ -37,9 +53,9 @@ testpaths = ["tests"]
 # Optional audio libraries and model workers are loaded in their own runtimes.
 [[tool.mypy.overrides]]
 module = [
-    "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "mido",
+    "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
     "musiccopy.separation.*",
-    "stem_analysis", "recording_timeline.legacy", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
+    "stem_analysis", "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
     "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true

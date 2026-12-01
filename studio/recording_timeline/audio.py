@@ -11,8 +11,8 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 
-from .features import RATE, Audio
-from .legacy_audio import (
+from acoustic.clock_features import RATE, Audio
+from acoustic.legacy_audio import (
     file_hash,
     inspect_audio,
     is_youtube_url,

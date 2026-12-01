@@ -1,6 +1,7 @@
 import struct
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock, call, patch
@@ -11,7 +12,12 @@ from pedalboard.io import AudioFile
 
 from minifreak_lab.audio import snapshot
 from minifreak_lab.match_midi import MidiPhrase, read_midi
-from minifreak_lab.match_render import MiniFreakRenderer, RenderConfig, write_raw_wav
+from minifreak_lab.match_render import (
+    MiniFreakRenderer,
+    RenderConfig,
+    _unchanged_settings,
+    write_raw_wav,
+)
 from minifreak_lab.presets import (
     LIBRARY,
     PLUGIN,
@@ -26,6 +32,36 @@ from tests.test_presets import fixture
 def _midi(*tracks: bytes, division: int = 480) -> bytes:
     header = b"MThd" + struct.pack(">IHHH", 6, int(len(tracks) > 1), len(tracks), division)
     return header + b"".join(b"MTrk" + struct.pack(">I", len(track)) + track for track in tracks)
+
+
+class DerivedMacroSettingsTests(unittest.TestCase):
+    def test_cutoff_edit_allows_derived_macro_values(self) -> None:
+        before = Preset.parse(fixture())
+        edits = {"Vcf_Cutoff": 0.25}
+        for name in (
+            "__Macro1", "__Macro2", "__Macro3", "__Macro4",
+            "Macro3_TotalValue1", "Macro4_TotalValue12", "Macro1_Amount1", "Macro2_BaseValue0",
+        ):
+            with self.subTest(name=name):
+                after = replace(before, values={**before.values, **edits, name: 0.25})
+                _unchanged_settings(before, after, edits)
+                changed = replace(after, values={**after.values, name: 0.75})
+                _unchanged_settings(after, changed, edits)
+                _unchanged_settings(changed, before, edits)
+
+    def test_cutoff_edit_still_protects_saved_macro_controls_and_other_names(self) -> None:
+        for name in (
+            "__Macro0", "__Macro5", "__Macro10", "__Macro1Extra", "Macro3_BaseValue1",
+            "Macro4_TotalValue", "Macro4_TotalValue_1", "Macro5_TotalValue1", "Macro3_Amount1",
+            "Macro1_Value", "Macro2_Value", "Macro1_Amount_0", "Macro4_Amount_1",
+            "Macro1_Dest_0", "Macro4_Dest_1",
+        ):
+            with self.subTest(name=name):
+                preset = Preset.parse(fixture())
+                before = replace(preset, values={**preset.values, name: 0.25})
+                after = replace(before, values={**before.values, name: 0.75, "Vcf_Cutoff": 0.25})
+                with self.assertRaisesRegex(RuntimeError, f"changed unedited setting {name}:"):
+                    _unchanged_settings(before, after, {"Vcf_Cutoff": 0.25})
 
 
 class MidiAndAudioTests(unittest.TestCase):

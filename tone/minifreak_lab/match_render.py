@@ -35,7 +35,9 @@ from .presets import (
 )
 
 _HOST_LOCK = threading.Lock()
-_DERIVED_MACRO_VALUE = re.compile(r"Macro[12]_(?:Amount|(?:Base|Min|Max|Total)Value)\d+")
+_DERIVED_MACRO_VALUE = re.compile(
+    r"__Macro[1-4]|Macro[12]_(?:Amount|(?:Base|Min|Max|Total)Value)\d+|Macro[34]_TotalValue\d+"
+)
 _WET_LABELS = {"Dry / Wet", "Dry/Wet"}
 _TIME_LABELS = {"Time", "Decay", "Rate"}
 _OSCILLATOR_PROCESSORS = {

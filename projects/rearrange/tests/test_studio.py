@@ -1,13 +1,19 @@
+import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 from threading import Event
+from xml.etree import ElementTree as ET
 
+import numpy as np
 import pytest
+import soundfile as sf
 from fastapi.testclient import TestClient
 
 from rearrange_studio import service as studio_service
 from rearrange_studio.server import create_app, serve_file
-from rearrange_studio.service import ArrangementRequest, Edit, StudioService
+from rearrange_studio.service import AnalysisOptions, ArrangementRequest, Edit, StudioService
 from rearrange_studio.store import read
 from rearrange_studio.workflow import presets
 from studio import main
@@ -118,9 +124,123 @@ def test_cli_input_failure_is_audited(tmp_path: Path) -> None:
     assert read(library / "audit.jsonl")["operation"] == "cli"
 
 
+@pytest.fixture
+def recording_flac(tmp_path: Path) -> Path:
+    audio = tmp_path / "audio.flac"
+    tone = 0.3 * np.sin(np.arange(44100) * (2 * np.pi * 220 / 44100))
+    sf.write(audio, np.column_stack((tone, tone)), 44100)
+    return audio
+
+
+def test_cli_timeline_title_survives_reanalysis(tmp_path: Path, recording_flac: Path) -> None:
+    full_title = "Prepared recording " + "a" * 120
+    title = full_title[:120]
+    digest = hashlib.sha256(recording_flac.read_bytes()).hexdigest()
+    timeline = {
+        "coordinate_system": "prepared-audio-seconds",
+        "tempo": 120,
+        "tempo_source": "user",
+        "tempo_candidates": [],
+        "beats_per_bar": 2,
+        "steps_per_beat": 2,
+        "first_downbeat": {"seconds": 0.0, "method": "user"},
+        "bars": [
+            {
+                "bar": 1,
+                "kind": "measure",
+                "start": 0.0,
+                "end": 1.0,
+                "beats": [0.0, 0.5],
+                "cell_starts": [0.0, 0.25, 0.5, 0.75],
+            }
+        ],
+        "sections": [],
+        "section_basis": "Test timeline",
+    }
+    timeline_bytes = json.dumps(timeline, sort_keys=True, separators=(",", ":")).encode()
+    revision = hashlib.sha256(timeline_bytes).hexdigest()
+    manifest = recording_flac.with_name("manifest.json")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "title": full_title,
+                "recording_id": digest,
+                "timeline_revision": revision,
+                "source": {
+                    "kind": "prepared",
+                    "identity_basis": "prepared-sha256",
+                    "boundary_verified": True,
+                    "gain_db": 0,
+                    "trim_offset_seconds": 0.0,
+                    "trim_end_seconds": 1.0,
+                },
+                "audio": {
+                    "path": recording_flac.name,
+                    "sha256": digest,
+                    "duration_seconds": 1.0,
+                    "frames": 44100,
+                    "sample_rate": 44100,
+                    "channels": 2,
+                },
+                "timeline": timeline,
+            }
+        )
+    )
+    library = tmp_path / "library"
+    cli = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "studio",
+            "run",
+            str(manifest),
+            str(library),
+            "--backend",
+            "dsp",
+            "--profile",
+            "two-keys",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    result = json.loads(cli.stdout)
+    score = Path(result["arrangement"]) / "score.musicxml"
+    source = read(Path(result["source"]))
+    assert source["recording_id"] == digest
+    assert source["timeline_revision"] == revision
+    assert source["title"] == ET.parse(score).findtext("work/work-title") == title
+
+    service = StudioService(library)
+    try:
+        key = result["session"]
+        state = service.detail(key)
+        assert state["title"] == title
+        service.reanalyze(key, state["revision"], AnalysisOptions("dsp", 2, 135, 0)).future.result(
+            timeout=30
+        )
+        revised = service.detail(key)
+        assert revised["status"] == "ready", revised["error"]
+        assert revised["prepared_reference"] is None
+        assert revised["document"]["tempo"] == 135
+        assert revised["title"] == revised["document"]["title"] == title
+        assert read(Path(result["source"])) == source
+        request = ArrangementRequest(revised["revision"], presets()["two-keys"], [])
+        service.render(key, request).future.result(timeout=60)
+        rendered = service.detail(key)
+        assert rendered["status"] == "ready", rendered["error"]
+        later_score = service.repo.artifact(
+            key, "score.musicxml", rendered["arrangements"][-1]["id"]
+        )
+        assert ET.parse(later_score).findtext("work/work-title") == title
+    finally:
+        service.jobs.close()
+
+
 def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> None:
     from rearrange_studio.demo import demo_source
-    from rearrange_studio.service import AnalysisOptions, Recording
+    from rearrange_studio.service import Recording
 
     sample = tmp_path / "sample"
     sample.mkdir()

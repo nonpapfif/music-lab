@@ -318,3 +318,20 @@ def test_trim_offset_uses_the_original_sample_clock(tmp_path: Path) -> None:
     assert source["requested_trim_start_seconds"] == 0.10006
     assert source["trim_offset_seconds"] == 0.1
     assert source["trim_end_seconds"] == pytest.approx(2, abs=1 / 44100)
+
+
+def test_trim_preserves_the_exact_stereo_sample_slice(tmp_path: Path) -> None:
+    rate = 44100
+    first, last = 5513, 38517
+    samples = np.random.default_rng(13).uniform(-0.25, 0.25, (rate, 2)).astype(np.float32)
+    original = tmp_path / "stereo.wav"
+    sf.write(original, samples, rate, subtype="FLOAT")
+
+    output = tmp_path / "bundle"
+    manifest = prepare(
+        output, title="Stereo trim", original=original, start=first / rate, end=last / rate, bpm=120
+    )
+    decoded, decoded_rate = sf.read(output / manifest["audio"]["path"], always_2d=True)
+    assert decoded_rate == rate
+    gain = 10 ** (manifest["source"]["gain_db"] / 20)
+    np.testing.assert_allclose(decoded, samples[first:last] * gain, rtol=0, atol=2e-5)

@@ -5,11 +5,16 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
 from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_sampler
 
-from tone_set.runtime_paths import MODEL, PROFILES
+if Path(__file__).parent.name == "tone-desk":
+    sys.path.insert(0, str(Path(__file__).parent))
+    from runtime_paths import MODEL, MODEL_EXAMPLES
+else:
+    from tone_set.runtime_paths import MODEL, MODEL_EXAMPLES
 
 SYSTEM = (
     """You translate Korean and English sound requests into preset controls.
@@ -38,7 +43,7 @@ Do not list filler, instrument labels, or generic descriptions in this field.
 Output JSON only, no prose, no Markdown.
 """
 )
-EXAMPLES = json.loads((PROFILES / "model-examples.json").read_text())
+EXAMPLES = json.loads(MODEL_EXAMPLES.read_text())
 
 
 def main() -> None:

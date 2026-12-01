@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
@@ -20,7 +21,11 @@ from qc_recipes import build_nolly
 from studio_presets import build_synth
 from tone_common import shifted
 
-from tone_set.runtime_paths import MUSIC, PROFILES, SETS
+if Path(__file__).parent.name == "tone-desk":
+    sys.path.insert(0, str(Path(__file__).parent))
+    from runtime_paths import PROFILES, SETS, music_input
+else:
+    from tone_set.runtime_paths import PROFILES, SETS, music_input
 
 
 def digest(path: Path) -> str:
@@ -54,7 +59,7 @@ def link(folder: str, name: str | None, suffix: str) -> str:
 
 def build(profile_path: Path, output: Path, options: argparse.Namespace) -> None:
     profile = json.loads(profile_path.read_text())
-    source_folder = MUSIC / profile["source"]
+    source_folder = music_input(profile["source"])
     source = json.loads((source_folder / "source.json").read_text())
     mix = source_folder / "reference/input.flac"
     if digest(mix) != source["sha256"]:
@@ -69,7 +74,7 @@ def build(profile_path: Path, output: Path, options: argparse.Namespace) -> None
     paths = {"mix": mix}
     for part, second in profile["second_stems"].items():
         paths[part] = source_folder / "FLAC" / f"{part}.flac"
-        paths[part + "_second"] = MUSIC / second
+        paths[part + "_second"] = music_input(second)
     levels = {part: measure(path, bounds, rate, frames) for part, path in paths.items()}
 
     for channel in ("Mantra", "QC", "MiniFreak"):
@@ -78,7 +83,7 @@ def build(profile_path: Path, output: Path, options: argparse.Namespace) -> None
     for name in sorted(voice_names):
         edits = {"reverbActive": "false"} if options.no_vocal_reverb else {}
         build_mantra(
-            MUSIC / profile["vocal_bank"] / f"{name}.xml",
+            music_input(profile["vocal_bank"]) / f"{name}.xml",
             output / "Mantra" / f"{name}.xml",
             edits,
         )

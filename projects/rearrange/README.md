@@ -45,9 +45,12 @@ Run `./tone_set/generate.command 'KICK BACK' --out /path/to/new-set` on the Mac.
 `tone_set/generate.py` calls the sibling `quad-cortex-tone`, `mantra-vocal`, and
 `minifreak-lab` projects and writes the cue sheet, evidence, and preset bank.
 `tone_set/run-python tone_set/studio.py --help` lists independent device requests.
-Use `TONEDESK_PYTHON` to select the macOS plugin runtime. Set `TONEDESK_PROFILE_DIR` to the
-local directory containing `tone-phrases.json` and the paired JSON and Markdown song profiles
-under `songs/`. Compare `effects.json` with the existing guide and inspect the generated presets.
+Use `TONEDESK_PYTHON` to select the macOS plugin runtime. Rearrange uses the local profile
+directory when present and the bundled ToneDesk profile on a fresh checkout. Both use the
+local recordings and presets under `~/Music`. Set `TONEDESK_PROFILE_DIR` to a custom directory
+with `tone-phrases.json`, the paired JSON and Markdown profiles in `songs/`, and the model
+examples for description requests. Compare `effects.json` with the guide and inspect the
+generated preset files.
 The optional tone-description model is a local offline runtime.
 
 ## Docker Studio

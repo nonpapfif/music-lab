@@ -1,1 +1,1 @@
-../../rearrange/acoustic/guitar_reference.py
+../../../studio/acoustic/guitar_reference.py

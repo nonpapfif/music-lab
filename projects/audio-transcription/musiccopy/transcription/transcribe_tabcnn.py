@@ -1,1 +1,1 @@
-../../../rearrange/musiccopy/transcription/transcribe_tabcnn.py
+../../../../studio/musiccopy/transcription/transcribe_tabcnn.py

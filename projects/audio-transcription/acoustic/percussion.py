@@ -1,1 +1,1 @@
-../../rearrange/acoustic/percussion.py
+../../../studio/acoustic/percussion.py

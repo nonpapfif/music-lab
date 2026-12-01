@@ -1,1 +1,1 @@
-../../rearrange/acoustic/section_features.py
+../../../studio/acoustic/section_features.py

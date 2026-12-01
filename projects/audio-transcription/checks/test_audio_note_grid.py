@@ -1,1 +1,1 @@
-../../rearrange/tests/test_audio_note_grid.py
+../../../studio/tests/test_audio_note_grid.py

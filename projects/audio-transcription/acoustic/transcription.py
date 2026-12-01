@@ -1,1 +1,1 @@
-../../rearrange/acoustic/transcription.py
+../../../studio/acoustic/transcription.py

@@ -1,1 +1,1 @@
-../../rearrange/acoustic/source_midi.py
+../../../studio/acoustic/source_midi.py

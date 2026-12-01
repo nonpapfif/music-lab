@@ -1,1 +1,1 @@
-../../rearrange/acoustic/source_evidence.py
+../../../studio/acoustic/source_evidence.py

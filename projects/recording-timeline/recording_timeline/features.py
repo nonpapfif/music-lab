@@ -1,1 +1,1 @@
-../../rearrange/acoustic/clock_features.py
+../../../studio/acoustic/clock_features.py

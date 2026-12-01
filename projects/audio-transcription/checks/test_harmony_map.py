@@ -1,1 +1,1 @@
-../../rearrange/tests/test_harmony_map.py
+../../../studio/tests/test_harmony_map.py

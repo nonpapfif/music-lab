@@ -1,1 +1,1 @@
-../../rearrange/acoustic/harmonics.py
+../../../studio/acoustic/harmonics.py

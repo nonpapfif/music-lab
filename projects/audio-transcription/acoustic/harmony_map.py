@@ -1,1 +1,1 @@
-../../rearrange/acoustic/harmony_map.py
+../../../studio/acoustic/harmony_map.py

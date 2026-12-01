@@ -1,1 +1,1 @@
-../../rearrange/acoustic/legacy_measurements.py
+../../../studio/acoustic/legacy_measurements.py

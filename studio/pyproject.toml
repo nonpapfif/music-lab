@@ -16,7 +16,7 @@ dev = [
 ]
 
 [tool.uv.sources]
-stem-analysis = { path = "../stem-analysis", editable = true }
+stem-analysis = { path = "../projects/stem-analysis", editable = true }
 
 [tool.ruff]
 line-length = 100

@@ -1,1 +1,1 @@
-../../rearrange/acoustic/difficulty.py
+../../../studio/acoustic/difficulty.py

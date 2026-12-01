@@ -2847,8 +2847,8 @@ requires-dist = [
     { name = "resvg-py" },
     { name = "scipy" },
     { name = "soundfile" },
-    { name = "stem-analysis", editable = "../stem-analysis" },
-    { name = "stem-analysis", extras = ["demucs"], marker = "extra == 'separation'", editable = "../stem-analysis" },
+    { name = "stem-analysis", editable = "../projects/stem-analysis" },
+    { name = "stem-analysis", extras = ["demucs"], marker = "extra == 'separation'", editable = "../projects/stem-analysis" },
     { name = "uvicorn", specifier = ">=0.32" },
     { name = "verovio" },
 ]
@@ -3320,7 +3320,7 @@ wheels = [
 [[package]]
 name = "stem-analysis"
 version = "0.1.0"
-source = { editable = "../stem-analysis" }
+source = { editable = "../projects/stem-analysis" }
 dependencies = [
     { name = "imageio-ffmpeg" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },

@@ -1,1 +1,1 @@
-../../rearrange/acoustic/instrument_labels.py
+../../../studio/acoustic/instrument_labels.py

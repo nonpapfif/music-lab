@@ -1,1 +1,1 @@
-../../rearrange/acoustic/quality_fixture.py
+../../../studio/acoustic/quality_fixture.py

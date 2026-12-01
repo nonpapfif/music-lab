@@ -1,1 +1,1 @@
-../../rearrange/acoustic/structure.py
+../../../studio/acoustic/structure.py

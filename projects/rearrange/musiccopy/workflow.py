@@ -849,7 +849,8 @@ def package(run: Path, artifacts: dict[str, str] | None = None) -> str:
 
 def execute(run: Path) -> dict:
     request = read_json(run / "request.json")
-    if request.get("paid_authorized") is True and request.get("budget_usd", 0) > 0:
+    budget = request.get("budget_usd")
+    if request.get("paid_authorized") is True and type(budget) in (int, float) and budget > 0:
         raise SystemExit(
             "The paid Music Copy stage was removed. Saved files were not changed. "
             "Start a new run with --input or --url."

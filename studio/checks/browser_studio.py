@@ -28,29 +28,37 @@ def check_audition(page: Page, key: str, bar: Data) -> None:
         const observer = new AbortController();
         const {signal} = observer;
         const events = [];
+        let started = false;
         const trace = {events, stoppedAt: null, disconnect: () => observer.abort()};
         player.auditionTrace = trace;
         const record = type => {
             const sample = {
                 type, time: player.currentTime, src: player.currentSrc, paused: player.paused,
                 seeking: player.seeking, muted: player.muted || player.volume === 0,
-                ended: player.ended, duration: player.duration,
+                ended: player.ended, duration: player.duration, rate: player.playbackRate,
             };
             events.push(sample);
             return sample;
         };
-        button.addEventListener('click', () => record('click'), {signal, once: true});
-        for (const type of ['play', 'playing', 'seeking', 'seeked', 'pause', 'ended', 'error']) {
+        button.addEventListener('click', () => { started = true; },
+            {signal, once: true, capture: true});
+        for (const type of ['play', 'playing', 'seeking', 'seeked', 'ratechange',
+            'pause', 'ended', 'error']) {
             player.addEventListener(type, () => {
-                if (!events.length) return;
-                record(type);
+                if (!started) return;
+                const sample = record(type);
+                if (type === 'seeking' || type === 'playing') {
+                    const {played} = player;
+                    sample.played = Array.from({length: played.length}, (_, i) =>
+                        [played.start(i), played.end(i)]);
+                }
                 if (type === 'pause') trace.stoppedAt ??= performance.now();
             }, {signal, capture: true});
         }
         // Read the clock before Studio handles timeupdate and its pause state afterward.
         let update;
         player.addEventListener('timeupdate', () => {
-            if (events.length) update = record('timeupdate');
+            if (started) update = record('timeupdate');
         }, {signal, capture: true});
         player.addEventListener('timeupdate', () => {
             if (!update) return;
@@ -77,19 +85,35 @@ def check_audition(page: Page, key: str, bar: Data) -> None:
         return {events, paused: player.paused, time: player.currentTime};
     }""")
     events = trace["events"]
-    assert events[0]["type"] == "click", trace
-    assert abs(events[0]["time"] - bar["start"]) <= 0.02, trace
     types = [event["type"] for event in events]
     assert types.count("play") == types.count("playing") == types.count("pause") == 1, trace
     assert "ended" not in types and "error" not in types, trace
     playing_at, pause_at = types.index("playing"), types.index("pause")
-    seeks = [kind for kind in types[:playing_at] if kind in {"seeking", "seeked"}]
-    assert seeks in ([], ["seeking", "seeked"]), trace
+    seeks = [event for event in events[:playing_at] if event["type"] in {"seeking", "seeked"}]
+    assert [event["type"] for event in seeks] in ([], ["seeking", "seeked"]), trace
     assert not {"seeking", "seeked"}.intersection(types[playing_at:]), trace
     reference = urljoin(page.url, f"/api/runs/{key}/media/Reference")
     playing, pause = events[playing_at], events[pause_at]
+    if seeks:
+        assert abs(seeks[0]["time"] - bar["start"]) <= 0.02, trace
+    # The decoder can advance before playing reaches the listener. Use the new
+    # portion of the native played range when the sampled clock has advanced.
+    position = playing["time"]
+    played_start = position
+    for first, last in playing["played"]:
+        if first <= position <= last:
+            previous = seeks[0]["played"] if seeks else []
+            played_start = max(
+                (end for start, end in previous if start <= first <= end <= position + 0.001),
+                default=first,
+            )
+            break
+    assert min(abs(pos - bar["start"]) for pos in (position, played_start)) <= 0.04, trace
     assert all(event["src"] == reference for event in events[playing_at:]), trace
     assert not any(event["muted"] or event["seeking"] for event in events[playing_at:]), trace
+    assert all(
+        event["rate"] == 1 for event in events[playing_at:pause_at] if not event["paused"]
+    ), trace
     boundary_at = next(
         (
             i
@@ -263,7 +287,9 @@ def main() -> None:
                 expect(page.locator("#player")).to_have_js_property(
                     "currentSrc", f"{stem_run}/media/guitar"
                 )
-                check_audition(page, stem_key, stem_source["timeline"][0])
+                stem_bar = stem_source["timeline"][1]
+                assert stem_bar["start"] > 0
+                check_audition(page, stem_key, stem_bar)
                 page.locator("#history").select_option(demo_key)
                 expect(page.locator("#status")).to_contain_text("Window Steps")
                 expect(summary).to_contain_text("beats per bar")

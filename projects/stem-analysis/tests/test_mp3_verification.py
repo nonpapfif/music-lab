@@ -33,7 +33,9 @@ def decoded_mp3(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 
 @pytest.mark.parametrize(("rate", "frame_size"), [(32000, 1152), (24000, 576)])
-@pytest.mark.parametrize(("remainder", "padding"), [(0, 0), (1, 46), (45, 2), (46, 1), (47, 0)])
+@pytest.mark.parametrize(
+    ("remainder", "padding"), [(0, 0), (1, 46), (2, 45), (44, 3), (45, 2), (46, 1), (47, 0)]
+)
 def test_valid_mp3_decoded_length(
     tmp_path: Path, decoded_mp3: MagicMock, rate: int, frame_size: int, remainder: int, padding: int
 ) -> None:
@@ -41,7 +43,7 @@ def test_valid_mp3_decoded_length(
     decoded_mp3.samplerate = rate
     info = SimpleNamespace(frames=frames, samplerate=rate, channels=2)
     accepted = {-2, -1, 0, 1, 2, padding}
-    offsets = {-3, 3, padding - 1, padding + 1} | accepted
+    offsets = {-3, 3, 46, padding - 1, padding + 1} | accepted
 
     for extra in sorted(offsets):
         decoded_mp3.blocks.reset_mock()

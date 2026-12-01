@@ -30,6 +30,7 @@ from .runtime import (
     keep_awake_until_exit,
     model_worker_command,
     now,
+    output_path_key,
 )
 from .separation_model_worker import file_sha256, model_sha256
 
@@ -73,6 +74,17 @@ def alive(pid: int | None) -> bool:
     return True
 
 
+def workflow_worker_alive(path: Path) -> bool:
+    try:
+        with path.open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
+
+
 def process_environment(*, engine_path: bool = False) -> dict[str, str]:
     env = engine_environment() if engine_path else os.environ.copy()
     env.update(
@@ -94,6 +106,7 @@ def model_missing(model: dict[str, Any]) -> list[str]:
 
 
 def check(plan: dict[str, Any], models: dict[str, dict]) -> dict[str, Any]:
+    check_local_output_paths(plan)
     results = []
     for model in models.values():
         python = assets_root() / "environments" / model["environment"] / "bin/python"
@@ -443,6 +456,24 @@ def export_local(
     return records
 
 
+def check_local_output_paths(plan: dict[str, Any]) -> None:
+    claimed: set[tuple[str, str]] = set()
+    collisions: set[Path] = set()
+    delivery = Path(plan["work_dir"]) / "by-part"
+    for job in plan["local_jobs"]:
+        output = Path(job["output"])
+        for stem in job["targets"]:
+            label = STEM_ALIASES.get(stem, stem)
+            folder = delivery / job["song"] / label
+            paths = {output / f"{stem}.{suffix}" for suffix in ("wav", "flac", "mp3")}
+            paths.update(folder / f"{job['model_id']}.{suffix}" for suffix in ("flac", "mp3"))
+            names = {output_path_key(path): path for path in paths}
+            collisions.update(names[key] for key in claimed.intersection(names))
+            claimed.update(names)
+    if collisions:
+        raise RuntimeError("Local output collision: " + ", ".join(map(str, sorted(collisions))))
+
+
 def local_first_jobs(
     plan: dict[str, Any],
     previous_reuse: list[dict] | None = None,
@@ -599,13 +630,26 @@ def run(
     validate: bool = False,
     max_paid_jobs: int = 0,
 ) -> None:
+    if not validate:
+        check_local_output_paths(plan)
     base = Path(plan["work_dir"])
     base.mkdir(parents=True, exist_ok=True)
     name = "model-validation" if validate else "workflow"
     state_path = base / f"{name}.json"
     local_first = plan.get("execution_order") == "local_first" and not validate
     with (base / f"{name}.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # A status reader may briefly hold the workflow lock in shared mode.
+        deadline = time.monotonic() + 1
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                remaining = deadline - time.monotonic()
+                if validate or remaining <= 0:
+                    raise
+                time.sleep(min(0.05, remaining))
+            else:
+                break
         jobs = plan["local_jobs"]
         if validate:
             jobs = list(
@@ -846,7 +890,8 @@ def main() -> None:
         )
     models = {model["id"]: model for model in read_models(Path(plan["registry"]))}
     base = Path(plan["work_dir"])
-    base.mkdir(parents=True, exist_ok=True)
+    if args.action != "status":
+        base.mkdir(parents=True, exist_ok=True)
     if args.action == "check":
         result = check(plan, models)
         save(base / "preflight.json", result)
@@ -859,6 +904,7 @@ def main() -> None:
             max_paid_jobs=args.mvsep_max_paid_jobs,
         )
     elif args.action == "launch":
+        check_local_output_paths(plan)
         state_path = base / "workflow.json"
         if state_path.exists():
             existing = json.loads(state_path.read_text())
@@ -910,6 +956,7 @@ def main() -> None:
                     ),
                     "reused_outputs": len(state.get("reused_outputs", [])),
                     "technical_status": state.get("technical_status"),
+                    "worker_alive": workflow_worker_alive(base / "workflow.lock"),
                 }
             )
         )

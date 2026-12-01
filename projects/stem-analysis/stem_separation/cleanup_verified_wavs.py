@@ -28,12 +28,6 @@ def main() -> None:
         for job in plan["local_jobs"]
         if state["jobs"].get(job["id"], {}).get("status") != "complete"
     ]
-    gains = {
-        item["raw"]: item.get("listening_gain", 1.0)
-        for job in state["jobs"].values()
-        if job["status"] == "complete"
-        for item in job.get("outputs", [])
-    }
     protected: set[str] = set()
     groups: dict[tuple[int, int], list[Path]] = {}
     for folder in (root / "runs", root / "archive"):
@@ -62,6 +56,7 @@ def main() -> None:
     for number, paths in enumerate(groups.values(), 1):
         raw = next((p for p in paths if p.with_suffix(".flac").is_file()), paths[0])
         stats = raw.stat()
+        flac = raw.with_suffix(".flac")
         entry: dict[str, Any] = {
             "paths": [str(p) for p in paths],
             "size_bytes": stats.st_size,
@@ -71,20 +66,23 @@ def main() -> None:
             entry["status"] = "retained_input"
         elif any(p.is_relative_to(directory) for p in paths for directory in unfinished):
             entry["status"] = "retained_unfinished_job"
-        elif not raw.with_suffix(".flac").is_file():
+        elif not flac.is_file():
             entry["status"] = "retained_no_flac"
         else:
             try:
-                validation = verify_flac(raw, raw.with_suffix(".flac"), gains.get(str(raw), 1.0))
-                for path in paths:
-                    current = path.stat()
+                flac_stats = flac.lstat()
+                validation = verify_flac(raw, flac)
+                if validation["maximum_sample_error"] != 0.0:
+                    raise ValueError(f"WAV cleanup requires an exact sample match: {flac}")
+                for path, original in [(p, stats) for p in paths] + [(flac, flac_stats)]:
+                    current = path.lstat()
                     if (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns) != (
-                        stats.st_dev,
-                        stats.st_ino,
-                        stats.st_size,
-                        stats.st_mtime_ns,
+                        original.st_dev,
+                        original.st_ino,
+                        original.st_size,
+                        original.st_mtime_ns,
                     ):
-                        raise ValueError(f"WAV changed before cleanup: {path}")
+                        raise ValueError(f"Audio changed before cleanup: {path}")
                 entry["validation"] = validation
                 for path in paths:
                     path.unlink()

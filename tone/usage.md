@@ -65,20 +65,24 @@ are excluded, and presets that require external audio are listed separately.
 - `A.wav` and `B.wav` are raw float WAVs from fresh preset reloads. The settings JSONs retain
   the normalized readback and requested edits. Every factory and tuning score uses audio from
   a fresh instance opened from the corresponding saved preset bytes. `reloads/` contains
-  the search WAV and additional fresh reloads. A/B verification runs two uncached renders of
-  each selected candidate before saving and three fresh reloads afterward, for ten additional
-  renders. The median of nine timbre distances between the groups must be at most 0.005 or
-  1.25 times the largest within-group distance, whichever is greater. Each reload's raw RMS
-  is compared to the median pre-save RMS in dB. The allowed difference is the greater of
-  0.1 dB and 1.25 times the largest within-group RMS difference. The manifest records the
-  two extra pre-save renders without saving their WAVs.
+  the search WAV and additional fresh reloads. A/B verification adds four uncached renders to
+  each search candidate before saving and five fresh reloads afterward, for 18 additional
+  renders. It averages the 10 timbre distances within each group of five, then averages those
+  two means. The gap is the mean of the 25 distances between groups minus that within-group
+  average. The gap passes at or below the greater of 0.005 and half the within-group average.
+  The score can miss small sound changes in presets that vary a lot between renders. Every
+  render's settings are still checked. Each reload's raw RMS is compared to the median pre-save
+  RMS in dB. The allowed difference is the greater of 0.1 dB and 1.25 times the largest
+  within-group RMS difference. The manifest records the four extra pre-save renders without
+  saving their WAVs.
 - `blind/01.wav` is the reference. `blind/02.wav` and `blind/03.wav` are shuffled A/B copies
   matched by RMS for listening. The answer key is beside the folder. Use `--blind-seed` to
   reproduce the shuffle across runs.
 - `manifest.json` records input and preset hashes, trial edits and outcomes, scores, settings
-  bounds, skipped presets, render counts, and timing. The comparison reports insufficient
-  evidence of improvement when B stays at the baseline, A/B reload ranges overlap, or reload
-  validation fails.
+  bounds, skipped presets, render counts, and timing. Format `minifreak-lab.match.v2` records
+  `reload_distance_gap` and `reload_distance_gap_limit` in place of the v1 distance limit.
+  The comparison reports insufficient evidence of improvement when B stays at the baseline,
+  A/B reload ranges overlap, or reload validation fails.
 
 Use a new output directory when repeating a run. The reusable local cache keys raw renders by
 preset hash, edits, MIDI hash, plugin build, renderer revision, and render settings. The matcher

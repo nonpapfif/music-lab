@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from itertools import combinations, zip_longest
 from pathlib import Path
-from statistics import median
+from statistics import fmean, median
 from tempfile import TemporaryDirectory
 from typing import Any, Literal
 from zipfile import BadZipFile
@@ -37,12 +37,13 @@ from .match_render import (
 from .presets import LIBRARY, catalog, digest, resolve_preset
 
 CACHE_FORMAT = "minifreak-lab.match-render.v2"
-REPORT_FORMAT = "minifreak-lab.match.v1"
+REPORT_FORMAT = "minifreak-lab.match.v2"
 FACTORY_COUNT = 48
 SHORTLIST_COUNT = 3
-PRE_SAVE_REPEAT_COUNT = 2
-RELOAD_COUNT = 3
-RELOAD_DISTANCE_FLOOR = 0.005
+PRE_SAVE_REPEAT_COUNT = 4
+RELOAD_COUNT = 5
+RELOAD_DISTANCE_GAP_FLOOR = 0.005
+RELOAD_DISTANCE_GAP_FACTOR = 0.5
 RELOAD_RMS_DB_FLOOR = 0.1
 TUNING_RADII = {
     "Vcf_Cutoff": 0.25,
@@ -744,14 +745,16 @@ def _verify(
     )
     varied = [distance(a, b)["score"] for a, b in combinations(measured, 2)]
     pre_save_varied = [distance(a, b)["score"] for a, b in combinations(pre_save_measured, 2)]
-    limit = max(RELOAD_DISTANCE_FLOOR, 1.25 * max(varied + pre_save_varied, default=0.0))
-    cross_median = None
+    gap = gap_limit = None
     if enough_takes:
         cross_scores = [row["pre_save_distance"]["score"] for row in repeats]
         cross_scores.extend(
             distance(a, b)["score"] for a in pre_save_measured[1:] for b in measured
         )
-        cross_median = median(cross_scores)
+        # Average the distances to reduce the influence of any single unusual take.
+        within = (fmean(pre_save_varied) + fmean(varied)) / 2
+        gap = fmean(cross_scores) - within
+        gap_limit = max(RELOAD_DISTANCE_GAP_FLOOR, RELOAD_DISTANCE_GAP_FACTOR * within)
 
     rms_db = [
         row["pre_save_rms_difference_db"]
@@ -768,8 +771,9 @@ def _verify(
     rms_passed = enough_takes and all(abs(db - pre_save_rms_center) <= rms_limit for db in rms_db)
     scores = [r["reference_distance"]["score"] for r in repeats if r.get("reference_distance")]
     passed = (
-        cross_median is not None
-        and cross_median <= limit
+        gap is not None
+        and gap_limit is not None
+        and gap <= gap_limit
         and all(not row["state_mismatches"] for row in pre_save_repeats + repeats)
     )
     return {
@@ -784,11 +788,11 @@ def _verify(
         },
         "fresh_reloads": repeats,
         "repeat_pairwise_distances": varied,
-        "reload_distance_limit": limit,
+        "reload_distance_gap": gap,
+        "reload_distance_gap_limit": gap_limit,
         "pre_save_repeats": pre_save_repeats,
         "pre_save_repeat_pairwise_distances": pre_save_varied,
         "pre_save_repeat_pairwise_rms_db": pre_save_varied_rms_db,
-        "pre_save_reload_distance_median": cross_median,
         "repeat_pairwise_rms_db": varied_rms_db,
         "reload_rms_db_limit": rms_limit,
         "reload_rms_db_difference_range": [min(rms_db), max(rms_db)] if rms_db else None,

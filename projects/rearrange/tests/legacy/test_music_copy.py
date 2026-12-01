@@ -1,3 +1,6 @@
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from argparse import Namespace
@@ -205,6 +208,9 @@ class PipelineTests(unittest.TestCase):
             request = app.read_json(run / "request.json")
             self.assertIs(request["paid_authorized"], False)
             self.assertEqual(request["budget_usd"], 0.0)
+            ledger = run / "usage.json"
+            app.write_json(ledger, {"calls": [{"stage": "source", "status": "uncertain"}]})
+            saved_usage = ledger.read_bytes()
             with patch(
                 "socket.getaddrinfo", side_effect=AssertionError("Unexpected network")
             ) as dns:
@@ -214,6 +220,7 @@ class PipelineTests(unittest.TestCase):
                 Path(source["file"]).unlink()
                 self.assertEqual(app.execute(run)["status"], "completed")
                 dns.assert_not_called()
+            self.assertEqual(ledger.read_bytes(), saved_usage)
             with ZipFile(run / "delivery.zip") as archive:
                 self.assertEqual(set(archive.namelist()), {"source.json", "delivery-manifest.json"})
 
@@ -236,141 +243,64 @@ class PipelineTests(unittest.TestCase):
                 app.execute(run)
                 source.assert_not_called()
 
-    def test_resume_keeps_valid_historical_paid_reports_and_archive(self) -> None:
+    def assert_paid_run_unchanged(self, action: str, *, locked: bool) -> None:
         with tempfile.TemporaryDirectory() as temp:
             run = self.source_run(temp)
-            app.execute(run)
-            request = app.read_json(run / "request.json") | {
-                "input": None,
-                "paid_authorized": True,
-                "budget_usd": 5,
-                "stages": ["source", "analysis", "effects"],
-            }
-            source = app.read_json(run / "source.json")
-            report = {"status": "completed", "summary": "Saved", "issues": [], "evidence": []}
-            records = {
-                "request.json": request,
-                "source.json": source
-                | report
-                | {
-                    "artist": "Fixture",
-                    "version": "studio",
-                    "ambiguous": False,
-                    "request_fingerprint": app.source_request_fingerprint(request),
-                },
-                "features.json": {"source_sha256": source["sha256"], "sections": []},
-                "analysis.json": report
-                | {
-                    "source_sha256": source["sha256"],
-                    "instruments": ["guitar"],
-                    "credits": [],
-                    "sections": [],
-                },
-                "effects.json": report
-                | {
-                    "status": "partial",
-                    "source_sha256": source["sha256"],
-                    "sections": [],
-                    "listening_verified": False,
-                    "score_revision": None,
-                },
-                "usage.json": {"calls": [{"stage": "analysis", "status": "validated"}]},
-                "responses/analysis-1.json": {"status": "completed"},
-            }
-            for name, record in records.items():
-                app.write_json(run / name, record)
-            delivered = ["source.json", "analysis.json", "effects.json"]
-            app.package(run, {name: app.file_hash(run / name) for name in delivered})
-            names = [*records, "delivery.zip", "delivery-manifest.json", "source/input.flac"]
-            original = {name: (run / name).read_bytes() for name in names}
-            with (
-                patch.dict("sys.modules", {"openai": None}),
-                patch(
-                    "socket.getaddrinfo", side_effect=AssertionError("Unexpected network")
-                ) as dns,
-                patch.object(
-                    app, "command", side_effect=AssertionError("Unexpected worker")
-                ) as work,
-            ):
-                state = app.execute(run)
-            work.assert_not_called()
-            dns.assert_not_called()
-            for stage, status in (
-                ("source", "completed"),
-                ("analysis", "completed"),
-                ("effects", "partial"),
-            ):
-                self.assertEqual(state["stages"][stage]["status"], status)
-            self.assertEqual(state["delivery"], str(run / "delivery.zip"))
-            self.assertEqual({name: (run / name).read_bytes() for name in names}, original)
+            request_path = run / "request.json"
+            request = app.read_json(request_path) | {"paid_authorized": True, "budget_usd": 5}
+            app.write_json(request_path, request)
+            app.write_json(run / "source.json", {"status": "partial", "artist": "Fixture"})
+            app.write_json(run / "usage.json", {"calls": [{"stage": "source"}]})
+            app.write_json(run / "responses/source.json", {"status": "completed"})
+            app.package(run, {"source.json": app.file_hash(run / "source.json")})
+            if locked:
+                (run / ".lock").write_text("saved lock")
 
-    def test_resume_blocks_incomplete_historical_paid_stages(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = Path(temp)
-            records = {
-                "request.json": {
-                    "song": "Test",
-                    "budget_usd": 5,
-                    "paid_authorized": True,
-                    "stages": ["source", "analysis", "effects"],
-                },
-                "source.json": {"status": "blocked", "ambiguous": True},
-                "usage.json": {"calls": [{"stage": "analysis", "status": "uncertain"}]},
-                "responses/effects-1.json": {"status": "completed"},
-            }
-            for name, record in records.items():
-                app.write_json(run / name, record)
-            app.write_json(run / "workflow.json", {"status": "running", "stages": {}})
-            original = {name: (run / name).read_bytes() for name in records}
-            with patch.dict("sys.modules", {"openai": None}):
-                state = app.execute(run)
-            for stage in ("source", "analysis", "effects"):
-                self.assertEqual(state["stages"][stage]["status"], "blocked")
-                self.assertIn(
-                    "paid Music Copy stage has been removed", state["stages"][stage]["message"]
-                )
-            self.assertEqual({name: (run / name).read_bytes() for name in records}, original)
-            with ZipFile(state["delivery"]) as archive:
-                self.assertEqual(archive.namelist(), ["delivery-manifest.json"])
+            def snapshot() -> dict[Path, tuple[int, bytes | None]]:
+                return {
+                    path.relative_to(run): (
+                        path.stat().st_mtime_ns,
+                        path.read_bytes() if path.is_file() else None,
+                    )
+                    for path in (run, *run.rglob("*"))
+                }
 
-    def test_tampered_paid_report_stays_blocked_on_repeated_resumes(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            run = self.source_run(temp)
-            app.execute(run)
-            request = app.read_json(run / "request.json") | {"stages": ["source", "analysis"]}
-            app.write_json(run / "request.json", request)
-            source = app.read_json(run / "source.json")
-            app.write_json(
-                run / "features.json", {"source_sha256": source["sha256"], "sections": []}
+            before = snapshot()
+            argv = [run.name, "--run-root", str(run.parent)]
+            entry = [sys.executable, str(app.ROOT / "music_copy.py")]
+            worker = [sys.executable, "-m", "musiccopy.workflow"]
+            state = app.read_json(run / "workflow.json")
+            blocked = subprocess.run(
+                [*(worker if action == "worker" else entry), action, *argv],
+                cwd=app.ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
             )
-            report = run / "analysis.json"
-            saved = {
-                "status": "completed",
-                "summary": "Saved",
-                "issues": [],
-                "evidence": [],
-                "instruments": [],
-                "credits": [],
-                "sections": [],
-                "source_sha256": source["sha256"],
-            }
-            app.write_json(report, saved)
-            app.package(
-                run, {name: app.file_hash(run / name) for name in ("source.json", report.name)}
+            self.assertEqual(blocked.returncode, 1)
+            self.assertEqual(blocked.stdout, "")
+            self.assertEqual(
+                blocked.stderr,
+                "The paid Music Copy stage was removed. Saved files were not changed. "
+                "Start a new run with --input or --url.\n",
             )
-            archive = (run / "delivery.zip").read_bytes()
-            manifest = (run / "delivery-manifest.json").read_bytes()
-            tampered = saved | {"summary": "Changed"}
-            app.write_json(report, tampered)
-            with patch.object(app, "command", side_effect=AssertionError("Unexpected worker")):
-                for _ in range(2):
-                    state = app.execute(run)
-                    self.assertEqual(state["stages"]["source"]["status"], "completed")
-                    self.assertEqual(state["stages"]["analysis"]["status"], "blocked")
-                    self.assertIsNone(state["delivery"])
-                    self.assertEqual(app.read_json(report), tampered)
-                    self.assertEqual((run / "delivery.zip").read_bytes(), archive)
-                    self.assertEqual((run / "delivery-manifest.json").read_bytes(), manifest)
+            self.assertEqual(snapshot(), before)
+            status = subprocess.run(
+                [*entry, "status", *argv],
+                cwd=app.ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(status.stderr, "")
+            self.assertEqual(status.stdout, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+            self.assertEqual(snapshot(), before)
+
+    def test_resume_refuses_paid_request_without_writing(self) -> None:
+        self.assert_paid_run_unchanged("resume", locked=False)
+
+    def test_worker_refuses_paid_request_without_writing(self) -> None:
+        self.assert_paid_run_unchanged("worker", locked=True)
 
     def test_silent_source_and_symbolic_delivery_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

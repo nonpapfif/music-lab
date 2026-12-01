@@ -3,7 +3,6 @@ import json
 import os
 import signal
 import subprocess
-import sys
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -18,15 +17,17 @@ from stem_separation.runtime import module_command
 
 
 @pytest.mark.parametrize("closed_fd", [0, 2])
-def test_cli_launch_with_a_closed_standard_descriptor(tmp_path: Path, closed_fd: int) -> None:
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
+def test_cli_launch_with_a_closed_standard_descriptor(
+    tmp_path: Path, closed_fd: int, child_runtime: tuple[Path, Path]
+) -> None:
+    python, packages = child_runtime
+    pythonpath = os.pathsep
     tmp_path = tmp_path / "batch"
     tmp_path.mkdir()
     state = tmp_path / "state.json"
     state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
     (tmp_path / "requests.py").write_text("raise AssertionError('loaded from the batch folder')")
-    (hooks / "sitecustomize.py").write_text(
+    (packages / "sitecustomize.py").write_text(
         """
 import json
 import os
@@ -69,7 +70,7 @@ if "launch" in sys.argv[1:] and not os.environ.get("TEST_DUPLICATE"):
 
     subprocess.Popen = spawn
 elif "run" in sys.argv[1:]:
-    assert os.environ["PYTHONPATH"] == str(base.parent / "hooks")
+    assert os.environ["PYTHONPATH"] == os.pathsep
     read_text = Path.read_text
 
     def record_read(path, *args, **kwargs):
@@ -93,7 +94,7 @@ os.execv(sys.executable, [*command, *sys.argv[2:]])
 """
     with subprocess.Popen(
         [
-            sys.executable,
+            python,
             "-c",
             bootstrap,
             str(closed_fd),
@@ -106,9 +107,9 @@ os.execv(sys.executable, [*command, *sys.argv[2:]])
             str(tmp_path / "unused-key"),
         ],
         env={
-            "PYTHONPATH": str(hooks),
+            "PYTHONPATH": pythonpath,
             "TEST_BATCH_COMMAND": json.dumps(
-                module_command(sys.executable, "mvsep_batch", unbuffered=True)
+                module_command(python, "mvsep_batch", unbuffered=True)
             ),
             "PATH": str(tmp_path),
             "TEST_BATCH_DIR": str(tmp_path),

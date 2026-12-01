@@ -23,6 +23,7 @@ def test_asset_root_retains_music_copy_path_semantics(
 ) -> None:
     monkeypatch.delenv("MCOPY_ASSETS_ROOT", raising=False)
     monkeypatch.delenv("TORCH_HOME", raising=False)
+    monkeypatch.setenv("STEM_ANALYSIS_ASSETS_ROOT", str(tmp_path))
     assert runtime.assets_root() == runtime.ROOT
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MCOPY_ASSETS_ROOT", "")

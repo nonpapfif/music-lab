@@ -43,12 +43,10 @@ def assets_root() -> Path:
     return Path(os.environ.get("MCOPY_ASSETS_ROOT", str(ROOT))).expanduser().absolute()
 
 
-def module_command(
-    python: Path | str, name: str, *, isolated: bool = False, unbuffered: bool = False
-) -> list[str]:
+def module_command(python: Path | str, name: str, *, unbuffered: bool = False) -> list[str]:
     return [
         str(python),
-        "-I" if isolated else "-P",
+        "-I",
         *(["-u"] if unbuffered else []),
         str(PACKAGE / "runtime.py"),
         name,

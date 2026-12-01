@@ -94,7 +94,7 @@ def _extract(
     with (work / "worker.log").open("a") as log:
         completed = subprocess.run(
             [
-                *module_command(python, "separation_model_worker", isolated=True, unbuffered=True),
+                *module_command(python, "separation_model_worker", unbuffered=True),
                 "--job",
                 str(job_path),
             ],

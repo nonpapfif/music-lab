@@ -786,9 +786,7 @@ def run(
                     raise RuntimeError("Local model does not support the requested targets")
                 python = assets_root() / "environments" / model["environment"] / "bin/python"
                 command = [
-                    *module_command(
-                        python, "separation_model_worker", isolated=True, unbuffered=True
-                    ),
+                    *module_command(python, "separation_model_worker", unbuffered=True),
                     "--job",
                     str(job_path),
                 ] + (["--validate"] if validate else [])

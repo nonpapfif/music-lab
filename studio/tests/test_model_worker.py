@@ -153,7 +153,7 @@ def test_plan_model_worker_loads_its_own_torch(
     )
     result = subprocess.run(
         [
-            *module_command(python, "separation_model_worker", isolated=True, unbuffered=True),
+            *module_command(python, "separation_model_worker", unbuffered=True),
             "--job",
             str(job),
             "--validate",

@@ -1,0 +1,1360 @@
+{
+  "created_at": "2026-11-01T17:18:11.053442+09:00",
+  "datasets": [
+    {
+      "record": 14963133,
+      "landing_url": "https://zenodo.org/records/14963133",
+      "metadata_url": "https://zenodo.org/api/records/14963133",
+      "title": "Guitar-TECHS: An Electric Guitar Dataset Covering Techniques, Musical Excerpts, Chords and Scales Using a Diverse Array of Hardware",
+      "license": "CC-BY-4.0",
+      "files": [
+        {
+          "filename": "P1_chords.zip",
+          "download_url": "https://zenodo.org/api/records/14963133/files/P1_chords.zip/content",
+          "published_checksum": "md5:be9ef8bbdceb1912d565254e607a6d94",
+          "full_archive_bytes": 981741162
+        },
+        {
+          "filename": "P2_singlenotes.zip",
+          "download_url": "https://zenodo.org/api/records/14963133/files/P2_singlenotes.zip/content",
+          "published_checksum": "md5:40fbf03d8b04bb2cf42df20f36dc2254",
+          "full_archive_bytes": 116133457
+        },
+        {
+          "filename": "P1_singlenotes.zip",
+          "download_url": "https://zenodo.org/api/records/14963133/files/P1_singlenotes.zip/content",
+          "published_checksum": "md5:ca0c4674dde3805574685a313f7c39eb",
+          "full_archive_bytes": 108626613
+        },
+        {
+          "filename": "P3_music.zip",
+          "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content",
+          "published_checksum": "md5:071ba80aecf00f4a31fbd167b3f22198",
+          "full_archive_bytes": 129505089
+        }
+      ]
+    },
+    {
+      "record": 7044411,
+      "landing_url": "https://zenodo.org/records/7044411",
+      "metadata_url": "https://zenodo.org/api/records/7044411",
+      "title": "EGFxSet: Electric guitar tones processed through real effects of distortion, modulation, delay and reverb",
+      "license": "CC-BY-4.0",
+      "files": [
+        {
+          "filename": "Digital-Delay.zip",
+          "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content",
+          "published_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+          "full_archive_bytes": 431762831
+        },
+        {
+          "filename": "RAT.zip",
+          "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content",
+          "published_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+          "full_archive_bytes": 487361491
+        },
+        {
+          "filename": "Clean.zip",
+          "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content",
+          "published_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+          "full_archive_bytes": 431036829
+        }
+      ]
+    },
+    {
+      "record": 3371780,
+      "landing_url": "https://zenodo.org/records/3371780",
+      "metadata_url": "https://zenodo.org/api/records/3371780",
+      "title": "GuitarSet",
+      "license": "CC-BY-4.0",
+      "files": [
+        {
+          "filename": "annotation.zip",
+          "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content",
+          "published_checksum": "md5:b39b78e63d3446f2e54ddb7a54df9b10",
+          "full_archive_bytes": 39132574
+        },
+        {
+          "filename": "audio_mono-pickup_mix.zip",
+          "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content",
+          "published_checksum": "md5:aecce79f425a44e2055e46f680e10f6a",
+          "full_archive_bytes": 683145360
+        }
+      ]
+    }
+  ],
+  "selected_or_prepared_files": [
+    {
+      "record": 14963133,
+      "archive": "P1_singlenotes.zip",
+      "member": "P1_singlenotes/audio/directinput/directinput_allsinglenotes.wav",
+      "path": "data/public/pilot-2026-10-31/14963133/P1_singlenotes/audio/directinput/directinput_allsinglenotes.wav",
+      "bytes": 82563004,
+      "sha256": "610d68404f3938ff84a80dbbd97245837ddf73e8c5b6b5baab0f8b8386142587",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:ca0c4674dde3805574685a313f7c39eb",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P1_singlenotes.zip/content"
+    },
+    {
+      "record": 14963133,
+      "archive": "P1_singlenotes.zip",
+      "member": "P1_singlenotes/audio/micamp/micamp_allsinglenotes.wav",
+      "path": "data/public/pilot-2026-10-31/14963133/P1_singlenotes/audio/micamp/micamp_allsinglenotes.wav",
+      "bytes": 52992078,
+      "sha256": "520ef333dc1f2f6f820556d26e0d66cafc4b0b17bb8253cbc9ef964591048459",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:ca0c4674dde3805574685a313f7c39eb",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P1_singlenotes.zip/content"
+    },
+    {
+      "record": 14963133,
+      "archive": "P1_singlenotes.zip",
+      "member": "P1_singlenotes/midi/midi_allsinglenotes.mid",
+      "path": "data/public/pilot-2026-10-31/14963133/P1_singlenotes/midi/midi_allsinglenotes.mid",
+      "bytes": 1569,
+      "sha256": "da63c696926c5b28fe42f69ffa83cbdd84635ad37562203c953b273382b69671",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:ca0c4674dde3805574685a313f7c39eb",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P1_singlenotes.zip/content"
+    },
+    {
+      "record": 14963133,
+      "archive": "P1_chords.zip",
+      "member": "P1_chords/audio/directinput/directinput_Set1_min.wav",
+      "path": "data/public/pilot-2026-10-31/14963133/P1_chords/audio/directinput/directinput_Set1_min.wav",
+      "bytes": 22005376,
+      "sha256": "464077182dd6020b098a6d751448498ffce1219263022d03f5ca1e21178bd7df",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:be9ef8bbdceb1912d565254e607a6d94",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P1_chords.zip/content"
+    },
+    {
+      "record": 14963133,
+      "archive": "P1_chords.zip",
+      "member": "P1_chords/audio/micamp/micamp_Set1_min.wav",
+      "path": "data/public/pilot-2026-10-31/14963133/P1_chords/audio/micamp/micamp_Set1_min.wav",
+      "bytes": 14592086,
+      "sha256": "30877c6699bdc89274cd3e51724ef4982ce803f5f8e003e7af15289054811cb3",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:be9ef8bbdceb1912d565254e607a6d94",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P1_chords.zip/content"
+    },
+    {
+      "record": 14963133,
+      "archive": "P1_chords.zip",
+      "member": "P1_chords/midi/midi_Set1_min.mid",
+      "path": "data/public/pilot-2026-10-31/14963133/P1_chords/midi/midi_Set1_min.mid",
+      "bytes": 1464,
+      "sha256": "28579f1420151f5147955266afbdd53c89c83171d2710c3a3cb54c6e38ef618e",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:be9ef8bbdceb1912d565254e607a6d94",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P1_chords.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Clean.zip",
+      "member": "Clean/Bridge/1-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Clean/Bridge/1-0.wav",
+      "bytes": 722976,
+      "sha256": "84d809280d35b145ed90d19badc9ee1cb5f36b051024f4d5182b73c1995999d9",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Clean.zip",
+      "member": "Clean/Bridge/2-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Clean/Bridge/2-0.wav",
+      "bytes": 722976,
+      "sha256": "66557c449b051f210df0efc96d6af426116246dbece1f2cb9ad07ff0d2e2b4f0",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Clean.zip",
+      "member": "Clean/Bridge/3-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Clean/Bridge/3-0.wav",
+      "bytes": 722976,
+      "sha256": "b6343afee49d90b6bcf417f5a2d7b8507ee220769ffb9f2539231ab12b944541",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Clean.zip",
+      "member": "Clean/Bridge/4-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Clean/Bridge/4-0.wav",
+      "bytes": 722976,
+      "sha256": "c32cecc55b44dfb3b2f47193d74551c792beaaab6aed1ca87e3cc453072eb6bd",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Clean.zip",
+      "member": "Clean/Bridge/5-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Clean/Bridge/5-0.wav",
+      "bytes": 722976,
+      "sha256": "d466d58bebb362890e7d1af7442a413af182e184375d3b294380aa834e08d5cc",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Clean.zip",
+      "member": "Clean/Bridge/6-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Clean/Bridge/6-0.wav",
+      "bytes": 722976,
+      "sha256": "0256fd3c55c577970a4c2a06d760cf5798591adecffaa5e790addc38d1f0378e",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:cdb1b401960f56becc8640387910e78a",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Clean.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "RAT.zip",
+      "member": "RAT/Bridge/1-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/RAT/Bridge/1-0.wav",
+      "bytes": 722976,
+      "sha256": "9007cb22895fef612e59d87525dd076481791a7324c60dec13bf9a11d7fc88a2",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "RAT.zip",
+      "member": "RAT/Bridge/2-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/RAT/Bridge/2-0.wav",
+      "bytes": 722976,
+      "sha256": "fad75dfa7c0bd458bbf2541c8c28a95bc443708c0220b3676ba31749bc0eba20",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "RAT.zip",
+      "member": "RAT/Bridge/3-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/RAT/Bridge/3-0.wav",
+      "bytes": 722976,
+      "sha256": "804e01fca2fcc1801d9c8580fc4044996e4b8e71f03235631afb20a08350b02c",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "RAT.zip",
+      "member": "RAT/Bridge/4-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/RAT/Bridge/4-0.wav",
+      "bytes": 722976,
+      "sha256": "2441eca4f098d46d9cd70d628953671568d989b6179c0b3ae8fc95a1e8685e7d",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "RAT.zip",
+      "member": "RAT/Bridge/5-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/RAT/Bridge/5-0.wav",
+      "bytes": 722976,
+      "sha256": "a512235174b471708e773007095d634baffb7d93dbaff52c6b0790fa4a33729d",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "RAT.zip",
+      "member": "RAT/Bridge/6-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/RAT/Bridge/6-0.wav",
+      "bytes": 722976,
+      "sha256": "e0a77195ff85615bbebc4fa95276fbfad5434ec4cd5fcc9ef5a40187bc211d72",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:afe9fc757a51d04126c23159706f4e8e",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/RAT.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Digital-Delay.zip",
+      "member": "Digital Delay/Bridge/1-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Digital Delay/Bridge/1-0.wav",
+      "bytes": 722976,
+      "sha256": "eaaa0473f72232a9934d5d4b258273e19bd7c200dda55696d0a7a57d3b675419",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Digital-Delay.zip",
+      "member": "Digital Delay/Bridge/2-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Digital Delay/Bridge/2-0.wav",
+      "bytes": 722976,
+      "sha256": "86fb89926a67d1fb2eb26d5e40b9d013772e1441d0031f73ccbf1f41e139c720",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Digital-Delay.zip",
+      "member": "Digital Delay/Bridge/3-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Digital Delay/Bridge/3-0.wav",
+      "bytes": 722976,
+      "sha256": "a079b0e86df32e7455c12520107118340050fe58219338f99a21f9e3ddf16cb8",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Digital-Delay.zip",
+      "member": "Digital Delay/Bridge/4-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Digital Delay/Bridge/4-0.wav",
+      "bytes": 722976,
+      "sha256": "6c88f97714e1f9420785a424677950b904ebbcda9af749e3a6f76fdf6242a839",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Digital-Delay.zip",
+      "member": "Digital Delay/Bridge/5-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Digital Delay/Bridge/5-0.wav",
+      "bytes": 722976,
+      "sha256": "9b02fc7acda8c5bd12e18304553e243dbe6bafd4b2e260e3df52dbf58c964819",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content"
+    },
+    {
+      "record": 7044411,
+      "archive": "Digital-Delay.zip",
+      "member": "Digital Delay/Bridge/6-0.wav",
+      "path": "data/public/pilot-2026-10-31/7044411/Digital Delay/Bridge/6-0.wav",
+      "bytes": 722976,
+      "sha256": "9b48a6aefca191eeea774dd4329544e17a0640e7f7c3c2279be1256ec04a55cd",
+      "zip_member_crc_checked": true,
+      "source_archive_checksum": "md5:4a25d57bcb0083667bade7b3c42460bc",
+      "source_archive_checksum_verified": false,
+      "download_url": "https://zenodo.org/api/records/7044411/files/Digital-Delay.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P2_singlenotes/audio/directinput/directinput_allsinglenotes.wav",
+      "archive": "P2_singlenotes.zip",
+      "member": "P2_singlenotes/audio/directinput/directinput_allsinglenotes.wav",
+      "sha256": "71767b0c9fe79ddc738816cb887479fc2767339ec967a656bf5be3b6860afde1",
+      "bytes": 158976690,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P2_singlenotes.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P2_singlenotes/midi/midi_allsinglenotes.mid",
+      "archive": "P2_singlenotes.zip",
+      "member": "P2_singlenotes/midi/midi_allsinglenotes.mid",
+      "sha256": "323a7fcc94eaac221dfaccfc553b49adbaeca939bec970f653dffcaef8e50e7e",
+      "bytes": 1493,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P2_singlenotes.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P3_music/audio/directinput/directinput_01.wav",
+      "archive": "P3_music.zip",
+      "member": "P3_music/audio/directinput/directinput_01.wav",
+      "sha256": "b985af2acea79809f572c869a007bd4b5257d4684b0636f26bd09f6482f9d0eb",
+      "bytes": 20880690,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P3_music/audio/micamp/micamp_01.wav",
+      "archive": "P3_music.zip",
+      "member": "P3_music/audio/micamp/micamp_01.wav",
+      "sha256": "41bf28b085781abdad7f27893a205fec769497eadc59b79db008fb37c081b66d",
+      "bytes": 13920316,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P3_music/midi/midi_01.mid",
+      "archive": "P3_music.zip",
+      "member": "P3_music/midi/midi_01.mid",
+      "sha256": "b34ed51b14d9fca7bc8637785e46a170bffac2ebb541a942ec57613fe474bc5c",
+      "bytes": 2341,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P3_music/audio/directinput/directinput_02.wav",
+      "archive": "P3_music.zip",
+      "member": "P3_music/audio/directinput/directinput_02.wav",
+      "sha256": "6443d2cf16732e3ee1ed266f2ae6a5d7a9a3a084f092aab0949f8b209ae231f0",
+      "bytes": 10752690,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P3_music/audio/micamp/micamp_02.wav",
+      "archive": "P3_music.zip",
+      "member": "P3_music/audio/micamp/micamp_02.wav",
+      "sha256": "c7b2d5f65b00d1faa05be99262b5d6776993225f244f04242595edc438853328",
+      "bytes": 7168508,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+    },
+    {
+      "path": "data/continuous-v1/P3_music/midi/midi_02.mid",
+      "archive": "P3_music.zip",
+      "member": "P3_music/midi/midi_02.mid",
+      "sha256": "9fdd15267c7e91696695c31f8174fa1bbc9dd43383df3d38edc2588e26597e28",
+      "bytes": 2227,
+      "zip_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/00_Funk1-114-Ab_comp.jams",
+      "archive": "annotation.zip",
+      "member": "00_Funk1-114-Ab_comp.jams",
+      "sha256": "ab2372abdefff5b3a67b86a42b3f736da3ed0d882ea722426d449b54bed7e75f",
+      "bytes": 1996810,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/00_Funk1-114-Ab_solo.jams",
+      "archive": "annotation.zip",
+      "member": "00_Funk1-114-Ab_solo.jams",
+      "sha256": "b85df717d2f28522bfdd6ba645c1e1cc446e63c25c8364a27afa4b8fe76322a6",
+      "bytes": 816848,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/00_Jazz2-110-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "00_Jazz2-110-Bb_comp.jams",
+      "sha256": "b2c70a3b3cbcc011e1bb006fce09052109a713b2d10e88175e9e7eb6b6e51bab",
+      "bytes": 3494180,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/00_Jazz2-110-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "00_Jazz2-110-Bb_solo.jams",
+      "sha256": "ab9766cffbdd4be8b1a784e1f482bf9d53150e4e3c6a4b8d46567c1ce16d1192",
+      "bytes": 1154467,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/00_Rock3-117-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "00_Rock3-117-Bb_comp.jams",
+      "sha256": "98caeb42548422bbb558f663fa104146450266f7bd4667304b13a440432ba655",
+      "bytes": 4116563,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/00_Rock3-117-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "00_Rock3-117-Bb_solo.jams",
+      "sha256": "a2330f1ceb46f963a8af8f39721ffb0b5ee30f595ca92832d5def3fd9260e5dc",
+      "bytes": 1651022,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/01_Funk1-114-Ab_comp.jams",
+      "archive": "annotation.zip",
+      "member": "01_Funk1-114-Ab_comp.jams",
+      "sha256": "429e06078c84f38ae3d551bdf594d0cac75a58c43783b23e1d436363a9fbe97a",
+      "bytes": 891285,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/01_Funk1-114-Ab_solo.jams",
+      "archive": "annotation.zip",
+      "member": "01_Funk1-114-Ab_solo.jams",
+      "sha256": "42fe7a65d53eec16a3dfa5cea2b9af01fbd1e09b6025f80c45501f25c28d6fd8",
+      "bytes": 590264,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/01_Jazz2-110-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "01_Jazz2-110-Bb_comp.jams",
+      "sha256": "15ec1c9307608366b20c469a6d61e8192304a787edcc209aaaf658c27cd85882",
+      "bytes": 2352952,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/01_Jazz2-110-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "01_Jazz2-110-Bb_solo.jams",
+      "sha256": "062da26f139aeb681db85a7c6f6413363078c2655c9d39c3eec041654e744181",
+      "bytes": 879804,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/01_Rock3-117-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "01_Rock3-117-Bb_comp.jams",
+      "sha256": "d4233f30397912dfc0081f65b4333a76dcf31a961becf10d3c8b082c189c638a",
+      "bytes": 2814758,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/01_Rock3-117-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "01_Rock3-117-Bb_solo.jams",
+      "sha256": "777b8d2b50e189adb7ffe80568a9eac0bee1f49ac473260a1a27b9912778d86b",
+      "bytes": 811310,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/02_Funk1-114-Ab_comp.jams",
+      "archive": "annotation.zip",
+      "member": "02_Funk1-114-Ab_comp.jams",
+      "sha256": "978f22805ee73be2299e215d2ccb1107cf2639c25829db9a5cdb285d56b2454c",
+      "bytes": 1454329,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/02_Funk1-114-Ab_solo.jams",
+      "archive": "annotation.zip",
+      "member": "02_Funk1-114-Ab_solo.jams",
+      "sha256": "e7252a03938166bae5d7b394798f16f681fe40a3316f10c2c2d48fb7ad0168c5",
+      "bytes": 558517,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/02_Jazz2-110-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "02_Jazz2-110-Bb_comp.jams",
+      "sha256": "2abafd983a953f0b8e5fa1922e77f3805cfcd143bda165cd98976d72866fbc92",
+      "bytes": 3336760,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/02_Jazz2-110-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "02_Jazz2-110-Bb_solo.jams",
+      "sha256": "b0741d8588966002cad2c9888c7572b3af8948122e67970c38f41c70e8e21eae",
+      "bytes": 1151715,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/02_Rock3-117-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "02_Rock3-117-Bb_comp.jams",
+      "sha256": "cf9bcbfab1d605d0b929a90ce58ef02b95f0343bc50da39c634a8e8911ad0855",
+      "bytes": 2291037,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/02_Rock3-117-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "02_Rock3-117-Bb_solo.jams",
+      "sha256": "d7ef83d366385972db702ec64cb7908bea566b7485c8835cb0ee06dd9f595d57",
+      "bytes": 858487,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/03_Funk1-114-Ab_comp.jams",
+      "archive": "annotation.zip",
+      "member": "03_Funk1-114-Ab_comp.jams",
+      "sha256": "194ddead88ec8d96bf7ae28bbaa17678287757d8b9eb1aa1e8f65e5584feebde",
+      "bytes": 1456411,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/03_Funk1-114-Ab_solo.jams",
+      "archive": "annotation.zip",
+      "member": "03_Funk1-114-Ab_solo.jams",
+      "sha256": "5b833751007206b4c2418f7e1ec250a09041bffcbafff44a8c4dc6a762ab7432",
+      "bytes": 505370,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/03_Jazz2-110-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "03_Jazz2-110-Bb_comp.jams",
+      "sha256": "62357239080eb2a000e2ea7424bd89b0fa5f7bb8f6bd32287138640b4c930734",
+      "bytes": 2009454,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/03_Jazz2-110-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "03_Jazz2-110-Bb_solo.jams",
+      "sha256": "5861679aa0e9af22ff8b96d972afd8ca9189f597c320750e24a958ee619345c7",
+      "bytes": 757167,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/03_Rock3-117-Bb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "03_Rock3-117-Bb_comp.jams",
+      "sha256": "90c90c8c7c8ea803aeed0ef9c0df97e269bad2c97e78dc92e391c256841699d2",
+      "bytes": 2115828,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/03_Rock3-117-Bb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "03_Rock3-117-Bb_solo.jams",
+      "sha256": "ac4c927e0312b31d84f56c7c0ea0d7720235f2b913cdebc82690dc75e6cf8934",
+      "bytes": 1072120,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/04_BN2-131-B_comp.jams",
+      "archive": "annotation.zip",
+      "member": "04_BN2-131-B_comp.jams",
+      "sha256": "d125f917a574a661fab34c860a71110d81db3d4a5f8c03ea48ac070fbdcc4f2c",
+      "bytes": 1742419,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/04_BN2-131-B_solo.jams",
+      "archive": "annotation.zip",
+      "member": "04_BN2-131-B_solo.jams",
+      "sha256": "d0ef4133cbd5e902fefd70034bfbf5738387b0440b5f935a5cb40f72ad95209e",
+      "bytes": 723132,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/04_Jazz3-137-Eb_comp.jams",
+      "archive": "annotation.zip",
+      "member": "04_Jazz3-137-Eb_comp.jams",
+      "sha256": "f44e4a82822c9ff1c1413582b0676a0a407df39516e35455b5c4abf012f6df7c",
+      "bytes": 1968783,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/04_Jazz3-137-Eb_solo.jams",
+      "archive": "annotation.zip",
+      "member": "04_Jazz3-137-Eb_solo.jams",
+      "sha256": "2e14c4f98dd2bf856644d355345a4637dc75d6fb3100db7297c00096bdd08ae6",
+      "bytes": 685666,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/04_SS1-68-E_comp.jams",
+      "archive": "annotation.zip",
+      "member": "04_SS1-68-E_comp.jams",
+      "sha256": "b56feb628c03a7803a8818686f2af4147c200894806264e4a53151965ea44a4d",
+      "bytes": 6423867,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/annotations/04_SS1-68-E_solo.jams",
+      "archive": "annotation.zip",
+      "member": "04_SS1-68-E_solo.jams",
+      "sha256": "50cf138c078883461d34f200c279c539f57d474d3121a36cbaf6a3ba2abfd6d9",
+      "bytes": 924619,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/annotation.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/00_Funk1-114-Ab_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "00_Funk1-114-Ab_comp_mix.wav",
+      "sha256": "3a273418900518f73624a1743ac3c525c2257a6b209aa90ff70dd25aaec4bbad",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/00_Funk1-114-Ab_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "00_Funk1-114-Ab_solo_mix.wav",
+      "sha256": "4614bfb168187cc9c1a69bca2672bb2388436a2795832a692435b6516a466c58",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/00_Jazz2-110-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "00_Jazz2-110-Bb_comp_mix.wav",
+      "sha256": "e9c373c14ac03e0eedac3441189b0ca3fbb0854fa2941b20da2a4825b27591a9",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/00_Jazz2-110-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "00_Jazz2-110-Bb_solo_mix.wav",
+      "sha256": "86060bed4de3573b5c9b04f9128c87ff00a19db4ab7fa7daf1eb096dced2b0de",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/00_Rock3-117-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "00_Rock3-117-Bb_comp_mix.wav",
+      "sha256": "8e285d54548b0a7d86fbe012a6ff8978c33c63f0d96af27577fa074a52a5e3d8",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/00_Rock3-117-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "00_Rock3-117-Bb_solo_mix.wav",
+      "sha256": "ddf1f40ba2f6ad297cac51420519c5a03edc3e626d665b8e349fe8ba739dc554",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/01_Funk1-114-Ab_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "01_Funk1-114-Ab_comp_mix.wav",
+      "sha256": "cba0d47b7e796afce88094e111249b2b7d46276e8810e5862aec16dd0d09e7d8",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/01_Funk1-114-Ab_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "01_Funk1-114-Ab_solo_mix.wav",
+      "sha256": "d3064a72a29f3c0fdb859445b22e84cd4f0c047d9acf52dce551b68f63f024f5",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/01_Jazz2-110-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "01_Jazz2-110-Bb_comp_mix.wav",
+      "sha256": "763b8538decca14a2befdadde51f13b01aa472c7d107ec24be108175b0e7f5ff",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/01_Jazz2-110-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "01_Jazz2-110-Bb_solo_mix.wav",
+      "sha256": "ca9e088862fbdcb62cb8d15335aa66fa117399802b182a296e2d518e6e5bb9f0",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/01_Rock3-117-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "01_Rock3-117-Bb_comp_mix.wav",
+      "sha256": "1debc4a6761584dc9b89ae86e50c598c1082ed22a003a684c32face946be733d",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/01_Rock3-117-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "01_Rock3-117-Bb_solo_mix.wav",
+      "sha256": "cb999d90b58700806e1c4b71af958f2e8aae90e30bfa1bf55f62afac7449f990",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/02_Funk1-114-Ab_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "02_Funk1-114-Ab_comp_mix.wav",
+      "sha256": "876e40c97a378512f5c333157fcc1522f06a40ef88ead12863f15ba12fc13a5b",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/02_Funk1-114-Ab_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "02_Funk1-114-Ab_solo_mix.wav",
+      "sha256": "bda9647e407010a39df2ee75d12fca5841affc9445a6901657a0138a74394ce8",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/02_Jazz2-110-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "02_Jazz2-110-Bb_comp_mix.wav",
+      "sha256": "314dcaaf2eddb7d3ccf3d4432f4f0efa83be7b2ba7f902f981ae573c69da0454",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/02_Jazz2-110-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "02_Jazz2-110-Bb_solo_mix.wav",
+      "sha256": "3b55831d5d131647769023474a47b01dcd1b63929e062135a361d229144f6708",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/02_Rock3-117-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "02_Rock3-117-Bb_comp_mix.wav",
+      "sha256": "7b07a5b300fbda9b91bdf80160cb35fe631abdc812b34bd7e5124c00db06eadc",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/02_Rock3-117-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "02_Rock3-117-Bb_solo_mix.wav",
+      "sha256": "8150bc53bbff0d143e27f54c4035053d50af0c1eda9c7365f1add2324190b3f7",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/03_Funk1-114-Ab_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "03_Funk1-114-Ab_comp_mix.wav",
+      "sha256": "9adb741bc1117f5533134e533214b4954bf2016b8d795b784f5e2ecdd2f0c50f",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/03_Funk1-114-Ab_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "03_Funk1-114-Ab_solo_mix.wav",
+      "sha256": "a1eccaf3c1536b2e6bd685698745c7e8d9518bb2163ef59e532073d082e80848",
+      "bytes": 2227834,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/03_Jazz2-110-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "03_Jazz2-110-Bb_comp_mix.wav",
+      "sha256": "2af5d2e6fc33dec9ef6d73d45b7dfc560a951372af7857acfc42d5129107b7cd",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/03_Jazz2-110-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "03_Jazz2-110-Bb_solo_mix.wav",
+      "sha256": "62968aeeef5569a41399af57ef7202a5b0bc3fd3f4cb94f3e1b8f557ee9ddffa",
+      "bytes": 3078506,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/03_Rock3-117-Bb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "03_Rock3-117-Bb_comp_mix.wav",
+      "sha256": "ba37c22411a39011d058dfbdacc28a250601d047a93fc78f4985cb2d68046765",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/03_Rock3-117-Bb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "03_Rock3-117-Bb_solo_mix.wav",
+      "sha256": "cc99c7da75d890908cc7ea10ace8e9f10828b0a410730a8a1e84b036086eb04f",
+      "bytes": 2894450,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/04_BN2-131-B_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "04_BN2-131-B_comp_mix.wav",
+      "sha256": "409df4c432848fb2d55d96e6adfcd0c7e5a913e6e34ec2b02ff9b65c0947daf9",
+      "bytes": 2584868,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/04_BN2-131-B_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "04_BN2-131-B_solo_mix.wav",
+      "sha256": "29dbe99c0a32a6e537b615aa9c0cdf5b3255009082dfcf0dd51075d0d1fdafaa",
+      "bytes": 2584868,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/04_Jazz3-137-Eb_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "04_Jazz3-137-Eb_comp_mix.wav",
+      "sha256": "418e91f7171d1be820ed9784c0b2bb5691c86df943988eb439891b0f77542d28",
+      "bytes": 2471690,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/04_Jazz3-137-Eb_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "04_Jazz3-137-Eb_solo_mix.wav",
+      "sha256": "263a2f098b57f18ed8b71bac40fa225fb9e3219eac01841115218ea467106c1c",
+      "bytes": 2471690,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/04_SS1-68-E_comp_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "04_SS1-68-E_comp_mix.wav",
+      "sha256": "0550fcdc5ec3285dd3e29d9832a87f7a7f34ae8f8eb8689d3c73d23f81ed9a2e",
+      "bytes": 3734996,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/source-audio/04_SS1-68-E_solo_mix.wav",
+      "archive": "audio_mono-pickup_mix.zip",
+      "member": "04_SS1-68-E_solo_mix.wav",
+      "sha256": "7741ac6ca46786754ff099509b6f2cc01f8212c444cbb778763e71055b7791fe",
+      "bytes": 3734996,
+      "zip_member_crc_verified": true,
+      "download_url": "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
+    },
+    {
+      "path": "data/note-v2/audio/00_Funk1-114-Ab_comp.wav",
+      "sha256": "61b6534d55fcf9e98b78514cc7a83bb60a583a3fd61eb50d59995cc5d59ce375",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/00_Funk1-114-Ab_comp.json",
+      "sha256": "05d8ff8c0196f7380f1e3d53d89fa0f965b68b511bfaee0f6477ab914a203f7c",
+      "bytes": 58407
+    },
+    {
+      "path": "data/note-v2/audio/00_Funk1-114-Ab_solo.wav",
+      "sha256": "e11fbc30ff0e4d60d5b0723aa4015e0028abc197c27cbbbd6c02d86cdcb57dc2",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/00_Funk1-114-Ab_solo.json",
+      "sha256": "11f469e97411678e789004891d19dd976866d8c77e51b82dbc684ff81b050df8",
+      "bytes": 11341
+    },
+    {
+      "path": "data/note-v2/audio/00_Jazz2-110-Bb_comp.wav",
+      "sha256": "d01eee87083063b18f5b13f02bd73ecbf8459d810d36b347391b67dd95cced8a",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/00_Jazz2-110-Bb_comp.json",
+      "sha256": "095e2bb9417397d69ce3de6b9f11b3df3c393d7a82e576d3d820e742978d5b0e",
+      "bytes": 48050
+    },
+    {
+      "path": "data/note-v2/audio/00_Jazz2-110-Bb_solo.wav",
+      "sha256": "e73f44964572df33bf0ef7024923505049160ba321eda9f5e7e3e3418145c2ef",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/00_Jazz2-110-Bb_solo.json",
+      "sha256": "ed0f95cfe3d007948f56a7d0c7573a2fa4ab3d0d5eb10f2289c2399be2ff19c5",
+      "bytes": 16444
+    },
+    {
+      "path": "data/note-v2/audio/00_Rock3-117-Bb_comp.wav",
+      "sha256": "bd73e35e95ab73de49eae0e071b8713b2591e25220e6907d6b66b06fce87142d",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/00_Rock3-117-Bb_comp.json",
+      "sha256": "77ce0d5adc6193abd5926e57b38d42fcc189974374594824a193431e08c759eb",
+      "bytes": 123495
+    },
+    {
+      "path": "data/note-v2/audio/00_Rock3-117-Bb_solo.wav",
+      "sha256": "f36bf092b88ee8aaa15a57c3b0ea87cdcd7da8592cb563dfc7887b3a0030a151",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/00_Rock3-117-Bb_solo.json",
+      "sha256": "15463fa2b89982a125f8aabb308f924068117e6a57ab86ba2e536357af81a651",
+      "bytes": 30417
+    },
+    {
+      "path": "data/note-v2/audio/01_Funk1-114-Ab_comp.wav",
+      "sha256": "8b91dc6796c216a27413b720f2b3e0d07fe7eac1ad93ca3bfce5bac1dc6cb5f7",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/01_Funk1-114-Ab_comp.json",
+      "sha256": "fd6e713b246e6bd41bcf17eccd99bad759d6b219919f6c5f29088911b6861aed",
+      "bytes": 44243
+    },
+    {
+      "path": "data/note-v2/audio/01_Funk1-114-Ab_solo.wav",
+      "sha256": "afb869af7af5e5bd626600aaf646ca5930b6756c050bb01dd4bb550a423f7d5f",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/01_Funk1-114-Ab_solo.json",
+      "sha256": "67a9df6b5b7ab936da9789c76d72a3bf439a1b333f13b459e95483d15c2fb41f",
+      "bytes": 23078
+    },
+    {
+      "path": "data/note-v2/audio/01_Jazz2-110-Bb_comp.wav",
+      "sha256": "012e166477ec74956efb00d8b16012aedd1c75cf3d751c699522e5b0b05078aa",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/01_Jazz2-110-Bb_comp.json",
+      "sha256": "3e55fa40031e850bfd81d43cc1c8a48d5b126e365455378f1a998797caa76e9e",
+      "bytes": 41960
+    },
+    {
+      "path": "data/note-v2/audio/01_Jazz2-110-Bb_solo.wav",
+      "sha256": "8510977e2816f025607f8b32dd4ec3d7cbe94d2588ad6bce2911b3e40ef4f8b8",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/01_Jazz2-110-Bb_solo.json",
+      "sha256": "95f50bbb2dd9a4f9da0b75c05c8a087e4a8803314038381bce43ac6a57df1a4b",
+      "bytes": 25334
+    },
+    {
+      "path": "data/note-v2/audio/01_Rock3-117-Bb_comp.wav",
+      "sha256": "313008b68027d9f34e3bca14d7fea70fa71b357a84264f14d12075b3b195ae96",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/01_Rock3-117-Bb_comp.json",
+      "sha256": "22144032a9fe3080e0f53a4ee7e0ec0cddca46032434a690feb1b5da7663bde7",
+      "bytes": 75638
+    },
+    {
+      "path": "data/note-v2/audio/01_Rock3-117-Bb_solo.wav",
+      "sha256": "b05e7e5ae2be279f36a50526714174104316944e7673cd477c6e93855d45db87",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/01_Rock3-117-Bb_solo.json",
+      "sha256": "41481ae3b8921971f54a3d4e6019b6a41cdda8d434dc15b763b9fceec8c1872c",
+      "bytes": 25516
+    },
+    {
+      "path": "data/note-v2/audio/02_Funk1-114-Ab_comp.wav",
+      "sha256": "cb206d143f090d241f137cea818936a27c864b14d46e3644ca3fce012b967660",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/02_Funk1-114-Ab_comp.json",
+      "sha256": "b81b01f09283ede23f3ce676ddfdf360c10476c930132f2b166ec67c30349b6e",
+      "bytes": 47098
+    },
+    {
+      "path": "data/note-v2/audio/02_Funk1-114-Ab_solo.wav",
+      "sha256": "eda2ba813edacb84a5f81638bb953aa5fa69db2eee4643788e622f4403d5fef8",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/02_Funk1-114-Ab_solo.json",
+      "sha256": "94f1f17485e8e32c292860a6f8632848318142568e73f82b40d24086150a60f1",
+      "bytes": 19476
+    },
+    {
+      "path": "data/note-v2/audio/02_Jazz2-110-Bb_comp.wav",
+      "sha256": "7f9573d38f534ca2f51b582322ea7c98d02fd849bf83409dfcdf36a7e3d3787a",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/02_Jazz2-110-Bb_comp.json",
+      "sha256": "f2dfbe3bd5fb7fb967926f2d01fd2d755758d8a5eb041ae757c057a1dfbbcaa7",
+      "bytes": 49938
+    },
+    {
+      "path": "data/note-v2/audio/02_Jazz2-110-Bb_solo.wav",
+      "sha256": "2dbd1828692ce0ae788158daaafb9f3647915065d2f353c02c0076cc80f7595f",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/02_Jazz2-110-Bb_solo.json",
+      "sha256": "0f7a9514b7fe9a12ba34e4195e244f3057db3205ad3d90e32108dfc46b5e78c1",
+      "bytes": 10591
+    },
+    {
+      "path": "data/note-v2/audio/02_Rock3-117-Bb_comp.wav",
+      "sha256": "47386eb1d8f87c9746df718e0387e12ea3757cdd4c0b791c95a6986caef537dd",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/02_Rock3-117-Bb_comp.json",
+      "sha256": "4e35497a26663f4379e44ac349e1d9da58221d5ff58d6df706b2b75add977be9",
+      "bytes": 50895
+    },
+    {
+      "path": "data/note-v2/audio/02_Rock3-117-Bb_solo.wav",
+      "sha256": "239f6f850ee83807344e67d0f875ed8f0ba88f26d24ce1c1a07f976a62082cd2",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/02_Rock3-117-Bb_solo.json",
+      "sha256": "6c53de8cfe8e5a859cd9ed6505abe0f0b378b11ff1cae8e3e58da9d7088d777d",
+      "bytes": 20061
+    },
+    {
+      "path": "data/note-v2/audio/03_Funk1-114-Ab_comp.wav",
+      "sha256": "5cbf75216e8768ea89e154a54d43e56ab4e1bad28946e2a2852c44ecde1b2b4f",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/03_Funk1-114-Ab_comp.json",
+      "sha256": "1fa71d953fa6266c280c756c580b532ac97cab7817b53b3260f0344b8b5577e6",
+      "bytes": 33282
+    },
+    {
+      "path": "data/note-v2/audio/03_Funk1-114-Ab_solo.wav",
+      "sha256": "b05373341cefb426d73424f3e7de33f532410062eddfb3a5c586f7a8b453f0ad",
+      "bytes": 2227872,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/03_Funk1-114-Ab_solo.json",
+      "sha256": "a84bcae5499597402ea77c9728715132a51acd1eb7129ff329f49ebd742b4e6c",
+      "bytes": 18523
+    },
+    {
+      "path": "data/note-v2/audio/03_Jazz2-110-Bb_comp.wav",
+      "sha256": "2eebb686d43cb3f4e7c2555cae5c693ce419c43ef4d2adac81993dab7e509b86",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/03_Jazz2-110-Bb_comp.json",
+      "sha256": "8ea126701ef4705191a6f6d680fb11803171fdc5f03f4754275ad75176e7e8cf",
+      "bytes": 25342
+    },
+    {
+      "path": "data/note-v2/audio/03_Jazz2-110-Bb_solo.wav",
+      "sha256": "9327b994bbba8841667ab6a13be8f69dfacf8ee4f5aff4dbddd54a3fa90f0df4",
+      "bytes": 3078544,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/03_Jazz2-110-Bb_solo.json",
+      "sha256": "1a5f2b27133ba1205c456ae08f00df3dbef83af065d2edbee15766dc5d349d05",
+      "bytes": 19074
+    },
+    {
+      "path": "data/note-v2/audio/03_Rock3-117-Bb_comp.wav",
+      "sha256": "b10c8070d7891ea632c0ce8eb3428a6d3ccb5c024e934b1178e9447a38f10adc",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/03_Rock3-117-Bb_comp.json",
+      "sha256": "07f199b216a00ca07db609a72d24389ac38fc0ca485518d4bd5afdbc44a4833c",
+      "bytes": 45975
+    },
+    {
+      "path": "data/note-v2/audio/03_Rock3-117-Bb_solo.wav",
+      "sha256": "dc2f7cb5d5f72f6b047377c5a79badef86cebb7738b5e0829099a64f8d22ad16",
+      "bytes": 2894488,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/03_Rock3-117-Bb_solo.json",
+      "sha256": "719100b206911baaa2488d642939b16a570f7bec13fa684080d4d29a675c614e",
+      "bytes": 18131
+    },
+    {
+      "path": "data/note-v2/audio/04_BN2-131-B_comp.wav",
+      "sha256": "791af69fcee8891ce7486a4a8810f5cfbd0b5803e04c96a8b6a2ef17fa75fab0",
+      "bytes": 2584904,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/04_BN2-131-B_comp.json",
+      "sha256": "874630d520a0e513c27492769f5d40a81f469ef24d4d8028d5581170db45855c",
+      "bytes": 39364
+    },
+    {
+      "path": "data/note-v2/audio/04_BN2-131-B_solo.wav",
+      "sha256": "1d613121692b428ceef4770d2ed004cd0561d5f3f4adc55530fbe89fe709ac0b",
+      "bytes": 2584904,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/04_BN2-131-B_solo.json",
+      "sha256": "2400e49c6193670de065a0b22cf1778c049e60c18e71c428d2797dc3ad3fced6",
+      "bytes": 13036
+    },
+    {
+      "path": "data/note-v2/audio/04_Jazz3-137-Eb_comp.wav",
+      "sha256": "fa13375799bc924709783a6cdd661655b454f4c711e890c931df8c10b7610a75",
+      "bytes": 2471728,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/04_Jazz3-137-Eb_comp.json",
+      "sha256": "aef27ba973aadba19d56ee819de3eda8fd80a4969619526faa22a99d6058a9be",
+      "bytes": 43702
+    },
+    {
+      "path": "data/note-v2/audio/04_Jazz3-137-Eb_solo.wav",
+      "sha256": "126f03e48caacd5f2b19391341f26cd0fc787648231e2df4b6495a6ceb158a85",
+      "bytes": 2471728,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/04_Jazz3-137-Eb_solo.json",
+      "sha256": "aa0d036a8780a9fd95a851bd91c668f8baf757e74796d982907525eec2ad1e89",
+      "bytes": 15311
+    },
+    {
+      "path": "data/note-v2/audio/04_SS1-68-E_comp.wav",
+      "sha256": "f14af95af7dbbbd29826570752f994148672ce45d9bab0da60e3ada8f2e48691",
+      "bytes": 3735032,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/04_SS1-68-E_comp.json",
+      "sha256": "f3f2d5fbe5d05a0e2bc7abae0fc19037250015273eaae92f43426d8d575d38e8",
+      "bytes": 138890
+    },
+    {
+      "path": "data/note-v2/audio/04_SS1-68-E_solo.wav",
+      "sha256": "08652650e135035c64bbb7e81964c368f6144cc6d8b364e4e86105090186979b",
+      "bytes": 3735032,
+      "restore_from_release_asset": "research-state.tar.gz",
+      "byte_exact_regeneration_limit": "Original FLOAT WAV PEAK creation timestamp must be preserved"
+    },
+    {
+      "path": "data/note-v2/labels/04_SS1-68-E_solo.json",
+      "sha256": "70998d4fd6a006a68fb1373fd9d4afdca71b1761dea8ee82923a65ef1ff1f31a",
+      "bytes": 21541
+    }
+  ],
+  "runtime": {
+    "python": "3.12.15",
+    "uv_installation": "https://docs.astral.sh/uv/getting-started/installation/",
+    "python_installation": "https://docs.astral.sh/uv/guides/install-python/",
+    "package_index": "https://pypi.org/simple/",
+    "package_versions": "requirements.lock",
+    "ffmpeg_download": "https://ffmpeg.org/download.html",
+    "ffmpeg_homebrew": "https://formulae.brew.sh/formula/ffmpeg"
+  },
+  "integrity_scope": "Selected ZIP member CRC and local SHA-256 verified; whole published ZIP checksums were not verified",
+  "pretrained_external_weights": "None used by this standalone project; custom weights are preserved in the private release",
+  "prepared_waveform_preservation": "The 30 original prepared GuitarSet WAVs are included in the private v2 archive; only 62 downloaded public source audio/MIDI files are excluded"
+}

@@ -1,0 +1,21 @@
+{
+  "release_tag": "pause-2026-11-01-v2",
+  "release_url": "https://github.com/nonpapfif/guitar-transcription-lab/releases/tag/pause-2026-11-01-v2",
+  "asset": "research-state.tar.gz",
+  "asset_bytes": 732739127,
+  "sha256": "5849a05a80e20632ddc720bdf56c5dc7c8f46254b3d3e434ce5ad54f5a7fd3f1",
+  "preserved_files": 1439,
+  "preserved_logical_bytes": 933592567,
+  "inventory_path_inside_asset": "archive/inventory.json",
+  "checkpoint": {
+    "path": "models/note-noise-v3/latest.pt",
+    "sha256": "bba168886d49c3916cfe33dc794e80f4648d46b8bc6ae33b5b65fe0aacc96a23",
+    "bytes": 9264494
+  },
+  "downloadable_source_audio_and_midi_excluded": true,
+  "full_runs_and_models_preserved": true,
+  "download_verification_required_before_local_removal": true,
+  "prepared_waveforms_preserved": 30,
+  "excluded_public_source_files": 62,
+  "prepared_waveform_regeneration_limit": "FLOAT WAV PEAK creation timestamps change SHA-256 even when samples are identical"
+}

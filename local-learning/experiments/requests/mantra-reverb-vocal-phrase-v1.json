@@ -1,0 +1,27 @@
+{
+  "id": "mantra-reverb-vocal-phrase-v1",
+  "project": "mantra-vocal",
+  "benchmark": "reverb-onset-real-vocal-phrases",
+  "baseline": {
+    "offset_ms": 0.0
+  },
+  "candidate": {
+    "offset_ms": 13.0
+  },
+  "input": {
+    "missing_evidence": "Missing paired dry and isolated wet Mantra 1.2.1 AU renders on independently grouped real vocal phrases, with stable onset targets, plugin settings and repeat timing dispersion. The archive has only one synthetic phrase and does not provide those paired renders."
+  },
+  "evaluation": {
+    "evaluator_id": "mantra-real-phrase-protocol/v1-unavailable",
+    "holdout_id": "mantra-real-phrase-pack-unavailable",
+    "min_gain": 5.0,
+    "no_regression": [
+      "negative_max_error_ms"
+    ]
+  },
+  "command": [
+    "/Users/elsholtzia/.local/bin/python3",
+    "/Users/elsholtzia/Music/local-learning/experiments/run.py"
+  ],
+  "timeout_seconds": 30
+}

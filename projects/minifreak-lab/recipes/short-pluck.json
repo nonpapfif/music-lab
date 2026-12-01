@@ -1,0 +1,16 @@
+{
+  "goal": "A short, dry pluck; add effects after checking the envelope",
+  "source": "Default",
+  "note": 60,
+  "changes": {
+    "Vcf_Cutoff": 0.7,
+    "Vcf_Resonance": 0.15,
+    "Env_Attack": 0.0,
+    "Env_Decay": 0.28,
+    "Env_Sustain": 0.0,
+    "Env_Release": 0.15,
+    "FX1_Enable": 0.0,
+    "FX2_Enable": 0.0,
+    "FX3_Enable": 0.0
+  }
+}

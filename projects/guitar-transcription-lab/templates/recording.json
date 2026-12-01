@@ -1,0 +1,14 @@
+{
+  "take_id": "take01",
+  "dry_file": "dry.wav",
+  "wet_file": "wet.wav",
+  "same_performance": true,
+  "guitar": "Fender Miyavi Telecaster",
+  "processor": "Neural DSP Quad Cortex",
+  "tuning_low_to_high": ["E2", "A2", "D3", "G3", "B3", "E4"],
+  "pickup": "fill_in",
+  "preset_name": "fill_in",
+  "effects_in_order": [],
+  "played_notes_or_chords": "fill_in",
+  "label_status": "not_reviewed"
+}

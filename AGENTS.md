@@ -5,8 +5,8 @@ Use this guide for music development. Write user updates in Korean and project c
 ## Reuse song evidence
 
 1. Identify the artist, song, recording version, and requested section. Open or create
-   `analysis/<artist>-<song>/<version>.md`. Check linked evidence and prior local project
-   reports for gaps in the record. Match their source and time range before reusing findings.
+   `analysis/<artist>-<song>/<version>.md`. Use `tools/song_analysis.py` for local lookup.
+   Check linked evidence and prior reports for gaps. Match source and time range before reuse.
    Keep original audio in place and store its path in the note.
 2. If a gap needs audio analysis, ask Gemini only about that gap. Give it the record, existing
    evidence, exact source and time range, and the unanswered question. Use an audio-capable
@@ -32,6 +32,6 @@ Use the steps below in every client.
 3. For a quality change, compare against the baseline on the same excerpt and report the method,
    result, files, and pending review.
 
-For benchmark work, see [local learning](../local-learning/README.md) and its
-[evaluators](../local-learning/experiments/README.md). Reuse baseline receipts and preserve
+For benchmark work, see [local learning](local-learning/README.md) and its
+[evaluators](local-learning/experiments/README.md). Reuse baseline receipts and preserve
 reserved holdouts. Report benchmark scope and any pending review on real recordings or hardware.

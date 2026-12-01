@@ -1,0 +1,35 @@
+{
+  "KB 01 Riff": {
+    "preset": "TD KB Native Riff",
+    "setlist": "My Presets",
+    "slot": "2F",
+    "saved_and_recalled": true,
+    "listening_verified": false,
+    "input": "In 1",
+    "output": "Multi Out",
+    "amp_master": 3.0,
+    "amp_output_approx": 0.0
+  },
+  "KB 02 Chorus": {
+    "preset": "TD KB Native Chorus",
+    "setlist": "My Presets",
+    "slot": "2G",
+    "saved_and_recalled": true,
+    "listening_verified": false,
+    "input": "In 1",
+    "output": "Multi Out",
+    "amp_master": 3.0,
+    "amp_output_approx": 0.0
+  },
+  "KB 03 Return": {
+    "preset": "TD KB Native Return",
+    "setlist": "My Presets",
+    "slot": "2H",
+    "saved_and_recalled": true,
+    "listening_verified": false,
+    "input": "In 1",
+    "output": "Multi Out",
+    "amp_master": 3.0,
+    "amp_output_approx": 0.0
+  }
+}

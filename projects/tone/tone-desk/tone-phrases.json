@@ -1,0 +1,7 @@
+{
+  "\ubcf4\uceec \uc794\ud5a5 \ub044\uae30": ["no_vocal_reverb", true],
+  "\uae30\ud0c0 \uac8c\uc778 \ub0ae\uac8c": ["guitar_gain", -0.12],
+  "\uae30\ud0c0 \uac8c\uc778 \ub192\uac8c": ["guitar_gain", 0.12],
+  "\uc2e0\uc2a4 \ubc1d\uac8c": ["synth_cutoff", 0.12],
+  "\uc2e0\uc2a4 \uc5b4\ub461\uac8c": ["synth_cutoff", -0.12]
+}

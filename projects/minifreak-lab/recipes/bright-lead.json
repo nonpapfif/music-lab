@@ -1,0 +1,16 @@
+{
+  "goal": "A bright, sustained melody tone; voice mode remains inherited from Default",
+  "source": "Default",
+  "note": 72,
+  "changes": {
+    "Vcf_Cutoff": 0.85,
+    "Vcf_Resonance": 0.12,
+    "Env_Attack": 0.01,
+    "Env_Decay": 0.25,
+    "Env_Sustain": 0.9,
+    "Env_Release": 0.18,
+    "FX1_Enable": 0.0,
+    "FX2_Enable": 0.0,
+    "FX3_Enable": 0.0
+  }
+}

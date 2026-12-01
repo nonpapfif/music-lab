@@ -24,7 +24,7 @@ from urllib.request import OpenerDirector, urlopen
 
 from tools import song_analysis
 
-KEY = "fake-test-api-key"
+KEY = "AIzaFakeTestKey_12345678901234567890"
 RECORD = "test-artist-song/studio"
 SOURCE = "Test recording"
 MODEL = "gemini-fake"
@@ -356,21 +356,17 @@ class SongAnalysisTests(unittest.TestCase):
                     self.assert_pending()
 
     def test_http_error_status_cannot_echo_key_or_an_invalid_value(self) -> None:
-        for status in ("UNAVAILABLE", "UNAVAIL", "UPPER -- unsafe", 42):
+        for status in (KEY, "UNAVAIL", "UPPER -- unsafe", 42):
             with self.subTest(status=status):
                 self.receipt.unlink(missing_ok=True)
-                key = "UNAVAILABLE"
                 self.urlopen.side_effect = HTTPError(
                     "https://example.invalid",
                     503,
-                    key,
+                    KEY,
                     client.HTTPMessage(),
                     io.BytesIO(json.dumps({"error": {"status": status}}).encode()),
                 )
-                with patch.object(song_analysis.os, "environ", {"GEMINI_API_KEY": key}):
-                    self.assertEqual(
-                        self.cli(*self.options), (1, "", "HTTP Error 503\n")
-                    )
+                self.assertEqual(self.cli(*self.options), (1, "", "HTTP Error 503\n"))
                 self.assert_pending()
 
     def test_incomplete_http_error_body_keeps_pending_receipt(self) -> None:
@@ -446,7 +442,8 @@ class SongAnalysisTests(unittest.TestCase):
                     self.assertIn("Response incomplete. Inspect", err)
                     self.assertEqual(json.loads(self.receipt.read_text())["raw"], raw)
                     calls = self.urlopen.call_count
-                    self.assertEqual(self.cli(), (code, out, err))
+                    with patch.object(song_analysis.os, "environ", {}):
+                        self.assertEqual(self.cli(), (code, out, err))
                     self.assertEqual(self.urlopen.call_count, calls)
 
 

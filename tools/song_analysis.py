@@ -74,12 +74,8 @@ def atomic_write(path: Path, data: str, *, exclusive: bool = False) -> None:
             temp.unlink(missing_ok=True)
 
 
-def api_enum(value: object, key: str | None) -> str | None:
-    if (
-        isinstance(value, str)
-        and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", value)
-        and (not key or key not in value)
-    ):
+def api_enum(value: object) -> str | None:
+    if isinstance(value, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", value):
         return value
     return None
 
@@ -92,17 +88,17 @@ def transport_type(error: Exception) -> str:
     return f"{name}, errno {number}" if type(number) is int else name
 
 
-def provider_error_status(body: bytes, key: str) -> str | None:
+def provider_error_status(body: bytes) -> str | None:
     try:
         document = json.loads(body)
     except (ValueError, RecursionError):
         return None
     error = document.get("error") if isinstance(document, dict) else None
-    status = api_enum(error.get("status"), key) if isinstance(error, dict) else None
+    status = api_enum(error.get("status")) if isinstance(error, dict) else None
     return status if status in GOOGLE_ERROR_STATUSES else None
 
 
-def render(record: str, saved: dict[str, str], receipt: Path, key: str | None) -> str:
+def render(record: str, saved: dict[str, str], receipt: Path) -> str:
     result = json.loads(saved["raw"])
     candidate: dict[str, Any] = next(iter(result.get("candidates") or []), {})
     parts = (candidate.get("content") or {}).get("parts") or []
@@ -113,11 +109,11 @@ def render(record: str, saved: dict[str, str], receipt: Path, key: str | None) -
     if finish_reason != "STOP" or not notes.strip():
         feedback = result.get("promptFeedback")
         block = (
-            api_enum(feedback.get("blockReason"), key)
+            api_enum(feedback.get("blockReason"))
             if isinstance(feedback, dict)
             else None
         )
-        finish = api_enum(finish_reason, key)
+        finish = api_enum(finish_reason)
         reason = ""
         if block:
             reason = f" (block reason: {block})"
@@ -154,7 +150,7 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
                     raise ValueError(
                         f"Cannot match the supplied audio path to {receipt}."
                     )
-            return render(args.record, saved, receipt, os.environ.get("GEMINI_API_KEY"))
+            return render(args.record, saved, receipt)
         raise ValueError(
             f"Prior submission requires inspection before another call: {receipt}"
         )
@@ -226,7 +222,7 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
             ) from None
         if exc.code in (400, 401, 402, 403, 404, 413, 429):
             receipt.unlink()
-        status = provider_error_status(error_body, key)
+        status = provider_error_status(error_body)
         raise ValueError(f"{message}: {status}" if status else message) from None
     except (OSError, HTTPException, ValueError) as exc:
         if isinstance(exc, URLError) and isinstance(exc.reason, socket.gaierror):
@@ -241,7 +237,7 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
         ) from None
     metadata["raw"] = raw
     atomic_write(receipt, json.dumps(metadata))
-    return render(args.record, metadata, receipt, key)
+    return render(args.record, metadata, receipt)
 
 
 def main() -> int:

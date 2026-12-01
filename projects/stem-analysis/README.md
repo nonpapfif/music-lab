@@ -178,7 +178,6 @@ Set `STEM_ANALYSIS_ASSETS_ROOT` before using the local model or maintenance comm
 | `download_separation_models` | `--models msst-6` | Check the downloaded assets and their hashes in `runs/mvsep-model-setup/assets.json`. |
 | `separation_model_worker` | `--job /path/to/job.json --validate` in the MSST interpreter | Confirm `model_loaded` in `validation.json` in the job output directory. Remove `--validate` to render the job's requested stems. |
 | `local_separate` | `--model guitar-bsroformer --input /path/to/audio.flac --output /path/to/output --targets guitar` in the MSST interpreter | Verify the completed output manifest and saved stem hashes. |
-| `cleanup_verified_wavs` | `--plan /path/to/plan.json` | Read the report under `runs/audio-storage-cleanup/`. A WAV is eligible for deletion when its FLAC contains the same unscaled samples at the WAV's full precision. |
 
 ## Review legacy layer evidence
 

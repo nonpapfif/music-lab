@@ -8,7 +8,6 @@ from pathlib import Path
 COMMANDS = {
     "audio_storage": "separation.audio_storage",
     "audio_worker": "transcription.audio_worker",
-    "cleanup_verified_wavs": "separation.cleanup_verified_wavs",
     "download_separation_models": "separation.download_separation_models",
     "local_separate": "separation.local_separate",
     "mvsep_batch": "separation.mvsep_batch",

@@ -40,20 +40,6 @@ Music Copy and Recording Timeline share the legacy FLAC encoder and signal measu
 Music Copy also accepts an installed Recording Timeline package in its runtime and preserves
 the source preparation behavior for that path.
 
-## Generate a rehearsal tone set
-
-Run `./tone_set/generate.command 'KICK BACK' --out /path/to/new-set` on the Mac.
-`tone_set/generate.py` calls the sibling `quad-cortex-tone`, `mantra-vocal`, and
-`minifreak-lab` projects and writes the cue sheet, evidence, and preset bank.
-`tone_set/run-python tone_set/studio.py --help` lists independent device requests.
-Use `TONEDESK_PYTHON` to select the macOS plugin runtime. Rearrange uses the local profile
-directory when present and the bundled ToneDesk profile on a fresh checkout. Both use the
-local recordings and presets under `~/Music`. Set `TONEDESK_PROFILE_DIR` to a custom directory
-with `tone-phrases.json`, the paired JSON and Markdown profiles in `songs/`, and the model
-examples for description requests. Compare `effects.json` with the guide and inspect the
-generated preset files.
-The optional tone-description model is a local offline runtime.
-
 ## Docker Studio
 
 From this checkout next to `stem-analysis`, run `docker compose up --build -d` and open
@@ -83,7 +69,6 @@ and restart.
 The host environment uses the sibling `stem-analysis` checkout through the locked editable
 dependency. The Docker build installs source from the same checkout as a named build context.
 Use the Music Lab revision to identify both versions.
-The Docker image provides the
-web app, local DSP and arrangement exports; launch the plugin-dependent ToneDesk CLI and macOS
+The Docker image provides the web app, local DSP and arrangement exports. Launch macOS
 workers using their documented host commands. Use the native route for paid integrations or
 model workers with their own runtimes.

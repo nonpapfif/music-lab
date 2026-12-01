@@ -101,10 +101,3 @@ A generated eight-second chord sequence was prepared by recording-timeline, sepa
 Demucs, and transcribed by DSP and Basic Pitch. Test a short reviewed excerpt before relying
 on a model for difficult passages. The acceptance check compares pitch, onset and release
 against the excerpt and records unreviewed notes by stem.
-
-
-## Local learning and monitoring
-
-Compare existing note extractors on known MIDI renders and separate reviewed live passages. Keep pitches, timing and technique evidence distinct.
-This on-demand CLI has no persistent job counter. The [music dashboard](http://127.0.0.1:3000/d/music-projects) shows the observation scope.
-See the [local evaluation plan](</Users/elsholtzia/Projects/Project Index/Projects/music-local-learning.md>) for the acceptance criteria.

@@ -453,6 +453,69 @@ class SeparationRoutingTests(unittest.TestCase):
             self.assertEqual(stale["technical_status"], "partial")
             self.assertTrue((base / "local/drums.flac").exists())
 
+    def test_mp3_only_failure_preserves_flac_and_blocks_paid_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            plan = self.make_plan(base)
+            models = {
+                "model": {
+                    "id": "model",
+                    "assets": [],
+                    "environment": "test",
+                    "targets": ["drums", "guitar"],
+                }
+            }
+            actual_subprocess = subprocess.run
+            calls = 0
+
+            def worker(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+                nonlocal calls
+                if "--job" not in command:
+                    return actual_subprocess(command, **kwargs)
+                calls += 1
+                for stem in ("drums", "guitar"):
+                    sf.write(base / "local" / f"{stem}.wav", np.full((10000, 2), 0.25), 44100)
+                return subprocess.CompletedProcess(command, 0)
+
+            def encode(source: Path, target: Path | None = None, **kwargs: Any) -> Path:
+                if source.stem == "guitar":
+                    raise RuntimeError("MP3 conversion failed verification: guitar.mp3")
+                return make_mp3(source, target, **kwargs)
+
+            state_path = base / "workflow.json"
+            with (
+                patch(
+                    "musiccopy.separation.separation_orchestrator.subprocess.run",
+                    side_effect=worker,
+                ),
+                patch("musiccopy.separation.separation_orchestrator.ensure_api") as api,
+            ):
+                with patch(
+                    "musiccopy.separation.separation_orchestrator.make_mp3", side_effect=encode
+                ):
+                    for _ in range(2):
+                        run(plan, models, max_paid_jobs=1)
+                        state = json.loads(state_path.read_text())
+                        self.assertEqual(state["technical_status"], "partial")
+                        self.assertFalse(Path(plan["api_plan"]).exists())
+                        job = state["jobs"]["test-model"]
+                        self.assertEqual(job["status"], "failed")
+                        guitar = next(item for item in job["outputs"] if item["stem"] == "guitar")
+                        self.assertIsNone(guitar["mp3_sha256"])
+                        flac = Path(guitar["flac"])
+                        self.assertEqual(sf.info(flac).frames, 10000)
+                        self.assertEqual(
+                            guitar["flac_sha256"], hashlib.sha256(flac.read_bytes()).hexdigest()
+                        )
+                run(plan, models, max_paid_jobs=1)
+                self.assertEqual(calls, 1)
+                api.assert_not_called()
+
+            state = json.loads(state_path.read_text())
+            self.assertEqual(state["technical_status"], "complete")
+            self.assertEqual(state["api_status"], "not_needed")
+            self.assertTrue((base / "by-part/test/guitar/model.mp3").is_file())
+
     def test_direct_local_manifest_repairs_mp3_without_loading_model(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)

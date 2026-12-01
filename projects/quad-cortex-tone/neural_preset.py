@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 from collections.abc import Iterator
@@ -100,11 +101,19 @@ def write_preset(preset: Node, target: Path, edits: dict[str, str]) -> None:
     for key, value in edits.items():
         preset.set(key, value)
 
-    destination = target.resolve() if target.is_symlink() else target
     try:
-        existing = destination.stat()
+        existing = target.stat()
     except FileNotFoundError:
         existing = None
+
+    destination = target
+    if target.is_symlink():
+        if existing is None:
+            raise FileNotFoundError(errno.ENOENT, "Preset target symlink has no referent", target)
+        destination = target.resolve(strict=True)
+        if not os.path.samestat(existing, destination.stat()):
+            raise ValueError(f"Preset target symlink changed during resolution: {target}")
+
     if existing is not None:
         if preset._source is not None and os.path.samestat(preset._source, existing):
             raise ValueError(f"Preset target is the same file as the source: {target}")

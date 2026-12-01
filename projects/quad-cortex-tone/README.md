@@ -65,3 +65,5 @@ explicit paths using the image's Python entry point. Chain planning and the bina
 Linux. To run the saved KICK BACK slot recipe in the container, also mount
 `kick-back-presets.json` read-only at `/app/reference/kick-back-presets.json`. The native helpers
 and hardware recall run on the Mac. Pass preset files to the host when applying them to a device.
+
+Run `python3 -m unittest discover -s tests` from this project to verify the preset codec.

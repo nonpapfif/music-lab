@@ -15,6 +15,12 @@
   `ruff format --check .`, `mypy .`, and the frontend checks.
   Run `uv run --locked python -m unittest discover -s tests -p test_audio_transcription.py`
   for the original inspect-stems unit tests.
+- For PDF analysis, preserve input hashes, page and measure scope, and draft or review status.
+  Keep raw recognition and corrected MusicXML in separate run directories.
+- Run `uv run --locked python -m unittest discover -s tests -p test_score_pdf.py` for the
+  original score analysis unit tests. When changing OMR, run a local crop using the separate
+  homr interpreter and existing weights, then inspect raw XML analysis and artifact hashes.
+  See the [score migration inventory](docs/score-migration-inventory.md) for runtime recovery.
 
 - Keep this project's code, environments, models, run state and audio under this directory.
 - Keep API key files in ~/.config/secrets, outside the project. Use environment variable names as filenames.

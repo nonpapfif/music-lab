@@ -204,11 +204,10 @@ These are documented capabilities, not a claim that the user's live rig has been
 - Minimise separately billed external processing across separation, transcription, and model APIs.
 - The default per-song separately billed external-processing cap is zero. The user strongly
   prefers local processing for routine work. Reuse verified work and run local tools first.
-- Do not automatically submit separately billed OpenAI, MVSep, or other service jobs. If local work
+- Do not automatically submit separately billed MVSep or other service jobs. If local work
   leaves a useful target unresolved, report the issue and any scoped paid option without submitting
   it. A later explicit budget change can authorise work within that revised cap.
 - Keep useful local results and identify unresolved scope rather than silently exceeding the cap.
-- Do not treat the legacy CLI's model budget as the redesign's policy or as coverage of all services.
 - Zero additional processing spend does not require offline source discovery. Recording lookup
   and acquisition still follow the existing authorised source/version workflow.
 

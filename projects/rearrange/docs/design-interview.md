@@ -120,11 +120,6 @@ The earlier code inspection found four instrument candidate paths and no vocal-t
 Existing score rendering lacks TAB and effect-cue output and is not musical validation.
 Check actual capabilities before choosing implementations.
 
-Read-only cost inspection found that the legacy `$5` setting covers estimated OpenAI token and
-search costs within one run (`config.json:18`, `music_copy.py:172-184,194-195,230-255`).
-It does not aggregate reruns or rehearsal revisions, and does not cover MVSep credits.
-MVSep submission has no numerical spending-cap check (`musiccopy/separation/mvsep_batch.py`).
-An OpenAI budget of zero blocks those model requests; it does not create a complete local workflow.
-Direct local separation, feature extraction, and note-estimation workers exist, while five-part
-arrangement and reviewed notation still require implementation work.
-No old price or credit estimate is treated as a current quote or authorised spending.
+The separate MVSep workflow uses a job allowance. Local separation, feature extraction,
+and note-estimation workers exist. Five-part arrangement and reviewed notation still require
+implementation work.

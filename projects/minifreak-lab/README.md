@@ -36,18 +36,3 @@ library and a settings map.
 For a repeatability check, rerun an archived phrase with the recorded MIDI, input WAV,
 factory list, and search settings. Compare the saved preset bytes and check the fresh reload
 measurements before listening.
-
-## Docker file inspection
-
-```sh
-docker build -t minifreak-lab:local .
-docker run --rm --network none -v "/absolute/path/to/exports:/inputs:ro" \
-  minifreak-lab:local -c 'from pathlib import Path; from minifreak_lab.presets import read_preset; p = read_preset(Path("/inputs/native-preset")); print(p.name, len(p.values))'
-```
-
-Docker includes the native Arturia preset reader and Standard MIDI File reader `match_midi.read_midi`.
-Use a supported native preset (such as the installed `Nioukoto` file) or a compatible VST3 preset.
-The preset reader accepts the native state inside supported preset files.
-The command prints the preset name and parameter count. The installed Arturia plugin and
-factory library stay on the Mac. Patch rendering and fitting from render audio use the host
-commands above.

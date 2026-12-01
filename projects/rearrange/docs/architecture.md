@@ -179,16 +179,13 @@ work. Timeline or arrangement changes must invalidate all affected review scope,
   The score manifest selects the current revision's sections and required output formats.
   Guitar and bass retain their standard-tuning TAB assignments. Keyboard hands keep two staves.
 - Vocal notation and drum deliverables are not yet supported by the local production path.
-  The runtime profile uses five performers. Older linked six-person references describe the
-  legacy workflow and are superseded by the current versioned runtime profile.
 - Fully verified layer allocation, phrase roles, device-specific sound choices, and rehearsal
   validation remain product work. A technical pass retains its measured scope.
 
 ## Implementation order
 
 1. Establish recording identity, shared timing, and target-specific outcomes. Maintain the audit regression checks at the reused execution paths.
-   Keep separately billed external calls disabled by default across every stage, not only the
-   legacy OpenAI ledger, and preserve useful partial local work.
+   Keep separately billed external calls disabled by default and preserve useful partial local work.
 2. Define and validate one five-part arrangement record linking layer assignments, playable events,
    and sound/effect cues. Keep unverified material explicit.
 3. Follow the [delivery priorities](requirements.md#delivery-priorities). Connect note estimation

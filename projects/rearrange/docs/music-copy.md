@@ -1,8 +1,8 @@
 # Music Copy workflows in Rearrange
 
 Music Copy prepares a reference recording, tracks its source and instrument evidence, runs
-local-first separation, and generates guitar, keyboard, and bass performance drafts. It keeps
-resumable run state and an optional remote fallback.
+local separation, and generates guitar, keyboard, and bass performance drafts. It keeps
+resumable run state.
 
 ## Runtime and assets
 
@@ -20,7 +20,7 @@ run root:
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `MCOPY_PYTHON` | Absolute path to the Music Copy Python interpreter. On an existing MusicCopyLab installation this can be its `.venv/bin/python`. | `environments/musiccopy/bin/python` under the assets root |
-| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, `environments/`, and installed `.agents/skills/` links. | This checkout |
+| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | This checkout |
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
 | `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
 
@@ -43,9 +43,8 @@ shared `stem-analysis` package installed, it looks for that package in the synch
 environment. Keep `UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
 The TabCNN and MuScriptor tools use
 `environments/muscriptor` there. The local score stage needs Tsumugi's code and checkpoints.
-The PDF option needs the configured LilyPond compiler. The model-enabled research workflows
-require their locally installed skill links. Run `python -m studio copy doctor` to report
-available components.
+The PDF option needs the configured LilyPond compiler. Run `python -m studio copy doctor`
+to report the local model environment and transcriber.
 
 New separation registry entries may use paths relative to the assets root. Existing absolute
 model paths keep their original meaning. When resuming an original run, use the assets
@@ -81,9 +80,11 @@ Request Music Copy score drafts with `--parts guitar keyboard bass` and the `mus
 Review `review.json` for omissions, identity checks, unresolved tuning and roles, and the
 required listening review. Vocal notation remains unsupported in this workflow.
 
-A default local run cannot submit new paid jobs. OpenAI processing requires `--allow-paid`
-and a positive `--budget`. New MVSep jobs require a separate explicit job allowance. Saved,
-identifiable remote jobs can be collected without a new submission allowance. ZIP delivery,
+Supply a recording file or YouTube URL. Analysis and effects report measured audio features.
+`status` can read runs saved with paid processing enabled and a positive budget. Resuming those
+runs exits with a message and preserves all saved files. Start a new run for local results.
+The separate MVSep workflow requires an explicit job allowance for new submissions. Saved,
+identifiable MVSep jobs can be collected without a new submission allowance. ZIP delivery,
 verified lossless storage and MP3 recovery retain the recorded input and output identities.
 
 ## Tools and verification

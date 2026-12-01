@@ -14,9 +14,13 @@ def child_runtime(tmp_path: Path) -> tuple[Path, Path]:
     python = folder / "bin/python"
     packages = Path(
         subprocess.check_output(
-            [python, "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+            [python, "-I", "-B", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
             text=True,
         ).strip()
     )
-    (packages / "test-dependencies.pth").write_text("\n".join(site.getsitepackages()) + "\n")
+    (packages / "test-dependencies.pth").write_text(
+        f"import sys; sys.pycache_prefix = {str(tmp_path / 'pycache')!r}\n"
+        + "\n".join(site.getsitepackages())
+        + "\n"
+    )
     return python, packages

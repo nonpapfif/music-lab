@@ -47,6 +47,14 @@ Omit `--group` to measure the full matrix and produce the A/B WAV and its cues. 
 run writes 27 measurements to a separate CSV. Keep measurement output outside Git. See the
 [measurement method](references/fx-measurements.md) for interpreting each column.
 
+## Saved presets and vocal measurements
+
+Saved Mantra presets for manual editing are in the `kick-back/` and `universe/` subdirectories
+of `~/Music/mantra-kick-back-and-universe-reference`. Earlier stereo-side comparisons and the
+original stem measurements are in `~/Music/kick-back-and-universe-vocal-analysis`.
+Pitch intervals inferred from separated stems are candidates. Harmonies and Doubler settings
+are suggestions for recreating the vocal parts.
+
 ## Docker preset editing
 
 From this checkout with the sibling Quad Cortex Tone project present:

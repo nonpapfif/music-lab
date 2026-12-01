@@ -5,16 +5,15 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from musiccopy.separation.demucs import (
+from stem_separation.demucs import (
     AudioStageError,
     DemucsSeparator,
     EvidenceTrack,
     MixReference,
     SeparationStrategy,
+    select_strategy,
+    torch_home,
 )
-
-from musiccopy.runtime import ROOT
-from musiccopy.separation import demucs
 
 from .features import RATE, Audio
 from .pcm import _digest, decode_audio
@@ -33,14 +32,6 @@ __all__ = [
     "select_strategy",
     "torch_home",
 ]
-
-
-def torch_home() -> Path:
-    return demucs.torch_home(ROOT / "models/torch")
-
-
-def select_strategy(backend: str) -> SeparationStrategy:
-    return demucs.select_strategy(backend, cache=ROOT / "models/torch")
 
 
 def archive(path: Path, destination: Path) -> Path:

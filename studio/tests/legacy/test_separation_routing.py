@@ -14,9 +14,11 @@ from unittest.mock import Mock, patch
 import imageio_ffmpeg
 import numpy as np
 import soundfile as sf
-from musiccopy.separation.registry import DEFAULT_REGISTRY, read_models
-from musiccopy.separation.separation_model_worker import model_sha256
-from musiccopy.separation.separation_orchestrator import (
+
+from stem_separation import local_separate, mvsep_batch
+from stem_separation.registry import DEFAULT_REGISTRY, read_models
+from stem_separation.separation_model_worker import model_sha256
+from stem_separation.separation_orchestrator import (
     DEFAULT_PLAN,
     ROOT,
     collect_api,
@@ -27,8 +29,6 @@ from musiccopy.separation.separation_orchestrator import (
     prepare_api_fallback,
     run,
 )
-
-from musiccopy.separation import local_separate, mvsep_batch  # type: ignore[attr-defined]
 
 
 class SeparationRoutingTests(unittest.TestCase):
@@ -258,8 +258,8 @@ class SeparationRoutingTests(unittest.TestCase):
                     }
                 )
             with (
-                patch("musiccopy.separation.separation_orchestrator.ensure_api") as api,
-                patch("musiccopy.separation.separation_orchestrator.subprocess.run") as worker,
+                patch("stem_separation.separation_orchestrator.ensure_api") as api,
+                patch("stem_separation.separation_orchestrator.subprocess.run") as worker,
             ):
                 run(plan, {})
             api.assert_not_called()
@@ -329,8 +329,8 @@ class SeparationRoutingTests(unittest.TestCase):
             )
 
             with (
-                patch("musiccopy.separation.separation_orchestrator.ensure_api") as api,
-                patch("musiccopy.separation.separation_orchestrator.subprocess.run") as process,
+                patch("stem_separation.separation_orchestrator.ensure_api") as api,
+                patch("stem_separation.separation_orchestrator.subprocess.run") as process,
             ):
                 run(plan, {"model": model}, max_paid_jobs=1)
                 process.assert_not_called()
@@ -494,10 +494,10 @@ class SeparationRoutingTests(unittest.TestCase):
             actual_subprocess = subprocess.run
             with (
                 patch(
-                    "musiccopy.separation.separation_orchestrator.subprocess.run",
+                    "stem_separation.separation_orchestrator.subprocess.run",
                     side_effect=worker,
                 ) as process,
-                patch("musiccopy.separation.separation_orchestrator.ensure_api") as api,
+                patch("stem_separation.separation_orchestrator.ensure_api") as api,
             ):
                 run(plan, models)
                 for damage in ("missing", "corrupt"):
@@ -557,19 +557,19 @@ class SeparationRoutingTests(unittest.TestCase):
             state_path = base / "workflow.json"
             with (
                 patch(
-                    "musiccopy.separation.separation_orchestrator.subprocess.run",
+                    "stem_separation.separation_orchestrator.subprocess.run",
                     side_effect=worker,
                 ),
                 patch(
-                    "musiccopy.separation.separation_orchestrator.prepare_api_fallback",
+                    "stem_separation.separation_orchestrator.prepare_api_fallback",
                     wraps=prepare_api_fallback,
                 ) as fallback,
                 patch(
-                    "musiccopy.separation.separation_orchestrator.ensure_api", return_value=False
+                    "stem_separation.separation_orchestrator.ensure_api", return_value=False
                 ) as api,
             ):
                 with patch(
-                    "musiccopy.separation.separation_orchestrator.make_mp3",
+                    "stem_separation.separation_orchestrator.make_mp3",
                     side_effect=RuntimeError("MP3 conversion failed verification: guitar.mp3"),
                 ) as encode:
                     for attempt, error in enumerate(
@@ -620,7 +620,7 @@ class SeparationRoutingTests(unittest.TestCase):
             mp3 = output / "guitar.mp3"
             mp3.write_bytes(b"corrupted")
             model = {"id": "model", "assets": [], "targets": ["guitar"]}
-            from musiccopy.separation.separation_model_worker import file_sha256, model_sha256
+            from stem_separation.separation_model_worker import file_sha256, model_sha256
 
             manifest = {
                 "status": "completed",
@@ -813,7 +813,7 @@ class SeparationRoutingTests(unittest.TestCase):
             }
             path = base / "model-validation.json"
             with patch(
-                "musiccopy.separation.separation_orchestrator.subprocess.run",
+                "stem_separation.separation_orchestrator.subprocess.run",
                 return_value=Mock(returncode=0),
             ) as worker:
                 run(plan, {"model": model}, validate=True)
@@ -837,7 +837,7 @@ class SeparationRoutingTests(unittest.TestCase):
             model = {"id": "model", "assets": [], "environment": "test"}
             source = Path(plan["tracks"]["test"]["path"])
             source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
-            from musiccopy.separation.separation_model_worker import model_sha256
+            from stem_separation.separation_model_worker import model_sha256
 
             path = base / "workflow.json"
             path.write_text(
@@ -861,7 +861,7 @@ class SeparationRoutingTests(unittest.TestCase):
                     }
                 )
             )
-            with patch("musiccopy.separation.separation_orchestrator.subprocess.run") as worker:
+            with patch("stem_separation.separation_orchestrator.subprocess.run") as worker:
                 run(plan, {"model": model})
             worker.assert_not_called()
             self.assertEqual(json.loads(path.read_text())["status"], "partial")

@@ -9,6 +9,7 @@ from unicodedata import normalize
 
 PACKAGE = Path(__file__).resolve().parent
 RESOURCES = PACKAGE / "config"
+ROOT = PACKAGE.parent
 
 
 def now() -> str:
@@ -31,35 +32,32 @@ def keep_awake_until_exit(pid: int) -> None:
         )
 
 
-if __package__ == "musiccopy.separation":
-    from musiccopy.runtime import ROOT
-    from musiccopy.runtime import assets_root as _legacy_assets_root
+def assets_root() -> Path:
+    primary = os.environ.get("MCOPY_ASSETS_ROOT")
+    secondary = os.environ.get("STEM_ANALYSIS_ASSETS_ROOT")
+    if (
+        primary is not None
+        and secondary is not None
+        and (Path(primary).expanduser().resolve() != Path(secondary).expanduser().resolve())
+    ):
+        raise RuntimeError(
+            "MCOPY_ASSETS_ROOT and STEM_ANALYSIS_ASSETS_ROOT point to different paths"
+        )
+    selected = primary if primary is not None else secondary
+    return ROOT if selected is None else Path(selected).expanduser().absolute()
 
-    def assets_root() -> Path:
-        return _legacy_assets_root()
 
-else:
-    ROOT = PACKAGE.parent
-
-    def assets_root() -> Path:
-        return Path(os.environ.get("STEM_ANALYSIS_ASSETS_ROOT", str(ROOT))).expanduser().absolute()
-
-
-def engine_environment() -> dict[str, str]:
+def engine_environment(*, exclude: Path | None = None) -> dict[str, str]:
     env = os.environ.copy()
-    if __package__ == "musiccopy.separation":
-        return env
-    root = str(PACKAGE.parent)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [root, *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])]
-    )
+    inherited = env.get("PYTHONPATH")
+    paths = inherited.split(os.pathsep) if inherited else []
+    if exclude is not None:
+        paths = [path for path in paths if not (exclude / path).resolve().is_relative_to(exclude)]
+    env["PYTHONPATH"] = os.pathsep.join([str(ROOT), *paths])
     return env
 
 
 def model_worker_command(python: Path) -> list[str]:
-    if __package__ == "musiccopy.separation":
-        return [str(python), "-u", "-m", "musiccopy.separation.separation_model_worker"]
-
     # Make only this package visible to the dedicated model interpreter.
     bootstrap = """
 import importlib.util

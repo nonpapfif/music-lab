@@ -2,7 +2,6 @@ pydantic>=2,<3
 numpy
 scipy
 soundfile
--e ../projects/stem-analysis
 librosa
 imageio-ffmpeg
 requests

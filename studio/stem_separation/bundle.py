@@ -12,7 +12,7 @@ import soundfile as sf
 
 from .demucs import DemucsSeparator, torch_home
 from .layers import measure_layers
-from .registry import DEFAULT_REGISTRY, read_models
+from .registry import PACKAGED_REGISTRY, read_models
 from .runtime import RESOURCES, assets_root, model_worker_command
 from .separation_model_worker import file_sha256, model_sha256
 from .separation_orchestrator import (
@@ -55,7 +55,7 @@ def _extract(
             "runner": "demucs",
             "sha256": digest,
         }
-    registry = DEFAULT_REGISTRY
+    registry = PACKAGED_REGISTRY
     worker_targets = targets
     if model_id == GUITAR_MODEL:
         if not set(targets) <= set(GUITAR_TARGETS):
@@ -132,6 +132,7 @@ def _guitar_outputs(source: Path, work: Path, targets: list[str]) -> dict[str, P
 def separate_bundle(
     record: dict[str, Any], output: Path, model_id: str, targets: list[str]
 ) -> dict[str, Any]:
+    assets_root()
     if (
         not targets
         or len(set(targets)) != len(targets)

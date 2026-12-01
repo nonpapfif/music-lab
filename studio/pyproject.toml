@@ -47,7 +47,7 @@ check_untyped_defs = true
 disallow_untyped_defs = true
 warn_unused_ignores = true
 exclude_gitignore = true
-exclude = ["^out/", "^runs/", "^node_modules/", "^\\.venv/", "^scripts/(?!_entry\\.py$)"]
+exclude = ["^out/", "^runs/", "^node_modules/", "^\\.venv/"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -57,7 +57,6 @@ testpaths = ["tests"]
 [[tool.mypy.overrides]]
 module = [
     "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
-    "musiccopy.separation.*",
     "muscriptor.*", "onnxruntime", "pretty_midi", "soundfile", "torch.*",
     "utils.model_utils", "utils.settings", "yaml",
 ]

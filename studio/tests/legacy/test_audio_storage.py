@@ -8,8 +8,9 @@ from pathlib import Path
 import imageio_ffmpeg
 import numpy as np
 import soundfile as sf
-from musiccopy.separation.audio_storage import verify_flac
-from musiccopy.separation.separation_orchestrator import export_local
+
+from stem_separation.audio_storage import verify_flac
+from stem_separation.separation_orchestrator import export_local
 
 
 class AudioStorageTests(unittest.TestCase):

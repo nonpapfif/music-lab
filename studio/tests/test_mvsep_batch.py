@@ -14,13 +14,19 @@ import pytest
 import soundfile as sf
 
 from stem_separation import mvsep_batch, separation_orchestrator
+from stem_separation.runtime import ROOT
 
 
 @pytest.mark.parametrize("closed_fd", [0, 2])
 def test_cli_launch_with_a_closed_standard_descriptor(tmp_path: Path, closed_fd: int) -> None:
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    tmp_path = tmp_path / "batch"
+    tmp_path.mkdir()
     state = tmp_path / "state.json"
     state.write_text('{"status": "prepared", "jobs": [{"status": "pending"}]}')
-    (tmp_path / "sitecustomize.py").write_text(
+    (tmp_path / "fcntl.py").write_text("raise AssertionError('loaded from the batch folder')")
+    (hooks / "sitecustomize.py").write_text(
         """
 import json
 import os
@@ -98,7 +104,7 @@ os.execv(sys.executable, [sys.executable, "-u", "-m", "stem_separation.mvsep_bat
             str(tmp_path / "unused-key"),
         ],
         env={
-            "PYTHONPATH": os.pathsep.join([str(tmp_path), str(mvsep_batch.ROOT)]),
+            "PYTHONPATH": os.pathsep.join([str(hooks), str(ROOT)]),
             "PATH": str(tmp_path),
             "TEST_BATCH_DIR": str(tmp_path),
         },
@@ -176,6 +182,8 @@ def test_ensure_api_waits_for_the_existing_worker(
     monkeypatch.setattr(mvsep_batch, "keep_awake_until_exit", Mock())
     spawn = Mock(return_value=Mock(pid=20))
     monkeypatch.setattr(mvsep_batch.subprocess, "Popen", spawn)
+    batch_env = {"PYTHONPATH": str(ROOT)}
+    monkeypatch.setattr(separation_orchestrator, "engine_environment", lambda: batch_env)
     launch = Mock(side_effect=lambda *args, **kwargs: mvsep_batch.launch(1))
     monkeypatch.setattr(separation_orchestrator.subprocess, "run", launch)
     monkeypatch.setattr(
@@ -189,7 +197,7 @@ def test_ensure_api_waits_for_the_existing_worker(
         assert separation_orchestrator.ensure_api({"api_work_dir": str(tmp_path)}, 1)
     spawn.assert_not_called()
     launch.assert_called_once()
-    assert launch.call_args.kwargs == {"check": True}
+    assert launch.call_args.kwargs == {"check": True, "env": batch_env}
     assert launch.call_args.args[0][-4:] == ["--work-dir", str(tmp_path), "--max-paid-jobs", "1"]
 
 

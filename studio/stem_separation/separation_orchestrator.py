@@ -85,8 +85,8 @@ def workflow_worker_alive(path: Path) -> bool:
     return False
 
 
-def process_environment(*, engine_path: bool = False) -> dict[str, str]:
-    env = engine_environment() if engine_path else os.environ.copy()
+def process_environment() -> dict[str, str]:
+    env = os.environ.copy()
     env.update(
         TORCH_HOME=str(assets_root() / "models/torch"),
         HF_HOME=str(assets_root() / "models/huggingface"),
@@ -136,11 +136,7 @@ def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
     work = Path(plan["api_work_dir"])
     state_path = work / "state.json"
     python = sys.executable
-    command = (
-        [python, str(ROOT / "scripts/mvsep_batch.py")]
-        if __package__ == "musiccopy.separation"
-        else [python, "-m", f"{__package__}.mvsep_batch"]
-    )
+    command = [python, "-P", "-m", "stem_separation.mvsep_batch"]
     if not state_path.exists():
         if max_paid_jobs == 0:
             return False
@@ -154,6 +150,7 @@ def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
                 plan["api_plan"],
             ],
             check=True,
+            env=engine_environment(),
         )
     state = json.loads(state_path.read_text())
     if state["status"] in {"complete", "stopped"}:
@@ -173,6 +170,7 @@ def ensure_api(plan: dict[str, Any], max_paid_jobs: int = 0) -> bool:
             ]
             + (["--key-file", plan["key_file"]] if plan.get("key_file") else []),
             check=True,
+            env=engine_environment(),
         )
         for _ in range(60):
             state = json.loads(state_path.read_text())
@@ -879,6 +877,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.mvsep_max_paid_jobs < 0:
         parser.error("--mvsep-max-paid-jobs must be nonnegative")
+    assets_root()
     plan = load_plan(args.plan)
     if plan.get("execution_order") != "local_first":
         raise SystemExit("Only instrument-map local-first plans are supported")
@@ -917,7 +916,7 @@ def main() -> None:
                     sys.executable,
                     "-u",
                     "-m",
-                    f"{__package__}.separation_orchestrator",
+                    "stem_separation.separation_orchestrator",
                     "run",
                     "--plan",
                     str(args.plan.resolve()),
@@ -925,7 +924,7 @@ def main() -> None:
                     str(args.mvsep_max_paid_jobs),
                 ],
                 cwd=ROOT,
-                env=process_environment(engine_path=True),
+                env=process_environment(),
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,

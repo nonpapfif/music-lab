@@ -2,8 +2,12 @@
 
 from dataclasses import dataclass
 
-from acoustic import instrument_labels
+from acoustic import instruments
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
+
+SOURCE_FAMILIES = instruments.SOURCE_FAMILIES
+source_family = instruments.source_family
+source_name = instruments.source_name
 
 
 def fret_assignment(
@@ -76,14 +80,6 @@ def technique(notes: list[int], setup: InstrumentSetup) -> Record | None:
     if instrument == "vocals" and len(notes) > 1:
         return None
     return {}
-
-
-SOURCE_FAMILIES = instrument_labels.source_families()
-source_name = instrument_labels.source_name
-
-
-def source_family(instrument: object) -> str | None:
-    return instrument_labels.source_family(instrument, SOURCE_FAMILIES)
 
 
 @dataclass(frozen=True)

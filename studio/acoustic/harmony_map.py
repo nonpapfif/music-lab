@@ -1,6 +1,7 @@
 """Estimate local harmony from aligned stem notes, bass movement and tonal context."""
 
 from collections import defaultdict
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -59,7 +60,9 @@ def _key_region(hist: Chroma, triads: list[tuple[int, int]]) -> tuple[str, float
     return (scores[0][1], round(margin, 3)) if scores[0][0] >= 0.48 and margin >= 0.10 else None
 
 
-def apply_harmony_map(source: Record) -> None:
+def apply_harmony_map(
+    source: Record, *, family_for: Callable[[object], str | None] = source_family
+) -> None:
     """Keep per-stem candidates intact and add only supported ensemble chord/key hypotheses."""
     by_bar: dict[int, list[Record]] = defaultdict(list)
     for phrase in source["phrases"]:
@@ -67,7 +70,7 @@ def apply_harmony_map(source: Record) -> None:
     bass_events = {
         (track["name"], round(event["start"], 4)): event
         for track in source.get("tracks", [])
-        if source_family(track["name"]) == "bass"
+        if family_for(track["name"]) == "bass"
         for event in track.get("events", [])
     }
     steps = source["steps_per_beat"]
@@ -88,7 +91,7 @@ def apply_harmony_map(source: Record) -> None:
         bass_observations: list[dict[int, bool]] = [{} for _ in starts]
         for phrase in by_bar[number]:
             track_name = phrase.get("instrument")
-            sound = source_family(track_name)
+            sound = family_for(track_name)
             if sound not in {"bass", "keys", "piano", "synth", "guitar", "other", "mix"}:
                 continue
             relative = phrase.get("relative_bar_db", 0.0)

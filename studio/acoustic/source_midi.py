@@ -1,5 +1,6 @@
 """Export one source track using absolute recording times and labeled evidence."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -18,6 +19,9 @@ class SourceMidiWriter:
         "backing": 53,
         "synth": 80,
     }
+
+    def __init__(self, *, family_for: Callable[[object], str | None] = source_family):
+        self.family_for = family_for
 
     @staticmethod
     def quantized_spans(events: list[dict[str, Any]]) -> list[NoteSpan]:
@@ -66,7 +70,7 @@ class SourceMidiWriter:
         duration: float,
         kind: str,
     ) -> None:
-        family = source_family(name) or name
+        family = self.family_for(name) or name
         percussion = family == "drums"
         channel = 9 if percussion else 0
         midi = mido.MidiFile(type=0, ticks_per_beat=960)

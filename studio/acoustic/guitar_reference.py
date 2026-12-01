@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from acoustic.quality import Attack
+from acoustic.quality_fixture import Attack
 
 
 def read_references(path: Path) -> list[Attack]:

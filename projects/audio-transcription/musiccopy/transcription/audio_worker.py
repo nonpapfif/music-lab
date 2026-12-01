@@ -1,1 +1,0 @@
-../../../../studio/musiccopy/transcription/audio_worker.py

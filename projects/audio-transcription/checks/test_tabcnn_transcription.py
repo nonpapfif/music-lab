@@ -1,1 +1,0 @@
-../../../studio/tests/legacy/test_tabcnn_transcription.py

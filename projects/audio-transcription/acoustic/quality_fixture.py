@@ -1,1 +1,0 @@
-../../../studio/acoustic/quality_fixture.py

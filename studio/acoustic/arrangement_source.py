@@ -8,9 +8,10 @@ from typing import Any
 
 from .features import RATE, mix_support
 from .harmony_map import apply_harmony_map
-from .media import decode
 from .source_evidence import SourceEvidence, track_evidence
 from .structure import rank_phrases
+from .transcription_instruments import source_family
+from .transcription_media import decode
 
 Record = dict[str, Any]
 
@@ -77,5 +78,5 @@ def build_source(
         "section_basis": timeline.get("section_basis"),
         "listening_verified": False,
     }
-    apply_harmony_map(source)
+    apply_harmony_map(source, family_for=source_family)
     return source

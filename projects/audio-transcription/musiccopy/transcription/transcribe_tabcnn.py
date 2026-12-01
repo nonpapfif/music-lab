@@ -1,1 +1,0 @@
-../../../../studio/musiccopy/transcription/transcribe_tabcnn.py

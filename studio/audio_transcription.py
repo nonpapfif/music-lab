@@ -189,28 +189,14 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser("inspect-stems", help="Verify a stem-analysis bundle")
     inspect.add_argument("manifest", type=Path)
-    inspect.add_argument(
-        "--recording", type=Path, help="Matching recording-timeline manifest"
-    )
-    transcribe = commands.add_parser(
-        "transcribe", help="Generate local note candidates and MIDI"
-    )
+    inspect.add_argument("--recording", type=Path, help="Matching recording-timeline manifest")
+    transcribe = commands.add_parser("transcribe", help="Generate local note candidates and MIDI")
     transcribe.add_argument("manifest", type=Path)
-    transcribe.add_argument(
-        "--recording", type=Path, help="Matching recording-timeline manifest"
-    )
-    transcribe.add_argument(
-        "--stem", action="append", required=True, help="Stem ID, repeatable"
-    )
-    transcribe.add_argument(
-        "--output", type=Path, required=True, help="New output directory"
-    )
-    transcribe.add_argument(
-        "--method", choices=("basic-pitch", "dsp"), default="basic-pitch"
-    )
-    transcribe.add_argument(
-        "--checkpoint", type=Path, help="Existing Basic Pitch ONNX file"
-    )
+    transcribe.add_argument("--recording", type=Path, help="Matching recording-timeline manifest")
+    transcribe.add_argument("--stem", action="append", required=True, help="Stem ID, repeatable")
+    transcribe.add_argument("--output", type=Path, required=True, help="New output directory")
+    transcribe.add_argument("--method", choices=("basic-pitch", "dsp"), default="basic-pitch")
+    transcribe.add_argument("--checkpoint", type=Path, help="Existing Basic Pitch ONNX file")
     args = parser.parse_args()
     try:
         if args.command == "inspect-stems":

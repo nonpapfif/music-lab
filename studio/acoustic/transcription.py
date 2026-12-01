@@ -1,5 +1,6 @@
 """Quantize conservative pitch and percussion candidates from one aligned track."""
 
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
@@ -58,11 +59,13 @@ class GridTranscriber:
         mix: Audio | None = None,
         vocal_side: Audio | None = None,
         ambiguous_bass: dict[int, dict[str, float]] | None = None,
+        family_for: Callable[[object], str | None] = source_family,
     ):
         self.model = model
         self.mix = mix
         self.vocal_side = vocal_side
         self.ambiguous_bass = ambiguous_bass or {}
+        self.family_for = family_for
 
     def transcribe(
         self,
@@ -79,7 +82,7 @@ class GridTranscriber:
         phrases: list[dict[str, Any]] = []
         chords: list[dict[str, Any]] = []
         uncertain: list[dict[str, Any]] = []
-        family = source_family(name) or name
+        family = self.family_for(name) or name
         backing_stem = family == "vocals" and source_name(name).startswith("backing")
         role = (
             "backing"

@@ -12,9 +12,7 @@ import soundfile as sf
 
 def write_json(path: Path, data: dict[str, Any], *, canonical: bool = False) -> str:
     encoded = (
-        json.dumps(data, sort_keys=True, separators=(",", ":"))
-        if canonical
-        else json.dumps(data)
+        json.dumps(data, sort_keys=True, separators=(",", ":")) if canonical else json.dumps(data)
     ).encode()
     path.write_bytes(encoded)
     return hashlib.sha256(encoded).hexdigest()
@@ -108,8 +106,7 @@ def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path) -> Non
     assert all(written[key] == value for key, value in identity.items())
     assert written["listening_verified"] is False
     assert (
-        written["arrangement_source"]["sha256"]
-        == hashlib.sha256(source.read_bytes()).hexdigest()
+        written["arrangement_source"]["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
     )
     assert source_json["timeline"] == timeline["bars"]
     assert source_json["original_sha256"] == identity["recording_id"]
@@ -117,18 +114,17 @@ def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path) -> Non
     assert source_json["tracks"][0]["name"] == "keyboard"
     assert source_json["phrases"][0]["cells"] == [[69], [69], [69], [69]]
     predicted = json.loads(notes.read_bytes())["notes"]
-    assert [
-        (note["pitch"], note["start_seconds"], note["end_seconds"])
-        for note in predicted
-    ] == [(69, 0.0, 1.0)]
+    assert [(note["pitch"], note["start_seconds"], note["end_seconds"]) for note in predicted] == [
+        (69, 0.0, 1.0)
+    ]
     messages = mido.MidiFile(midi).tracks[0]
-    assert [
-        (message.type, message.note) for message in messages if hasattr(message, "note")
-    ] == [("note_on", 69), ("note_off", 69)]
+    assert [(message.type, message.note) for message in messages if hasattr(message, "note")] == [
+        ("note_on", 69),
+        ("note_off", 69),
+    ]
 
     repeated = subprocess.run(command, check=False, capture_output=True, text=True)
     assert repeated.returncode == 2
     assert (
-        hashlib.sha256(source.read_bytes()).hexdigest()
-        == written["arrangement_source"]["sha256"]
+        hashlib.sha256(source.read_bytes()).hexdigest() == written["arrangement_source"]["sha256"]
     )

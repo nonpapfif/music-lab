@@ -10,11 +10,11 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from acoustic.arrangement_source import build_source
-from acoustic.instruments import source_family
-from acoustic.media import _digest, decode
 from acoustic.note_model import SHA256, BasicPitch
 from acoustic.source_midi import SourceMidiWriter
 from acoustic.transcription import GridTranscriber
+from acoustic.transcription_instruments import source_family
+from acoustic.transcription_media import AudioStageError, _digest, decode
 from audio_transcription import (
     Record,
     artifact_path,
@@ -32,9 +32,7 @@ def number(value: Any, label: str) -> float:
     return float(value)
 
 
-def grid(
-    timeline: dict[str, Any], duration: float
-) -> tuple[list[dict[str, Any]], int, int]:
+def grid(timeline: dict[str, Any], duration: float) -> tuple[list[dict[str, Any]], int, int]:
     bars = timeline.get("bars")
     meter = timeline.get("beats_per_bar")
     steps = timeline.get("steps_per_beat")
@@ -55,17 +53,13 @@ def grid(
             or abs(start - previous) > 1e-7
             or not 0 <= start < end <= duration + 1e-7
         ):
-            raise ValueError(
-                f"Timeline bar {index} does not follow the prepared audio clock"
-            )
+            raise ValueError(f"Timeline bar {index} does not follow the prepared audio clock")
         for field, limit in (("beats", meter), ("cell_starts", meter * steps)):
             values = bar.get(field)
             if not isinstance(values, list) or not 0 < len(values) <= limit:
                 raise ValueError(f"Invalid timeline bar {index} {field}")
             times = [number(value, field) for value in values]
-            if start != times[0] or any(
-                a >= b for a, b in zip(times, [*times[1:], end])
-            ):
+            if start != times[0] or any(a >= b for a, b in zip(times, [*times[1:], end])):
                 raise ValueError(f"Invalid timeline bar {index} {field}")
         previous = end
     if abs(previous - duration) > 1e-7:
@@ -103,9 +97,7 @@ def transcribe_stems(
     duration = frames / sample_rate
     if unknown := sorted(set(layer_ids) - bundle["stems"].keys()):
         raise ValueError(f"Unknown stem IDs: {', '.join(unknown)}")
-    if checkpoint is not None and any(
-        source_family(name) == "drums" for name in layer_ids
-    ):
+    if checkpoint is not None and any(source_family(name) == "drums" for name in layer_ids):
         raise ValueError("Select DSP with a recording timeline for drums or percussion")
 
     timeline: Record = {}
@@ -128,7 +120,7 @@ def transcribe_stems(
     if not 4 <= tempo <= 300:
         raise ValueError("MIDI tempo must be in 4..300")
 
-    model = BasicPitch(checkpoint) if checkpoint is not None else None
+    model = BasicPitch(checkpoint, stage_error=AudioStageError) if checkpoint is not None else None
     bars, meter, steps = grid(timeline, duration) if model is None else ([], 0, 0)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as temporary:
@@ -152,9 +144,7 @@ def transcribe_stems(
                 "Recording audio",
             )
             source_path = work / "source.json"
-            write_json(
-                source_path, build_source(work, recording, reference, bundle, layers)
-            )
+            write_json(source_path, build_source(work, recording, reference, bundle, layers))
             source_artifact["arrangement_source"] = {
                 "path": source_path.name,
                 "sha256": _digest(source_path),
@@ -186,9 +176,7 @@ def transcribe_stems(
                 },
                 "midi_tempo_bpm": tempo,
                 "midi_tempo_basis": (
-                    "recording_timeline"
-                    if "tempo" in timeline
-                    else "fixed_time_encoding"
+                    "recording_timeline" if "tempo" in timeline else "fixed_time_encoding"
                 ),
                 "layers": layers,
                 **source_artifact,
@@ -212,15 +200,13 @@ def write_candidates(
 ) -> list[Record]:
     bars, meter, steps = timing
     layers = []
-    writer = SourceMidiWriter()
-    transcriber = GridTranscriber()
+    writer = SourceMidiWriter(family_for=source_family)
+    transcriber = GridTranscriber(family_for=source_family)
     for layer_id in layer_ids:
         audio_path = Path(bundle["stem_paths"][layer_id])
         samples = decode(audio_path)
         if model is None:
-            evidence = transcriber.transcribe(
-                layer_id, "aligned_stem", samples, bars, meter, steps
-            )
+            evidence = transcriber.transcribe(layer_id, "aligned_stem", samples, bars, meter, steps)
             spans = writer.quantized_spans(evidence["events"])
             kind = "quantized_source_candidates"
             evidence = {key: value for key, value in evidence.items() if key != "hist"}

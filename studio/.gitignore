@@ -67,3 +67,5 @@ datasets/
 *.pdf
 *.mnfx
 *.vstpreset
+*.mid
+*.midi

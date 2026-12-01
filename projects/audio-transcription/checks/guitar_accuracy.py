@@ -1,1 +1,0 @@
-../../../studio/acoustic/guitar_reference.py

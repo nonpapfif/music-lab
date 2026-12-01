@@ -1,1 +1,0 @@
-../../../studio/acoustic/instrument_labels.py

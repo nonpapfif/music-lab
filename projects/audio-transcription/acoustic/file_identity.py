@@ -1,1 +1,0 @@
-../../../studio/acoustic/file_identity.py

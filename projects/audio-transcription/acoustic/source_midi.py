@@ -1,1 +1,0 @@
-../../../studio/acoustic/source_midi.py

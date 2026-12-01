@@ -1,1 +1,0 @@
-../../../studio/acoustic/note_model.py

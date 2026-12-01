@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import itertools
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -13,7 +14,7 @@ import numpy as np
 from scipy import signal
 
 from .features import RATE, Audio
-from .media import AudioStageError, _digest
+from .file_identity import file_sha256 as _digest
 
 MODEL = Path(os.environ.get("MCOPY_ASSETS_ROOT", Path(__file__).absolute().parents[1])) / (
     "models/basic-pitch/nmp.onnx"
@@ -38,14 +39,23 @@ class NoteModel(Protocol):
 
 
 class BasicPitch:
-    def __init__(self, path: Path = MODEL):
+    def __init__(
+        self,
+        path: Path = MODEL,
+        *,
+        stage_error: Callable[[str, Path, Exception], RuntimeError] | None = None,
+    ):
         if _digest(path) != SHA256:
             raise ValueError(f"Basic Pitch checkpoint checksum mismatch: {path}")
         self.path = path
         try:
             ort = importlib.import_module("onnxruntime")
         except ImportError as exc:
-            raise AudioStageError("transcription runtime", path, exc) from exc
+            if stage_error is None:
+                from .media import AudioStageError
+
+                stage_error = AudioStageError
+            raise stage_error("transcription runtime", path, exc) from exc
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 2
         self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])

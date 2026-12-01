@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from pedalboard.io import AudioFile
 
-LEGACY = Path("/Volumes/external/MiniFreak/dry-osc1-blind-20261120/src")
+LEGACY = Path(__file__).resolve().parents[2] / "dry-osc1-blind-20261120" / "src"
 sys.path.insert(0, str(LEGACY))
 from dry_host import BUFFER_SIZE, ENGINES, KNOB_KEYS, SAMPLE_RATE, DryHost, sha256, write_wav
 

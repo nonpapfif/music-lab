@@ -44,9 +44,6 @@ datasets/
 /experiments/first-validation-20261120T041844Z/protocol/validate.py
 /experiments/oscillator-20261120T045253Z/protocol/reference_tools.py
 /experiments/pad-rerank-20261122T023031Z/evaluate.py
-/experiments/pretender-20261121T030559Z/src/match_delivery.py
-/experiments/pretender-20261121T030559Z/src/smoke_match.py
-/experiments/pretender-20261121T030559Z/src/transcription_selftest.py
 /experiments/pretender-live-*/
 /experiments/pretender-20261121T030559Z/bend-performance/
 /experiments/pretender-20261121T030559Z/mono-performance/

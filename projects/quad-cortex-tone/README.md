@@ -22,6 +22,13 @@ PY
 ```
 
 The command prints `0.75`. The codec checks the binary structure and reads back edits.
+It rejects any output path that names the source, including links to it. The codec writes
+and checks a temporary file in the destination directory, then atomically replaces the destination
+while keeping its existing permission bits. Explicit ACLs and extended attributes from the old
+file are not copied. Hard links continue to point to the old file.
+
+An output symlink stays in place and its existing referent is the destination. Dangling output
+symlinks are rejected. The destination directory must allow the temporary file and replacement.
 Run `python3 -m unittest discover -s tests` to verify a synthetic preset byte for byte.
 
 ## Docker preset editing

@@ -1,3 +1,4 @@
+import errno
 import os
 import stat
 import tempfile
@@ -136,16 +137,16 @@ class NeuralPresetTests(unittest.TestCase):
         output_folder = self.folder / "outputs"
         output_folder.mkdir()
         output = output_folder / "preset"
-        self.target.symlink_to(output)
         old_mask = os.umask(0o027)
         try:
             control = self.folder / "control"
             control.write_bytes(b"normal new file")
-            write_preset(self.preset, self.target, {})
+            write_preset(self.preset, output, {})
             self.assertEqual(
                 stat.S_IMODE(output.stat().st_mode), stat.S_IMODE(control.stat().st_mode)
             )
             output.chmod(0o604)
+            self.target.symlink_to(output)
             write_preset(self.preset, self.target, {"gain": "0.75"})
         finally:
             os.umask(old_mask)
@@ -155,4 +156,65 @@ class NeuralPresetTests(unittest.TestCase):
         self.assertEqual(set(output_folder.iterdir()), {output})
         self.assertEqual(
             set(self.folder.iterdir()), {self.source, self.target, output_folder, control}
+        )
+
+    def test_unusable_symlink_referents_are_rejected(self) -> None:
+        unrelated = self.folder / "existing.preset"
+        unrelated.write_bytes(b"unrelated file")
+        for index, (referent, error, code) in enumerate(
+            (
+                ("missing/../existing.preset", FileNotFoundError, errno.ENOENT),
+                ("existing.preset/", NotADirectoryError, errno.ENOTDIR),
+                ("absent.preset", FileNotFoundError, errno.ENOENT),
+                ("link-3.preset", OSError, errno.ELOOP),
+            )
+        ):
+            link = self.folder / f"link-{index}.preset"
+            entries = set(self.folder.iterdir()) | {link}
+            os.symlink(referent, link)
+            with self.subTest(referent=referent):
+                with self.assertRaises(error) as raised:
+                    write_preset(self.preset, link, {"gain": "0.75"})
+                self.assertEqual(raised.exception.errno, code)
+                if code == errno.ENOENT:
+                    self.assertIn("symlink", str(raised.exception))
+                self.assertEqual(os.readlink(link), referent)
+                self.assertEqual(unrelated.read_bytes(), b"unrelated file")
+                self.assertEqual(self.source.read_bytes(), FIXTURE)
+                self.assertEqual(set(self.folder.iterdir()), entries)
+
+    def test_changed_symlink_referent_is_rejected(self) -> None:
+        referent = self.folder / "referent.preset"
+        other = self.folder / "other.preset"
+        referent.write_bytes(b"original referent")
+        other.write_bytes(b"other file")
+        self.target.symlink_to(referent.name)
+        with patch.object(Path, "resolve", autospec=True, return_value=other) as resolve:
+            with self.assertRaisesRegex(ValueError, "symlink changed"):
+                write_preset(self.preset, self.target, {"gain": "0.75"})
+        resolve.assert_called_once_with(self.target, strict=True)
+        self.assertEqual(referent.read_bytes(), b"original referent")
+        self.assertEqual(other.read_bytes(), b"other file")
+        self.assertEqual(os.readlink(self.target), referent.name)
+        self.assertEqual(set(self.folder.iterdir()), {self.source, self.target, referent, other})
+
+    def test_symlink_chain_in_linked_parent_keeps_all_links(self) -> None:
+        real_parent = self.folder / "real"
+        real_parent.mkdir()
+        linked_parent = self.folder / "linked"
+        linked_parent.symlink_to(real_parent.name, target_is_directory=True)
+        destination = linked_parent / "destination.preset"
+        write_preset(self.preset, destination, {})
+        inner_link = real_parent / "inner.preset"
+        inner_link.symlink_to(destination.name)
+        self.target.symlink_to(linked_parent.name + "/" + inner_link.name)
+        write_preset(self.preset, self.target, {"gain": "0.75"})
+        self.assertEqual(destination.read_bytes(), FIXTURE.replace(b"0.25", b"0.75"))
+        self.assertEqual(self.source.read_bytes(), FIXTURE)
+        self.assertEqual(os.readlink(linked_parent), real_parent.name)
+        self.assertEqual(os.readlink(inner_link), destination.name)
+        self.assertEqual(os.readlink(self.target), "linked/inner.preset")
+        self.assertEqual(set(real_parent.iterdir()), {inner_link, real_parent / destination.name})
+        self.assertEqual(
+            set(self.folder.iterdir()), {self.source, self.target, real_parent, linked_parent}
         )

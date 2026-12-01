@@ -32,7 +32,7 @@ METRICS = (
     "late_decay_db",
     "right_minus_left_db",
 )
-BYPASS = {
+BYPASS: dict[str, int | float] = {
     name + " Active": 0
     for name in (
         "Tune",

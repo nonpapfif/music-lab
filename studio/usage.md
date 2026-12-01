@@ -8,22 +8,22 @@ MIDI, rehearsal cues and phrase-by-phrase decisions.
 ## Start the studio
 
 Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats.
-uv installs [stem-analysis](../stem-analysis/README.md) from the sibling checkout directory.
+uv installs [stem-analysis](../projects/stem-analysis/README.md) from the same Git revision.
 
-If this checkout already has a MusicCopyLab `.venv`, select a separate environment for Studio
-before the first `uv sync` or `uv run`. Keep these variables set for Studio commands in that checkout:
+If you have an old MusicCopyLab `.venv`, select a separate environment for Studio
+before the first `uv sync` or `uv run`. Set these variables from `studio/`:
 
 ```sh
 export UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"
-export MCOPY_PYTHON="$PWD/.venv/bin/python"
+export MCOPY_PYTHON="/absolute/path/to/old/music-copy/.venv/bin/python"
 ```
 
-From the repository root:
+From `studio/`:
 
 ```sh
-uv sync --locked --python 3.12 --extra separation
-uv run --locked --extra separation python -m acoustic.setup_model
-uv run --locked --extra separation python -m studio serve
+uv sync --locked --python 3.12 --no-dev --extra separation
+uv run --locked --no-dev --extra separation python -m acoustic.setup_model
+uv run --locked --no-dev --extra separation python -m studio serve
 ```
 
 Open <http://127.0.0.1:8765>. The bundled browser interface needs no build step. The server
@@ -36,8 +36,8 @@ checkpoint the first time a selected model runs. Default model storage is `model
 To use only the bundled demo, supplied stems or spectral estimates:
 
 ```sh
-uv sync --locked --python 3.12
-uv run --locked python -m studio serve
+uv sync --locked --python 3.12 --no-dev
+uv run --locked --no-dev python -m studio serve
 ```
 
 ## Arrange and rehearse
@@ -84,7 +84,10 @@ uv run --locked python -m studio serve --data runs
 ```
 
 The command prints the session ID, revised source and arrangement directory. A failed run exits
-nonzero. Existing sessions remain in the library. To arrange a hand-authored passage directly:
+nonzero. Existing sessions remain in the library. Pass a prepared
+[timeline manifest](docs/recording-timeline.md) as the input to keep its aligned audio, exact grid,
+section map, timing evidence, and revision. To arrange a hand-authored passage or a
+[`source.json` from DSP transcription](docs/audio-transcription.md#results) directly:
 
 ```sh
 uv run --locked python rearrange.py examples/passage.json examples/two-guitars.json out/example
@@ -132,7 +135,7 @@ evidence. See [Music Copy setup and commands](docs/music-copy.md).
 
 ## Development and tests
 
-Install Node.js 22 or later and npm to change the frontend. Run from the repository root:
+Install Node.js 22 or later and npm to change the frontend. Run from `studio/`:
 
 ```sh
 uv sync --locked --python 3.12
@@ -141,7 +144,10 @@ make check
 ```
 
 This runs Ruff lint/format, mypy, pytest, Biome, strict TypeScript checks and Node tests,
-including the Music Copy regression suite. Edit the browser modules in `web/` and run
+including the timeline, inspect-stems, and Music Copy regression suites. Use
+`uv run --locked pytest -q checks/test_stem_transcription.py` for the separate DSP command
+check. The [audio checks](docs/audio.md#reproducible-quality-check) describe model and dataset exercises.
+Edit the browser modules in `web/` and run
 `npm run build` to type-check them. Studio serves these files directly and needs only the
 Python runtime. To run the real browser scenario, install Playwright Chromium or choose an
 installed Google Chrome:

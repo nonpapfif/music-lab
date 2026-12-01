@@ -1,10 +1,11 @@
 # Usage and file interface
 
-Install Python 3.11 or later and uv, then run from this checkout:
+Install Python 3.11 or later and uv, then run from `studio/`.
 
 ```sh
-uv sync --locked
-uv run --locked python -m recording_timeline outputs/example \
+export UV_PROJECT_ENVIRONMENT="$PWD/environments/timeline"
+uv sync --locked --no-default-groups
+uv run --locked --no-default-groups python -m recording_timeline outputs/example \
   --title "Example recording" --input /absolute/path/to/reference.wav \
   --start 1.3 --end 4.8 --bpm 120 --meter 4 --first-downbeat 0 --steps-per-beat 4
 ```
@@ -17,11 +18,12 @@ Boundary selection does not imply listening review. Preparation retains the orig
 44.1 kHz stereo FLAC, and whole-file validity checks.
 
 For a selected YouTube video, install the `youtube` extra with
-`uv sync --locked --extra youtube` and replace `--input` with `--url`. The saved download is
+`uv sync --locked --no-default-groups --extra youtube` and replace `--input` with `--url`.
+Include the same extra in the `uv run` command. The saved download is
 kept as `download.wav`. Attach a provenance URL to a local file with `--source-url`.
-Title-only paid source discovery remains in the existing Music Copy
-workflow. For the legacy ten-second RMS and spectral-centroid measurements and librosa beat
-candidates, run with `uv run --locked --extra measurements` and pass
+Music Copy also accepts an explicit local recording or YouTube URL.
+For the legacy ten-second RMS and spectral-centroid measurements and librosa beat
+candidates, run with `uv run --locked --no-default-groups --extra measurements` and pass
 `--legacy-measurements`. The result is `measurements.json`, separate from the primary clock.
 
 For an existing Music Copy or separation run, pass its prepared FLAC as `--input` and its
@@ -51,7 +53,7 @@ clock. Its phrase evidence changes the timeline revision.
 - The bundle can be relocated as a directory. A consumer checks the relative path, audio
   SHA-256 and timeline revision before using it.
 
-From the [stem-analysis checkout](../stem-analysis/README.md), verify a bundle with:
+From the [stem-analysis checkout](../../projects/stem-analysis/README.md), verify a bundle with:
 
 ```sh
 uv run --locked python -m stem_analysis inspect-timeline /absolute/path/to/bundle/manifest.json

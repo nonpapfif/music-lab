@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] in COMMANDS:
         try:
             return launch(argv[0], argv[1:])
-        except OSError as error:
+        except (OSError, RuntimeError) as error:
             print(safe_message(error), file=sys.stderr)
             return 1
 

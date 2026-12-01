@@ -18,7 +18,7 @@ import requests
 import soundfile as sf
 
 from . import runtime
-from .runtime import ROOT, engine_environment, keep_awake_until_exit, now, output_path_key
+from .runtime import assets_root, engine_environment, keep_awake_until_exit, now, output_path_key
 from .separation_model_worker import file_sha256
 
 BASE = Path()
@@ -499,12 +499,7 @@ def launch(max_paid_jobs: int = 0) -> None:
         for job in state["jobs"]:
             if job.get("hash") and job["status"] != "downloaded":
                 verify_saved_request(job, state)
-        entry = (
-            [str(ROOT / "scripts/mvsep_batch.py")]
-            if __package__ == "musiccopy.separation"
-            else ["-m", f"{__package__}.mvsep_batch"]
-        )
-        env = engine_environment()
+        env = engine_environment(exclude=BASE.resolve())
         # Keep the same open file description locked throughout the launch and worker run.
         with (BASE / "worker.log").open("ab", buffering=0) as output, ExitStack() as cleanup:
             child_lock_fd = lock.fileno()
@@ -516,7 +511,9 @@ def launch(max_paid_jobs: int = 0) -> None:
                 [
                     sys.executable,
                     "-u",
-                    *entry,
+                    "-P",
+                    "-m",
+                    "stem_separation.mvsep_batch",
                     "run",
                     "--work-dir",
                     str(BASE),
@@ -593,6 +590,7 @@ if __name__ == "__main__":
     if args.action in {"launch", "run"}:
         KEY_FILE = args.key_file.expanduser().resolve() if args.key_file else DEFAULT_KEY_FILE
     try:
+        assets_root()
         if args.action == "run":
             inherited = os.environ.pop(WORKER_LOCK_FD, None)
             run(

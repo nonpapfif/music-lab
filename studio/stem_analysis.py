@@ -259,14 +259,19 @@ def main() -> None:
         if args.command == "inspect-layer-map":
             print(json.dumps(inspect_layer_map(args.manifest), indent=2, allow_nan=False))
             return
+        if args.command == "separate":
+            from stem_separation.runtime import assets_root
+
+            assets_root()
+            if args.assets_root:
+                os.environ["STEM_ANALYSIS_ASSETS_ROOT"] = str(args.assets_root.absolute())
+                assets_root()
         record = inspect_timeline(args.manifest)
         if args.command == "inspect-timeline":
             print(json.dumps(record, indent=2, allow_nan=False))
         else:
             from stem_separation.bundle import separate_bundle
 
-            if args.assets_root:
-                os.environ["STEM_ANALYSIS_ASSETS_ROOT"] = str(args.assets_root.absolute())
             separate_bundle(record, args.output, args.model, args.targets)
             print(args.output.absolute() / "manifest.json")
     except (OSError, ValueError, RuntimeError, TypeError) as error:

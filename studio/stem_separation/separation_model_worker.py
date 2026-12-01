@@ -98,6 +98,7 @@ def main() -> None:
     parser.add_argument("--job", required=True, type=Path)
     parser.add_argument("--validate", action="store_true")
     args = parser.parse_args()
+    assets_root()
     job = json.loads(args.job.read_text())
     source_hash = file_sha256(Path(job["input"]))
     if job.get("input_sha256") and job["input_sha256"] != source_hash:

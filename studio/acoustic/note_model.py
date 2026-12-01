@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib
 import itertools
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,12 +12,12 @@ from typing import Protocol
 import numpy as np
 from scipy import signal
 
+from stem_separation.runtime import assets_root
+
 from .features import RATE, Audio
 from .file_identity import file_sha256 as _digest
 
-MODEL = Path(os.environ.get("MCOPY_ASSETS_ROOT", Path(__file__).absolute().parents[1])) / (
-    "models/basic-pitch/nmp.onnx"
-)
+MODEL = assets_root() / "models/basic-pitch/nmp.onnx"
 SHA256 = "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec"
 HOP = 256
 WINDOW = 43844

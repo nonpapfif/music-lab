@@ -1,6 +1,8 @@
 import json
 import os
+import subprocess
 import sys
+import venv
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -8,6 +10,7 @@ import imageio_ffmpeg
 import pytest
 
 from stem_separation import separation_model_worker as worker
+from stem_separation.separation_orchestrator import ROOT, model_worker_command
 
 
 @pytest.mark.parametrize(
@@ -84,3 +87,68 @@ def test_worker_repairs_only_missing_ffmpeg(
     )
     load.assert_called_once_with(model)
     separate.assert_called_once_with(json.loads(job.read_text()), None, None)
+
+
+def test_plan_model_worker_loads_its_own_torch(tmp_path: Path) -> None:
+    environment = tmp_path / "msst"
+    venv.create(environment)
+    python = environment / "bin/python"
+    packages = Path(
+        subprocess.check_output(
+            [python, "-I", "-c", "import site; print(site.getsitepackages()[0])"],
+            text=True,
+        ).strip()
+    )
+    (python.parent / "ffmpeg").touch()
+    (packages / "imageio_ffmpeg.py").touch()
+    (packages / "yaml.py").write_text("def full_load(text): return {}\n")
+    (packages / "torch.py").write_text(
+        "def set_num_threads(count): assert count == 4\n"
+        "def manual_seed(seed): assert seed == 0\n"
+        "def load(path, **kwargs): return 10\n"
+    )
+    overrides = tmp_path / "overrides"
+    overrides.mkdir()
+    (overrides / "torch.py").write_text(
+        (packages / "torch.py").read_text().replace("return 10", "return 20")
+    )
+    utils = tmp_path / "vendor/msst/utils"
+    utils.mkdir(parents=True)
+    (utils / "__init__.py").touch()
+    (utils / "settings.py").write_text(
+        "class Network:\n"
+        "    def eval(self): return self\n"
+        "def get_model_from_config(name, path): return Network(), None\n"
+        "def parse_args_inference(options): return None\n"
+    )
+    (utils / "model_utils.py").write_text(
+        "def load_start_checkpoint(args, network, checkpoint, **kwargs):\n    print(checkpoint)\n"
+    )
+    source = tmp_path / "source.wav"
+    source.touch()
+    job = tmp_path / "job.json"
+    job.write_text(
+        json.dumps(
+            {
+                "input": str(source),
+                "output": str(tmp_path / "output"),
+                "model": {
+                    "runner": "msst",
+                    "model_type": "fake",
+                    "id": "fake",
+                    "config": str(source),
+                    "checkpoint": str(source),
+                },
+            }
+        )
+    )
+    result = subprocess.run(
+        [*model_worker_command(python), "--job", str(job), "--validate"],
+        cwd=ROOT,
+        env={"MCOPY_ASSETS_ROOT": str(tmp_path), "PYTHONPATH": str(overrides)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[0] == "10"
+    assert json.loads((tmp_path / "output/validation.json").read_text())["status"] == "model_loaded"

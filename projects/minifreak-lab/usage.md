@@ -21,22 +21,6 @@ Use a new output path for each build. The draft includes a VST3 state, a WAV pre
 with the source hash, requested changes, and reload checks. Recipe values are normalized preset
 values from 0 to 1. Listening approval is a separate step.
 
-## Generate a tone from a description
-
-From the project root, use the measured local run and a new output path.
-
-```sh
-uv run python -m minifreak_lab.tone generate \
-  --plan outputs/tone-run-20261108t172550z/plan/plan.json \
-  --calibration outputs/tone-run-20261108t172550z/calibration.json \
-  --prompt 'dark bass' \
-  --out outputs/my-dark-bass
-```
-
-Reuse the plan and calibration files from the local measured run.
-The [tone guide](documentation/natural-language-tone.md) lists the supported directions,
-parser limits, and sample outputs.
-
 ## Match a recorded phrase
 
 ```sh
@@ -115,16 +99,13 @@ uv run mypy --explicit-package-bases minifreak_lab tests
 uv run python -m unittest discover -s tests -v
 ```
 
-The integration suite uses the installed Arturia library and plugin. The tone tests also use the
-locally generated readable library shown above. See [validation history](documentation/validation.md) for
-the scope of each check.
+The integration suite uses the installed Arturia library and plugin. See
+[validation history](documentation/validation.md) for the scope of each check.
 
 ## Repository contents
 
 Keep proprietary factory presets, Arturia parameter resources, generated WAV and preset files,
-local environments, and experiment runs outside Git. Store generated files under `outputs/`.
-Repository prose is English. Three JSON assets contain literal Korean as functional parser
-data. Their scope is documented in the [tone guide](documentation/natural-language-tone.md).
+and local environments outside Git. Store generated files under `outputs/`.
 
 See the [learning guide](documentation/learning-guide.md) for listening exercises and the
 [automation research notes](documentation/automation-research.md) for the boundaries of the public MIDI

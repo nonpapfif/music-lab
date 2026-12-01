@@ -19,26 +19,19 @@ uv run --locked python -m minifreak_lab.matcher reference.wav performance.mid \
 `minifreak_lab.matcher` writes the ranking, separate editable A/B presets, candidate WAVs,
 and reload checks to `outputs/my-match`. Check `manifest.json` for match status and evidence.
 Use a fresh output path when rerunning. Save the input WAV and matching MIDI at the same timeline
-origin. [CLI usage](usage.md) covers duration, search options, read-back, and the local calibration.
-
-`studio_presets.py` exports `build_synth` and `save_synth` for the arrangement tone-set CLI.
-It uses `tone_common.py` from the sibling Quad Cortex Tone project. The phrase matcher itself
-uses the local MiniFreak modules.
+origin. [CLI usage](usage.md) covers duration, search options, and read-back.
 
 ## Verify locally
 
 ```sh
-uv run --locked --offline ruff check minifreak_lab tests studio_presets.py
-MYPYPATH=../quad-cortex-tone uv run --locked --offline mypy --explicit-package-bases \
-  minifreak_lab tests studio_presets.py
+uv run --locked --offline ruff check minifreak_lab tests
+uv run --locked --offline mypy --explicit-package-bases minifreak_lab tests
 uv run --locked --offline python -m unittest discover
 ```
 
-The tests use the installed plugin and the generated readable-preset library. Reuse the existing
-library by setting `MINIFREAK_READABLE_LIBRARY` to
-`$HOME/Music/minifreak-lab/outputs/readable-library-2026-11-09` before running the Python tests.
-Without that setting, the CLI reads `outputs/readable-library-2026-11-09` in this checkout.
-To recreate the library, follow [Regenerate the local library](usage.md#regenerate-the-local-library).
+The integration tests use the installed plugin and factory presets. Follow
+[Regenerate the local library](usage.md#regenerate-the-local-library) to make an editable JSON
+library and a settings map.
 
 For a repeatability check, rerun an archived phrase with the recorded MIDI, input WAV,
 factory list, and search settings. Compare the saved preset bytes and check the fresh reload

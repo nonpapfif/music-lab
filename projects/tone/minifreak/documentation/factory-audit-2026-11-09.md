@@ -1,1 +1,0 @@
-../../../minifreak-lab/documentation/factory-audit-2026-11-09.md

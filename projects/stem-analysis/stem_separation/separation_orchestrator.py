@@ -190,6 +190,7 @@ def link_outputs(flac: Path, mp3: Path, destination: Path, model_id: str) -> Non
 
 
 def valid_mp3(path: Path, source_info: Any, expected_sha256: str | None = None) -> bool:
+    """Check MP3 format, decodability, length, and any recorded digest."""
     try:
         if path.is_symlink() or (expected_sha256 and file_sha256(path) != expected_sha256):
             return False
@@ -201,7 +202,12 @@ def valid_mp3(path: Path, source_info: Any, expected_sha256: str | None = None) 
             ):
                 return False
             frames = sum(len(block) for block in audio.blocks(blocksize=441000))
-            return frames > 0 and abs(frames - source_info.frames) <= 2
+            # LAME's final discard can leave samples up to the 47-sample boundary.
+            frame_size = 1152 if audio.samplerate >= 32000 else 576
+            remainder = source_info.frames % frame_size
+            padding = 47 - remainder if 0 < remainder < 47 else 0
+            extra = frames - source_info.frames
+            return frames > 0 and (abs(extra) <= 2 or extra == padding)
     except (OSError, ValueError, RuntimeError):
         return False
 

@@ -1,1 +1,0 @@
-../../../minifreak-lab/documentation/automation-research.md

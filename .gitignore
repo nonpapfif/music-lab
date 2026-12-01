@@ -21,3 +21,6 @@ runs/
 *.aif
 *.aiff
 *.ogg
+
+# Local files left over from ToneDesk.
+/projects/tone/

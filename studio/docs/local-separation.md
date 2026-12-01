@@ -16,9 +16,8 @@ and vendor patch. The plan runner and Music Copy use a custom
 Plans may explicitly name another registry, including an existing absolute path.
 Timeline extraction uses the packaged registry.
 
-Launchers load only the separation package and preserve the inherited environment.
-The separate model worker uses isolated Python, which ignores inherited `PYTHONPATH`,
-`PYTHONHASHSEED`, and the user site.
+Separation children ignore `PYTHON*` environment settings, so install their packages in
+the selected interpreter's own environment.
 
 | Model ID | Use |
 | --- | --- |

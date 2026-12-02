@@ -152,7 +152,7 @@ python3.12 -m quad_cortex.qc_control --help
 python3.12 -m quad_cortex.qc_control plan outputs/qc-crunch --name Crunch --gain medium
 ./quad_cortex/.build/cortex-driver --help
 ./quad_cortex/.build/cortex-driver --validate outputs/qc-crunch/Generation.json \
-  --slot 2F --verify-via 2G
+  --safety-protocol vacancy-v1 --slot 2F --verify-via 2G
 ./quad_cortex/.build/qc-recall --help
 ./quad_cortex/.build/qc-recall 2F --bank-scheme standard-8 --validate
 ```
@@ -166,7 +166,9 @@ tone directions, audio features, and an optional song profile. For Nolly X plugi
 The native driver checks report structure, explicit slot arguments, minimum four-character
 device names, and whether the one-decimal wire value fits the readback tolerance before
 opening the app. `--validate` checks apply readiness offline; it does not apply the report
-or prove the UI mode or occupancy. The recall helper `--validate` prints the generated
+or prove the UI mode or occupancy. The driver requires the exact
+`--safety-protocol vacancy-v1` option; stale helper binaries reject that option.
+The recall helper `--validate` prints the generated
 MIDI packet's group, setlist, program and scene values using the same packet-building
 path as real recall, without creating a MIDI client. To validate a saved driver JSON
 result independently, use:
@@ -228,15 +230,20 @@ It never uses color proximity to prove selection, or the editable name and empty
 to prove vacancy.
 
 **Native apply is currently blocked by design.** The archived app evidence does not
-establish an independent, non-editable vacancy indicator. The driver stops before
-recall, grid editing or saving when this evidence is missing. Read-only inspection on
+establish an independent, non-editable vacancy indicator. The Python wrapper refuses
+before launching any subprocess. The driver also stops before recall, grid editing
+or saving when this evidence is missing. Read-only inspection on
 the intended app version must establish the actual vacancy marker before enabling
 the save path. A failed check can leave the Save As dialog open; close it manually.
 The wrapper records the driver's result in `Generation.json` and sets `hardware_verified`
 only for a matching verified result. Reports with prior saved, pending or uncertain
 results cannot be reapplied; reconcile them without erasing the earlier receipts.
+The wrapper holds the persistent sibling `.Generation.json.qc.lock` file exclusively
+from report inspection through result replacement. A concurrent apply fails immediately;
+do not delete the lock file while an operation might be running.
 The driver can also be called directly using
-`--report OUTPUT/Generation.json --slot SLOT --verify-via SLOT`; it prints its result JSON.
+`--report OUTPUT/Generation.json --safety-protocol vacancy-v1 --slot SLOT --verify-via SLOT`;
+it prints its result JSON.
 
 For preset recall alone, use the MIDI helper with the exact My Presets slot and optionally
 a scene (A–H). This requires the device but not Cortex Control. Since the helper cannot

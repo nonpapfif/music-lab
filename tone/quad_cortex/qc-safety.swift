@@ -268,9 +268,20 @@ func presetBrowserSidebarLabels(_ labels: [String], checks: SaveChecks = SaveChe
     }
 }
 
+func normalizedBrowserTree(_ tree: [SaveElementState], window: CGRect) -> [SaveElementState] {
+    // The compact title-bar zoom control can expose a duplicate AXGroup.
+    // Only the exact empty group at its calibrated frame is volatile.
+    guard SaveLayout(window: window) == .compact else { return tree }
+    let frame = CGRect(x: window.minX + 49, y: window.minY + 6, width: 14, height: 16)
+    return tree.filter {
+        !($0.role == "AXGroup" && $0.title.isEmpty && $0.value.isEmpty && $0.frame == frame)
+    }
+}
+
 func presetBrowserLayout(
-    _ tree: [SaveElementState], window: CGRect, checks: SaveChecks = SaveChecks()
+    _ states: [SaveElementState], window: CGRect, checks: SaveChecks = SaveChecks()
 ) -> Bool {
+    let tree = normalizedBrowserTree(states, window: window)
     guard checks.check("browser.windowSize", SaveLayout(window: window) != nil),
           let layout = SaveLayout(window: window),
           checks.check("browser.gridTab",

@@ -911,10 +911,35 @@ extension SaveInputBackend {
         let timeout = "The Save As dialog did not close."
         var checks = SaveChecks()
         do {
-            _ = try await wait(timeout, seconds: 4) {
+            let _: Bool = try await wait(timeout, seconds: 4) {
                 checks = SaveChecks()
-                return try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame,
-                                                     checks: checks) ? true : nil
+                do {
+                    guard try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame,
+                                                        checks: checks) else { return nil }
+                } catch is DriverError {
+                    // AX may be incomplete while Save As is closing. Poll without input;
+                    // the full browser proof is still required before Escape.
+                    _ = checks.check("browser.completeTree", false)
+                    return nil
+                }
+                // AX can settle before the animation finishes. Require fresh,
+                // window-bound sidebar evidence before ending the read-only wait.
+                guard let id = self.windowID(dialog.window), id != 0 else {
+                    _ = checks.check("browser.windowID", false)
+                    return nil
+                }
+                do {
+                    let (_, frame, capturedID, labels) = try await self.capturePresetBrowserSidebar(
+                        in: dialog.window, frame: dialog.frame, windowID: id
+                    )
+                    guard checks.check("browser.sidebarCaptureFrame", frame == dialog.frame),
+                          checks.check("browser.sidebarCaptureWindowID", capturedID == id),
+                          presetBrowserSidebarLabels(labels, checks: checks) else { return nil }
+                } catch is DriverError {
+                    _ = checks.check("browser.sidebarCapture", false)
+                    return nil
+                }
+                return true
             }
         } catch let error as DriverError where error.message == timeout {
             throw checks.error

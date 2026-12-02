@@ -91,7 +91,7 @@ func syntheticImage(
 
 struct FakeSaveDialog: SaveInputDialog {
     let window = "window"
-    let frame = CGRect(x: 0, y: 0, width: 1308, height: 960)
+    var frame = CGRect(x: 0, y: 0, width: 1308, height: 960)
     let field = "field"
     let fieldFrame = CGRect(x: 118, y: 214, width: 1072, height: 100)
     let cancel = "cancel"
@@ -266,7 +266,7 @@ final class FakeSaveInput: SaveInputBackend {
     enum RetryMoveFault { case none, groupChildren, field, windowID, unreadableField }
     enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
     enum EscapeFault { case none, window, swapped, reopened, partial, lateFocus, slow }
-    let dialog = FakeSaveDialog()
+    var dialog = FakeSaveDialog()
     // The archived browser (screen5.png) puts 8C at the former Save As 7H point.
     let browser8CFrame = CGRect(x: 528, y: 787, width: 650, height: 40)
     let texts = screenshotRows()
@@ -308,6 +308,10 @@ final class FakeSaveInput: SaveInputBackend {
     var escapePrepared = false
     var focusedWindowID = "window"
     var browserEvidence: [SaveElementState]? = browserTree()
+    var closingImages: [CGImage] = []
+    var browserImage: CGImage?
+    var unreadableBrowserReads = 0
+    var sidebarCaptures = 0
     var browserLabels = ["Search", "Recent", "Favorites", "PRESETS", "My Presets"]
     var escapeAge: UInt64 = 0
     var changedBrowserImage = false
@@ -359,6 +363,10 @@ final class FakeSaveInput: SaveInputBackend {
     func readPresetBrowserTree(in window: String) throws -> [SaveElementState] {
         trace.append("closed AX")
         closeChecks += 1
+        if unreadableBrowserReads > 0 {
+            unreadableBrowserReads -= 1
+            throw DriverError("Could not read the complete preset browser AX tree.")
+        }
         if escapePrepared && escapeFault == .reopened { open = true }
         guard let evidence = browserEvidence else {
             throw DriverError("Fake AX read failed.")
@@ -383,6 +391,13 @@ final class FakeSaveInput: SaveInputBackend {
         in window: String, frame: CGRect, windowID: CGWindowID
     ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String]) {
         require(window == dialog.window && frame == dialog.frame && windowID == intendedWindowID)
+        sidebarCaptures += 1
+        if let shot = browserImage {
+            let image = SaveDialogImage(shot, frame: frame)!
+            let region = image.layout.browserSidebar.offsetBy(dx: frame.minX, dy: frame.minY)
+            let labels = try recognizedLines(in: region, screenshot: (shot, frame)).map(\.text)
+            return (image, frame, previousCaptureID ?? windowID, labels)
+        }
         return (selectedImage, frame, previousCaptureID ?? windowID, browserLabels)
     }
 
@@ -463,6 +478,9 @@ final class FakeSaveInput: SaveInputBackend {
         trace.append("fresh capture")
         captures += 1
         let id = freshCaptureID ?? windowID
+        if escapePrepared, let shot = browserImage {
+            return (SaveDialogImage(shot, frame: frame)!, frame, id)
+        }
         if escapePrepared && changedBrowserImage {
             return (syntheticImage(selected: [7], changedSetlist: true), frame, id)
         }
@@ -516,7 +534,9 @@ final class FakeSaveInput: SaveInputBackend {
 
     func wait<T>(_ message: String, seconds: Double,
                  _ condition: () async throws -> T?) async throws -> T {
+        require(seconds == 4)
         for _ in 0..<3 {
+            if !closingImages.isEmpty { browserImage = closingImages.removeFirst() }
             if let result = try await condition() { return result }
             try await pause(0.16)
         }
@@ -524,6 +544,10 @@ final class FakeSaveInput: SaveInputBackend {
     }
 
     func pause(_ seconds: Double) async throws {
+        if seconds == 0.16 && closeChecks > 0 {
+            require(clicks == 1 && releases == 1 && moves == 1)
+            require(escapes.isEmpty && returns == 0 && !escapePrepared && captures == 0)
+        }
         if seconds == 0.10 {
             if clickFault == .closed { open = false }
             if clickFault == .browser { open = false; rowLabel = "8C" }
@@ -723,6 +747,97 @@ func testRealCancelInput() async throws {
 }
 
 @MainActor
+func testRealCloseAnimation() async throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-close-animation-20261202")
+    let tree = try calibrationTree(fixture.appendingPathComponent("browser-now-axdump.txt"),
+                                   browser: true)
+    let window = tree.first!.frame!
+    func shot(_ name: String) throws -> CGImage {
+        NSBitmapImageRep(data: try Data(contentsOf: fixture.appendingPathComponent(name)))!.cgImage!
+    }
+    let transition = try shot("after-apply.png")
+    let settled = try shot("now.png")
+    let before = SaveDialogImage(transition, frame: window)!
+    let after = SaveDialogImage(settled, frame: window)!
+    require(!before.samePixels(in: after.layout.browserSidebar, as: after))
+    require(presetBrowserLayout(tree, window: window))
+    let calibration = fixture.deletingLastPathComponent()
+        .appendingPathComponent("qc-calibration-20261202d-1305x958/browser-axdump.txt")
+    let earlier = try calibrationTree(calibration, browser: true)
+    require(earlier != tree)
+    let normalized = normalizedBrowserTree(tree, window: window)
+    require(normalizedBrowserTree(earlier, window: window) == normalized)
+    let groupFrame = CGRect(x: 349, y: 36, width: 14, height: 16)
+    for state in [
+        SaveElementState(frame: groupFrame.offsetBy(dx: 1, dy: 0), role: "AXGroup",
+                         title: "", value: ""),
+        SaveElementState(frame: groupFrame, role: "AXButton", title: "", value: ""),
+        SaveElementState(frame: groupFrame, role: "AXGroup", title: "Other", value: ""),
+        SaveElementState(frame: groupFrame, role: "AXGroup", title: "", value: "Other"),
+    ] {
+        require(normalizedBrowserTree(tree + [state], window: window) == normalized + [state])
+    }
+
+    // No complete AX dump was available during the photographed transition.
+    // Replay the observed read failure, then the actual settled AX and pixels.
+    for readable in [true, false] {
+        let fake = FakeSaveInput()
+        fake.dialog.frame = window
+        fake.browserEvidence = tree
+        fake.closingImages = readable ? [transition, settled] : [transition, transition, transition]
+        fake.unreadableBrowserReads = readable ? 1 : 3
+        do {
+            try await fake.closeSaveDialog()
+            require(readable)
+        } catch {
+            require(!readable && error.localizedDescription ==
+                    "Save evidence check failed: browser.completeTree.")
+        }
+        require(fake.clicks == 1 && fake.releases == 1 && fake.returns == 0)
+        require(fake.closeChecks == (readable ? 4 : 3))
+        require(fake.sidebarCaptures == (readable ? 2 : 0))
+        require(fake.escapes == (readable ? [true] : []))
+        require(fake.escapePrepared == readable)
+    }
+
+    // AX can recover while the sidebar is still moving. Do not leave the close
+    // wait until the OCR evidence also identifies the settled browser.
+    for settles in [true, false] {
+        let fake = FakeSaveInput()
+        fake.dialog.frame = window
+        fake.browserEvidence = tree
+        fake.closingImages = [transition, transition, settles ? settled : transition]
+        fake.unreadableBrowserReads = 1
+        do {
+            try await fake.closeSaveDialog()
+            require(settles)
+        } catch {
+            require(!settles && error.localizedDescription ==
+                    "Save evidence check failed: browser.sidebar.PRESETS.")
+        }
+        require(fake.closeChecks == (settles ? 5 : 3))
+        require(fake.sidebarCaptures == (settles ? 3 : 2))
+        require(fake.closingImages.isEmpty)
+        require(fake.clicks == 1 && fake.releases == 1 && fake.returns == 0)
+        require(fake.escapes == (settles ? [true] : []))
+        require(fake.escapePrepared == settles)
+    }
+
+    let wrongWindow = FakeSaveInput()
+    wrongWindow.previousCaptureID = 11
+    do {
+        try await wrongWindow.closeSaveDialog()
+        require(false)
+    } catch {
+        require(error.localizedDescription ==
+                "Save evidence check failed: browser.sidebarCaptureWindowID.")
+    }
+    require(wrongWindow.closeChecks == 3 && wrongWindow.sidebarCaptures == 3)
+    require(wrongWindow.escapes.isEmpty && !wrongWindow.escapePrepared)
+}
+
+@MainActor
 func testRealRowSelectionRejectsBrowser() async throws {
     let fake = FakeSaveInput()
     fake.clickFault = .browser
@@ -899,6 +1014,7 @@ struct QCSafetyTests {
         try testCompactSelectedReceipt()
         testWindowCaptureBinding()
         try await testRealCancelInput()
+        try await testRealCloseAnimation()
         try await testRealRowSelectionRejectsBrowser()
         try await testSwallowedSaveClick()
         try await testRetryMoveRechecksRowOwnershipAndDialogEvidence()

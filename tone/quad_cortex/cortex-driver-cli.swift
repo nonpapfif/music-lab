@@ -8,7 +8,7 @@ struct CortexDriver {
     static func main() async {
         do {
             let arguments = Array(CommandLine.arguments.dropFirst())
-            let usage = "Use --report FILE or --validate FILE with --safety-protocol vacancy-v1, --slot SLOT (repeat per recipe), --verify-via SLOT, and optional --allow-reference 7A, --allow-bank N (repeat per protected bank), --midi-uid UID; or --permissions, --request-permissions, --snapshot, --ocr, --preflight [--midi-uid UID], --calibrate OUTPUT_DIRECTORY, --replay-calibration DIRECTORY."
+            let usage = "Use --report FILE or --validate FILE with --safety-protocol user-save-v1, --slot SLOT (repeat per recipe), --verify-via SLOT, and optional --allow-reference 7A, --allow-bank N (repeat per protected bank), --midi-uid UID; or --permissions, --request-permissions, --snapshot, --ocr, --preflight [--midi-uid UID], --calibrate OUTPUT_DIRECTORY, --replay-calibration DIRECTORY."
             if arguments == ["--help"] {
                 print(usage)
                 return
@@ -28,7 +28,9 @@ struct CortexDriver {
                 encoder.outputFormatting = [.sortedKeys]
                 FileHandle.standardOutput.write(try encoder.encode(result))
                 FileHandle.standardOutput.write(Data("\n".utf8))
-                if result.status != "verified" { exit(EXIT_FAILURE) }
+                if result.status != "verified" && result.status != "ready_for_user_save" {
+                    exit(EXIT_FAILURE)
+                }
                 return
             }
             if arguments.count == 2 && arguments[0] == "--replay-calibration" {

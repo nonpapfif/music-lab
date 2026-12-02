@@ -1,0 +1,10 @@
+ERRORS [(key: "AXChildren:-25201", value: 1), (key: "AXChildren:-25212", value: 2), (key: "AXDescription:-25201", value: 1), (key: "AXDescription:-25205", value: 4), (key: "AXEnabled:-25201", value: 1), (key: "AXEnabled:-25205", value: 2), (key: "AXPosition:-25201", value: 1), (key: "AXSize:-25201", value: 1), (key: "AXSubrole:-25201", value: 1), (key: "AXSubrole:-25205", value: 1), (key: "AXTitle:-25201", value: 1), (key: "AXTitle:-25205", value: 1), (key: "AXTitle:-25212", value: 3), (key: "AXValue:-25201", value: 1), (key: "AXValue:-25205", value: 5), (key: "AXValue:-25212", value: 294)]
+TYPES [(key: "AXChildren=CFArray", value: 408), (key: "AXDescription=CFString", value: 406), (key: "AXEnabled=CFBoolean", value: 408), (key: "AXPosition=AXValue", value: 410), (key: "AXRole=CFString", value: 411), (key: "AXSize=AXValue", value: 410), (key: "AXSubrole=CFString", value: 409), (key: "AXTitle=CFString", value: 406), (key: "AXValue=CFBoolean", value: 2), (key: "AXValue=CFString", value: 109)]
+EX w0/404 role=? AXTitle err=-25201
+EX w0/404 role=? AXValue err=-25201
+EX w0/404 role=? AXDescription err=-25201
+EX w0/404 role=? AXPosition err=-25201
+EX w0/404 role=? AXSize err=-25201
+EX w0/404 role=? AXChildren err=-25201
+EX w0/404 role=? AXEnabled err=-25201
+EX w0/404 role=? AXSubrole err=-25201

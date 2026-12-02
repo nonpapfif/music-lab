@@ -16,13 +16,17 @@ struct DriverError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+private func panelAXError(_ value: CFTypeRef) -> AXError? {
+    guard CFGetTypeID(value) == AXValueGetTypeID(),
+          AXValueGetType(value as! AXValue) == .axError else { return nil }
+    var error = AXError.success
+    return AXValueGetValue(value as! AXValue, .axError, &error) ? error : .failure
+}
+
 private func panelAttributeValue(_ value: CFTypeRef) throws -> CFTypeRef? {
     if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
-    if CFGetTypeID(value) == AXValueGetTypeID(),
-       AXValueGetType(value as! AXValue) == .axError {
-        var error = AXError.success
-        guard AXValueGetValue(value as! AXValue, .axError, &error),
-              error == .attributeUnsupported || error == .noValue else {
+    if let error = panelAXError(value) {
+        guard error == .attributeUnsupported || error == .noValue else {
             throw DriverError("A preset panel AX attribute could not be read.")
         }
         return nil
@@ -933,19 +937,81 @@ struct SaveElementState: Equatable {
     }
 }
 
+private struct DeadPanelAXElement: Error {}
+
+private func invalidPanelElement(_ error: AXError) -> Bool {
+    error == .illegalArgument || error == .invalidUIElement
+}
+
+private func deadPanelRole(_ element: AXUIElement) -> Bool {
+    var value: CFTypeRef?
+    return invalidPanelElement(AXUIElementCopyAttributeValue(
+        element, kAXRoleAttribute as CFString, &value
+    ))
+}
+
+private func deadPanelAttributeValue(_ value: CFTypeRef) throws -> CFTypeRef? {
+    if let error = panelAXError(value), invalidPanelElement(error) { return nil }
+    return try panelAttributeValue(value)
+}
+
+private func deadPanelAttribute(_ element: AXUIElement, _ key: String) throws -> CFTypeRef? {
+    var value: CFTypeRef?
+    let error = AXUIElementCopyAttributeValue(element, key as CFString, &value)
+    if invalidPanelElement(error) || error == .noValue || error == .attributeUnsupported {
+        return nil
+    }
+    guard error == .success, let value else {
+        throw DriverError("Preset panel AX attribute \(key) could not be read (\(error.rawValue)).")
+    }
+    return try deadPanelAttributeValue(value)
+}
+
+private func requireEmptyDeadPanelAttributes(_ attributes: [CFTypeRef?]) throws {
+    let error = DriverError("Dead preset panel AX element still has control evidence.")
+    guard try (panelText(attributes[0]) ?? "").isEmpty,
+          try (panelText(attributes[1]) ?? "").isEmpty,
+          try panelElements(attributes[4]).isEmpty else { throw error }
+    if let position = attributes[2] {
+        var point = CGPoint.zero
+        guard CFGetTypeID(position) == AXValueGetTypeID(),
+              AXValueGetValue(position as! AXValue, .cgPoint, &point),
+              point == .zero else { throw error }
+    }
+    if let dimensions = attributes[3] {
+        var size = CGSize.zero
+        guard CFGetTypeID(dimensions) == AXValueGetTypeID(),
+              AXValueGetValue(dimensions as! AXValue, .cgSize, &size),
+              size == .zero else { throw error }
+    }
+}
+
 private struct PanelAXNode {
     let element: AXUIElement
     let state: SaveElementState
     let children: [AXUIElement]
 
-    init(_ element: AXUIElement) throws {
+    init(_ element: AXUIElement, allowDead: Bool = false) throws {
         let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
                     kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
         var result: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(
-            element, keys as CFArray, [], &result
-        ) == .success, let values = result as? [Any], values.count == keys.count else {
+        let error = AXUIElementCopyMultipleAttributeValues(element, keys as CFArray, [], &result)
+        if allowDead && invalidPanelElement(error) && deadPanelRole(element) {
+            // A dead role alone does not prove that the node has no live controls.
+            try requireEmptyDeadPanelAttributes(keys.dropFirst().map {
+                try deadPanelAttribute(element, $0)
+            })
+            throw DeadPanelAXElement()
+        }
+        guard error == .success, let values = result as? [Any], values.count == keys.count else {
             throw DriverError("Could not read the complete preset panel AX node.")
+        }
+        if allowDead, let roleError = panelAXError(values[0] as CFTypeRef),
+           invalidPanelElement(roleError), deadPanelRole(element) {
+            try requireEmptyDeadPanelAttributes(values.dropFirst().map {
+                try deadPanelAttributeValue($0 as CFTypeRef)
+            })
+            throw DeadPanelAXElement()
         }
         let attributes = try values.map { try panelAttributeValue($0 as CFTypeRef) }
         guard let role = try panelText(attributes[0]), !role.isEmpty else {
@@ -1246,7 +1312,8 @@ extension SaveInputBackend {
     }
 
     func commitSave(
-        slot: String, name: String, dialog: Dialog, markPending: () -> Void
+        slot: String, name: String, dialog: Dialog, automaticallySave: Bool = false,
+        markPending: () -> Void
     ) async throws {
         let evidence = try await saveSlotRows()
         let checks = SaveChecks()
@@ -1276,7 +1343,7 @@ extension SaveInputBackend {
         guard checks.check("return.captureFrame", frame == dialog.frame),
               checks.check("return.captureWindowID", id == evidence.windowID)
         else { throw checks.error }
-        let postReturn = try prepareSaveReturn()
+        let postReturn = automaticallySave ? try prepareSaveReturn() : nil
         guard try checkedSaveReturn(
             texts: evidence.texts, buttons: evidence.titles, setlists: evidence.setlists,
             slot: slot, previous: evidence.image, fresh: image, capturedAt: capturedAt,
@@ -1295,13 +1362,16 @@ extension SaveInputBackend {
             },
             post: {
                 markPending()
-                postReturn()
+                postReturn?()
             }
         ) else { throw checks.error }
-        try await pause(0.13)
+        if automaticallySave { try await pause(0.13) }
     }
 
-    func savePreset(slot: String, name: String, markPending: () -> Void) async throws {
+    func savePreset(
+        slot: String, name: String, automaticallySave: Bool = false,
+        markPending: () -> Void
+    ) async throws {
         try await openSaveDialog()
         try await selectEmptySaveDestination(targetSlot: slot)
         guard let dialog = try saveDialogIdentity(), try readableElementValue(dialog.field) == "" else {
@@ -1315,7 +1385,8 @@ extension SaveInputBackend {
             throw DriverError("The empty preset name field was not focused.")
         }
         try await type(name)
-        try await commitSave(slot: slot, name: name, dialog: dialog, markPending: markPending)
+        try await commitSave(slot: slot, name: name, dialog: dialog,
+                             automaticallySave: automaticallySave, markPending: markPending)
     }
 }
 
@@ -1482,11 +1553,59 @@ extension CortexControl {
         var pending = [window]
         var nodes: [PanelAXNode] = []
         while let element = pending.popLast() {
-            let node = try PanelAXNode(element)
-            nodes.append(node)
-            pending.append(contentsOf: node.children.reversed())
+            // The only observed dead node is the final direct window child, after the
+            // title-bar controls. Do not compact an unreadable gap in any panel block.
+            let trailingChild = pending.isEmpty && nodes.first?.children.last.map {
+                CFEqual($0, element)
+            } == true
+            do {
+                let node = try PanelAXNode(element, allowDead: trailingChild)
+                nodes.append(node)
+                pending.append(contentsOf: node.children.reversed())
+            } catch is DeadPanelAXElement {
+                guard trailingChild, trailingTitleBar(nodes) else {
+                    throw DriverError("Dead AX element outside the calibrated title-bar suffix.")
+                }
+            }
         }
         return nodes
+    }
+
+    private func trailingTitleBar(_ nodes: [PanelAXNode]) -> Bool {
+        guard let root = nodes.first, root.state.role == "AXWindow",
+              let window = root.state.frame, let layout = SaveLayout(window: window)
+        else { return false }
+        // Both calibrated window sizes put the native close, zoom and minimize
+        // controls after the complete application tree (including the slot list).
+        // The unknown final child alternates with the window title, not a panel row.
+        func matches(_ node: PanelAXNode, role: String, frame: CGRect) -> Bool {
+            let state = node.state
+            return state.role == role && state.title.isEmpty && state.value.isEmpty &&
+                state.frame == frame.offsetBy(dx: window.minX, dy: window.minY)
+        }
+        var suffix = nodes[...]
+        if let title = suffix.last?.state,
+           title.role == "AXStaticText", title.title.isEmpty, title.value == "Cortex Control",
+           title.frame == layout.titleFrame.offsetBy(dx: window.minX, dy: window.minY) {
+            suffix.removeLast()
+        }
+        guard let minimize = suffix.popLast(), matches(
+            minimize, role: "AXButton", frame: CGRect(x: 30, y: 7, width: 12, height: 14)
+        ) else { return false }
+        while let group = suffix.last, matches(
+            group, role: "AXGroup", frame: CGRect(x: 49, y: 6, width: 14, height: 16)
+        ) {
+            suffix.removeLast()
+        }
+        guard let zoom = suffix.popLast(), matches(
+            zoom, role: "AXButton", frame: CGRect(x: 50, y: 7, width: 12, height: 14)
+        ), let close = suffix.popLast(), matches(
+            close, role: "AXButton", frame: CGRect(x: 10, y: 7, width: 12, height: 14)
+        ) else { return false }
+        // A similarly shaped control inside another subtree is not a native window control.
+        return [close, zoom, minimize].allSatisfy { node in
+            root.children.contains { CFEqual($0, node.element) }
+        }
     }
 
     func readPresetBrowserTree(in window: AXUIElement) throws -> [SaveElementState] {
@@ -1913,7 +2032,7 @@ struct ApplyTarget {
             switch arguments[index] {
             case "--slot": slots.append(value)
             case "--verify-via" where verifyVia == nil: verifyVia = value
-            case "--safety-protocol" where !safetyProtocol && value == "vacancy-v1":
+            case "--safety-protocol" where !safetyProtocol && value == "user-save-v1":
                 safetyProtocol = true
             case "--allow-reference" where !allowReference && value == "7A":
                 allowReference = true
@@ -1935,7 +2054,7 @@ struct ApplyTarget {
             index += 2
         }
         guard safetyProtocol else {
-            throw DriverError("Require --safety-protocol vacancy-v1; rebuild the helper if needed.")
+            throw DriverError("Require --safety-protocol user-save-v1; rebuild the helper if needed.")
         }
         guard index == arguments.count, !slots.isEmpty,
               Set(slots).count == slots.count, let verifyVia, !slots.contains(verifyVia),
@@ -2018,7 +2137,9 @@ func acquireReportLock(_ path: String, inherited: Int32?) throws -> Int32 {
 }
 
 @MainActor
-func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
+func applyReport(
+    _ path: String, target: ApplyTarget, automaticallySave: Bool = false
+) async -> DriverResult {
     var result = DriverResult()
     do {
         let reportLock = try acquireReportLock(path, inherited: target.reportLockFD)
@@ -2104,8 +2225,12 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
                   let saveFrame = try cortex.elementFrame(saveWindow), !saveFrame.isEmpty else {
                 throw DriverError("The Save As window could not be identified.")
             }
-            try await cortex.savePreset(slot: slot, name: name) {
+            try await cortex.savePreset(slot: slot, name: name, automaticallySave: automaticallySave) {
                 result.pending_preset = preset
+            }
+            if !automaticallySave {
+                result.status = "ready_for_user_save"
+                return result
             }
             _ = try await cortex.wait("The save result could not be confirmed in My Presets.", seconds: 7) {
                 guard let header = try await cortex.presetHeader(), header.slot == preset.slot,

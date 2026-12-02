@@ -19,7 +19,9 @@ original channel count, rate and format.
 | `auto` | Use supplied stems first. With Demucs installed, prefer a cached six-source checkpoint and otherwise select four-source. Use DSP if Demucs is absent. |
 
 A selected model failure raises an error. The default checkpoint cache is `models/torch`
-under the [assets root](music-copy.md#runtime-and-assets). Set `TORCH_HOME` to use another cache.
+under the [assets root](music-copy.md#runtime-and-assets). On this Mac, the cached checkpoints
+are in the main checkout. From another worktree or checkout, run
+`export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`. Set `TORCH_HOME` to use another cache.
 Demucs downloads its public
 checkpoint on first use unless it already exists. To prepare the six-source cache, explicitly choose `demucs-6s` once. Choose `demucs` to prepare or force four-source. The input audio is processed on this
 computer. Install the project dependencies and optional model extra with

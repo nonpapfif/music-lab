@@ -1022,11 +1022,17 @@ extension SaveInputBackend {
         if !evidence.rows.contains(where: { $0.slot == targetSlot }) {
             let bankRegion = evidence.image.layout.bankRegion
                 .offsetBy(dx: evidence.dialog.frame.minX, dy: evidence.dialog.frame.minY)
-            guard let bank = try saveBankButton(String(targetSlot.dropLast()), in: bankRegion),
+            let bankTitle = String(targetSlot.dropLast())
+            guard let bank = try saveBankButton(bankTitle, in: bankRegion),
                   let frame = elementFrame(bank) else {
                 throw DriverError("The requested save bank could not be identified.")
             }
-            try await clickSaveElement(bank, at: frame.center, in: evidence.dialog)
+            try await clickSaveElement(bank, at: frame.center, in: evidence.dialog) {
+                guard let current = try self.saveBankButton(bankTitle, in: bankRegion) else {
+                    return false
+                }
+                return self.sameElement(current, bank)
+            }
             let after = try await saveSlotRows()
             guard after.dialog == evidence.dialog, after.windowID == evidence.windowID,
                   after.fieldValue == evidence.fieldValue,
@@ -1181,11 +1187,14 @@ extension CortexControl: SaveInputBackend {
     func sameElement(_ lhs: AXUIElement, _ rhs: AXUIElement) -> Bool { CFEqual(lhs, rhs) }
 
     func saveBankButton(_ title: String, in region: CGRect) throws -> AXUIElement? {
-        let banks = try saveBanks(elements()).filter {
-            guard $0.title == title, let button = $0.frame else { return false }
-            return region.contains(button.center)
+        let frame = try windowFrame()
+        guard let layout = SaveLayout(window: frame),
+              layout.bankRegion.offsetBy(dx: frame.minX, dy: frame.minY) == region else {
+            return nil
         }
-        return banks.count == 1 ? banks.first : nil
+        let evidence = try verifiedSaveBanks(elements(), window: frame, checks: SaveChecks())
+        guard let index = evidence.titles.firstIndex(of: title) else { return nil }
+        return evidence.banks[index]
     }
 
     func captureSaveImage(
@@ -1397,10 +1406,29 @@ extension CortexControl {
         }
     }
 
-    func saveBanks(_ tree: [AXUIElement], window: CGRect? = nil) -> [AXUIElement] {
-        let banks = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
-        guard let window else { return banks }
-        return savePanelBanks(banks, window: window, frameAt: { $0.frame })
+    func verifiedSaveBanks(
+        _ tree: [AXUIElement], window: CGRect, checks: SaveChecks
+    ) throws -> (banks: [AXUIElement], titles: [String], frames: [CGRect?]) {
+        let numeric = tree.indices.filter {
+            tree[$0].role == "AXButton" && Int(tree[$0].title) != nil
+        }
+        let indices = savePanelBanks(numeric, window: window, frameAt: { tree[$0].frame })
+        let banks = indices.map { tree[$0] }
+        let titles = banks.map(\.title)
+        let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
+        var bankFrames: [CGRect?] = []
+        var states: [Int: SaveElementState] = [:]
+        guard savePanelLayout(outlines: outlines, titles: titles, frameAt: {
+            let state = elementState(banks[$0])
+            states[indices[$0]] = state
+            bankFrames.append(state.frame)
+            return state.frame
+        }, window: window, checks: checks),
+        checks.check("save.panelBankOrder", panelBankOrder(
+            indices, count: tree.count, window: window,
+            stateAt: { states[$0] ?? elementState(tree[$0]) }
+        )) else { throw checks.error }
+        return (banks, titles, bankFrames)
     }
 
     func saveSlotRows() async throws -> SaveObservation<SaveDialogIdentity> {
@@ -1424,16 +1452,8 @@ extension CortexControl {
         let saveState = elementState(save)
         let tree = try elements()
         let texts = saveTexts(tree, window: window)
-        let banks = saveBanks(tree, window: window)
-        let titles = banks.map(\.title)
         let checks = SaveChecks()
-        let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
-        var bankFrames: [CGRect?] = []
-        guard savePanelLayout(outlines: outlines, titles: titles, frameAt: {
-            let frame = banks[$0].frame
-            bankFrames.append(frame)
-            return frame
-        }, window: window, checks: checks) else { throw checks.error }
+        let (_, titles, bankFrames) = try verifiedSaveBanks(tree, window: window, checks: checks)
         let (pixels, capturedFrame, capturedID) = try await screenshot(
             in: dialog.window, frame: window, windowID: id
         )
@@ -1450,9 +1470,9 @@ extension CortexControl {
                                requireConnection() == "Cortex Control v4.1.0"),
               checks.check("save.textsAfterCapture", saveTexts(current, window: window) == texts)
         else { throw checks.error }
-        let currentBanks = saveBanks(current, window: window)
-        guard checks.check("save.bankTitlesAfterCapture", currentBanks.map(\.title) == titles),
-              checks.check("save.bankFramesAfterCapture", currentBanks.map(\.frame) == bankFrames)
+        let currentBanks = try verifiedSaveBanks(current, window: window, checks: checks)
+        guard checks.check("save.bankTitlesAfterCapture", currentBanks.titles == titles),
+              checks.check("save.bankFramesAfterCapture", currentBanks.frames == bankFrames)
         else { throw checks.error }
         let decoded = SaveDialogImage(shot.0, frame: shot.1)
         guard checks.check("save.imageFormat", decoded != nil), let image = decoded,
@@ -1469,9 +1489,9 @@ extension CortexControl {
         let final = try elements()
         guard checks.check("save.textsAfterOCR", saveTexts(final, window: window) == texts)
         else { throw checks.error }
-        let finalBanks = saveBanks(final, window: window)
-        guard checks.check("save.bankTitlesAfterOCR", finalBanks.map(\.title) == titles),
-              checks.check("save.bankFramesAfterOCR", finalBanks.map(\.frame) == bankFrames)
+        let finalBanks = try verifiedSaveBanks(final, window: window, checks: checks)
+        guard checks.check("save.bankTitlesAfterOCR", finalBanks.titles == titles),
+              checks.check("save.bankFramesAfterOCR", finalBanks.frames == bankFrames)
         else { throw checks.error }
         return SaveObservation(dialog: dialog, windowID: id, rows: rows.map { row in
             SaveSlotEvidence(slot: row.slot,

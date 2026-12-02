@@ -11,6 +11,7 @@ import soundfile as sf
 
 from acoustic.features import RATE
 from acoustic.note_model import NoteSpan
+from rearrange_studio.service import AnalysisOptions, StudioService
 from studio import main
 
 
@@ -190,3 +191,61 @@ def test_empty_worker_notes_do_not_fall_back(
     bass = json.loads(Path(result["source"]).read_text())["tracks"][0]
     assert bass["transcription_backend"] == "tsumugi_and_spectrum"
     assert bass["events"] == bass["model_notes"] == []
+
+
+def test_reanalysis_inherits_saved_bass_source(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    library = tmp_path / "runs"
+    args = run_args(recording, library, "bass")
+    assert main([*args, "--tsumugi-bass"]) == 0
+    key = json.loads(capsys.readouterr().out)["session"]
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        for options, selected in (
+            (AnalysisOptions("dsp", bpm=120, first_downbeat=0), True),
+            (AnalysisOptions("dsp", bpm=120, first_downbeat=0, tsumugi_bass=False), False),
+            (AnalysisOptions("dsp", bpm=120, first_downbeat=0), False),
+            (AnalysisOptions("dsp", bpm=120, first_downbeat=0, tsumugi_bass=True), True),
+        ):
+            service.reanalyze(key, state["revision"], options).future.result(timeout=30)
+            state = service.detail(key)
+            assert state["status"] == "ready", state["error"]
+            assert state["tsumugi_bass"] is selected
+            expected = "tsumugi_and_spectrum" if selected else "dsp"
+            assert state["document"]["tracks"][0]["transcription_backend"] == expected
+
+        assert main(args) == 0
+        default_key = json.loads(capsys.readouterr().out)["session"]
+        default_state = service.detail(default_key)
+        service.reanalyze(
+            default_key, default_state["revision"], AnalysisOptions("dsp", bpm=120)
+        ).future.result(timeout=30)
+        default_state = service.detail(default_key)
+        assert default_state["status"] == "ready", default_state["error"]
+        assert "tsumugi_bass" not in default_state
+        assert default_state["document"]["tracks"][0]["transcription_backend"] == "dsp"
+    finally:
+        service.jobs.close()
+
+
+def test_retry_inherits_saved_bass_source(tmp_path: Path, recording: Path, worker: Path) -> None:
+    library = tmp_path / "runs"
+    worker.unlink()
+    assert main([*run_args(recording, library, "bass"), "--tsumugi-bass"]) == 1
+    service = StudioService(library)
+    try:
+        key = service.library()[0]["id"]
+        assert service.detail(key)["tsumugi_bass"] is True
+        worker.write_bytes(b"fake checkpoint")
+        service.retry(key).future.result(timeout=30)
+        state = service.detail(key)
+        assert state["status"] == "ready", state["error"]
+        assert state["tsumugi_bass"] is True
+        assert state["document"]["tracks"][0]["transcription_backend"] == "tsumugi_and_spectrum"
+    finally:
+        service.jobs.close()

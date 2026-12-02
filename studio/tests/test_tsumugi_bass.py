@@ -278,3 +278,16 @@ def test_missing_assets_fail_before_separation(
     with pytest.raises(RuntimeError, match="separator called"):
         analyzer.analyze(recording, tmp_path / "default", backend="demucs")
     separator.extract.assert_called_once()
+
+
+def test_unexecutable_interpreter_fails_before_separation(
+    tmp_path: Path, recording: Path, worker: Path
+) -> None:
+    from acoustic.analyzer import AudioAnalyzer
+
+    (tmp_path / "fake-python").chmod(0o644)
+    separator = Mock()
+    analyzer = AudioAnalyzer(separator=separator)
+    with pytest.raises(FileNotFoundError, match="executable Music Copy interpreter"):
+        analyzer.analyze(recording, tmp_path / "opted-in", backend="demucs", tsumugi_bass=True)
+    separator.extract.assert_not_called()

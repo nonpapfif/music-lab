@@ -72,6 +72,101 @@ func standardBankButtons(_ titles: [String]) -> Bool {
     titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
 }
 
+struct CaptureWindowBinding: Equatable {
+    let id: CGWindowID
+    let pid: pid_t
+    let frame: CGRect
+
+    func uniquelyMatches(_ candidates: [CaptureWindowBinding]) -> Bool {
+        let matches = candidates.filter {
+            $0.pid == pid && abs($0.frame.width - frame.width) < 2 &&
+                abs($0.frame.height - frame.height) < 2 &&
+                abs($0.frame.minX - frame.minX) < 2 && abs($0.frame.minY - frame.minY) < 2
+        }
+        return id != 0 && matches.count == 1 && matches[0].id == id
+    }
+
+    func canReuse(_ cached: CaptureWindowBinding?, sameAXWindow: Bool) -> Bool {
+        cached == self && sameAXWindow
+    }
+}
+
+// Observed browser after Cancel (screen5.png), not the Save As layout.
+let presetBrowserSidebar = CGRect(x: 118, y: 274, width: 216, height: 414)
+
+func presetBrowserSidebarLabels(_ labels: [String]) -> Bool {
+    // Vision includes the search icon and disclosure mark in screen5.png.
+    let observed = labels.map { label in
+        if label == "Q Search" { return "Search" }
+        if label == "• PRESETS" { return "PRESETS" }
+        return label
+    }
+    return ["Search", "Recent", "Favorites", "PRESETS", "My Presets"].allSatisfy { label in
+        observed.filter { $0 == label }.count == 1
+    }
+}
+
+func presetBrowserLayout(_ tree: [SaveElementState], window: CGRect) -> Bool {
+    guard abs(window.width - 1308) <= 1, abs(window.height - 960) <= 1,
+          tree.filter({ $0.role == "AXRadioButton" && $0.title == "GRID" }).count == 1,
+          tree.allSatisfy({ state in
+              !state.role.isEmpty &&
+                  (!["AXButton", "AXRadioButton", "AXStaticText", "AXTextArea"].contains(state.role)
+                   || state.frame != nil)
+          })
+    else { return false }
+    func local(_ state: SaveElementState) -> CGRect? {
+        state.frame?.offsetBy(dx: -window.minX, dy: -window.minY)
+    }
+    let saveControls = CGRect(x: 1000, y: 270, width: 177, height: 47)
+    let panel = CGRect(x: 118, y: 156, width: 1072, height: 676)
+    let buttons = tree.filter { $0.role == "AXButton" }
+    guard buttons.allSatisfy({ button in
+        guard let frame = local(button) else { return false }
+        return !saveControls.intersects(frame) &&
+            !(panel.intersects(frame) && ["Cancel", "Save"].contains(button.title))
+    }) else { return false }
+    // The Save As name field spans the panel; the browser has no such field.
+    guard !tree.contains(where: {
+        $0.role == "AXTextArea" && local($0).map {
+            $0.width > 1000 && abs($0.minY - 214) < 3
+        } == true
+    }) else { return false }
+    let bankArea = CGRect(x: 332, y: 282, width: 190, height: 376)
+    let banks = buttons.filter { Int($0.title) != nil }
+    guard standardBankButtons(banks.map(\.title)) else { return false }
+    var bankFrames: [CGRect] = []
+    for bank in banks {
+        guard let number = Int(bank.title), let f = local(bank), !f.isEmpty,
+              bankArea.contains(f), (40...46).contains(f.width), (40...46).contains(f.height),
+              abs(f.minX - (334 + CGFloat((number - 1) % 4) * 46.5)) <= 3,
+              abs(f.minY - (284 + CGFloat((number - 1) / 4) * 46.8)) <= 3,
+              bankFrames.allSatisfy({ $0.intersection(f).isEmpty }) else { return false }
+        bankFrames.append(f)
+    }
+    let texts = tree.filter { $0.role == "AXStaticText" }
+    // The complete visible bank begins below the browser heading, about 158 pt
+    // above the Save As rows. Verify the two columns, not just eight slot strings.
+    var rows: [SaveSlotEvidence] = []
+    for index in 0..<8 {
+        let expectedY = 326 + CGFloat(index) * 41.8
+        let matches = texts.enumerated().filter { _, text in
+            guard let f = local(text) else { return false }
+            return abs(f.minX - 528) <= 2 && abs(f.minY - expectedY) <= 3 &&
+                text.value.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
+                                 options: .regularExpression) != nil
+        }
+        guard matches.count == 1, let (offset, label) = matches.first,
+              offset + 1 < texts.count, let f = local(label),
+              abs(f.width - 50) <= 2, (39...43).contains(f.height),
+              let name = local(texts[offset + 1]), !texts[offset + 1].value.isEmpty,
+              abs(name.minX - 567) <= 2, name.width >= 100,
+              name.minY == f.minY, name.height == f.height else { return false }
+        rows.append(SaveSlotEvidence(slot: label.value, frame: f, selected: nil, vacant: nil))
+    }
+    return standardBank(rows)
+}
+
 struct SaveDialogImage {
     let width: Int
     let height: Int

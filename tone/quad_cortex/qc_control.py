@@ -168,7 +168,8 @@ def apply_native_qc(
         except BlockingIOError as error:
             raise ValueError("Another apply is in progress for this generation report.") from error
         _apply_locked(
-            report_path, driver, slots, verify_via, allow_reference, allow_banks, midi_uid
+            report_path, driver, slots, verify_via, allow_reference, allow_banks,
+            midi_uid, descriptor,
         )
     finally:
         os.close(descriptor)
@@ -182,6 +183,7 @@ def _apply_locked(
     allow_reference: str | None,
     allow_banks: list[int] | None,
     midi_uid: int | None,
+    descriptor: int,
 ) -> None:
     if report_path.is_symlink():
         raise ValueError("The generation report must not be a symbolic link.")
@@ -203,7 +205,10 @@ def _apply_locked(
         {asset["name"] for asset in report["assets"]}
     ) != len(slots):
         raise ValueError("Specify one target slot per uniquely named recipe in report order.")
-    command = [str(driver), "--report", str(report_path), "--safety-protocol", "vacancy-v1"]
+    command = [
+        str(driver), "--report", str(report_path), "--safety-protocol", "vacancy-v1",
+        "--report-lock-fd", str(descriptor),
+    ]
     for slot in slots:
         command.extend(["--slot", slot])
     command.extend(["--verify-via", verify_via])
@@ -222,6 +227,7 @@ def _apply_locked(
             encoding="utf-8",
             errors="replace",
             timeout=900,
+            pass_fds=(descriptor,),
         )
     except OSError as error:
         native = {"status": "failed", "stage": "launch", "presets": [], "error": str(error)}

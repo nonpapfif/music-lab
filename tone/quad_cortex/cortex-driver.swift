@@ -310,8 +310,15 @@ final class CortexControl {
     }
 
     func click(_ point: CGPoint, count: Int = 1) async throws {
+        try await click(point, count: count, expected: nil)
+    }
+
+    private func click(_ point: CGPoint, count: Int, expected: AXUIElement?) async throws {
         try assertFrontmost("clicking at \(Int(point.x)), \(Int(point.y))")
-        try assertTarget(point)
+        let initialHit = try assertTarget(point)
+        if let expected, !CFEqual(initialHit, expected) {
+            throw DriverError("The click did not hit the intended AX element.")
+        }
         let source = CGEventSource(stateID: .privateState)
         guard CGWarpMouseCursorPosition(point) == .success else {
             throw DriverError("The pointer could not reach Cortex Control.")
@@ -321,6 +328,12 @@ final class CortexControl {
             for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
                 if kind != .leftMouseUp {
                     try assertFrontmost("clicking at \(Int(point.x)), \(Int(point.y))")
+                }
+                if kind == .leftMouseDown, let expected {
+                    guard CFEqual(try assertTarget(point), expected) else {
+                        throw DriverError("The click target changed after moving the pointer.")
+                    }
+                    try assertFrontmost("clicking the intended AX element")
                 }
                 guard let event = CGEvent(
                     mouseEventSource: source, mouseType: kind,
@@ -798,25 +811,44 @@ extension CortexControl {
         }
         try await click(cell.center)
         try await ensureCategories()
-        let category = try await wait("The \(categoryName) category was not available.") {
+        var row = try await wait("The \(categoryName) category was not available.") {
             try self.category(categoryName)
-        }
-        guard let categoryFrame = category.frame else {
-            throw DriverError("The \(categoryName) category has no visible position.")
         }
         let win = try windowFrame()
         let tab = try gridTab()
         let categoryPaneWidth = win.width * 0.245
-        let chevron = CGPoint(
-            x: win.minX + categoryPaneWidth - tab.height * 0.31, y: categoryFrame.midY
-        )
-        try await click(chevron)
-        _ = try await wait("The \(categoryName) model list did not open.") {
-            guard let header = try self.category(categoryName)?.frame,
-                  header.height < tab.height * 0.72,
-                  header.midY < tab.maxY + tab.height
-            else { return nil as Bool? }
-            return true
+        func isListHeader(_ frame: CGRect?) -> Bool {
+            guard let frame else { return false }
+            return frame.height < tab.height * 0.72 && frame.midY < tab.maxY + tab.height
+        }
+        for attempt in 1...2 {
+            if attempt == 2 {
+                guard let current = try category(categoryName) else {
+                    throw DriverError("The \(categoryName) category row disappeared before retry.")
+                }
+                row = current
+            }
+            guard let frame = row.frame, frame.midX.isFinite, frame.midY.isFinite else {
+                throw DriverError("The \(categoryName) category row has no visible position for click \(attempt).")
+            }
+            // Do not click a list header if the first click opened the list late.
+            if isListHeader(frame) { break }
+            do {
+                try await click(frame.center, count: 1, expected: row)
+            } catch {
+                throw DriverError("The \(categoryName) category row click \(attempt) failed: " +
+                                  error.localizedDescription)
+            }
+            let timeout = "The \(categoryName) model list did not open after guarded row click \(attempt)."
+            do {
+                _ = try await wait(timeout) {
+                    isListHeader(try self.category(categoryName)?.frame) ? true : nil
+                }
+                break
+            } catch let error as DriverError where attempt == 1 && error.message == timeout {
+                // Only a list-open timeout permits one fresh, guarded row click.
+                continue
+            }
         }
 
         let region = CGRect(

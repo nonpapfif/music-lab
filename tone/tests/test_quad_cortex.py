@@ -349,8 +349,8 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                         [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
                         capture_output=True, text=True, check=False,
                     )
-                    # The real Cancel receipt still exposes the editor. Keep the
-                    # separate browser guard unchanged and prove the save panel first.
+                    # Both the Save As and settled browser receipts expose the editor.
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("PASS save.panelBankTitles", result.stdout)
                     self.assertIn("PASS save.panelBankFrames", result.stdout)
                     self.assertIn("PASS save.nameFieldIdentity", result.stdout)
@@ -358,8 +358,13 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                     self.assertIn("PASS save.saveIdentity", result.stdout)
                     self.assertIn("PASS save.standardBank", result.stdout)
                     self.assertIn("PASS save.noGreenBelowSetlist", result.stdout)
-                    self.assertEqual(result.returncode, 1)
-                    self.assertIn("First failing check: browser.bankTitles", result.stdout)
+                    self.assertIn("PASS browser.bankTitles", result.stdout)
+                    self.assertIn("PASS browser.bank.32.nonOverlapping", result.stdout)
+                    self.assertIn("PASS browser.standardBank", result.stdout)
+                    self.assertIn("PASS browser.sidebar.My Presets", result.stdout)
+                    self.assertIn("EVIDENCE 7H: vacant=Optional(true), selected=Optional(true)",
+                                  result.stdout)
+                    self.assertIn("First failing check: none", result.stdout)
 
     def test_calibration_replay_reports_duplicate_browser_bank(self) -> None:
         fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"

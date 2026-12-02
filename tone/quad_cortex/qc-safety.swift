@@ -191,13 +191,16 @@ func standardBankButtons(_ titles: [String]) -> Bool {
     titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
 }
 
-func savePanelBanks<T>(_ buttons: [T], window: CGRect, frameAt: (T) -> CGRect?) -> [T] {
+func savePanelBanks<T>(
+    _ buttons: [T], window: CGRect, browser: Bool = false, frameAt: (T) -> CGRect?
+) -> [T] {
     // With at most 32 candidates, removing any cannot turn a failed bank proof
     // into a valid one. Keep the normal layout check's lazy frame reads.
     guard buttons.count > 32, let layout = SaveLayout(window: window) else { return buttons }
-    let region = layout.bankRegion.offsetBy(dx: window.minX, dy: window.minY)
+    let panel = browser ? layout.browserBanks : layout.bankRegion
+    let region = panel.offsetBy(dx: window.minX, dy: window.minY)
     return buttons.filter {
-        // The cab editor behind Save As has numeric mic buttons. Exclude only
+        // The cab editor behind Save As and the browser has numeric mic buttons. Exclude only
         // known disjoint frames; unreadable or partially overlapping banks must fail.
         guard let frame = frameAt($0), !frame.isEmpty,
               [frame.minX, frame.minY, frame.maxX, frame.maxY].allSatisfy(\.isFinite)
@@ -325,7 +328,8 @@ func presetBrowserLayout(
         } == true
     })) else { return false }
     let bankArea = layout.browserBanks
-    let banks = buttons.filter { Int($0.title) != nil }
+    let numeric = buttons.filter { Int($0.title) != nil }
+    let banks = savePanelBanks(numeric, window: window, browser: true, frameAt: { $0.frame })
     guard checks.check("browser.bankTitles", standardBankButtons(banks.map(\.title)))
     else { return false }
     var bankFrames: [CGRect] = []

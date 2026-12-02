@@ -897,6 +897,57 @@ func testRealCloseAnimation() async throws {
 }
 
 @MainActor
+func testBrowserWithCabEditor() async throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-save-stage-20261202")
+    let tree = try calibrationTree(fixture.appendingPathComponent("browser-axdump.txt"),
+                                   browser: true)
+    let window = tree.first!.frame!
+    let numeric = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
+    require(numeric.count == 34)
+    require(presetBrowserLayout(tree, window: window))
+
+    let first = tree.firstIndex { $0.role == "AXButton" && $0.title == "1" }!
+    let bank = tree[first]
+    var missing = tree
+    missing.remove(at: first)
+    let missingChecks = SaveChecks()
+    require(!presetBrowserLayout(missing, window: window, checks: missingChecks))
+    require(missingChecks.firstFailure == "browser.bankTitles")
+    for frame in [bank.frame, bank.frame!.offsetBy(dx: -4, dy: 0), .zero, nil] as [CGRect?] {
+        let extra = SaveElementState(frame: frame, role: bank.role, title: bank.title,
+                                     value: bank.value)
+        require(!presetBrowserLayout(tree + [extra], window: window))
+    }
+    var shifted = tree
+    shifted[first] = SaveElementState(frame: bank.frame!.offsetBy(dx: -4, dy: 0),
+                                      role: bank.role, title: bank.title, value: bank.value)
+    let shiftedChecks = SaveChecks()
+    require(!presetBrowserLayout(shifted, window: window, checks: shiftedChecks))
+    require(shiftedChecks.firstFailure == "browser.bank.1.geometry")
+
+    let shot = try Data(contentsOf: fixture.appendingPathComponent("after-cancel.png"))
+    // Run both the Cancel and post-Return dismissal paths against the actual
+    // settled browser evidence, with no real AX queries or posted input.
+    for foreground in [true, false] {
+        let fake = FakeSaveInput()
+        fake.dialog.frame = window
+        fake.browserEvidence = tree
+        fake.browserImage = NSBitmapImageRep(data: shot)!.cgImage!
+        if foreground {
+            try await fake.closeSaveDialog()
+            require(fake.clicks == 1 && fake.releases == 1)
+        } else {
+            fake.open = false
+            try await fake.dismissPresetBrowser(in: fake.dialog.window, frame: window,
+                                                foreground: false)
+            require(fake.clicks == 0 && fake.releases == 0)
+        }
+        require(fake.escapes == [foreground] && fake.returns == 0)
+    }
+}
+
+@MainActor
 func testRealRowSelectionRejectsBrowser() async throws {
     let fake = FakeSaveInput()
     fake.clickFault = .browser
@@ -1124,6 +1175,7 @@ struct QCSafetyTests {
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealCloseAnimation()
+        try await testBrowserWithCabEditor()
         try await testRealRowSelectionRejectsBrowser()
         try await testSwallowedSaveClick()
         try await testRetryMoveRechecksRowOwnershipAndDialogEvidence()

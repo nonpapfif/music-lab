@@ -62,7 +62,7 @@ datasets/
 *.mov
 *.pdf
 .build/
-/profiles/kick-back-and-universe.json
+/profiles/*.json
 /references/fx-rates.csv
 /references/fx-sweep.csv
 /neural-preset-lab/native_render

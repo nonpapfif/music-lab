@@ -128,9 +128,11 @@ private func replayCalibration(_ directory: URL) throws {
             return saveTextEvidence(state.value, frame: frame, window: window)
         }
     }
-    func banks(_ states: [SaveElementState]) -> [SaveElementState] {
-        let numeric = states.filter { $0.role == "AXButton" && Int($0.title) != nil }
-        return savePanelBanks(numeric, window: window, frameAt: { $0.frame })
+    func bankIndices(_ states: [SaveElementState]) -> [Int] {
+        let numeric = states.indices.filter {
+            states[$0].role == "AXButton" && Int(states[$0].title) != nil
+        }
+        return savePanelBanks(numeric, window: window, frameAt: { states[$0].frame })
     }
     func shot(_ name: String) throws -> CGImage {
         guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: directory.appendingPathComponent(name))),
@@ -144,7 +146,9 @@ private func replayCalibration(_ directory: URL) throws {
     }
     let dialog = try shot("dialog.png")
     let afterCancel = try shot("after-cancel.png")
-    let bankStates = banks(tree)
+    let indices = bankIndices(tree)
+    let dumpIndices = bankIndices(dialogDump)
+    let bankStates = indices.map { tree[$0] }
     let decoded = SaveDialogImage(dialog, frame: window)
     func dialogControls(_ states: [SaveElementState], prefix: String)
         -> (CGRect, CGRect, String, SaveElementState)? {
@@ -172,7 +176,7 @@ private func replayCalibration(_ directory: URL) throws {
     guard checks.check("receipt.dialogWindow", dialogDump.first?.frame == window),
           checks.check("receipt.browserWindow", browser.first?.frame == window),
           checks.check("receipt.dialogTextsMatch", texts(tree) == texts(dialogDump)),
-          checks.check("receipt.dialogBanksMatch", bankStates == banks(dialogDump)),
+          checks.check("receipt.dialogBanksMatch", bankStates == dumpIndices.map { dialogDump[$0] }),
           let controls = dialogControls(tree, prefix: "save"),
           let dumpControls = dialogControls(dialogDump, prefix: "receipt.dialogDump"),
           checks.check("receipt.cancelFrameMatch", controls.0 == dumpControls.0),
@@ -182,6 +186,12 @@ private func replayCalibration(_ directory: URL) throws {
           savePanelLayout(outlines: tree.filter { $0.role == "AXOutline" }.compactMap(\.frame),
                           titles: bankStates.map(\.title), frameAt: { bankStates[$0].frame },
                           window: window, checks: checks),
+          checks.check("save.panelBankOrder", panelBankOrder(
+            indices, count: tree.count, window: window, stateAt: { tree[$0] }
+          )),
+          checks.check("receipt.dialogDump.bankOrder", panelBankOrder(
+            dumpIndices, count: dialogDump.count, window: window, stateAt: { dialogDump[$0] }
+          )),
           checks.check("save.imageFormat", decoded != nil), let image = decoded,
           let rows = saveRows(texts(tree), buttons: bankStates.map(\.title), image: image,
                               checks: checks),

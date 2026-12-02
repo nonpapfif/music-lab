@@ -155,13 +155,36 @@ enum SaveLayout: Equatable {
         return CGFloat(measured[index])
     }
 
-    func browserBankOrigin(_ index: Int) -> CGPoint {
-        if self == .large {
-            return CGPoint(x: 334 + CGFloat(index % 4) * 46.5,
-                           y: 284 + CGFloat(index / 4) * 46.8)
-        }
-        return CGPoint(x: [333, 380, 426, 473][index % 4],
-                       y: [283, 329, 376, 423, 469, 516, 562, 609][index / 4])
+    func bankFrame(_ index: Int, browser: Bool) -> CGRect {
+        let column = index % 4
+        let row = index / 4
+        let xs = self == .large ? [334, 381, 427, 474] : [333, 380, 426, 473]
+        let ys = self == .large
+            ? (browser ? [283, 330, 377, 423, 470, 517, 564, 610]
+               : [441, 487, 534, 581, 627, 674, 721, 768])
+            : (browser ? [283, 329, 376, 423, 469, 516, 562, 609]
+               : [440, 486, 533, 580, 626, 673, 719, 766])
+        let heights = self == .large
+            ? (browser ? [46, 45, 45, 46, 45, 45, 45, 46] : [45, 46, 45, 45, 46, 45, 45, 45])
+            : [45, 46, 45, 45, 45, 45, 46, 45]
+        return CGRect(x: xs[column], y: ys[row], width: self == .large && column == 2 ? 46 : 45,
+                      height: heights[row])
+    }
+
+    func bankIndicatorFrame(_ index: Int, browser: Bool) -> CGRect {
+        let column = index % 4
+        let row = index / 4
+        let bank = bankFrame(index, browser: browser)
+        let xs = self == .large ? [349, 395, 442, 489] : [348, 394, 441, 488]
+        let offsets = self == .large
+            ? (browser ? [35, 34, 34, 35, 35, 34, 34, 35] : [34, 35, 34, 34, 35, 35, 34, 34])
+            : [34, 35, 34, 34, 35, 34, 35, 34]
+        let heights = self == .large
+            ? (browser ? [3, 4, 4, 3, 3, 4, 3, 3] : [4, 3, 4, 4, 3, 3, 4, 4])
+            : [4, 3, 4, 3, 3, 4, 3, 4]
+        return CGRect(x: CGFloat(xs[column]), y: bank.minY + CGFloat(offsets[row]),
+                      width: self == .large ? (column == 0 ? 15 : 16) : (column == 3 ? 15 : 16),
+                      height: CGFloat(heights[row]))
     }
 }
 
@@ -191,6 +214,54 @@ func standardBankButtons(_ titles: [String]) -> Bool {
     titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
 }
 
+func calibratedFrameMatches(_ frame: CGRect, _ expected: CGRect) -> Bool {
+    !frame.isEmpty && abs(frame.minX - expected.minX) <= 1 &&
+        abs(frame.minY - expected.minY) <= 1 && abs(frame.width - expected.width) <= 1 &&
+        abs(frame.height - expected.height) <= 1
+}
+
+// Cortex Control exposes the bank groups and buttons as a flat, ordered AX list.
+// Prove the recorded contiguous column/row block, not a geometric guess at ancestry.
+func panelBankOrder(
+    _ indices: [Int], count: Int, window: CGRect, browser: Bool = false,
+    stateAt: (Int) -> SaveElementState
+) -> Bool {
+    guard let layout = SaveLayout(window: window), let first = indices.first, first >= 2,
+          first + 71 < count,
+          indices == (0..<32).map({ first + ($0 / 4) * 9 + $0 % 4 }) else { return false }
+    func matches(_ index: Int, role: String, title: String = "", frame expected: CGRect) -> Bool {
+        let state = stateAt(index)
+        guard let frame = state.frame, state.role == role, state.title == title, state.value.isEmpty
+        else { return false }
+        return calibratedFrameMatches(frame.offsetBy(dx: -window.minX, dy: -window.minY), expected)
+    }
+    let top = layout.bankFrame(0, browser: browser)
+    // The AX column group includes the clipped scroll area, not just the visible banks.
+    let column = CGRect(x: top.minX, y: top.minY, width: 185,
+                        height: layout == .large ? 554 : 553)
+    guard matches(first - 2, role: "AXGroup", frame: column) else { return false }
+    for row in 0..<8 {
+        let firstBank = first + row * 9
+        let frame = layout.bankFrame(row * 4, browser: browser)
+        let group = CGRect(x: frame.minX, y: frame.minY, width: 185, height: frame.height)
+        guard matches(firstBank - 1, role: "AXGroup", frame: group) else { return false }
+        for col in 0..<4 {
+            let index = row * 4 + col
+            guard matches(firstBank + col, role: "AXButton", title: String(index + 1),
+                          frame: layout.bankFrame(index, browser: browser)),
+                  matches(firstBank + 4 + col, role: "AXButton",
+                          frame: layout.bankIndicatorFrame(index, browser: browser))
+            else { return false }
+        }
+    }
+    // The slot-list group immediately follows the last indicator in every capture.
+    // It delimits the block, so an extra row or indicator cannot be silently skipped.
+    let slots = CGRect(x: layout.labelX - 7, y: top.minY,
+                       width: layout == .large ? 667 : 665,
+                       height: browser ? column.height : 396)
+    return matches(first + 71, role: "AXGroup", frame: slots)
+}
+
 func savePanelBanks<T>(
     _ buttons: [T], window: CGRect, browser: Bool = false, frameAt: (T) -> CGRect?
 ) -> [T] {
@@ -216,12 +287,17 @@ func savePanelLayout(
     guard checks.check("save.windowSize", SaveLayout(window: window) != nil),
           let layout = SaveLayout(window: window) else { return false }
     let outline = layout.outline.offsetBy(dx: window.minX, dy: window.minY)
-    let bankRegion = layout.bankRegion.offsetBy(dx: window.minX, dy: window.minY)
+    var frames: [CGRect] = []
     return checks.check("save.setlistOutline", outlines.count == 1 && outlines[0] == outline) &&
         checks.check("save.panelBankTitles", standardBankButtons(titles)) &&
         checks.check("save.panelBankFrames", titles.indices.allSatisfy {
-            guard let frame = frameAt($0) else { return false }
-            return bankRegion.contains(frame)
+            guard let frame = frameAt($0), let number = Int(titles[$0]) else { return false }
+            let local = frame.offsetBy(dx: -window.minX, dy: -window.minY)
+            guard layout.bankRegion.contains(local),
+                  calibratedFrameMatches(local, layout.bankFrame(number - 1, browser: false)),
+                  frames.allSatisfy({ $0.intersection(local).isEmpty }) else { return false }
+            frames.append(local)
+            return true
         })
 }
 
@@ -328,8 +404,10 @@ func presetBrowserLayout(
         } == true
     })) else { return false }
     let bankArea = layout.browserBanks
-    let numeric = buttons.filter { Int($0.title) != nil }
-    let banks = savePanelBanks(numeric, window: window, browser: true, frameAt: { $0.frame })
+    let numeric = states.indices.filter { states[$0].role == "AXButton" && Int(states[$0].title) != nil }
+    let indices = savePanelBanks(numeric, window: window, browser: true,
+                                 frameAt: { states[$0].frame })
+    let banks = indices.map { states[$0] }
     guard checks.check("browser.bankTitles", standardBankButtons(banks.map(\.title)))
     else { return false }
     var bankFrames: [CGRect] = []
@@ -337,15 +415,16 @@ func presetBrowserLayout(
         guard checks.check("browser.bank.\(bank.title).frame", local(bank) != nil),
               let number = Int(bank.title), let f = local(bank),
               checks.check("browser.bank.\(number).geometry",
-                           !f.isEmpty && bankArea.contains(f) &&
-                           (40...46).contains(f.width) && (40...46).contains(f.height) &&
-                           abs(f.minX - layout.browserBankOrigin(number - 1).x) <= 3 &&
-                           abs(f.minY - layout.browserBankOrigin(number - 1).y) <= 3),
+                           bankArea.contains(f) &&
+                           calibratedFrameMatches(f, layout.bankFrame(number - 1, browser: true))),
               checks.check("browser.bank.\(number).nonOverlapping",
                            bankFrames.allSatisfy({ $0.intersection(f).isEmpty }))
         else { return false }
         bankFrames.append(f)
     }
+    guard checks.check("browser.bankOrder", panelBankOrder(
+        indices, count: states.count, window: window, browser: true, stateAt: { states[$0] }
+    )) else { return false }
     let texts = tree.filter { $0.role == "AXStaticText" }
     // The complete visible bank begins below the browser heading, about 158 pt
     // above the Save As rows. Verify the two columns, not just eight slot strings.

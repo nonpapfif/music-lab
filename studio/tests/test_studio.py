@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 import subprocess
@@ -13,6 +14,7 @@ import pytest
 import soundfile as sf
 
 from rearrange_studio import service as studio_service
+from rearrange_studio.audit import AuditLog, safe_message
 from rearrange_studio.service import (
     AnalysisOptions,
     ArrangementRequest,
@@ -23,6 +25,70 @@ from rearrange_studio.service import (
 from rearrange_studio.store import read
 from rearrange_studio.workflow import presets
 from studio import main
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Missing /secret/path; set MCOPY_PYTHON", "Missing [path]; set MCOPY_PYTHON"),
+        ("Missing C:\\secret\\path.", "Missing [path]."),
+        ("File unavailable at /secret/path.wav", "File unavailable at [path]"),
+        ("Unchanged   message", "Unchanged message"),
+    ],
+)
+def test_safe_message_preserves_path_punctuation(message: str, expected: str) -> None:
+    assert safe_message(ValueError(message)) == expected
+
+
+@pytest.mark.parametrize(
+    "name", ["Takes[1]", "Takes with spaces[1]", "Takes'[1]", 'Singers\' "Private Take".wav']
+)
+def test_safe_message_masks_entire_quoted_filename(tmp_path: Path, name: str) -> None:
+    with pytest.raises(FileNotFoundError) as error:
+        (tmp_path / name).read_bytes()
+    quote = repr(str(tmp_path / name))[0]
+    assert safe_message(error.value) == f"[Errno 2] No such file or directory: {quote}[path]{quote}"
+
+
+def test_safe_message_keeps_diagnostic_after_trailing_backslash(tmp_path: Path) -> None:
+    missing = f"{tmp_path}/missing\\"
+    with pytest.raises(argparse.ArgumentTypeError) as error:
+        argparse.FileType("rb")(missing)
+    assert safe_message(error.value) == (
+        "can't open '[path]': [Errno 2] No such file or directory: '[path]'"
+    )
+
+
+def test_safe_message_masks_rename_target_and_keeps_relative_text(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError) as error:
+        (tmp_path / "take").rename(tmp_path / "take-private.wav")
+    assert safe_message(error.value) == (
+        "[Errno 2] No such file or directory: '[path]' -> '[path]'"
+    )
+    with pytest.raises(FileNotFoundError) as error:
+        Path("directory").read_bytes()
+    assert safe_message(error.value) == ("[Errno 2] No such file or directory: '[path]'")
+
+
+def test_safe_message_masks_file_name_inside_wrapped_message(tmp_path: Path) -> None:
+    missing = tmp_path / 'Singers\' "Private Take".wav'
+    with pytest.raises(argparse.ArgumentTypeError) as error:
+        argparse.FileType("rb")(str(missing))
+    message = safe_message(error.value)
+    assert "Private" not in message and message.startswith("can't open ")
+
+
+def test_safe_message_stops_on_a_cyclic_cause(tmp_path: Path) -> None:
+    error = FileNotFoundError(2, "No such file or directory", str(tmp_path / "take"))
+    error.__cause__ = error
+    assert safe_message(error) == "[Errno 2] No such file or directory: '[path]'"
+    AuditLog(tmp_path).record("job", "analyze", "failed", error=error)
+    assert "[path]" in (tmp_path / "audit.jsonl").read_text()
+
+
+def test_safe_message_keeps_punctuation_outside_quoted_path() -> None:
+    error = ValueError("Missing '/secret/Takes[1].'; set MCOPY_PYTHON")
+    assert safe_message(error) == "Missing '[path]'; set MCOPY_PYTHON"
 
 
 def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None:

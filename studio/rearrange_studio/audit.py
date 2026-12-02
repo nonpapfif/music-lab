@@ -1,6 +1,7 @@
 """Append-only local event log shared by the CLI and session service."""
 
 import json
+import os
 import re
 import threading
 from datetime import UTC, datetime
@@ -8,7 +9,36 @@ from pathlib import Path
 
 
 def safe_message(exc: BaseException) -> str:
-    message = re.sub(r"(?:[A-Za-z]:)?[/\\][^\s'\"]+", "[path]", str(exc))
+    message = str(exc)
+    # OSError knows its exact file names. Mask their complete quoted forms in one pass before the
+    # general patterns, including names from a wrapped cause such as an argparse.FileType error.
+    quoted: dict[str, str] = {}
+    error: BaseException | None = exc
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        for name in (getattr(error, "filename", None), getattr(error, "filename2", None)):
+            if isinstance(name, os.PathLike):
+                name = os.fspath(name)
+            if isinstance(name, str) and name:
+                for form in (repr(name), f"'{name}'", f'"{name}"'):
+                    quoted[form] = f"{form[0]}[path]{form[0]}"
+        error = error.__cause__ or error.__context__
+    if quoted:
+        pattern = "|".join(re.escape(form) for form in sorted(quoted, key=len, reverse=True))
+        message = re.sub(pattern, lambda match: quoted[match[0]], message)
+    message = re.sub(
+        # A quoted path ends at the first matching quote followed by a delimiter, so a trailing
+        # backslash in an unescaped message cannot swallow the rest of the message.
+        r"(['\"])(?=(?:[A-Za-z]:)?[/\\])[^\r\n]*?\1(?=[\s:;,.!?)\]}]|$)",
+        r"\1[path]\1",
+        message,
+    )
+    message = re.sub(
+        r"(?:[A-Za-z]:)?[/\\][^\s'\"]+",
+        lambda match: "[path]" + match[0][len(match[0].rstrip(".,;:!?)]}")) :],
+        message,
+    )
     return " ".join(message.split())[:400] or type(exc).__name__
 
 

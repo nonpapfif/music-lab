@@ -21,7 +21,7 @@ export MCOPY_PYTHON="/absolute/path/to/old/music-copy/.venv/bin/python"
 From `studio/`:
 
 ```sh
-uv sync --locked --python 3.12 --no-dev --extra separation
+uv sync --locked --python 3.12 --extra pdf --extra separation
 uv run --locked --no-dev --extra separation python -m acoustic.setup_model
 ```
 
@@ -33,8 +33,14 @@ The arrangement CLI runs locally without a cloud service or API key.
 To use only supplied stems or spectral estimates:
 
 ```sh
-uv sync --locked --python 3.12 --no-dev
+uv sync --locked --python 3.12 --extra pdf
 ```
+
+These commands keep development and PDF packages installed in the shared environment.
+A runtime-only sync with `--no-dev` removes development packages, and omitting
+`--extra pdf` removes PDF packages. To maintain a separate runtime-only environment,
+set `UV_PROJECT_ENVIRONMENT` to a different path (for example,
+`$PWD/environments/studio-runtime`) before its `uv sync` and `uv run` commands.
 
 ## Arrange and rehearse
 
@@ -163,7 +169,7 @@ or a failed worker stop the run; there is no fallback for the opted-in bass trac
 Run from `studio/`:
 
 ```sh
-uv sync --locked --python 3.12
+uv sync --locked --python 3.12 --extra pdf
 make check
 ```
 

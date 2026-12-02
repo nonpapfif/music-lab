@@ -1,5 +1,6 @@
 """Offline tests for the Gemini command and its one-submission receipt."""
 
+import base64
 import errno
 import hashlib
 import io
@@ -386,6 +387,86 @@ class SongAnalysisTests(unittest.TestCase):
                 self.assert_pending()
                 self.assertIn("IncompleteRead", err)
                 self.assertNotIn(KEY, err)
+
+    def test_unexpected_success_body_stays_pending(self) -> None:
+        for body in (b"not JSON", b"[1,2]", b"null", b"\xff"):
+            with self.subTest(body=body):
+                self.receipt.unlink(missing_ok=True)
+                self.urlopen.side_effect = None
+                self.urlopen.return_value = io.BytesIO(body)
+                code, out, err = self.cli(*self.options)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("Unexpected Gemini response", err)
+                self.assertIn(str(self.receipt), err)
+                self.assertIn("Inspect", err)
+                self.assertNotIn("Traceback", err)
+                saved = self.receipt.read_bytes()
+                metadata = json.loads(saved)
+                self.assertNotIn("raw", metadata)
+                self.assertEqual(base64.b64decode(metadata["raw_base64"]), body)
+                calls = self.urlopen.call_count
+                code, out, err = self.cli()
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("Prior submission requires inspection", err)
+                self.assertEqual(self.urlopen.call_count, calls)
+                self.assertEqual(self.receipt.read_bytes(), saved)
+                self.assertFalse(self.dest.exists())
+
+    def test_unexpected_legacy_raw_response_stays_unchanged(self) -> None:
+        self.receipt.parent.mkdir(parents=True)
+        for raw in ("not JSON", "[1,2]", "null"):
+            with self.subTest(raw=raw):
+                self.receipt.write_text(
+                    json.dumps(
+                        {
+                            "source": SOURCE,
+                            "model": MODEL,
+                            "audio": str(self.audio.resolve()),
+                            "sha256": hashlib.sha256(
+                                self.audio.read_bytes()
+                            ).hexdigest(),
+                            "raw": raw,
+                        },
+                        indent=3,
+                    )
+                )
+                saved = self.receipt.read_bytes()
+                with patch.object(song_analysis.os, "environ", {}):
+                    for options in (self.options, []):
+                        code, out, err = self.cli(*options)
+                        self.assertEqual((code, out), (1, ""))
+                        self.assertIn("Unexpected Gemini response", err)
+                        self.assertIn(str(self.receipt), err)
+                        self.assertIn("Inspect", err)
+                        self.assertNotIn("Traceback", err)
+                        self.assertEqual(self.receipt.read_bytes(), saved)
+                        self.assertFalse(self.dest.exists())
+                self.urlopen.assert_not_called()
+
+    def test_invalid_header_key_prevents_receipt_and_request(self) -> None:
+        for key in (KEY + "\n", KEY + "\r"):
+            with self.subTest(key=repr(key)), patch.object(
+                song_analysis.os, "environ", {"GEMINI_API_KEY": key}
+            ):
+                self.receipt.unlink(missing_ok=True)
+                self.dest.unlink(missing_ok=True)
+                self.urlopen.reset_mock()
+                code, out, err = self.cli(*self.options)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("GEMINI_API_KEY", err)
+                self.assertNotIn(KEY, err)
+                self.assertFalse(self.receipt.exists())
+                self.urlopen.assert_not_called()
+
+    def test_unexpected_body_save_failure_stays_pending(self) -> None:
+        self.urlopen.side_effect = None
+        self.urlopen.return_value = io.BytesIO(b"not JSON")
+        with patch.object(song_analysis.os, "replace", side_effect=OSError("disk full")):
+            code, out, err = self.cli(*self.options)
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn(str(self.receipt), err)
+        self.assertIn("could not save", err)
+        self.assert_pending()
 
     def test_incomplete_response_preserves_raw_and_reports_reason_on_replay(
         self,

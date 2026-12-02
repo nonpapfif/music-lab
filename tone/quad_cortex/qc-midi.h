@@ -1,6 +1,7 @@
 #pragma once
 #include <CoreMIDI/CoreMIDI.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -22,11 +23,17 @@ static inline bool qc_reference_index(int index) {
     return index == 24 || index == 48;
 }
 
+static inline bool qc_slot_allowed(int index, bool allow_reference, uint32_t allowed_banks) {
+    return index >= 0 && index <= 255 &&
+        (!qc_reference_index(index) || allow_reference) &&
+        (index >= 48 || (allowed_banks & (1u << (index / 8))));
+}
+
 typedef int (*QCRecallSender)(const MIDIEventList *events, void *context);
 
 static inline int qc_dispatch_recall(int index, int scene, bool allow_reference,
-                                     QCRecallSender sender, void *context) {
-    if (index < 0 || index > 255 || (qc_reference_index(index) && !allow_reference) ||
+                                     uint32_t allowed_banks, QCRecallSender sender, void *context) {
+    if (!qc_slot_allowed(index, allow_reference, allowed_banks) ||
         scene < -1 || scene > 7) return 2;
     const UInt32 words[] = {
         MIDI1UPControlChange(0, 0, 0, index / 128),
@@ -43,35 +50,98 @@ static inline int qc_dispatch_recall(int index, int scene, bool allow_reference,
     return sender(&events, context);
 }
 
-static inline MIDIEndpointRef find_quad_cortex(void) {
+typedef struct {
+    MIDIEndpointRef endpoint;
+    MIDIUniqueID uid;
+    char name[128];
+} QCEndpointCandidate;
+
+// UID 0 means no explicit selection. Ambiguous endpoints or missing IDs fail closed.
+static inline MIDIEndpointRef qc_select_destination(
+    const QCEndpointCandidate *candidates, size_t count, MIDIUniqueID uid
+) {
     MIDIEndpointRef match = 0;
-    for (ItemCount i = 0; i < MIDIGetNumberOfDestinations(); ++i) {
-        MIDIEndpointRef endpoint = MIDIGetDestination(i);
-        CFStringRef name = NULL;
-        if (MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name) != noErr ||
-            name == NULL) {
-            continue;
-        }
-        Boolean found = CFEqual(name, CFSTR("Quad Cortex"));
-        CFRelease(name);
-        if (found) {
-            if (match) {
-                fprintf(stderr, "Multiple Quad Cortex MIDI destinations are connected.\n");
-                return 0;
-            }
-            match = endpoint;
-        }
+    if (!uid && count != 1) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (!candidates[i].uid) return 0;
+        if (uid && candidates[i].uid != uid) continue;
+        if (match) return 0;
+        match = candidates[i].endpoint;
     }
     return match;
 }
 
-static inline int qc_send_events(const MIDIEventList *events, void *context) {
-    (void)context;
-    MIDIEndpointRef destination = find_quad_cortex();
-    if (!destination) {
-        fprintf(stderr, "Connect one Quad Cortex USB MIDI destination.\n");
-        return 1;
+typedef struct {
+    MIDIUniqueID uid;
+    char *error;
+    size_t error_size;
+} QCRecallDestination;
+
+static inline MIDIEndpointRef find_quad_cortex(QCRecallDestination *selection) {
+    ItemCount total = MIDIGetNumberOfDestinations();
+    QCEndpointCandidate *candidates = calloc(total ? total : 1, sizeof(*candidates));
+    if (!candidates) return 0;
+    size_t count = 0;
+    bool unknown = false;
+    for (ItemCount i = 0; i < total; ++i) {
+        MIDIEndpointRef endpoint = MIDIGetDestination(i);
+        CFStringRef name = NULL;
+        bool named = MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name) == noErr
+            && name != NULL && CFStringGetLength(name) > 0;
+        bool stock = named && CFEqual(name, CFSTR("Quad Cortex"));
+        if (name) CFRelease(name);
+        // Identify Quad Cortex before choosing a UID. Unrelated names, however long,
+        // are never candidates; an unreadable identity still makes selection uncertain.
+        if (named && !stock) continue;
+        if (!named) unknown = true;
+        const char *display = stock ? "Quad Cortex" : "unknown display name";
+        SInt32 offline = 0;
+        if (MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyOffline, &offline) != noErr) {
+            unknown = true;
+        } else if (offline && named) {
+            continue;
+        }
+        MIDIUniqueID uid = 0;
+        if (MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyUniqueID, &uid) != noErr) uid = 0;
+        candidates[count].endpoint = endpoint;
+        candidates[count].uid = uid;
+        snprintf(candidates[count].name, sizeof(candidates[count].name), "%s", display);
+        ++count;
     }
+    MIDIEndpointRef match = unknown ? 0 : qc_select_destination(candidates, count, selection->uid);
+    if (!match) {
+        size_t used = 0;
+        const char *message = "Cannot identify one online Quad Cortex MIDI destination. "
+                              "Use --midi-uid only after identifying the correct endpoint.";
+        fprintf(stderr, "%s\n", message);
+        if (selection->error_size) {
+            int written = snprintf(selection->error, selection->error_size, "%s", message);
+            if (written > 0) used = (size_t)written;
+        }
+        for (size_t i = 0; i < count; ++i) {
+            char candidate[160];
+            if (candidates[i].uid) {
+                snprintf(candidate, sizeof(candidate), "%s (uid=%d)",
+                         candidates[i].name, (int)candidates[i].uid);
+            } else {
+                snprintf(candidate, sizeof(candidate), "%s (uid unknown)", candidates[i].name);
+            }
+            fprintf(stderr, "%s\n", candidate);
+            if (used < selection->error_size) {
+                int written = snprintf(selection->error + used, selection->error_size - used,
+                                       " %s", candidate);
+                if (written > 0) used += (size_t)written;
+            }
+        }
+    }
+    free(candidates);
+    return match;
+}
+
+static inline int qc_send_events(const MIDIEventList *events, void *context) {
+    QCRecallDestination *selection = context;
+    MIDIEndpointRef destination = find_quad_cortex(selection);
+    if (!destination) return 1;
 
     MIDIClientRef client = 0;
     MIDIPortRef port = 0;
@@ -90,6 +160,12 @@ static inline int qc_send_events(const MIDIEventList *events, void *context) {
     return 0;
 }
 
-static inline int qc_recall(int index, int scene, bool allow_reference) {
-    return qc_dispatch_recall(index, scene, allow_reference, qc_send_events, NULL);
+static inline int qc_recall(
+    int index, int scene, bool allow_reference, uint32_t allowed_banks, MIDIUniqueID uid,
+    char *error, size_t error_size
+) {
+    if (error_size) error[0] = '\0';
+    QCRecallDestination selection = {uid, error, error_size};
+    return qc_dispatch_recall(index, scene, allow_reference, allowed_banks,
+                              qc_send_events, &selection);
 }

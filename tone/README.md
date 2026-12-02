@@ -98,9 +98,13 @@ The destination directory must allow creating the temporary file and replacing t
 The [Quad Cortex tools](usage.md#quad-cortex) plan native chains and validate reports
 with Python 3.12. A native Quad Cortex preset is not a plugin-compatible preset file.
 The macOS helper contains the Cortex Control chain-building and save/readback automation.
-Python native apply currently fails closed before launching any helper: no independent evidence of
-slot vacancy has been established in the archived accessibility data. The standalone
-MIDI helper recalls explicitly selected presets and optionally scenes.
+Native apply requires the verified Cortex Control 4.1.0 Save As layout, an independent
+vacancy color check, and one selected destination border. The standalone MIDI helper recalls
+explicitly selected presets and optionally scenes. Banks 1–6 require a separate explicit
+`--allow-bank N` for each bank. Multiple online Quad Cortex MIDI destinations are refused
+unless an explicitly identified `--midi-uid UID` selects exactly one of the
+exact-named Quad Cortex endpoints. Unreadable endpoint identity also stops the operation. The driver rechecks the Save As image
+and AX identities within a strict 200 ms capture-age limit before Return.
 
 For an offline smoke check, build both helpers with Apple command-line tools and create
 a generated report. No device or Cortex Control access is needed for these commands.
@@ -110,8 +114,8 @@ work=$(mktemp -d)
 ./quad_cortex/build-helpers.command "$work/helpers"
 python3.12 -m quad_cortex.qc_control plan "$work/chain"
 "$work/helpers/cortex-driver" --validate "$work/chain/Generation.json" \
-  --safety-protocol vacancy-v1 --slot 2F --verify-via 2G
-"$work/helpers/qc-recall" 2F --bank-scheme standard-8 --validate
+  --safety-protocol vacancy-v1 --slot 7H --verify-via 7G
+"$work/helpers/qc-recall" 7H --bank-scheme standard-8 --validate
 ```
 
 The report should include Brit 2203 and the Zila Fatboy cabinet. The 632-entry catalog
@@ -120,8 +124,10 @@ spreadsheet. Both possible physical reference addresses (standard 7A and standar
 which displays as 7A in top-row PRESET Hybrid) require literal `--allow-reference 7A`.
 Only the standard eight-slot bank scheme is supported. No implicit destinations are
 supported. Apply also requires an explicitly named, different verification slot.
-Read the usage guide before operating the device. Real read-only UI evidence is needed
-to enable native save safely; scene recall, save/reload, sound and level remain unverified.
+Read the usage guide before operating the device. The supervised 2026-12-02 investigation
+confirmed standard-8 MIDI addressing and scene selection using a one-off sender. The new helper
+and its first actual save/reload still require supervised hardware validation; sound and level
+remain unverified.
 
 ## Verify
 

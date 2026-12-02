@@ -1,5 +1,6 @@
 """Rehearsal package orchestration and stage-specific export errors."""
 
+from contextlib import ExitStack
 from pathlib import Path
 
 from arrangement.domain import Record
@@ -117,29 +118,30 @@ def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path
     part_dir.mkdir(exist_ok=True)
     target = output / "score.musicxml"
     try:
-        engraver = PdfEngraver()
-        scores = [(output / "score", tracks)]
-        scores.extend((part_dir / f"P{i}", [track]) for i, track in enumerate(tracks, 1))
-        clock = ScoreClock.from_source(source, len(tracks[0][1]))
-        for prefix, selected in scores:
-            target = prefix.with_suffix(".musicxml")
-            xml = score_xml(
-                source["title"],
-                source["tempo"],
-                selected,
-                decisions,
-                source,
-                part_only=prefix.parent == part_dir,
-            )
-            target.write_bytes(xml)
-            target = prefix.with_suffix(".pdf")
-            engraver.render(xml, target)
-            player = selected[0][0]
-            if prefix.parent == part_dir and player["instrument"] in {"guitar", "bass"}:
-                target = prefix.with_suffix(".tab.musicxml")
-                target.write_bytes(tab_xml(xml, player["instrument"]))
-                target = prefix.with_suffix(".tab.pdf")
-                tab_pdf(source, player, decisions, clock, target, xml)
+        with ExitStack() as resources:
+            engraver = PdfEngraver(resources)
+            scores = [(output / "score", tracks)]
+            scores.extend((part_dir / f"P{i}", [track]) for i, track in enumerate(tracks, 1))
+            clock = ScoreClock.from_source(source, len(tracks[0][1]))
+            for prefix, selected in scores:
+                target = prefix.with_suffix(".musicxml")
+                xml = score_xml(
+                    source["title"],
+                    source["tempo"],
+                    selected,
+                    decisions,
+                    source,
+                    part_only=prefix.parent == part_dir,
+                )
+                target.write_bytes(xml)
+                target = prefix.with_suffix(".pdf")
+                engraver.render(xml, target)
+                player = selected[0][0]
+                if prefix.parent == part_dir and player["instrument"] in {"guitar", "bass"}:
+                    target = prefix.with_suffix(".tab.musicxml")
+                    target.write_bytes(tab_xml(xml, player["instrument"]))
+                    target = prefix.with_suffix(".tab.pdf")
+                    tab_pdf(source, player, decisions, clock, target, xml)
         target = output / "guide.mid"
         target.write_bytes(midi(source["tempo"], tracks, decisions, source))
         target = output / "guide.wav"

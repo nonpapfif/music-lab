@@ -18,6 +18,8 @@ private var frontmost = true
 private var wrongHit = false
 private var wrongHitAfterMove = false
 private var loseFocusAfterMove = false
+private var categoryHitOverride: Int?
+private var categoryHitAfterMove: Int?
 private var categoryPoints: [CGPoint] = []
 private var releases = 0
 private var swallowed = 0
@@ -25,7 +27,7 @@ private var modelOpen = false
 private var categoryIndex = 0
 private var modelLabel = ""
 private var modelDrags = 0
-private let modelPoint = CGPoint(x: 220, y: 310)
+private var modelPoint = CGPoint(x: 220, y: 310)
 
 func fakeDate() -> Date { Date(timeIntervalSince1970: clock) }
 func fakePause(_ seconds: Double) { clock += seconds }
@@ -37,7 +39,7 @@ func fakeAXCopyElementAtPosition(
 ) -> AXError {
     let point = CGPoint(x: CGFloat(x), y: CGFloat(y))
     if categoryIndex > 0, states[categoryIndex].frame!.contains(point) {
-        result = elements[wrongHit ? 3 : categoryIndex]
+        result = elements[wrongHit ? 3 : (categoryHitOverride ?? categoryIndex)]
     } else {
         result = elements[0]
     }
@@ -53,6 +55,7 @@ func fakePost(_ event: CGEvent) {
     let point = event.location
     if states[categoryIndex].frame!.contains(point) {
         if event.type == .mouseMoved && wrongHitAfterMove { wrongHit = true }
+        if event.type == .mouseMoved, let hit = categoryHitAfterMove { categoryHitOverride = hit }
         if event.type == .mouseMoved && loseFocusAfterMove { frontmost = false }
         if event.type == .leftMouseDown { categoryPoints.append(point) }
         if event.type == .leftMouseUp {
@@ -60,8 +63,10 @@ func fakePost(_ event: CGEvent) {
             if releases > swallowed {
                 modelOpen = true
                 let row = states[categoryIndex]
+                let window = states[0].frame!
                 states[categoryIndex] = SaveElementState(
-                    frame: CGRect(x: 100, y: 165, width: 290, height: 30),
+                    frame: CGRect(x: window.minX + 20, y: window.minY + 115,
+                                  width: 290, height: 30),
                     role: row.role, title: row.title, value: row.value
                 )
             }
@@ -78,7 +83,8 @@ func fakePostToPid(_ event: CGEvent, _ pid: pid_t) {
 func fakeModelLines() -> [RecognizedLine] {
     precondition(modelOpen)
     return [RecognizedLine(text: modelLabel,
-                           frame: CGRect(x: 200, y: 300, width: 40, height: 20))]
+                           frame: CGRect(x: modelPoint.x - 20, y: modelPoint.y - 10,
+                                         width: 40, height: 20))]
 }
 
 @MainActor
@@ -126,6 +132,78 @@ private func categoryClickTests(_ driver: CortexControl) async -> Bool {
                 && modelDrags == (opens ? 1 : 0)
                 && (opens || (error.contains(category) && error.contains(expectedError)))
             print("\(correct ? "PASS" : "FAIL") \(category) \(label): \(categoryPoints), \(error)")
+            if !correct { passed = false }
+        }
+    }
+    return passed
+}
+
+@MainActor
+private func categoryProbeTests(_ driver: CortexControl, fixture: URL) async throws -> Bool {
+    let tree = try calibrationTree(fixture.appendingPathComponent("grid-axdump.txt"))
+    let probe = try String(contentsOf: fixture.appendingPathComponent("hit-test-probe.txt"),
+                           encoding: .utf8).split(separator: "\n")
+    var passed = true
+    modelPoint = CGPoint(x: 380, y: 310)
+    func coordinates(_ field: Substring, separator: Character) -> [CGFloat] {
+        field.split(separator: separator).map { CGFloat(Double($0)!) }
+    }
+    for (category, name, line) in [("AMP", "Brit 2203", 0), ("CAB", "212 Zila Fatboy V30 '02", 2)] {
+        let point = coordinates(probe[line].split(separator: " ")[1], separator: ",")
+        let fields = probe[line + 1].split(separator: " ")
+        let origin = coordinates(fields[4], separator: ",")
+        let size = coordinates(fields[5], separator: "x")
+        let hitFrame = CGRect(x: origin[0], y: origin[1], width: size[0], height: size[1])
+        let row = tree.firstIndex { $0.value == category }!
+        let hit = tree.firstIndex { $0.role == fields[2] && $0.frame == hitFrame }!
+        let neighbor = tree.firstIndex { $0.value == "NEURAL CAPTURE" }! - 1
+        let center = CGPoint(x: point[0], y: point[1])
+        precondition(hit == row - 1 && center == tree[row].frame!.center)
+        for (label, target, afterMove, drops, opens) in [
+            ("observed group", hit, nil, 0, true),
+            ("observed group retry", hit, nil, 1, true),
+            ("text", row, nil, 0, true),
+            ("neighbor group", neighbor, nil, 0, false),
+            ("other element", 0, nil, 0, false),
+            ("neighbor after hover", hit, neighbor, 0, false),
+            ("same-frame group handle", tree.count, nil, 0, true),
+            ("same-frame wrong role", tree.count + 1, nil, 0, false),
+            ("larger containing group", tree.count + 2, nil, 0, false),
+            ("nonadjacent group", tree.count, nil, 0, false),
+            ("noncontaining predecessor", hit, nil, 0, false),
+        ] as [(String, Int, Int?, Int, Bool)] {
+            states = tree + [
+                tree[hit],
+                SaveElementState(frame: hitFrame, role: "AXButton", title: "", value: ""),
+                SaveElementState(frame: hitFrame.insetBy(dx: -1, dy: -1),
+                                 role: "AXGroup", title: "", value: ""),
+            ]
+            if label == "nonadjacent group" {
+                states[hit] = states[tree.count + 1]
+            }
+            if label == "noncontaining predecessor" {
+                states[hit] = SaveElementState(frame: tree[row].frame!.insetBy(dx: 1, dy: 1),
+                                               role: "AXGroup", title: "", value: "")
+            }
+            elements = states.indices.map { AXUIElementCreateApplication(pid_t(100_000 + $0)) }
+            overrides = [:]; failures = [:]; appFailures = [:]; batchFailures = [:]
+            childIndices = nil
+            clock = 0; frontmost = true; wrongHit = false; wrongHitAfterMove = false
+            loseFocusAfterMove = false; categoryHitOverride = target
+            categoryHitAfterMove = afterMove
+            categoryPoints = []; releases = 0; swallowed = drops; modelOpen = false
+            categoryIndex = row; modelLabel = name; modelDrags = 0
+            let block = RecipeBlock(name: name, cortex_control_name: nil, settings: [:])
+            var error = ""
+            do {
+                try await driver.selectModel(block, at: CGRect(x: 702, y: 177, width: 104, height: 104))
+            } catch let failure { error = failure.localizedDescription }
+            let clicks = opens ? drops + 1 : 0
+            let correct = categoryPoints == Array(repeating: center, count: clicks)
+                && releases == clicks && modelOpen == opens && (error.isEmpty == opens)
+                && modelDrags == (opens ? 1 : 0)
+                && (opens || error.contains("category row click 1 failed"))
+            print("\(correct ? "PASS" : "FAIL") probe \(category) \(label): \(error)")
             if !correct { passed = false }
         }
     }
@@ -548,6 +626,8 @@ struct QCAxDecodeTests {
         expect("attempt 7 complete bank proof with per-attribute errors",
                accepted(driver, browser: false, window: window))
         expect("model category guarded clicks", await categoryClickTests(driver))
+        expect("attempt 9 category hit probe", try await categoryProbeTests(driver, fixture:
+            fixture.deletingLastPathComponent().appendingPathComponent("qc-attempt9-20261202")))
         if failed { exit(1) }
     }
 }

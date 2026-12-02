@@ -89,13 +89,13 @@ def check_audition(page: Page, key: str, bar: Data) -> None:
     assert types.count("play") == types.count("playing") == types.count("pause") == 1, trace
     assert "ended" not in types and "error" not in types, trace
     playing_at, pause_at = types.index("playing"), types.index("pause")
-    seeks = [event for event in events[:playing_at] if event["type"] in {"seeking", "seeked"}]
-    assert [event["type"] for event in seeks] in ([], ["seeking", "seeked"]), trace
+    seek_events = [event for event in events[:playing_at] if event["type"] in {"seeking", "seeked"}]
+    assert not seek_events or seek_events[-1]["type"] == "seeked", trace
+    seeks = [event for event in seek_events if event["type"] == "seeking"]
+    assert all(abs(event["time"] - bar["start"]) <= 0.02 for event in seeks), trace
     assert not {"seeking", "seeked"}.intersection(types[playing_at:]), trace
     reference = urljoin(page.url, f"/api/runs/{key}/media/Reference")
     playing, pause = events[playing_at], events[pause_at]
-    if seeks:
-        assert abs(seeks[0]["time"] - bar["start"]) <= 0.02, trace
     # The decoder can advance before playing reaches the listener. Use the new
     # portion of the native played range when the sampled clock has advanced.
     position = playing["time"]

@@ -59,6 +59,25 @@ def test_safe_message_keeps_diagnostic_after_trailing_backslash(tmp_path: Path) 
     )
 
 
+def test_safe_message_masks_rename_target_and_keeps_relative_text(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError) as error:
+        (tmp_path / "take").rename(tmp_path / "take-private.wav")
+    assert safe_message(error.value) == (
+        "[Errno 2] No such file or directory: '[path]' -> '[path]'"
+    )
+    with pytest.raises(FileNotFoundError) as error:
+        Path("directory").read_bytes()
+    assert safe_message(error.value) == ("[Errno 2] No such file or directory: '[path]'")
+
+
+def test_safe_message_masks_file_name_inside_wrapped_message(tmp_path: Path) -> None:
+    missing = tmp_path / 'Singers\' "Private Take".wav'
+    with pytest.raises(argparse.ArgumentTypeError) as error:
+        argparse.FileType("rb")(str(missing))
+    message = safe_message(error.value)
+    assert "Private" not in message and message.startswith("can't open ")
+
+
 def test_safe_message_keeps_punctuation_outside_quoted_path() -> None:
     error = ValueError("Missing '/secret/Takes[1].'; set MCOPY_PYTHON")
     assert safe_message(error) == "Missing '[path]'; set MCOPY_PYTHON"

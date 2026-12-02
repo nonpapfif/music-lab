@@ -3,7 +3,7 @@
 Recording: official-mv · [source](https://www.youtube.com/watch?v=m4yCXpCiXpk)
 
 - Source ID: `penthouse-123-official-mv-m4yCXpCiXpk`
-- Audio: `~/Music/MusicCopyLab/runs/penthouse-123/input.flac`
+- Audio: `~/Music/music-archive/music-copy-lab/runs/penthouse-123/input.flac`
 - Audio SHA-256: `e8eb1df445e8667b9de0ff03076d4518e8912cd89f5f1cdb9ef14005ed11091d`
 - Retained source interval: 0–217.68 s.
 
@@ -20,9 +20,9 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/source.json`
-- `~/Music/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/analysis.json`
-- `~/Music/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/instrument-map.json`
+- `~/Music/music-archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/source.json`
+- `~/Music/music-archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/analysis.json`
+- `~/Music/music-archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/instrument-map.json`
 
 ## Open questions
 

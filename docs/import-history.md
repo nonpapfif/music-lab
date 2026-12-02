@@ -95,8 +95,22 @@ MiniFreak experiments, Neural DSP and stem research code, Quad Cortex device aut
 and score verification tools were removed. The compaction also removed ToneDesk and text-to-tone,
 root shims, the paid OpenAI stages of Music Copy, standalone WAV cleanup, and Docker files.
 PR #21 removed the Studio web app (HTTP server, `serve`, browser UI and Node tooling),
-leaving the CLI and shared backend checks. Saved sessions remain in place.
+leaving the CLI and shared backend checks. Saved sessions were preserved.
 Git tracks no files in `projects/`.
+
+The local asset consolidation moved the Studio model runtimes, vendor code and tools into
+the Git-ignored [default Studio directories](../studio/docs/music-copy.md#runtime-and-assets).
+Historical artifacts now use the following local archive locations:
+
+| Artifact | Archive location |
+| --- | --- |
+| Rearrange runs and score outputs | `~/Music/music-archive/rearrange/runs/` and `~/Music/music-archive/rearrange/out/` |
+| Music Copy Lab runs | `~/Music/music-archive/music-copy-lab/runs/` |
+| Earlier MiniFreak Lab checkout and outputs | `~/Music/music-archive/minifreak-lab/` |
+| Earlier component-local data | `~/Music/music-archive/projects/<name>/local-data/` |
+
+Keep saved identities and paths as historical evidence; check hashes and reconcile locations
+before resuming. The archive relocation does not change the recording evidence.
 
 GitHub has the source before these changes at `archive/music-lab/pre-compaction-20261201`
 (`118f994`). Archived research results are at `~/Music/repository-backups/research-results-20261201`,

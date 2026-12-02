@@ -7,9 +7,8 @@ Python 3.12 and FFmpeg. Use Python 3.12 on Apple Silicon for the optional separa
 
 ## Set up and run
 
-If you have an old MusicCopyLab `.venv`, select the two interpreters before the first
-`uv sync` or `uv run`. Set `UV_PROJECT_ENVIRONMENT` to a separate Studio environment and
-`MCOPY_PYTHON` to the old environment's `bin/python` to preserve its Torch packages.
+Studio uses its own `.venv`; the local Music Copy and MSST interpreters are under
+`environments/`. Keep them separate when running `uv sync` or `uv run`.
 See [Studio setup](usage.md#start-the-studio).
 
 ```sh
@@ -22,8 +21,7 @@ This setup includes development and PDF dependencies. A runtime-only sync with
 from the same environment. To keep a separate runtime-only environment, set
 `UV_PROJECT_ENVIRONMENT` to a different path before syncing or running it.
 
-Existing session libraries remain in place. Pass the library directory as the second argument to
-`studio run` to create a new session there.
+Pass the library directory as the second argument to `studio run` to create a new session there.
 
 | Task | Command and details |
 | --- | --- |
@@ -35,14 +33,15 @@ Existing session libraries remain in place. Pass the library directory as the se
 | Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
 | Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
 
-Local assets and runs remain in their current directories. Music Copy defaults to
-`studio/runs/music-copy`, with assets under `studio/`. Set `MCOPY_RUN_ROOT` or pass
-`--run-root` for existing runs and set `MCOPY_ASSETS_ROOT` for existing models, tools and
-worker environments. Use an absolute assets path for children that run from another directory.
-Set `MCOPY_PYTHON` for an existing
-Music Copy interpreter and `MCOPY_CONFIG` for a custom configuration. Basic Pitch and the
-default Demucs cache use the same assets root. Set `TORCH_HOME` for a different Demucs cache.
-See [audio setup](docs/audio.md) and [Music Copy setup](docs/music-copy.md).
+On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
+directories.
+Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs
+are archived under `~/Music/music-archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
+an existing Music Copy run root. Check recorded paths and identities before resuming.
+In the main checkout, `MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are not required. From another
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` to use those assets.
+The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
+See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

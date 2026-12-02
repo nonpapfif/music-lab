@@ -41,21 +41,76 @@ class SeparationRoutingTests(unittest.TestCase):
             with chdir(ROOT):
                 self.assertEqual(read_models(Path("config/separation-models.json")), models)
             self.assertTrue(Path(plan["work_dir"]).is_relative_to(ROOT / "runs"))
-            fallback = Path(plan["api_fallback_plan"])
-            template = json.loads(fallback.read_text())
-            for song, track in plan["tracks"].items():
-                self.assertTrue(Path(track["path"]).is_relative_to(ROOT / "runs"))
-                self.assertTrue(Path(track["instrument_map"]).is_relative_to(ROOT / "runs"))
+            self.assertEqual(plan["tracks"], {})
+            self.assertEqual(plan["local_jobs"], [])
+            self.assertEqual(plan["reused_outputs"], [])
+
+    def test_bundled_plan_resolves_nonempty_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            root = Path(folder).resolve() / "studio"
+            default = root / "config/plan.json"
+            default.parent.mkdir(parents=True)
+            fallback = root / "config/fallback.json"
+            fallback.write_text(json.dumps({"tracks": {"song": {"path": "../runs/input.flac"}}}))
+            default.write_text(
+                json.dumps(
+                    {
+                        "registry": "config/separation-models.json",
+                        "work_dir": "runs/work",
+                        "api_work_dir": "runs/work/api",
+                        "api_plan": "runs/work/api-plan.json",
+                        "api_fallback_plan": "config/fallback.json",
+                        "tracks": {
+                            "song": {
+                                "path": "runs/input.flac",
+                                "instrument_map": "runs/instrument-map.json",
+                            }
+                        },
+                        "local_jobs": [
+                            {
+                                "song": "song",
+                                "input": "runs/input.flac",
+                                "output": "runs/work/local",
+                            }
+                        ],
+                        "reused_outputs": [
+                            {
+                                "flac": "runs/bass.flac",
+                                "mp3": "runs/bass.mp3",
+                                "provenance": "runs/delivery.json",
+                            }
+                        ],
+                    }
+                )
+            )
+            with (
+                patch("stem_separation.separation_orchestrator.ROOT", root),
+                patch("stem_separation.separation_orchestrator.DEFAULT_PLAN", default),
+            ):
+                plan = load_plan(default)
+                self.assertEqual(Path(plan["registry"]), root / "config/separation-models.json")
+                self.assertEqual(Path(plan["work_dir"]), root / "runs/work")
+                self.assertEqual(Path(plan["api_work_dir"]), root / "runs/work/api")
+                self.assertEqual(Path(plan["api_plan"]), root / "runs/work/api-plan.json")
+                self.assertEqual(Path(plan["api_fallback_plan"]), fallback)
+                track = plan["tracks"]["song"]
+                self.assertEqual(Path(track["path"]), root / "runs/input.flac")
+                self.assertEqual(Path(track["instrument_map"]), root / "runs/instrument-map.json")
+                template = json.loads(fallback.read_text())
                 self.assertEqual(
-                    (fallback.parent / template["tracks"][song]["path"]).resolve(),
+                    (fallback.parent / template["tracks"]["song"]["path"]).resolve(),
                     Path(track["path"]).resolve(),
                 )
-            for job in plan["local_jobs"]:
-                self.assertEqual(job["input"], plan["tracks"][job["song"]]["path"])
-                self.assertTrue(Path(job["output"]).is_relative_to(plan["work_dir"]))
-            for output in plan["reused_outputs"]:
-                for key in ("flac", "mp3", "provenance"):
-                    self.assertTrue(Path(output[key]).is_relative_to(ROOT / "runs"))
+                job = plan["local_jobs"][0]
+                self.assertEqual(job["input"], track["path"])
+                self.assertEqual(Path(job["output"]), root / "runs/work/local")
+                output = plan["reused_outputs"][0]
+                for key, name in (
+                    ("flac", "bass.flac"),
+                    ("mp3", "bass.mp3"),
+                    ("provenance", "delivery.json"),
+                ):
+                    self.assertEqual(Path(output[key]), root / "runs" / name)
 
             custom = Path("custom.json")
             value = {"registry": "my-registry.json", "work_dir": "my-runs"}

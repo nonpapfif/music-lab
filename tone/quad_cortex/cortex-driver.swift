@@ -1010,17 +1010,23 @@ struct ApplyTarget {
         var slots: [String] = []
         var verifyVia: String?
         var allowReference = false
+        var safetyProtocol = false
         var index = 0
         while index + 1 < arguments.count {
             let value = arguments[index + 1]
             switch arguments[index] {
             case "--slot": slots.append(value)
             case "--verify-via" where verifyVia == nil: verifyVia = value
+            case "--safety-protocol" where !safetyProtocol && value == "vacancy-v1":
+                safetyProtocol = true
             case "--allow-reference" where !allowReference && value == "7A":
                 allowReference = true
             default: throw DriverError("Invalid apply options. See --help.")
             }
             index += 2
+        }
+        guard safetyProtocol else {
+            throw DriverError("Require --safety-protocol vacancy-v1; rebuild the helper if needed.")
         }
         guard index == arguments.count, !slots.isEmpty,
               Set(slots).count == slots.count, let verifyVia, !slots.contains(verifyVia),
@@ -1039,9 +1045,14 @@ func validatedReport(_ path: String, target: ApplyTarget, forApply: Bool = false
     let data = try Data(contentsOf: URL(fileURLWithPath: path))
     let report = try JSONDecoder().decode(RecipeReport.self, from: data)
     if forApply {
-        guard let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              raw["hardware_verified"] == nil || raw["hardware_verified"] as? Bool == false else {
+        guard let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw DriverError("Existing or uncertain saves must be reconciled before another apply.")
+        }
+        if let verified = raw["hardware_verified"] {
+            guard CFGetTypeID(verified as CFTypeRef) == CFBooleanGetTypeID(),
+                  verified as? Bool == false else {
+                throw DriverError("hardware_verified must be a JSON false before apply.")
+            }
         }
         if let previous = raw["native_qc"] {
             guard let prior = previous as? [String: Any], prior["status"] as? String == "failed",
@@ -1208,7 +1219,7 @@ struct CortexDriver {
     static func main() async {
         do {
             let arguments = Array(CommandLine.arguments.dropFirst())
-            let usage = "Use --report FILE or --validate FILE with --slot SLOT (repeat per recipe), --verify-via SLOT, and optional --allow-reference 7A; or --permissions, --request-permissions, --snapshot, --ocr, --preflight."
+            let usage = "Use --report FILE or --validate FILE with --safety-protocol vacancy-v1, --slot SLOT (repeat per recipe), --verify-via SLOT, and optional --allow-reference 7A; or --permissions, --request-permissions, --snapshot, --ocr, --preflight."
             if arguments == ["--help"] {
                 print(usage)
                 return

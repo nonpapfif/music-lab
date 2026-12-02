@@ -40,11 +40,13 @@ def test_safe_message_preserves_path_punctuation(message: str, expected: str) ->
     assert safe_message(ValueError(message)) == expected
 
 
-@pytest.mark.parametrize("name", ["Takes[1]", "Takes with spaces[1]", "Takes'[1]"])
+@pytest.mark.parametrize(
+    "name", ["Takes[1]", "Takes with spaces[1]", "Takes'[1]", 'Singers\' "Private Take".wav']
+)
 def test_safe_message_masks_entire_quoted_filename(tmp_path: Path, name: str) -> None:
     with pytest.raises(FileNotFoundError) as error:
         (tmp_path / name).read_bytes()
-    quote = '"' if "'" in name else "'"
+    quote = repr(str(tmp_path / name))[0]
     assert safe_message(error.value) == f"[Errno 2] No such file or directory: {quote}[path]{quote}"
 
 

@@ -14,8 +14,10 @@ from .note_model import NoteSpan
 
 def validate_bass_assets() -> tuple[Path, Path]:
     python = legacy_python()
-    if not python.is_file():
-        raise FileNotFoundError("Tsumugi requires the Music Copy interpreter; set MCOPY_PYTHON")
+    if not python.is_file() or not os.access(python, os.X_OK):
+        raise FileNotFoundError(
+            f"Tsumugi requires an executable Music Copy interpreter at {python}; set MCOPY_PYTHON"
+        )
     assets = assets_root()
     if not (assets / "models/transcription/bass_v2.pth").is_file():
         raise FileNotFoundError("Tsumugi bass checkpoint is missing under MCOPY_ASSETS_ROOT")

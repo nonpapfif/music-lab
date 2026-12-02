@@ -10,14 +10,21 @@ from pathlib import Path
 
 def safe_message(exc: BaseException) -> str:
     message = str(exc)
-    # OSError knows its exact file names, so mask them before the general patterns.
-    for name in (getattr(exc, "filename", None), getattr(exc, "filename2", None)):
-        if isinstance(name, os.PathLike):
-            name = os.fspath(name)
-        if isinstance(name, str) and name:
-            quoted = repr(name)
-            message = message.replace(quoted, f"{quoted[0]}[path]{quoted[0]}")
-            message = message.replace(name, "[path]")
+    # OSError knows its exact file names. Mask their complete quoted forms in one pass before the
+    # general patterns, including names from a wrapped cause such as an argparse.FileType error.
+    quoted: dict[str, str] = {}
+    error: BaseException | None = exc
+    while error is not None and len(quoted) < 16:
+        for name in (getattr(error, "filename", None), getattr(error, "filename2", None)):
+            if isinstance(name, os.PathLike):
+                name = os.fspath(name)
+            if isinstance(name, str) and name:
+                for form in (repr(name), f"'{name}'", f'"{name}"'):
+                    quoted[form] = f"{form[0]}[path]{form[0]}"
+        error = error.__cause__ or error.__context__
+    if quoted:
+        pattern = "|".join(re.escape(form) for form in sorted(quoted, key=len, reverse=True))
+        message = re.sub(pattern, lambda match: quoted[match[0]], message)
     message = re.sub(
         # A quoted path ends at the first matching quote followed by a delimiter, so a trailing
         # backslash in an unescaped message cannot swallow the rest of the message.

@@ -1,3 +1,31 @@
+#include <CoreMIDI/CoreMIDI.h>
+#include <stdbool.h>
+#define kMIDIPropertyDisplayName CFSTR("display")
+#define kMIDIPropertyOffline CFSTR("offline")
+#define kMIDIPropertyUniqueID CFSTR("uid")
+
+static const char *names[3];
+static MIDIUniqueID uids[3];
+static SInt32 offline[3];
+static ItemCount endpoint_count;
+
+static ItemCount fake_count(void) { return endpoint_count; }
+static MIDIEndpointRef fake_destination(ItemCount index) { return (MIDIEndpointRef)(index + 1); }
+static OSStatus fake_string(MIDIObjectRef endpoint, CFStringRef property, CFStringRef *value) {
+    if (!CFEqual(property, kMIDIPropertyDisplayName) || !names[endpoint - 1]) return -1;
+    *value = CFStringCreateWithCString(NULL, names[endpoint - 1], kCFStringEncodingUTF8);
+    return noErr;
+}
+static OSStatus fake_integer(MIDIObjectRef endpoint, CFStringRef property, SInt32 *value) {
+    if (CFEqual(property, kMIDIPropertyOffline)) *value = offline[endpoint - 1];
+    else if (CFEqual(property, kMIDIPropertyUniqueID)) *value = uids[endpoint - 1];
+    else return -1;
+    return noErr;
+}
+#define MIDIGetNumberOfDestinations fake_count
+#define MIDIGetDestination fake_destination
+#define MIDIObjectGetStringProperty fake_string
+#define MIDIObjectGetIntegerProperty fake_integer
 #include "qc-midi.h"
 #include <stdlib.h>
 
@@ -43,7 +71,36 @@ int main(void) {
     CHECK(qc_dispatch_recall(48, -1, false, 0, capture, &blocked) == 2);
     for (int index = 0; index < 48; ++index)
         CHECK(qc_dispatch_recall(index, -1, true, 0, capture, &blocked) == 2);
+    for (int bank = 0; bank < 6; ++bank)
+        for (int index = 0; index < 48; ++index)
+            if (index / 8 != bank)
+                CHECK(qc_dispatch_recall(index, -1, true, 1u << bank, capture, &blocked) == 2);
     CHECK(blocked.calls == 0);
+
+    char error[4096] = {0};
+    QCRecallDestination implicit = {0, error, sizeof(error)};
+    QCRecallDestination explicit_uid = {222, error, sizeof(error)};
+    endpoint_count = 2;
+    names[0] = "Quad Cortex";
+    names[1] = NULL;
+    uids[0] = 111;
+    uids[1] = 222;
+    CHECK(find_quad_cortex(&implicit) == 0);
+    CHECK(strstr(error, "unknown display name") != NULL);
+    CHECK(find_quad_cortex(&explicit_uid) == 0);
+    names[1] = "";
+    CHECK(find_quad_cortex(&implicit) == 0);
+    CHECK(find_quad_cortex(&explicit_uid) == 0);
+    names[1] = "Custom QC";
+    CHECK(find_quad_cortex(&implicit) == 1);
+    CHECK(find_quad_cortex(&explicit_uid) == 2);
+    offline[1] = 1;
+    CHECK(find_quad_cortex(&explicit_uid) == 0);
+    offline[1] = 0;
+    names[1] = "Quad Cortex";
+    CHECK(find_quad_cortex(&implicit) == 0);
+    CHECK(find_quad_cortex(&explicit_uid) == 2);
+
     const QCEndpointCandidate endpoints[] = {{11, 111}, {22, 222}};
     CHECK(qc_select_destination(endpoints, 1, 0) == 11);
     CHECK(qc_select_destination(endpoints, 2, 0) == 0);

@@ -152,7 +152,7 @@ python3.12 -m quad_cortex.qc_control --help
 python3.12 -m quad_cortex.qc_control plan outputs/qc-crunch --name Crunch --gain medium
 ./quad_cortex/.build/cortex-driver --help
 ./quad_cortex/.build/cortex-driver --validate outputs/qc-crunch/Generation.json \
-  --safety-protocol vacancy-v1 --slot 7H --verify-via 7G
+  --safety-protocol user-save-v1 --slot 7H --verify-via 7G
 ./quad_cortex/.build/qc-recall --help
 ./quad_cortex/.build/qc-recall 7H --bank-scheme standard-8 --validate
 ```
@@ -167,7 +167,8 @@ The native driver checks report structure, explicit slot arguments, minimum four
 device names, and whether the one-decimal wire value fits the readback tolerance before
 opening the app. `--validate` checks apply readiness offline; it does not apply the report
 or prove the UI mode or occupancy. The driver requires the exact
-`--safety-protocol vacancy-v1` option; stale helper binaries reject that option.
+`--safety-protocol user-save-v1` option; rebuild both helpers before applying. Older automatic-save binaries reject
+this protocol and must not be used with the former protocol.
 The recall helper `--validate` prints the generated
 MIDI packet's group, setlist, program and scene values using the same packet-building
 path as real recall, without creating a MIDI client. To validate a saved driver JSON
@@ -230,19 +231,21 @@ python3.12 -m quad_cortex.qc_control apply OUTPUT \
   --driver quad_cortex/.build/cortex-driver --slot 7H --verify-via 7G
 ```
 
-Repeat `--slot` once per report asset, in report order. All slots must be distinct. The
-verification slot must be different from every destination and should be a known saved preset.
+Repeat `--slot` once per report asset, in report order. All slots must be distinct.
+The default apply prepares only the first asset, leaving any remaining assets untouched.
+Use one-asset reports for separate manual saves. The verification slot must be different
+from every destination and should be a known saved preset.
 The single-use flags `--driver`, `--verify-via`, `--allow-reference`, and
 `--midi-uid` cannot be repeated or abbreviated. The driver requires exactly the 32 bank
 buttons and eight distinct A–H slot identifiers from a single fully displayed bank before
 each PC. It requires independent vacancy evidence before recall and editing, then requires
-the exact selected vacant slot, My Presets and the focused new name immediately before Return.
+the exact selected vacant slot, My Presets and the focused new name before handoff.
 
 The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 calibrated
 exactly two window sizes: 1308 × 960 and 1305 × 958 points. The latter is the
 monitor-off layout. Other window sizes stop native apply; read-only calibration
 remains available. The archived evidence is at
-`~/Music/repository-backups/qc-save-as-20261202/` (`findings.md`,
+`/Volumes/external/music/repository-backups/qc-save-as-20261202/` (`findings.md`,
 `ax-frames-open.txt`, `ax-frames-7h-selected.txt`, and `frames-*.png`).
 The Save As dialog has plain AX text pairs, not selected AX rows. Its header slot is the
 current preset, not the chosen save destination. The driver checks live AX text frame
@@ -282,13 +285,20 @@ after the calibrated native title-bar controls, and only when its AXRole read re
 illegal argument or invalid element. Its other attributes must show no title, value,
 nonzero frame or children. A dead node within or between panel elements, any remaining
 control evidence, or any unexpected read error stops the operation.
-Before Return, after OCR and AX
+Only the observed trailing placeholder and calibrated title-bar order are supported;
+other AX shapes, multiple or nested dead nodes, and uncalibrated layouts are not
+recovered or inferred. The archived probe is not independent proof of live AXRole
+failure or of future app behavior.
+Before handoff, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture
 latency and all post-capture checks must fit within 200 ms on a monotonic clock.
 The Save button identity and frame and the name-field value are checked across
 capture and OCR. Any unexpected version, window size, frame, color, selection, or unreadable evidence
-stops before Return. A failed check can leave the Save As dialog open; close it manually.
+stops before handoff. A failed check can leave the Save As dialog open; close it manually.
+On a full pass, the driver leaves the selected slot and entered name in the open
+Save As dialog without posting Return. Check the slot, name, and vacancy yourself
+and save manually. The 200 ms checks cover the handoff only, not your later input.
 
 For a read-only calibration receipt, open Save As manually in the foreground and run
 `cortex-driver --calibrate NEW_DIRECTORY`. It reads the AX elements and writes
@@ -300,16 +310,20 @@ pixel and OCR checks, names the first failing check, and reports each row's evid
 The replay cannot establish live AX identity, focus, MIDI connection, capture freshness or
 safe input posting. Native save/reload has not yet been tested; perform
 the first save only under supervision into a confirmed empty slot in bank 7 or later.
-The wrapper records the driver's result in `Generation.json` and sets `hardware_verified`
-only for a matching verified result. Reports with prior saved, pending or uncertain
-results cannot be reapplied; reconcile them without erasing the earlier receipts.
+The wrapper records `ready_for_user_save` with the prepared slot and name in
+`native_qc.pending_preset`, prints the handoff, and exits successfully.
+The preset is neither saved nor verified by this receipt; `hardware_verified` remains
+false until a separate verified readback. The default apply does not run that readback,
+and the CLI does not yet expose a separate readback command.
+Reports with prior ready, saved, pending or uncertain results cannot be reapplied;
+reconcile them without erasing the earlier receipts.
 The wrapper holds the persistent sibling `.Generation.json.qc.lock` file exclusively
 from report inspection through result replacement. It passes the locked descriptor to the
 driver, which verifies the lock inode before reading the report. The direct driver also
 acquires the same report lock before reading. A concurrent apply fails immediately;
 do not delete the lock file while an operation might be running.
 The driver can also be called directly using
-`--report OUTPUT/Generation.json --safety-protocol vacancy-v1 --slot SLOT --verify-via SLOT`;
+`--report OUTPUT/Generation.json --safety-protocol user-save-v1 --slot SLOT --verify-via SLOT`;
 it prints its result JSON.
 
 For preset recall alone, use the MIDI helper with the exact My Presets slot and optionally

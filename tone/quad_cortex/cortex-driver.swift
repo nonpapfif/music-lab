@@ -1312,7 +1312,8 @@ extension SaveInputBackend {
     }
 
     func commitSave(
-        slot: String, name: String, dialog: Dialog, markPending: () -> Void
+        slot: String, name: String, dialog: Dialog, automaticallySave: Bool = false,
+        markPending: () -> Void
     ) async throws {
         let evidence = try await saveSlotRows()
         let checks = SaveChecks()
@@ -1342,7 +1343,7 @@ extension SaveInputBackend {
         guard checks.check("return.captureFrame", frame == dialog.frame),
               checks.check("return.captureWindowID", id == evidence.windowID)
         else { throw checks.error }
-        let postReturn = try prepareSaveReturn()
+        let postReturn = automaticallySave ? try prepareSaveReturn() : nil
         guard try checkedSaveReturn(
             texts: evidence.texts, buttons: evidence.titles, setlists: evidence.setlists,
             slot: slot, previous: evidence.image, fresh: image, capturedAt: capturedAt,
@@ -1361,13 +1362,16 @@ extension SaveInputBackend {
             },
             post: {
                 markPending()
-                postReturn()
+                postReturn?()
             }
         ) else { throw checks.error }
-        try await pause(0.13)
+        if automaticallySave { try await pause(0.13) }
     }
 
-    func savePreset(slot: String, name: String, markPending: () -> Void) async throws {
+    func savePreset(
+        slot: String, name: String, automaticallySave: Bool = false,
+        markPending: () -> Void
+    ) async throws {
         try await openSaveDialog()
         try await selectEmptySaveDestination(targetSlot: slot)
         guard let dialog = try saveDialogIdentity(), try readableElementValue(dialog.field) == "" else {
@@ -1381,7 +1385,8 @@ extension SaveInputBackend {
             throw DriverError("The empty preset name field was not focused.")
         }
         try await type(name)
-        try await commitSave(slot: slot, name: name, dialog: dialog, markPending: markPending)
+        try await commitSave(slot: slot, name: name, dialog: dialog,
+                             automaticallySave: automaticallySave, markPending: markPending)
     }
 }
 
@@ -2027,7 +2032,7 @@ struct ApplyTarget {
             switch arguments[index] {
             case "--slot": slots.append(value)
             case "--verify-via" where verifyVia == nil: verifyVia = value
-            case "--safety-protocol" where !safetyProtocol && value == "vacancy-v1":
+            case "--safety-protocol" where !safetyProtocol && value == "user-save-v1":
                 safetyProtocol = true
             case "--allow-reference" where !allowReference && value == "7A":
                 allowReference = true
@@ -2049,7 +2054,7 @@ struct ApplyTarget {
             index += 2
         }
         guard safetyProtocol else {
-            throw DriverError("Require --safety-protocol vacancy-v1; rebuild the helper if needed.")
+            throw DriverError("Require --safety-protocol user-save-v1; rebuild the helper if needed.")
         }
         guard index == arguments.count, !slots.isEmpty,
               Set(slots).count == slots.count, let verifyVia, !slots.contains(verifyVia),
@@ -2132,7 +2137,9 @@ func acquireReportLock(_ path: String, inherited: Int32?) throws -> Int32 {
 }
 
 @MainActor
-func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
+func applyReport(
+    _ path: String, target: ApplyTarget, automaticallySave: Bool = false
+) async -> DriverResult {
     var result = DriverResult()
     do {
         let reportLock = try acquireReportLock(path, inherited: target.reportLockFD)
@@ -2218,8 +2225,12 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
                   let saveFrame = try cortex.elementFrame(saveWindow), !saveFrame.isEmpty else {
                 throw DriverError("The Save As window could not be identified.")
             }
-            try await cortex.savePreset(slot: slot, name: name) {
+            try await cortex.savePreset(slot: slot, name: name, automaticallySave: automaticallySave) {
                 result.pending_preset = preset
+            }
+            if !automaticallySave {
+                result.status = "ready_for_user_save"
+                return result
             }
             _ = try await cortex.wait("The save result could not be confirmed in My Presets.", seconds: 7) {
                 guard let header = try await cortex.presetHeader(), header.slot == preset.slot,

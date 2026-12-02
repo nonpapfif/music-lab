@@ -3,7 +3,7 @@
 Recording: official-mv · [source](https://www.youtube.com/watch?v=BxqYUbNR-c0)
 
 - Source ID: `sakanaction-wasurerarenaino-official-mv-BxqYUbNR-c0`
-- Audio: `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/source/input.flac`
+- Audio: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/source/input.flac`
 - Audio SHA-256: `2d2ded05dd3c1644d4857d6f8d4346076fab2e6813efce44b4ebea0a0067fdc7`
 - Retained source interval: 0–248.69 s.
 
@@ -22,10 +22,10 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/source.json`
-- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/analysis.json`
-- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/instrument-map.json`
-- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/separation-review.json`
+- `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/source.json`
+- `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/analysis.json`
+- `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/instrument-map.json`
+- `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/separation-review.json`
 
 ## Open questions
 

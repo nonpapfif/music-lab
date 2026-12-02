@@ -3,7 +3,7 @@
 Recording: 2025 single music video · [source](https://www.youtube.com/watch?v=nej08HFsp7A)
 
 - Source ID: `big-void`
-- Audio: `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/big-void/nej08HFsp7A.webm`
+- Audio: `/Volumes/external/music/archive/rearrange/runs/minifreak-separated-20261123/big-void/nej08HFsp7A.webm`
 - Audio SHA-256: `4ce73a785b91128061e715d579699456f5878a2b22985092df80d20e0b11bcf0`
 
 ## Existing findings
@@ -15,6 +15,6 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/big-void/source.json`
-- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/big-void/instrument-map.json`
-- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/big-void/intro/analysis.json`
+- `/Volumes/external/music/archive/rearrange/runs/minifreak-separated-20261123/big-void/source.json`
+- `/Volumes/external/music/archive/rearrange/runs/minifreak-separated-20261123/big-void/instrument-map.json`
+- `/Volumes/external/music/archive/rearrange/runs/minifreak-separated-20261123/big-void/intro/analysis.json`

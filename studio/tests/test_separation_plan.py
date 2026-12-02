@@ -55,6 +55,23 @@ def test_registry_custom_default_and_legacy_packaged_path(
     assert registry.read_models(legacy) == [{"id": "legacy-absolute"}]
 
 
+@pytest.mark.parametrize("action", ["run", "validate", "launch"])
+def test_bundled_plan_has_no_extraction_jobs(
+    action: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(orchestrator, "ROOT", tmp_path)
+    plan = orchestrator.load_plan(orchestrator.DEFAULT_PLAN)
+    assert plan["tracks"] == {}
+    assert plan["local_jobs"] == []
+    assert plan["reused_outputs"] == []
+    monkeypatch.setattr(sys, "argv", ["separation_orchestrator", action])
+
+    with pytest.raises(SystemExit, match="No extraction jobs are configured"):
+        orchestrator.main()
+
+    assert not Path(plan["work_dir"]).exists()
+
+
 def test_status_uses_the_workflow_lock_without_writing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -99,8 +99,8 @@ verified lossless storage and MP3 recovery retain the recorded input and output 
 
 Use `studio separation` for plan checks, status, launch, execution, or validation. See
 [TabCNN](tabcnn-pilot.md) for its model and usage.
-The launchers `./mcopy` and `./run-mvsep.command` are available from `studio/`. For direct
-commands, run the module with `python -m` from `studio/` using the appropriate interpreter.
+The `./mcopy` launcher is available from `studio/`. For direct commands, run the module
+with `python -m` from `studio/` using the appropriate interpreter.
 
 Run `make check` from `studio/` to include the Music Copy regression tests.
 The optional LilyPond tests use the compiler under the assets root.

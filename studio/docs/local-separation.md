@@ -37,17 +37,16 @@ quality needs listening review.
 | `python -m studio separation` | Check previous outputs, run local jobs, and route eligible gaps |
 | `python -m stem_separation.separation_model_worker` | Extract selected outputs through a local model |
 | `python -m stem_separation.mvsep_batch` | Prepare, submit, poll, and download explicit API jobs |
-| `./run-mvsep.command` | Launch a separation plan in the background |
 
 MVSep uses the `MVSEP_API_TOKEN` environment variable first and may read the specified key file.
 Use the environment variable's name as the credential filename. New submissions require an
 explicit job allowance. See [MVSep workflow](mvsep-workflow.md).
 
-`config/separation-local-first.json` is the bundled Universe and KICK BACK plan. Its paths are
-relative to `studio/`. It uses prepared references, instrument maps and delivery files
-under `runs/mvsep-universe-kick-back-2026-10-20/`. The twelve previously delivered stems can be
-reused when their saved hashes match. `config/mvsep-api-fallback.json` records the possible
-fallback jobs and uses input paths relative to the file's directory.
+`config/separation-local-first.json` is an empty, recording-independent default plan.
+Its paths are relative to `studio/`. It has no tracks or extraction jobs, so it cannot
+start an extraction. Use `--plan` with a recording-specific plan to run or resume a workflow.
+Supply a matching API fallback plan when defining eligible fallback candidates. Relative input
+paths in an MVSep API plan are resolved from the plan file's directory.
 
 To resume an existing workflow, pass its unchanged saved plan to `--plan` if all paths
 still resolve. For an old bundled plan with relative paths, make a copy and write absolute

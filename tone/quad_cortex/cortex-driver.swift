@@ -707,9 +707,12 @@ struct SaveObservation<Dialog: SaveInputDialog> {
 
 protocol SaveInputDialog: Equatable {
     associatedtype Element
+    var window: Element { get }
     var frame: CGRect { get }
     var field: Element { get }
     var fieldFrame: CGRect { get }
+    var cancel: Element { get }
+    var cancelFrame: CGRect { get }
 }
 
 struct SaveElementState: Equatable {
@@ -732,6 +735,8 @@ protocol SaveInputBackend {
     var isFrontmost: Bool { get }
     func saveDialogIdentity() throws -> Dialog?
     func sameSaveDialog(_ dialog: Dialog) -> Bool
+    func sameSaveWindow(_ window: Dialog.Element, frame: CGRect) -> Bool
+    func saveDialogClosed(in window: Dialog.Element, frame: CGRect) -> Bool
     func elementState(_ element: Dialog.Element) -> SaveElementState
     func elementFrame(_ element: Dialog.Element) -> CGRect?
     func elementValue(_ element: Dialog.Element) -> String
@@ -747,6 +752,9 @@ protocol SaveInputBackend {
     func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions
     func click(_ point: CGPoint, count: Int) async throws
     func prepareSaveReturn() throws -> () -> Void
+    func prepareSaveEscape(foreground: Bool) throws -> () -> Void
+    func wait<T>(_ message: String, seconds: Double,
+                 _ condition: () async throws -> T?) async throws -> T
     func pause(_ seconds: Double) async throws
     func now() -> UInt64
     func openSaveDialog() async throws
@@ -788,6 +796,37 @@ extension SaveInputBackend {
             actions.down()
             actions.up()
         }) else { throw DriverError("The Save As click target or freshness changed before mouse down.") }
+        try await pause(0.13)
+    }
+
+    func closeSaveDialog() async throws {
+        guard let dialog = try saveDialogIdentity(), sameSaveDialog(dialog),
+              try saveDialogIdentity() == dialog else {
+            throw DriverError("The Save As dialog changed unexpectedly.")
+        }
+        try await clickSaveElement(dialog.cancel, at: dialog.cancelFrame.center, in: dialog)
+        _ = try await wait("The Save As dialog did not close.", seconds: 4) {
+            self.saveDialogClosed(in: dialog.window, frame: dialog.frame) ? true : nil
+        }
+        // Cancel leaves the preset browser open. Never click a slot in that browser.
+        guard sameSaveWindow(dialog.window, frame: dialog.frame) else {
+            throw DriverError("The window changed after Cancel.")
+        }
+        try await dismissPresetBrowser(in: dialog.window, frame: dialog.frame, foreground: true)
+    }
+
+    func dismissPresetBrowser(
+        in window: Dialog.Element, frame: CGRect, foreground: Bool
+    ) async throws {
+        let postEscape = try prepareSaveEscape(foreground: foreground)
+        let checksStarted = now()
+        // Keyboard input targets the focused window, not a pointer hit.
+        guard checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
+            self.isFrontmost && self.saveDialogClosed(in: window, frame: frame) &&
+                self.sameSaveWindow(window, frame: frame) && self.isFrontmost
+        }, post: postEscape) else {
+            throw DriverError("The preset browser dismissal target or freshness changed.")
+        }
         try await pause(0.13)
     }
 
@@ -949,6 +988,24 @@ extension CortexControl: SaveInputBackend {
             up.post(tap: .cghidEventTap)
         }
     }
+
+    func prepareSaveEscape(foreground: Bool) throws -> () -> Void {
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: false) else {
+            throw DriverError("Could not create the preset browser Escape event.")
+        }
+        down.flags = []
+        up.flags = []
+        return {
+            for event in [down, up] {
+                if foreground {
+                    event.post(tap: .cghidEventTap)
+                } else {
+                    event.postToPid(self.app.processIdentifier)
+                }
+            }
+        }
+    }
 }
 
 extension CortexControl {
@@ -984,6 +1041,20 @@ extension CortexControl {
               dialog.cancel.role == "AXButton", dialog.cancel.title == "Cancel",
               dialog.cancel.frame == dialog.cancelFrame else { return false }
         return true
+    }
+
+    func sameSaveWindow(_ window: AXUIElement, frame: CGRect) -> Bool {
+        guard let focused = ax.element(kAXFocusedWindowAttribute),
+              CFEqual(focused, window), focused.frame == frame else { return false }
+        return true
+    }
+
+    func saveDialogClosed(in window: AXUIElement, frame: CGRect) -> Bool {
+        guard sameSaveWindow(window, frame: frame) else { return false }
+        let tree = window.descendants()
+        // A missing or incomplete Save As identity alone is not proof of closure.
+        return tree.contains { $0.role == "AXRadioButton" && $0.title == "GRID" } &&
+            !tree.contains { $0.role == "AXButton" && $0.title == "Cancel" }
     }
 
     func saveTexts(_ tree: [AXUIElement], window: CGRect) -> [SaveTextEvidence] {
@@ -1151,24 +1222,6 @@ extension CortexControl {
         _ = try await wait("The Cortex Control Save As dialog did not open.") {
             try self.saveNameField()
         }
-    }
-
-    func closeSaveDialog() async throws {
-        guard let dialog = try saveDialogIdentity(), sameSaveDialog(dialog),
-              try saveDialogIdentity() == dialog else {
-            throw DriverError("The Save As dialog changed unexpectedly.")
-        }
-        // Press the exact AX button, never a coordinate which may now be Save.
-        guard AXUIElementPerformAction(dialog.cancel, kAXPressAction as CFString) == .success
-        else { throw DriverError("Cortex Control refused the exact Cancel button.") }
-        _ = try await wait("The Save As dialog did not close.") {
-            try self.saveNameField() == nil ? true : nil
-        }
-        // Cancel leaves the preset browser open. Never click a slot in that browser.
-        guard let window, CFEqual(window, dialog.window), window.frame == dialog.frame else {
-            throw DriverError("The window changed after Cancel.")
-        }
-        try await key(53, foreground: true)
     }
 
     func requireStandardBank() async throws {
@@ -1561,6 +1614,9 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
             let preset = AppliedPreset(
                 requested_name: recipe.name, name: name, slot: slot, blocks: blocks
             )
+            guard let saveWindow = cortex.window, let saveFrame = saveWindow.frame else {
+                throw DriverError("The Save As window could not be identified.")
+            }
             try await cortex.savePreset(slot: slot, name: name) {
                 result.pending_preset = preset
             }
@@ -1573,7 +1629,9 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
             result.presets.append(preset)
 
             result.stage = "verify"
-            try await cortex.key(53)
+            try await cortex.dismissPresetBrowser(
+                in: saveWindow, frame: saveFrame, foreground: false
+            )
             try await cortex.showGrid()
             try await cortex.reload(preset, via: target.verifyVia, target: target)
             _ = try cortex.requireConnection()

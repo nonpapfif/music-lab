@@ -41,6 +41,12 @@ def result(slot: str) -> dict[str, Any]:
 
 
 class QuadCortexTests(unittest.TestCase):
+    def test_native_cancel_cannot_use_ax_press(self) -> None:
+        source = (ROOT / "quad_cortex/cortex-driver.swift").read_text()
+        self.assertFalse("kAXPressAction" in source, "AX press does not actuate Cortex Control")
+        self.assertEqual(source.count("func closeSaveDialog("), 1)
+        self.assertFalse("key(53" in source, "Escape must use the guarded dismissal path")
+
     def test_catalog_recipe_and_report(self) -> None:
         chain = assets()[0]
         self.assertGreater(len(load_catalog()), 600)

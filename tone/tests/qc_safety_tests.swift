@@ -89,16 +89,23 @@ func syntheticImage(
 }
 
 struct FakeSaveDialog: SaveInputDialog {
+    let window = "window"
     let frame = CGRect(x: 0, y: 0, width: 1308, height: 960)
     let field = "field"
     let fieldFrame = CGRect(x: 118, y: 214, width: 1072, height: 100)
+    let cancel = "cancel"
+    let cancelFrame = CGRect(x: 970, y: 280, width: 120, height: 34)
     var identity = "Save As"
 }
 
 @MainActor
 final class FakeSaveInput: SaveInputBackend {
-    enum ClickFault { case none, moved, closed, browser, row, hit, lateFocus, focusAtHit, slowDialog, slowHit }
+    enum ClickFault {
+        case none, moved, closed, browser, row, hit, initialHit, otherHit
+        case lateFocus, focusAtHit, slowDialog, slowHit
+    }
     enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
+    enum EscapeFault { case none, window, reopened, lateFocus, slow }
     let dialog = FakeSaveDialog()
     // The archived browser (screen5.png) puts 8C at the former Save As 7H point.
     let browser8CFrame = CGRect(x: 528, y: 787, width: 650, height: 40)
@@ -119,12 +126,18 @@ final class FakeSaveInput: SaveInputBackend {
     var moves = 0
     var clicks = 0
     var releases = 0
+    var clickedPoint: CGPoint?
+    var cancelSticks = false
+    var closeChecks = 0
+    var escapes: [Bool] = []
     var returns = 0
     var captures = 0
     var pending = 0
     var trace: [String] = []
     var clickFault: ClickFault = .none
     var returnFault: ReturnFault = .none
+    var escapeFault: EscapeFault = .none
+    var escapePrepared = false
 
     var isFrontmost: Bool {
         trace.append("frontmost")
@@ -153,9 +166,29 @@ final class FakeSaveInput: SaveInputBackend {
         return same
     }
 
+    func sameSaveWindow(_ window: String, frame: CGRect) -> Bool {
+        trace.append("window AX")
+        if escapePrepared {
+            if escapeFault == .window { return false }
+            if escapeFault == .lateFocus { frontmost = false }
+            if escapeFault == .slow { clock += saveInputMaxAge + 1 }
+        }
+        return window == dialog.window && frame == dialog.frame
+    }
+
+    func saveDialogClosed(in window: String, frame: CGRect) -> Bool {
+        trace.append("closed AX")
+        closeChecks += 1
+        if escapePrepared && escapeFault == .reopened { open = true }
+        return !open && sameSaveWindow(window, frame: frame)
+    }
+
     func elementState(_ element: String) -> SaveElementState {
         trace.append("element AX")
         switch element {
+        case "cancel":
+            return SaveElementState(frame: dialog.cancelFrame, role: "AXButton",
+                                    title: "Cancel", value: "")
         case "field":
             return SaveElementState(frame: dialog.fieldFrame, role: "AXTextArea",
                                     title: "", value: fieldValue)
@@ -179,8 +212,11 @@ final class FakeSaveInput: SaveInputBackend {
             return browser8CFrame.contains(point) ? "browser-row-8C" : "browser-other"
         }
         if moves > 0 && clickFault == .hit { return "Save button" }
+        if moves > 0 && clickFault == .otherHit { return "other Cancel button" }
+        if clickFault == .initialHit { return "Save button" }
         if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
         if moves > 0 && clickFault == .focusAtHit { frontmost = false }
+        if dialog.cancelFrame.contains(point) { return "cancel" }
         return dialog.fieldFrame.contains(point) ? "field" : "name"
     }
 
@@ -223,16 +259,36 @@ final class FakeSaveInput: SaveInputBackend {
         SaveMouseActions(move: { self.moves += 1 }, down: {
             self.trace.append("down")
             self.clicks += 1
+            self.clickedPoint = point
             if !self.open && self.rowLabel == "8C" && self.browser8CFrame.contains(point) {
                 self.browserClicks += 1
             }
-            if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
+            if self.dialog.cancelFrame.contains(point) {
+                if !self.cancelSticks { self.open = false }
+            } else if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
             else { self.selected = true }
         }, up: { self.releases += 1 })
     }
 
     func prepareSaveReturn() throws -> () -> Void {
         { self.returns += 1 }
+    }
+
+    func prepareSaveEscape(foreground: Bool) throws -> () -> Void {
+        escapePrepared = true
+        return {
+            self.trace.append("escape")
+            self.escapes.append(foreground)
+        }
+    }
+
+    func wait<T>(_ message: String, seconds: Double,
+                 _ condition: () async throws -> T?) async throws -> T {
+        for _ in 0..<3 {
+            if let result = try await condition() { return result }
+            try await pause(0.16)
+        }
+        throw DriverError(message)
     }
 
     func pause(_ seconds: Double) async throws {
@@ -263,6 +319,66 @@ final class FakeSaveInput: SaveInputBackend {
     }
 
     func type(_ text: String) async throws { fieldValue = text }
+}
+
+@MainActor
+func testRealCancelInput() async throws {
+    for fault: FakeSaveInput.ClickFault in [
+        .moved, .closed, .browser, .initialHit, .hit, .otherHit,
+        .lateFocus, .focusAtHit, .slowDialog, .slowHit,
+    ] {
+        let fake = FakeSaveInput()
+        fake.clickFault = fault
+        do {
+            try await fake.closeSaveDialog()
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.moves == (fault == .initialHit ? 0 : 1))
+        require(fake.clicks == 0 && fake.releases == 0 && fake.escapes.isEmpty)
+        require(fake.returns == 0 && fake.pending == 0)
+    }
+    let stuck = FakeSaveInput()
+    stuck.cancelSticks = true
+    do {
+        try await stuck.closeSaveDialog()
+        require(false)
+    } catch {
+        require(error.localizedDescription == "The Save As dialog did not close.")
+    }
+    require(stuck.open && stuck.closeChecks == 3)
+    require(stuck.clicks == 1 && stuck.releases == 1 && stuck.escapes.isEmpty)
+
+    let good = FakeSaveInput()
+    try await good.closeSaveDialog()
+    require(!good.open && good.clicks == 1 && good.releases == 1)
+    require(good.clickedPoint == good.dialog.cancelFrame.center && good.escapes == [true])
+    let down = good.trace.firstIndex(of: "down")!
+    require(Array(good.trace[(down - 3)..<down]) == ["hit", "frontmost", "clock"])
+    let escape = good.trace.firstIndex(of: "escape")!
+    require(Array(good.trace[(escape - 3)..<escape]) == ["window AX", "frontmost", "clock"])
+    require(good.returns == 0 && good.pending == 0)
+
+    // The same guard handles the Escape after a successful save, with the original PID route.
+    for fault: FakeSaveInput.EscapeFault in [.window, .reopened, .lateFocus, .slow] {
+        let fake = FakeSaveInput()
+        fake.open = false
+        fake.escapeFault = fault
+        do {
+            try await fake.dismissPresetBrowser(in: fake.dialog.window, frame: fake.dialog.frame,
+                                                foreground: false)
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.escapes.isEmpty && fake.clicks == 0 && fake.returns == 0)
+    }
+    let saved = FakeSaveInput()
+    saved.open = false
+    try await saved.dismissPresetBrowser(in: saved.dialog.window, frame: saved.dialog.frame,
+                                         foreground: false)
+    require(saved.escapes == [false] && saved.clicks == 0 && saved.returns == 0)
 }
 
 @MainActor
@@ -345,6 +461,7 @@ func testPreflightArguments() throws {
 struct QCSafetyTests {
     @MainActor
     static func main() async throws {
+        try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()
         try await testRealSaveInput()
         try testPreflightArguments()

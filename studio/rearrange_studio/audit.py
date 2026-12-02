@@ -9,9 +9,14 @@ from pathlib import Path
 
 def safe_message(exc: BaseException) -> str:
     message = re.sub(
+        r"(['\"])(?=(?:[A-Za-z]:)?[/\\])(?:\\.|(?!\1)[^\\\r\n])*\1",
+        r"\1[path]\1",
+        str(exc),
+    )
+    message = re.sub(
         r"(?:[A-Za-z]:)?[/\\][^\s'\"]+",
         lambda match: "[path]" + match[0][len(match[0].rstrip(".,;:!?)]}")) :],
-        str(exc),
+        message,
     )
     return " ".join(message.split())[:400] or type(exc).__name__
 

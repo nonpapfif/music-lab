@@ -88,9 +88,223 @@ func syntheticImage(
     return SaveDialogImage(image, frame: CGRect(x: 0, y: 0, width: width, height: height))!
 }
 
+struct FakeSaveDialog: SaveInputDialog {
+    let frame = CGRect(x: 0, y: 0, width: 1308, height: 960)
+    let field = "field"
+    let fieldFrame = CGRect(x: 118, y: 214, width: 1072, height: 100)
+    var identity = "Save As"
+}
+
+@MainActor
+final class FakeSaveInput: SaveInputBackend {
+    enum ClickFault { case none, moved, closed, row, hit, lateFocus, focusAtHit, slowDialog, slowHit }
+    enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
+    let dialog = FakeSaveDialog()
+    let texts = screenshotRows()
+    let buttons = (1...32).map(String.init)
+    let setlists = [SaveSetlistEvidence(name: "My Presets", frame: .zero, selected: true)]
+    let selectedImage = syntheticImage(selected: [7])
+    let unselectedImage = syntheticImage(selected: [])
+    let changedImage = syntheticImage(selected: [6])
+    var open = true
+    var frontmost = true
+    var selected = false
+    var focused: String?
+    var fieldValue = ""
+    var rowLabel = "7H"
+    var clock: UInt64 = 100
+    var moves = 0
+    var clicks = 0
+    var releases = 0
+    var returns = 0
+    var captures = 0
+    var pending = 0
+    var trace: [String] = []
+    var clickFault: ClickFault = .none
+    var returnFault: ReturnFault = .none
+
+    var isFrontmost: Bool {
+        trace.append("frontmost")
+        return frontmost
+    }
+
+    func now() -> UInt64 {
+        trace.append("clock")
+        return clock
+    }
+
+    func saveDialogIdentity() throws -> FakeSaveDialog? {
+        trace.append("dialog")
+        guard open else { return nil }
+        var current = dialog
+        if moves > 0 && clickFault == .moved { current.identity = "moved" }
+        return current
+    }
+
+    func sameSaveDialog(_ dialog: FakeSaveDialog) -> Bool {
+        trace.append("dialog AX reads")
+        let same = open && dialog == self.dialog
+        // Reproduce focus lost during a dialog read that itself still returns true.
+        if moves > 0 && clickFault == .lateFocus { frontmost = false }
+        if moves > 0 && clickFault == .slowDialog { clock += 391_000_000 }
+        return same
+    }
+
+    func elementState(_ element: String) -> SaveElementState {
+        trace.append("element AX")
+        switch element {
+        case "field":
+            return SaveElementState(frame: dialog.fieldFrame, role: "AXTextArea",
+                                    title: "", value: fieldValue)
+        case "label":
+            return SaveElementState(frame: texts[14].frame, role: "AXStaticText",
+                                    title: "", value: rowLabel)
+        default:
+            return SaveElementState(frame: texts[15].frame, role: "AXStaticText",
+                                    title: "", value: "Unsaved")
+        }
+    }
+
+    func sameElement(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+
+    func assertTarget(_ point: CGPoint) throws -> String {
+        trace.append("hit")
+        if moves > 0 && clickFault == .hit { return "Save button" }
+        if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
+        if moves > 0 && clickFault == .focusAtHit { frontmost = false }
+        return dialog.fieldFrame.contains(point) ? "field" : "name"
+    }
+
+    func saveSlotRows() async throws -> SaveObservation<FakeSaveDialog> {
+        trace.append("AX and OCR")
+        let image = selected ? selectedImage : unselectedImage
+        return SaveObservation(dialog: dialog,
+                               rows: saveRows(texts, buttons: buttons, image: image)!,
+                               setlists: setlists, texts: texts, titles: buttons, image: image)
+    }
+
+    func saveRowElements(_ row: SaveSlotEvidence) throws -> (String, String)? {
+        trace.append("row AX")
+        return row.slot == rowLabel ? ("label", "name") : nil
+    }
+
+    func focusedNameField() -> String? { focused }
+
+    func captureSaveImage() async throws -> (SaveDialogImage, CGRect) {
+        trace.append("fresh capture")
+        captures += 1
+        switch returnFault {
+        case .selection:
+            return (changedImage, dialog.frame)
+        case .vacancy:
+            return (syntheticImage(selected: [7], saved: [7]), dialog.frame)
+        case .focus:
+            frontmost = false
+            focused = nil
+        case .slowCapture:
+            clock += saveInputMaxAge + 1
+        case .none:
+            break
+        }
+        return (selectedImage, dialog.frame)
+    }
+
+    func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions {
+        SaveMouseActions(move: { self.moves += 1 }, down: {
+            self.trace.append("down")
+            self.clicks += 1
+            if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
+            else { self.selected = true }
+        }, up: { self.releases += 1 })
+    }
+
+    func prepareSaveReturn() throws -> () -> Void {
+        { self.returns += 1 }
+    }
+
+    func pause(_ seconds: Double) async throws {
+        if seconds == 0.10 {
+            if clickFault == .closed { open = false }
+            if clickFault == .row { rowLabel = "8C" }
+        }
+    }
+
+    func openSaveDialog() async throws { open = true }
+
+    func selectEmptySaveDestination(targetSlot: String) async throws {
+        let rows = try await saveSlotRows().rows
+        guard let row = exactVacantSlot(rows, slot: targetSlot) else {
+            throw DriverError("Fake fixture has no vacant row.")
+        }
+        try await clickSaveElement("name", at: row.frame.center, in: dialog) {
+            try self.saveRowElements(row) != nil
+        }
+    }
+
+    func type(_ text: String) async throws { fieldValue = text }
+}
+
+@MainActor
+func testRealSaveInput() async throws {
+    for fault: FakeSaveInput.ClickFault in [
+        .moved, .closed, .row, .hit, .lateFocus, .focusAtHit, .slowDialog, .slowHit,
+    ] {
+        let fake = FakeSaveInput()
+        fake.clickFault = fault
+        do {
+            try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.moves == 1)
+        require(fake.clicks == 0 && fake.releases == 0 && fake.returns == 0 && fake.pending == 0)
+    }
+    for fault: FakeSaveInput.ReturnFault in [.selection, .vacancy, .focus, .slowCapture] {
+        let fake = FakeSaveInput()
+        fake.returnFault = fault
+        do {
+            try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.clicks == 2 && fake.releases == 2)
+        require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
+    }
+    let good = FakeSaveInput()
+    try await good.savePreset(slot: "7H", name: "Crunch") { good.pending += 1 }
+    require(good.clicks == 2 && good.releases == 2 && good.returns == 1 && good.pending == 1)
+    for (index, event) in good.trace.enumerated() where event == "down" {
+        require(Array(good.trace[(index - 3)..<index]) == ["hit", "frontmost", "clock"])
+    }
+}
+
+func testPreflightArguments() throws {
+    require(try preflightMIDIUID(["--preflight"]) == 0)
+    require(try preflightMIDIUID(["--preflight", "--midi-uid", "12345"]) == 12345)
+    require(try preflightMIDIUID(["--preflight", "--midi-uid", "-2147483648"]) == Int32.min)
+    require(try preflightMIDIUID(["--snapshot"]) == nil)
+    for flags in [
+        ["--midi-uid"], ["--midi", "12345"], ["--midi-uid", "0"],
+        ["--midi-uid", "01"], ["--midi-uid", "+1"], ["--midi-uid", "2147483648"],
+        ["--midi-uid", "1", "--midi-uid", "2"], ["--slot", "7H"],
+    ] {
+        do {
+            _ = try preflightMIDIUID(["--preflight"] + flags)
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+    }
+}
+
 @main
 struct QCSafetyTests {
-    static func main() {
+    @MainActor
+    static func main() async throws {
+        try await testRealSaveInput()
+        try testPreflightArguments()
         let setlists = [
             SaveSetlistEvidence(name: "My Presets", frame: .zero, selected: true),
             SaveSetlistEvidence(name: "Factory Presets", frame: .zero, selected: false)

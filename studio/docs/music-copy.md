@@ -6,8 +6,17 @@ resumable run state.
 
 ## Runtime and assets
 
-On this Mac, the default assets root is `studio/`. The local directories below are ignored by
-Git. Run commands from this checkout with no `MCOPY_ASSETS_ROOT` or `MCOPY_PYTHON` override.
+On this Mac, the local assets are installed in the main checkout's `~/Music/music-lab/studio/`.
+The default assets root is the executing checkout's `studio/`. The directories below are
+ignored by Git, so other worktrees and checkouts do not contain them automatically.
+In the main checkout, run commands without setting `MCOPY_ASSETS_ROOT` or `MCOPY_PYTHON`.
+To use the installed assets from another worktree or checkout, set:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+```
+
+The Music Copy interpreter is selected from that assets root unless `MCOPY_PYTHON` is set.
 
 | Studio path | Contents |
 | --- | --- |
@@ -34,7 +43,7 @@ The following variables are optional overrides for other installations or existi
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `MCOPY_PYTHON` | Absolute path to a different Music Copy Python interpreter. | `environments/musiccopy/bin/python` under the assets root |
-| `MCOPY_ASSETS_ROOT` | Absolute path to a different directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | `studio/` |
+| `MCOPY_ASSETS_ROOT` | Absolute path to a different directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | The executing checkout's `studio/` |
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
 | `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
 

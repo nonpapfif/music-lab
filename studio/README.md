@@ -33,13 +33,15 @@ Pass the library directory as the second argument to `studio run` to create a ne
 | Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
 | Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
 
-On this Mac, local assets are in the Git-ignored `studio/` directories.
+On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
+directories.
 Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs
 are archived under `~/Music/music-archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
 an existing Music Copy run root. Check recorded paths and identities before resuming.
-`MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are optional overrides, not required here. Basic Pitch
-and the default Demucs cache use the same assets root. See [audio setup](docs/audio.md) and the
-[local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
+In the main checkout, `MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are not required. From another
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` to use those assets.
+The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
+See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

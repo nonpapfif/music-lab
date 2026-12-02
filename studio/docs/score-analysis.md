@@ -7,7 +7,10 @@ Status is on demand. See the [score glossary](../GLOSSARY.md#pdf-score-analysis)
 
 Run from `studio/` with Python 3.11 or later and the locked `pdf` extra.
 For OMR, use the separate `environments/score-omr/bin/python` interpreter with homr 0.7.0
-and existing OMR and OCR weights. Set `--homr-python` to its absolute path. The original smoke test used Apple Silicon and Python 3.12.
+and existing OMR and OCR weights. Set `--homr-python` to its absolute path. From another
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` so the example
+below selects the main checkout's OMR interpreter. The original smoke test used Apple Silicon
+and Python 3.12.
 Use a fresh output path for each step.
 
 ```sh
@@ -18,7 +21,7 @@ uv run --locked --extra pdf python -m score_pdf crop /path/to/score.pdf --page 1
   --output runs/example/crop.png
 uv run --locked --extra pdf python -m score_pdf omr runs/example/crop.png \
   --output runs/example/recognition \
-  --homr-python "$PWD/environments/score-omr/bin/python"
+  --homr-python "${MCOPY_ASSETS_ROOT:-$PWD}/environments/score-omr/bin/python"
 uv run --locked --extra pdf python -m score_pdf analyze runs/example/recognition/crop.musicxml \
   --output runs/example/raw-analysis --midi
 ```

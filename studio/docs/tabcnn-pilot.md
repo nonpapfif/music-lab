@@ -25,6 +25,10 @@ uv pip check --python environments/muscriptor/bin/python
 
 ## Model and execution
 
+The linked model assets are installed under the main checkout's `~/Music/music-lab/studio/`.
+From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`
+to select those weights.
+
 See the [DAFx 2024 paper by Pedroza et al.](https://robust-guitar-tabs.github.io/) and the
 [official weights](https://zenodo.org/records/11406378). This runner uses the
 [cstr ONNX conversion](https://huggingface.co/cstr/tabcnn-onnx). The provider's README
@@ -41,7 +45,7 @@ contains the weight attribution and license information.
 ```sh
 environments/muscriptor/bin/python -m musiccopy.transcription.transcribe_tabcnn \
   --input /absolute/path/to/guitar.flac \
-  --model models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx \
+  --model "${MCOPY_ASSETS_ROOT:-$PWD}/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx" \
   --output runs/tabcnn-example \
   --start 32 --duration 10
 ```

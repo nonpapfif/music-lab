@@ -817,6 +817,7 @@ protocol SaveInputBackend {
     func elementState(_ element: Dialog.Element) -> SaveElementState
     func elementFrame(_ element: Dialog.Element) -> CGRect?
     func elementValue(_ element: Dialog.Element) -> String
+    func readableElementValue(_ element: Dialog.Element) -> String?
     func elementRole(_ element: Dialog.Element) -> String
     func elementChildren(_ element: Dialog.Element) -> [Dialog.Element]
     func sameElement(_ lhs: Dialog.Element, _ rhs: Dialog.Element) -> Bool
@@ -993,18 +994,26 @@ extension SaveInputBackend {
             let point = target.frame.center
             let hit = try assertTarget(point)
             // Only the precise name or its own measured AX row group is permitted.
-            let ownGroup = elementRole(hit) == "AXGroup" && elementFrame(hit).map {
-                target.frame.insetBy(dx: -8, dy: -2).contains($0) && $0.contains(target.frame)
-            } == true && elementChildren(hit).contains { sameElement($0, name) } &&
-                elementChildren(hit).contains { sameElement($0, label) }
-            guard sameElement(hit, name) || ownGroup else {
+            func ownsRow(_ rowLabel: Dialog.Element, _ rowName: Dialog.Element) -> Bool {
+                if sameElement(hit, rowName) { return true }
+                guard elementRole(hit) == "AXGroup", let frame = elementFrame(hit),
+                      target.frame.insetBy(dx: -8, dy: -2).contains(frame),
+                      frame.contains(target.frame) else { return false }
+                let children = elementChildren(hit)
+                return children.contains { sameElement($0, rowName) } &&
+                    children.contains { sameElement($0, rowLabel) }
+            }
+            guard ownsRow(label, name) else {
                 throw DriverError("The exact Save As row could not be hit-tested.")
             }
-            try await clickSaveElement(hit, at: point, in: evidence.dialog) {
+            try await clickSaveElement(hit, at: point, in: evidence.dialog) { [evidence] in
                 guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
                     return false
                 }
-                return self.sameElement(currentLabel, label) && self.sameElement(currentName, name)
+                return self.sameElement(currentLabel, label) &&
+                    self.sameElement(currentName, name) && ownsRow(currentLabel, currentName) &&
+                    self.windowID(evidence.dialog.window) == evidence.windowID &&
+                    self.readableElementValue(evidence.dialog.field) == evidence.fieldValue
             }
             let after = try await saveSlotRows()
             guard after.dialog == evidence.dialog, after.windowID == evidence.windowID,
@@ -1115,6 +1124,9 @@ extension CortexControl: SaveInputBackend {
 
     func elementFrame(_ element: AXUIElement) -> CGRect? { element.frame }
     func elementValue(_ element: AXUIElement) -> String { element.valueText }
+    func readableElementValue(_ element: AXUIElement) -> String? {
+        element.string(kAXValueAttribute)
+    }
     func elementRole(_ element: AXUIElement) -> String { element.role }
     func elementChildren(_ element: AXUIElement) -> [AXUIElement] { element.children }
     func sameElement(_ lhs: AXUIElement, _ rhs: AXUIElement) -> Bool { CFEqual(lhs, rhs) }

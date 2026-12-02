@@ -102,8 +102,8 @@ Native apply requires the verified Cortex Control 4.1.0 Save As layout, an indep
 vacancy color check, and one selected destination border. The standalone MIDI helper recalls
 explicitly selected presets and optionally scenes. Banks 1–6 require a separate explicit
 `--allow-bank N` for each bank. Multiple online Quad Cortex MIDI destinations are refused
-unless an explicitly identified `--midi-uid UID` selects exactly one. Unreadable
-endpoint identity also stops the operation. The driver rechecks the Save As image
+unless an explicitly identified `--midi-uid UID` selects exactly one of the
+exact-named Quad Cortex endpoints. Unreadable endpoint identity also stops the operation. The driver rechecks the Save As image
 and AX identities within a strict 200 ms capture-age limit before Return.
 
 For an offline smoke check, build both helpers with Apple command-line tools and create

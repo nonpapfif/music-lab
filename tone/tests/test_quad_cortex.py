@@ -507,11 +507,27 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("reconciled", run.stderr)
 
+    def test_preflight_rejects_malformed_uid_before_permissions(self) -> None:
+        driver = str(self.helpers / "cortex-driver")
+        for flags in [
+            ["--midi-uid"], ["--midi", "12345"], ["--midi-uid", "0"],
+            ["--midi-uid", "01"], ["--midi-uid", "2147483648"],
+            ["--midi-uid", "1", "--midi-uid", "2"],
+        ]:
+            with self.subTest(flags=flags):
+                run = subprocess.run(
+                    [driver, "--preflight", *flags], capture_output=True, text=True
+                )
+                self.assertEqual(run.returncode, 1)
+                self.assertRegex(run.stderr, "Invalid MIDI UID|Use --preflight")
+
     def test_synthetic_save_rows_and_bank_display(self) -> None:
         executable = self.helpers / "qc-safety-tests"
         subprocess.run(
-            ["xcrun", "swiftc", "-parse-as-library", str(ROOT / "quad_cortex/qc-safety.swift"),
-             str(ROOT / "tests/qc_safety_tests.swift"), "-o", str(executable)],
+            ["xcrun", "swiftc", "-parse-as-library", "-import-objc-header",
+             str(ROOT / "quad_cortex/qc-midi.h"), str(ROOT / "quad_cortex/cortex-driver.swift"),
+             str(ROOT / "quad_cortex/qc-safety.swift"), str(ROOT / "tests/qc_safety_tests.swift"),
+             "-o", str(executable)],
             check=True, capture_output=True, text=True,
         )
         subprocess.run([str(executable)], check=True, capture_output=True, text=True)

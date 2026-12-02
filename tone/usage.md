@@ -217,10 +217,12 @@ Quad Cortex MIDI destination. After a USB reconnect, two
 online destinations with the same name were observed. The helpers refuse ambiguity by default
 and report candidates by name and UID if the destination cannot be identified. Only use
 `--midi-uid UID` after independently identifying the correct online endpoint. An explicit
-UID may match a custom display name; an unreadable endpoint name or ambiguous identity
-still refuses selection. The connection check and sender share the same selector.
+UID selects only among endpoints whose exact display name is Quad Cortex; custom MIDI
+names and other destinations are not supported. An unreadable endpoint name or ambiguous
+identity still refuses selection. Unrelated valid port names (including long ones) do not
+affect selection. The connection check and sender share the same selector.
 Disable Ignore duplicate PC in the device MIDI settings to permit verified recall across banks. Use `--permissions` to inspect permissions, `--request-permissions`
-to request them, and `--preflight` to check the connected app. `--snapshot` prints the
+to request them, and `--preflight` (optionally `--midi-uid UID`) to check the connected app. `--snapshot` prints the
 accessibility tree and `--ocr` prints recognized window text; neither saves a preset.
 
 ```sh
@@ -260,7 +262,8 @@ green threshold includes the antialiased right edge observed at G=141.
 No green is allowed in another displayed row. My Presets requires its exact OCR name
 with green text in the measured setlist row and no other selected setlist.
 Save As clicks recheck the exact window, dialog, clicked element and current row
-identity after pointer movement and immediately before mouse down. Cancel uses the
+identity after pointer movement, followed by the last hit-test and foreground check
+immediately before mouse down. These checks must complete within 200 ms. Cancel uses the
 exact AX button action, never a screen coordinate. Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture

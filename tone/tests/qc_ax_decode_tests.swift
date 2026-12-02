@@ -186,6 +186,84 @@ struct QCAxDecodeTests {
                     }
                 }
             }
+            for batchFails in [false, true] {
+                let mode = batchFails ? "direct" : "batch"
+                func markDead(_ index: Int, error: AXError = .illegalArgument) {
+                    failures[index] = [kAXRoleAttribute: error]
+                    if batchFails { batchFailures[index] = error }
+                }
+                // A readable child must not disappear when only its parent role goes dead.
+                let group = SaveElementState(frame: nil, role: "AXGroup", title: "", value: "")
+                var controls = [tree[bank]]
+                if !browser {
+                    controls.append(tree.first { $0.role == "AXButton" && $0.title == "Cancel" }!)
+                }
+                for control in controls {
+                    reset(tree + [group, control])
+                    let parent = tree.count
+                    childIndices = [0: Array(1...parent), parent: [parent + 1]]
+                    func acceptsControlTree() -> Bool {
+                        if control.title == "Cancel" {
+                            return (try? driver.saveDialogIdentity()) != nil
+                        }
+                        return accepted(driver, browser: browser, window: window)
+                    }
+                    expect("\(prefix) readable duplicate \(control.title) rejected",
+                           !acceptsControlTree())
+                    markDead(parent)
+                    expect("\(prefix) \(mode) dead parent of duplicate \(control.title) rejected",
+                           !acceptsControlTree())
+                }
+                if !browser {
+                    let cancel = tree.first { $0.role == "AXButton" && $0.title == "Cancel" }!
+                    reset(tree + [cancel])
+                    markDead(tree.count, error: .invalidUIElement)
+                    expect("save \(mode) dead role with readable Cancel rejected", rejected {
+                        _ = try driver.saveDialogIdentity()
+                    })
+                }
+                let trailing = tree.count
+                for (label, state) in [
+                    ("title", SaveElementState(frame: nil, role: "", title: "Cancel", value: "")),
+                    ("value", SaveElementState(frame: nil, role: "", title: "", value: "On")),
+                    ("position", SaveElementState(frame: CGRect(x: 1, y: 0, width: 0, height: 0),
+                                                  role: "", title: "", value: "")),
+                    ("size", SaveElementState(frame: CGRect(x: 0, y: 0, width: 1, height: 0),
+                                              role: "", title: "", value: ""))
+                ] {
+                    reset(tree + [state])
+                    markDead(trailing)
+                    expect("\(prefix) \(mode) dead role with \(label) evidence rejected",
+                           !accepted(driver, browser: browser, window: window))
+                }
+                for key in [kAXTitleAttribute, kAXValueAttribute, kAXPositionAttribute,
+                            kAXSizeAttribute, kAXChildrenAttribute] {
+                    reset(tree + [dead])
+                    markDead(trailing)
+                    failures[trailing]?[key] = .cannotComplete
+                    expect("\(prefix) \(mode) dead role with \(key) error rejected",
+                           !accepted(driver, browser: browser, window: window))
+                }
+                reset(tree + [dead])
+                markDead(trailing)
+                overrides[trailing] = [kAXValueAttribute: kCFBooleanFalse]
+                expect("\(prefix) \(mode) dead role with Boolean value rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree + [dead])
+                markDead(trailing)
+                overrides[trailing] = [kAXChildrenAttribute: "invalid" as CFString]
+                expect("\(prefix) \(mode) dead role with malformed children rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree + [
+                    SaveElementState(frame: .zero, role: "", title: "", value: "")
+                ])
+                markDead(trailing)
+                overrides[trailing] = [kAXTitleAttribute: "" as CFString,
+                                       kAXValueAttribute: "" as CFString,
+                                       kAXChildrenAttribute: [] as CFArray]
+                expect("\(prefix) \(mode) zero frame and empty attributes accepted",
+                       accepted(driver, browser: browser, window: window))
+            }
             let frame = tree[bank].frame!
             // Do not construct a CGRect in the fake result: it normalizes signed dimensions.
             for (sx, sy) in [(-1, 1), (1, -1), (-1, -1)] {
@@ -344,6 +422,11 @@ struct QCAxDecodeTests {
         expect("attempt 7 complete Save As dialog identity",
                (try? driver.saveDialogIdentity()) != nil)
         expect("attempt 7 complete bank proof",
+               accepted(driver, browser: false, window: window))
+        batchFailures[trailing] = nil
+        expect("attempt 7 complete Save As identity with per-attribute errors",
+               (try? driver.saveDialogIdentity()) != nil)
+        expect("attempt 7 complete bank proof with per-attribute errors",
                accepted(driver, browser: false, window: window))
         if failed { exit(1) }
     }

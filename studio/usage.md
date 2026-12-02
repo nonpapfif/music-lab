@@ -54,6 +54,26 @@ MIDI range 12–127, simultaneous note limits and instrument switches with avail
 Opt in to simultaneous backing vocals and enter that performer’s vocal range and skill.
 See `profiles/` for examples.
 
+Use `--profile band-live` for the five-player live lineup confirmed on 2026-12-02:
+vocals, drums, bass, a dedicated keyboardist who also plays the MiniFreak, and a performer
+switching between a Fender Miyavi Telecaster and keys. The profile uses the existing
+keyboard and synth ranges, polyphony limits and skill settings as planning defaults.
+
+- The guitar range ends at MIDI 85 (first string, fret 21 in standard tuning). This is a
+  conservative limit based on the [Kurosawa retailer specification](https://www.kurosawagakki.com/fender/miyavi-telecaster/)
+  listing 21 frets; another database lists 22, and Fender's specification was not verified.
+  The engine can still produce chord shapes above fret 21 within this pitch limit. For example,
+  MIDI pitches 81 and 85 can use string 2 fret 22 and string 1 fret 21. Check chord TAB before rehearsal.
+- The [Arturia MiniFreak specifications](https://www.arturia.com/products/hardware-synths/minifreak/overview)
+  list 6 voices and 37 keys. The profile's unconfirmed MIDI 36–84 synth range exceeds a single
+  37-key position and relies on octave shifts.
+- The user's keys measures retain guitar-style octave clefs in the shared part. The `model`
+  fields are descriptive only.
+- The profile reserves one idle bar for a guitar/keys switch and uses the existing zero-bar
+  keyboard/synth switch assumption for the keyboardist. The real instruments, all keyboard
+  ranges and switch times have not been physically verified. The dedicated keyboardist's other
+  keyboards and the switching performer's keyboard remain unspecified.
+
 Open full or individual PDFs to print, import MusicXML into notation software or practice with
 the synthesized guide. Guitar and bass charts also include TAB. Each player also receives a
 FLAC solo guide and a minus-one mix. Review arrangement decisions and effect cues.

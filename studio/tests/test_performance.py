@@ -867,20 +867,22 @@ def test_named_guitar_sources_keep_identity_and_tacets() -> None:
     assert [r["player"] for r in rows] == ["Guitar 2", "Guitar 1", None, "Guitar 2", None]
 
 
+@pytest.mark.parametrize("bars", [9, 17], ids=["inline", "subprocess"])
 def test_held_estimated_chords_are_respelled_at_key_changes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bars: int
 ) -> None:
     from unittest.mock import Mock
 
     import resvg_py
 
+    from arrangement.score import raster
     from arrangement.score.clock import ScoreClock
     from arrangement.score.markings import ScoreMarkings
 
     source: Record = {
         "title": "Held chords",
         "tempo": 120,
-        "phrases": [phrase(f"line-{bar}", bar, [[60], [], [], []]) for bar in range(1, 10)],
+        "phrases": [phrase(f"line-{bar}", bar, [[60], [], [], []]) for bar in range(1, bars + 1)],
         "local_key_candidates": [
             {"start_bar": bar, "end_bar": bar, "name": key}
             for bar, key in enumerate(
@@ -911,9 +913,24 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
     roster = {"name": "Guitar", "players": [profile("six-two-guitars")["players"][1]]}
     rasterize = Mock(wraps=resvg_py.svg_to_bytes)
     monkeypatch.setattr(resvg_py, "svg_to_bytes", rasterize)
+    trace = tmp_path / "raster-input.jsonl"
+    worker = tmp_path / "trace_raster.py"
+    worker.write_text(
+        "import json\n"
+        "from runpy import run_path\n"
+        "import resvg_py\n"
+        "original = resvg_py.svg_to_bytes\n"
+        "def capture(**kwargs):\n"
+        f"    with open({str(trace)!r}, 'a') as output:\n"
+        "        output.write(json.dumps(kwargs['svg_string']) + '\\n')\n"
+        "    return original(**kwargs)\n"
+        "resvg_py.svg_to_bytes = capture\n"
+        f"run_path({raster.__file__!r}, run_name='__main__')\n"
+    )
+    monkeypatch.setattr(raster, "__file__", str(worker))
     review = render_arrangement(source, roster, tmp_path)
     assert json.dumps(review["source"]) == json.dumps(source) == original
-    marks = ScoreMarkings(source, ScoreClock.from_source(source, 9))
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, bars))
     expected = {
         1: [(2, "D#/A#", True)],
         2: [(0, "Eb/Bb", True)],
@@ -939,7 +956,12 @@ def test_held_estimated_chords_are_respelled_at_key_changes(
             assert chord is not None and chord.get("type") == "implied"
             assert chord.find("offset") is None
         assert xml.findtext(".//measure[@number='8']/harmony[2]/offset") == "2"
-    svg_pages = [call.kwargs["svg_string"] for call in rasterize.call_args_list]
+    svg_pages = (
+        [call.kwargs["svg_string"] for call in rasterize.call_args_list]
+        if bars == 9
+        else [json.loads(line) for line in trace.read_text().splitlines()]
+    )
+    assert len(svg_pages) == (2 if bars == 9 else 4)
     for label in ("Eb/Bb?", "Ab/Eb?"):
         assert sum(label in page for page in svg_pages) >= 2
     assert PdfReader(tmp_path / "score.pdf").pages

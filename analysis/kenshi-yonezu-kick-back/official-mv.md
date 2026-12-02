@@ -16,7 +16,7 @@ reported 0.00 seconds of simultaneous pitch. A separate pitched backing line rem
   [Measurement JSON](../../../mantra-kick-back-and-universe-reference/%EB%B6%84%EC%84%9D%20%EA%B7%BC%EA%B1%B0.json)
   · [Analysis scope](../../../mantra-kick-back-and-universe-reference/%EA%B5%AC%EA%B0%84%EB%B3%84%20%EC%82%AC%EC%9A%A9%ED%91%9C.md)
 - Codex checked the saved measurements for this section and the excerpt's hash.
-  [Source manifest](../../../music-archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/source.json)
+  Source manifest: `~/Music/music-archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/source.json`
 - Confidence is high in the transcription of the saved metrics. Gemini audio analysis and human
   listening are pending.
 

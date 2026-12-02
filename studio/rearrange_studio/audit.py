@@ -1,6 +1,7 @@
 """Append-only local event log shared by the CLI and session service."""
 
 import json
+import os
 import re
 import threading
 from datetime import UTC, datetime
@@ -8,12 +9,21 @@ from pathlib import Path
 
 
 def safe_message(exc: BaseException) -> str:
+    message = str(exc)
+    # OSError knows its exact file names, so mask them before the general patterns.
+    for name in (getattr(exc, "filename", None), getattr(exc, "filename2", None)):
+        if isinstance(name, os.PathLike):
+            name = os.fspath(name)
+        if isinstance(name, str) and name:
+            quoted = repr(name)
+            message = message.replace(quoted, f"{quoted[0]}[path]{quoted[0]}")
+            message = message.replace(name, "[path]")
     message = re.sub(
         # A quoted path ends at the first matching quote followed by a delimiter, so a trailing
         # backslash in an unescaped message cannot swallow the rest of the message.
         r"(['\"])(?=(?:[A-Za-z]:)?[/\\])[^\r\n]*?\1(?=[\s:;,.!?)\]}]|$)",
         r"\1[path]\1",
-        str(exc),
+        message,
     )
     message = re.sub(
         r"(?:[A-Za-z]:)?[/\\][^\s'\"]+",

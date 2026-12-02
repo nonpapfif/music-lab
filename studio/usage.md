@@ -10,13 +10,10 @@ MIDI, rehearsal cues and phrase-by-phrase decisions.
 Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats.
 Studio includes the [stem bundle and separation commands](docs/stem-bundles.md).
 
-If you have an old MusicCopyLab `.venv`, select a separate environment for Studio
-before the first `uv sync` or `uv run`. Set these variables from `studio/`:
-
-```sh
-export UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"
-export MCOPY_PYTHON="/absolute/path/to/old/music-copy/.venv/bin/python"
-```
+The local worker environments and model assets now use the default layout under `studio/`.
+Studio's own `.venv` is separate from `environments/musiccopy` and `environments/msst`.
+See the [asset layout](docs/music-copy.md#runtime-and-assets) for external model links and
+optional overrides.
 
 From `studio/`:
 
@@ -133,9 +130,10 @@ evidence. See [Music Copy setup and commands](docs/music-copy.md).
 
 Add `--tsumugi-bass` to use Music Copy's local Tsumugi bass candidates instead of
 Studio's normal bass note source. The option requires an aligned bass stem (supplied
-or separated by the selected backend), the existing Music Copy interpreter
-(`MCOPY_PYTHON`) and `vendor/tsumugi` plus `models/transcription/bass_v2.pth` under
-`MCOPY_ASSETS_ROOT`.
+or separated by the selected backend), the Music Copy interpreter at
+`environments/musiccopy/bin/python` and `vendor/tsumugi` plus
+`models/transcription/bass_v2.pth` under the default Studio assets root. Use
+`MCOPY_PYTHON` or `MCOPY_ASSETS_ROOT` only to select a different installation.
 
 ```sh
 uv run --locked python -m studio run reference.flac runs --backend auto \

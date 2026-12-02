@@ -3,7 +3,7 @@
 Recording: Currents · [source](https://www.youtube.com/watch?v=Mv0oYS-qMcQ)
 
 - Source ID: `the-moment`
-- Audio: `~/Music/rearrange/runs/minifreak-separated-20261123/the-moment/Mv0oYS-qMcQ.webm`
+- Audio: `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/the-moment/Mv0oYS-qMcQ.webm`
 - Audio SHA-256: `25a52a674a4ac5f160ad7f7cd98899fdc9d0da59a98e18487ab72f4e3bb96995`
 
 ## Existing findings
@@ -15,7 +15,7 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/rearrange/runs/minifreak-separated-20261123/the-moment/source.json`
-- `~/Music/rearrange/runs/minifreak-separated-20261123/the-moment/instrument-map.json`
-- `~/Music/rearrange/runs/minifreak-separated-20261123/the-moment/intro/analysis.json`
-- `~/Music/rearrange/runs/minifreak-separated-20261123/the-moment/lead/analysis.json`
+- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/the-moment/source.json`
+- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/the-moment/instrument-map.json`
+- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/the-moment/intro/analysis.json`
+- `~/Music/music-archive/rearrange/runs/minifreak-separated-20261123/the-moment/lead/analysis.json`

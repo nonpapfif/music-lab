@@ -3,7 +3,7 @@
 Recording: official-mv · [source](https://www.youtube.com/watch?v=Fs7MW0rx9Cw)
 
 - Source ID: `vaundy-zero-official-mv-Fs7MW0rx9Cw`
-- Audio: `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/source/input.flac`
+- Audio: `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/source/input.flac`
 - Audio SHA-256: `9124c8aa5c148d68e7a8dfb4161dd3e4fcf15c443696d8f9e8353cca4517301b`
 - Retained source interval: 0–236.59 s.
 
@@ -18,10 +18,10 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/source.json`
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/analysis.json`
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/instrument-map.json`
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/separation-review.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/source.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/analysis.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/instrument-map.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/vaundy-zero/separation-review.json`
 
 ## Open questions
 

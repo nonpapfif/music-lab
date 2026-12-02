@@ -14,12 +14,13 @@ from .attribution import ambiguous_bass_bars
 from .features import RATE, Audio, _db, _key, _rms, mix_support
 from .harmony_map import apply_harmony_map
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
-from .note_model import MODEL, BasicPitch
+from .note_model import MODEL, BasicPitch, NoteSpan
 from .rhythm import _grid, source_timeline
 from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
 from .structure import rank_phrases, section_candidates
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
+from .tsumugi import transcribe_bass
 
 
 class AudioAnalyzer:
@@ -43,6 +44,7 @@ class AudioAnalyzer:
         backend: str = "auto",
         first_downbeat: float | None = None,
         prepared_reference: dict[str, Any] | None = None,
+        tsumugi_bass: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -87,11 +89,30 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
+        bass_spans: dict[str, list[NoteSpan]] = {}
+        if tsumugi_bass:
+            bass_tracks = [t for t in tracks if source_family(t.name) == "bass"]
+            if not bass_tracks:
+                raise ValueError("Tsumugi bass transcription requires a bass stem")
+            if self.transcriber is not None:
+                raise ValueError("Tsumugi bass cannot be combined with a custom transcriber")
+            # Complete the isolated model runs before loading Basic Pitch.
+            for track in bass_tracks:
+                if abs(len(decode(track.path)) - len(mix)) > 0.10 * RATE:
+                    raise ValueError(
+                        f"Stem {track.name} has different duration; supply time-aligned audio"
+                    )
+                bass_spans[track.name] = transcribe_bass(
+                    track.path, folder / f"{track.name}-tsumugi.json", seconds
+                )
         evidence = SourceEvidence(mix, timeline)
         manifest: list[dict[str, Any]] = []
         hist = np.zeros(12)
 
-        eligible = any(source_family(t.name) in PITCHED_MODEL_TRACKS for t in tracks)
+        eligible = any(
+            source_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in bass_spans
+            for t in tracks
+        )
         if self.transcriber:
             model_status = "custom_transcriber"
         elif backend == "dsp":
@@ -131,6 +152,7 @@ class AudioAnalyzer:
                 model,
                 mix=mix if origin.endswith("_estimate") else None,
                 ambiguous_bass=bass_evidence,
+                tsumugi_spans=bass_spans.get(name),
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

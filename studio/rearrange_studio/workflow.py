@@ -188,6 +188,7 @@ def analyze(folder: Path, state: Data) -> Data:
                 beats_per_bar=state["meter"],
                 stems=stems,
                 backend=state["backend"],
+                tsumugi_bass=state.get("tsumugi_bass", False),
             )
             source["title"] = state["title"]
             save(path / "source.json", source)

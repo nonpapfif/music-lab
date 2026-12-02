@@ -1,4 +1,4 @@
-"""Append-only local event log shared by the web, CLI and session service."""
+"""Append-only local event log shared by the CLI and session service."""
 
 import json
 import re

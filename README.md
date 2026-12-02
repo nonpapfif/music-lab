@@ -89,7 +89,5 @@ test -s AGENTS.md && test "$(cat CLAUDE.md)" = '@AGENTS.md' && \
 python3 -m unittest discover -s tools
 ```
 
-From `studio/`, install the [Python and npm development dependencies](studio/usage.md#development-and-tests)
-and run `make check` for the offline tests and static checks. Run `make browser-check` from the
-same directory with a compatible browser installed to exercise the Studio demo, editing and
-score downloads.
+From `studio/`, install the [Python development dependencies](studio/usage.md#development-and-tests)
+and run `make check` for the offline tests and static checks.

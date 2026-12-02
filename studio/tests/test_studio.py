@@ -2,6 +2,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from io import BytesIO
 from pathlib import Path
 from threading import Event
 from unittest.mock import Mock
@@ -10,21 +11,18 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
 
 from rearrange_studio import service as studio_service
-from rearrange_studio.server import create_app, serve_file
-from rearrange_studio.service import AnalysisOptions, ArrangementRequest, Edit, StudioService
+from rearrange_studio.service import (
+    AnalysisOptions,
+    ArrangementRequest,
+    Edit,
+    Recording,
+    StudioService,
+)
 from rearrange_studio.store import read
 from rearrange_studio.workflow import presets
 from studio import main
-
-
-def test_server_imports_use_studio_implementation() -> None:
-    from rearrange_studio import server
-
-    assert server.create_app is create_app
-    assert server.serve_file is serve_file
 
 
 def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None:
@@ -56,7 +54,11 @@ def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None
     assert record == failed["arrangements"][0]
     repaired = restored.render(demo.key, ArrangementRequest(2, presets()["two-guitars"], []))
     repaired.future.result(timeout=60)
-    assert restored.detail(demo.key)["revision"] == 3
+    repaired_state = restored.detail(demo.key)
+    assert repaired_state["revision"] == 3
+    new_id = Path(repaired_state["source"]).parent.name
+    assert new_id != record["id"]
+    assert [item["id"] for item in repaired_state["arrangements"]] == [record["id"], new_id]
     restored.jobs.close()
     events = [json.loads(s) for s in (tmp_path / "audit.jsonl").read_text().splitlines()]
     assert any(e["status"] == "failed" and e["error_type"] for e in events)
@@ -79,44 +81,44 @@ def test_queue_and_duplicate_rejection(tmp_path: Path, monkeypatch: pytest.Monke
         before = set(tmp_path.iterdir())
         with pytest.raises(RuntimeError, match="queue"):
             service.demo()
-        from io import BytesIO
-
-        from rearrange_studio.service import AnalysisOptions, Recording
-
         stream = BytesIO(b"unread upload")
         with pytest.raises(RuntimeError, match="queue"):
             service.import_audio(Recording("reference.wav", stream), [], AnalysisOptions())
         assert stream.tell() == 0
         assert set(tmp_path.iterdir()) == before
-        assert len(service.library()) == 4
+        pending = service.library()
+        assert len(pending) == 4
+        assert {item["id"] for item in pending} == {job.key for job in jobs}
+        assert {item["status"] for item in pending} == {"analyzing"}
     finally:
         gate.set()
         service.jobs.close()
 
 
-def test_web_upload_files_and_audited_errors(tmp_path: Path) -> None:
-    app = create_app(tmp_path)
-    with TestClient(app, base_url="http://127.0.0.1") as client:
-        assert client.get("/").status_code == 200
-        assert client.get("/api/profiles").json()["six-piece"]["players"]
-        assert client.post("/api/runs", files={"audio": ("bad.exe", b"x")}).status_code == 422
-        assert client.post("/api/demo", headers={"Origin": "http://unknown.com"}).status_code == 403
-        assert client.get("/api/runs/unknown").status_code == 404
-        assert client.post("/api/client-error", json={"message": "Invalid step"}).status_code == 202
-        job = app.state.sessions.demo()
+def test_import_validation_and_audited_errors(tmp_path: Path) -> None:
+    service = StudioService(tmp_path)
+    try:
+        assert presets()["six-piece"]["players"]
+        with pytest.raises(ValueError, match="supported audio"):
+            service.import_audio(Recording("bad.exe", BytesIO(b"x")), [], AnalysisOptions())
+        for lookup in (service.repo.folder, service.detail):
+            with pytest.raises(KeyError):
+                lookup("unknown")
+        job = service.demo()
         job.future.result(timeout=30)
-        prefix = f"/api/runs/{job.key}"
-        audio = client.get(prefix + "/media/Reference", headers={"Range": "bytes=0-3"})
-        assert audio.status_code == 206 and audio.content == b"RIFF"
-        assert client.get(prefix + "/variants/unknown/session.json").status_code == 404
-        assert (
-            client.post(prefix + "/arrange", json={"revision": 0, "profile": {}}).status_code == 409
-        )
-        assert client.get(prefix).json()["document"]["title"] == "Window Steps"
+        audio = service.repo.artifact(job.key, "Reference")
+        assert audio.read_bytes()[:4] == b"RIFF"
+        with pytest.raises(KeyError):
+            service.repo.artifact(job.key, "session.json", "unknown")
+        with pytest.raises(RuntimeError):
+            service.render(job.key, ArrangementRequest(0, {}, []))
+        assert service.detail(job.key)["document"]["title"] == "Window Steps"
+    finally:
+        service.jobs.close()
     operations = {
         json.loads(s)["operation"] for s in (tmp_path / "audit.jsonl").read_text().splitlines()
     }
-    assert {"ui", "http", "lookup", "operation", "import"}.issubset(operations)
+    assert "import" in operations
 
 
 def test_cli_input_failure_is_audited(tmp_path: Path) -> None:
@@ -308,23 +310,32 @@ def test_cli_note_model_status(
     assert source["title"] == recording_flac.stem
     assert source["note_model_status"] == status
     assert (Path(result["arrangement"]) / "score.musicxml").is_file()
+    service = StudioService(tmp_path / "library")
+    try:
+        key = result["session"]
+        state = service.detail(key)
+        original = service.repo.folder(key) / state["original_source"]
+        document = read(original)
+        assert (
+            service.repo.artifact(key, "Reference")
+            == (original.parent / document["mix_path"]).resolve()
+        )
+        track = next(item for item in document["tracks"] if item["name"] == stem)
+        assert service.repo.artifact(key, stem) == (original.parent / track["path"]).resolve()
+        assert state["document"]["note_model_status"] == status
+    finally:
+        service.jobs.close()
     if detail:
         assert err.count("Warning:") == 1
         assert "Basic Pitch" in err and "simpler" in err and detail in err
         if status == "checkpoint_absent":
             assert str(checkpoint) in err
-        with TestClient(create_app(tmp_path / "library"), base_url="http://127.0.0.1") as client:
-            assert (
-                client.get(f"/api/runs/{result['session']}").json()["document"]["note_model_status"]
-                == status
-            )
     else:
         assert "Warning:" not in err
 
 
 def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> None:
     from rearrange_studio.demo import demo_source
-    from rearrange_studio.service import Recording
 
     sample = tmp_path / "sample"
     sample.mkdir()
@@ -360,8 +371,10 @@ def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> No
         assert second["arrangements"] == first["arrangements"]
         assert second["document"]["steps_per_beat"] == 4
         assert len(second["analyses"]) == 2
+        assert [archived["revision"] for archived in second["analyses"]] == [1, 3]
         for archived in second["analyses"]:
             midi = service.repo.analysis_file(job.key, archived["id"], "mix")
+            assert midi.suffix == ".mid"
             assert midi.read_bytes().startswith(b"MThd")
         with pytest.raises(KeyError):
             service.repo.analysis_file(job.key, first["analysis_id"], "../session.json")
@@ -421,12 +434,11 @@ def test_failed_job_admission_can_be_retried(
     service.jobs.close()
 
 
-def test_partial_bar_rejects_padded_notes_and_audits(tmp_path: Path) -> None:
+def test_partial_bar_rejects_padded_notes(tmp_path: Path) -> None:
     from rearrange_studio.store import save
 
-    app = create_app(tmp_path)
-    with TestClient(app, base_url="http://127.0.0.1") as client:
-        service = app.state.sessions
+    service = StudioService(tmp_path)
+    try:
         job = service.demo()
         job.future.result(timeout=20)
         state = service.detail(job.key)
@@ -446,20 +458,17 @@ def test_partial_bar_rejects_padded_notes_and_audits(tmp_path: Path) -> None:
         ]
         save(path, source)
         original = path.read_bytes()
-        payload = {
-            "revision": 1,
-            "profile": presets()["two-keys"],
-            "edits": [{"bar": 8, "id": "tail", "required": True, "cells": [[], [], [], [60]]}],
-        }
-        rejected = client.post(f"/api/runs/{job.key}/arrange", json=payload)
-        assert rejected.status_code == 422 and "padding" in rejected.json()["detail"]
+        edit: Edit = {"bar": 8, "id": "tail", "required": True, "cells": [[], [], [], [60]]}
+        with pytest.raises(ValueError, match="padding"):
+            service.render(job.key, ArrangementRequest(1, presets()["two-keys"], [edit]))
         assert path.read_bytes() == original and service.detail(job.key)["revision"] == 1
-        assert any("padding" in str(event["message"]) for event in service.audit.events(job.key))
         from rearrange_studio.workflow import apply_edit
 
         phrase = source["phrases"][-1]
         apply_edit(phrase, [[60], [], [], []], 4, 1)
         assert phrase["cell_states"] == ["pitched", "padding", "padding", "padding"]
+    finally:
+        service.jobs.close()
 
 
 def test_backing_staff_and_practice_manifest_preserve_same_owner(tmp_path: Path) -> None:
@@ -487,6 +496,10 @@ def test_backing_staff_and_practice_manifest_preserve_same_owner(tmp_path: Path)
         variant = service.detail(job.key)["arrangements"][0]
         owner = profile["players"][0]["id"]
         assert variant["staves"]["P4"] == {"owner": owner, "name": f"{owner} (backing vocals)"}
+        for name in ("parts/P4.pdf", "practice/P1-minus-one.flac"):
+            assert (
+                service.repo.artifact(job.key, name, variant["id"]) == folder / variant["id"] / name
+            )
         report = read(service.repo.artifact(job.key, "review.json", variant["id"]))
         assert {
             r["phrase"] for r in report["decisions"] if r["owner"] == owner and r["bar"] == 1

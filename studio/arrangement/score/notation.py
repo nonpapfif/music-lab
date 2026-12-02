@@ -6,7 +6,6 @@ from contextlib import ExitStack
 from functools import cached_property
 from importlib.resources import files
 from pathlib import Path
-from pickle import load
 from typing import IO, Any
 from xml.etree import ElementTree as ET
 
@@ -17,7 +16,7 @@ from arrangement.score.clock import ScoreClock
 from arrangement.score.live_effects import measured_cues
 from arrangement.score.markings import ChordMark, ScoreMarkings, key_signature
 from arrangement.score.performance import Tracks, sounding_events
-from arrangement.score.raster import page_worker, rasterize_page, send
+from arrangement.score.raster import page_worker, rasterize_page, receive, send
 
 PITCH = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
@@ -578,12 +577,7 @@ class PdfEngraver:
             if worker is None:
                 png = rasterize_page(self._page_svg(page, drum_staves))
             else:
-                try:
-                    png = load(worker[1])
-                except EOFError as exc:
-                    raise RuntimeError("Score rasterizer exited before returning a page.") from exc
-                if isinstance(png, Exception):
-                    raise png
+                png = receive(worker[1])
                 if page < pages:
                     # Rasterize one page ahead while ReportLab embeds this page.
                     try:

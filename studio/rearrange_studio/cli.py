@@ -35,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
         "--backend", choices=("dsp", "auto", "demucs", "demucs-6s"), default="auto"
     )
     pipeline.add_argument("--stem", action="append", default=[], metavar="NAME=PATH")
+    pipeline.add_argument(
+        "--tsumugi-bass", action="store_true", help="Use Music Copy's local bass transcription"
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -85,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.first_downbeat,
                     args.steps_per_beat,
                     reference,
+                    tsumugi_bass=args.tsumugi_bass,
                 ),
             )
         key = job.key

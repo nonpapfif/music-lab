@@ -11,7 +11,7 @@ from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
 from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .instruments import source_family, source_name
 from .note_grid import NearestNoteGrid
-from .note_model import NoteModel
+from .note_model import NoteModel, NoteSpan
 from .percussion import percussion_grid
 
 PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
@@ -60,12 +60,14 @@ class GridTranscriber:
         vocal_side: Audio | None = None,
         ambiguous_bass: dict[int, dict[str, float]] | None = None,
         family_for: Callable[[object], str | None] = source_family,
+        tsumugi_spans: list[NoteSpan] | None = None,
     ):
         self.model = model
         self.mix = mix
         self.vocal_side = vocal_side
         self.ambiguous_bass = ambiguous_bass or {}
         self.family_for = family_for
+        self.tsumugi_spans = tsumugi_spans
 
     def transcribe(
         self,
@@ -90,12 +92,19 @@ class GridTranscriber:
             else ROLES.get(family, "melody" if family == "mix" else "harmony")
         )
         specialist = self.model if family in PITCHED_MODEL_TRACKS else None
-        spans = specialist.predict(x) if specialist else []
+        tsumugi = self.tsumugi_spans is not None
+        spans = (
+            self.tsumugi_spans
+            if self.tsumugi_spans is not None
+            else specialist.predict(x)
+            if specialist
+            else []
+        )
         grid = (
             NearestNoteGrid(
                 [s for bar in timeline for s in bar["cell_starts"]], timeline[-1]["end"], spans
             )
-            if specialist
+            if specialist or tsumugi
             else None
         )
         starts_all = [t for bar in timeline for t in bar["cell_starts"]]
@@ -192,9 +201,13 @@ class GridTranscriber:
                             float(np.mean([model_cell.scores[n] for n in notes])) if notes else 0.0
                         )
                         method = (
-                            "basic_pitch_with_spectral_agreement"
-                            if shared
-                            else "basic_pitch_candidate"
+                            ("tsumugi_with_spectral_agreement" if shared else "tsumugi_candidate")
+                            if tsumugi
+                            else (
+                                "basic_pitch_with_spectral_agreement"
+                                if shared
+                                else "basic_pitch_candidate"
+                            )
                         )
                     elif role in {"melody", "bass", "hook"}:
                         chord = _chord(notes)
@@ -360,5 +373,11 @@ class GridTranscriber:
             "spectral_candidates": spectral_candidates,
             "grid_collisions": grid.collisions if grid else [],
             "model_notes": [asdict(span) for span in spans],
-            "transcription_backend": "basic_pitch_onnx_and_spectrum" if specialist else "dsp",
+            "transcription_backend": (
+                "tsumugi_and_spectrum"
+                if tsumugi
+                else "basic_pitch_onnx_and_spectrum"
+                if specialist
+                else "dsp"
+            ),
         }

@@ -412,6 +412,37 @@ class SongAnalysisTests(unittest.TestCase):
                 self.assertEqual(self.receipt.read_bytes(), saved)
                 self.assertFalse(self.dest.exists())
 
+    def test_unexpected_legacy_raw_response_stays_unchanged(self) -> None:
+        self.receipt.parent.mkdir(parents=True)
+        for raw in ("not JSON", "[1,2]", "null"):
+            with self.subTest(raw=raw):
+                self.receipt.write_text(
+                    json.dumps(
+                        {
+                            "source": SOURCE,
+                            "model": MODEL,
+                            "audio": str(self.audio.resolve()),
+                            "sha256": hashlib.sha256(
+                                self.audio.read_bytes()
+                            ).hexdigest(),
+                            "raw": raw,
+                        },
+                        indent=3,
+                    )
+                )
+                saved = self.receipt.read_bytes()
+                with patch.object(song_analysis.os, "environ", {}):
+                    for options in (self.options, []):
+                        code, out, err = self.cli(*options)
+                        self.assertEqual((code, out), (1, ""))
+                        self.assertIn("Unexpected Gemini response", err)
+                        self.assertIn(str(self.receipt), err)
+                        self.assertIn("Inspect", err)
+                        self.assertNotIn("Traceback", err)
+                        self.assertEqual(self.receipt.read_bytes(), saved)
+                        self.assertFalse(self.dest.exists())
+                self.urlopen.assert_not_called()
+
     def test_invalid_header_key_prevents_receipt_and_request(self) -> None:
         for key in (KEY + "\n", KEY + "\r"):
             with self.subTest(key=repr(key)), patch.object(

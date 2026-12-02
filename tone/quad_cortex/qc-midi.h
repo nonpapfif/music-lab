@@ -86,19 +86,15 @@ static inline MIDIEndpointRef find_quad_cortex(QCRecallDestination *selection) {
     for (ItemCount i = 0; i < total; ++i) {
         MIDIEndpointRef endpoint = MIDIGetDestination(i);
         CFStringRef name = NULL;
-        char display[128] = "unknown display name";
         bool named = MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name) == noErr
-            && name != NULL
-            && CFStringGetCString(name, display, sizeof(display), kCFStringEncodingUTF8)
-            && display[0] != '\0';
+            && name != NULL && CFStringGetLength(name) > 0;
         bool stock = named && CFEqual(name, CFSTR("Quad Cortex"));
         if (name) CFRelease(name);
-        if (!named) {
-            unknown = true;
-            snprintf(display, sizeof(display), "unknown display name");
-        }
-        // A caller-assigned UID may identify a custom-named endpoint.
-        if (named && !selection->uid && !stock) continue;
+        // Identify Quad Cortex before choosing a UID. Unrelated names, however long,
+        // are never candidates; an unreadable identity still makes selection uncertain.
+        if (named && !stock) continue;
+        if (!named) unknown = true;
+        const char *display = stock ? "Quad Cortex" : "unknown display name";
         SInt32 offline = 0;
         if (MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyOffline, &offline) != noErr) {
             unknown = true;

@@ -8,6 +8,18 @@ static const char *names[3];
 static MIDIUniqueID uids[3];
 static SInt32 offline[3];
 static ItemCount endpoint_count;
+static unsigned sent;
+static MIDIEndpointRef last_destination;
+static OSStatus fake_client(CFStringRef name, MIDINotifyProc notify, void *ref, MIDIClientRef *out) {
+    (void)name; (void)notify; (void)ref; *out = 1; return noErr;
+}
+static OSStatus fake_port(MIDIClientRef client, CFStringRef name, MIDIPortRef *out) {
+    (void)client; (void)name; *out = 1; return noErr;
+}
+static OSStatus fake_send(MIDIPortRef port, MIDIEndpointRef endpoint, const MIDIEventList *events) {
+    (void)port; (void)events; ++sent; last_destination = endpoint; return noErr;
+}
+static OSStatus fake_dispose(MIDIClientRef client) { (void)client; return noErr; }
 
 static ItemCount fake_count(void) { return endpoint_count; }
 static MIDIEndpointRef fake_destination(ItemCount index) { return (MIDIEndpointRef)(index + 1); }
@@ -26,6 +38,10 @@ static OSStatus fake_integer(MIDIObjectRef endpoint, CFStringRef property, SInt3
 #define MIDIGetDestination fake_destination
 #define MIDIObjectGetStringProperty fake_string
 #define MIDIObjectGetIntegerProperty fake_integer
+#define MIDIClientCreate fake_client
+#define MIDIOutputPortCreate fake_port
+#define MIDISendEventList fake_send
+#define MIDIClientDispose fake_dispose
 #include "qc-midi.h"
 #include <stdlib.h>
 
@@ -93,13 +109,28 @@ int main(void) {
     CHECK(find_quad_cortex(&explicit_uid) == 0);
     names[1] = "Custom QC";
     CHECK(find_quad_cortex(&implicit) == 1);
-    CHECK(find_quad_cortex(&explicit_uid) == 2);
+    CHECK(find_quad_cortex(&explicit_uid) == 0);
+    char long_name[180];
+    memset(long_name, 'X', sizeof(long_name) - 1);
+    long_name[sizeof(long_name) - 1] = '\0';
+    names[1] = long_name;
+    CHECK(find_quad_cortex(&implicit) == 1);
+    CHECK(find_quad_cortex(&explicit_uid) == 0);
+    names[1] = "Custom QC";
     offline[1] = 1;
     CHECK(find_quad_cortex(&explicit_uid) == 0);
     offline[1] = 0;
     names[1] = "Quad Cortex";
     CHECK(find_quad_cortex(&implicit) == 0);
     CHECK(find_quad_cortex(&explicit_uid) == 2);
+    CHECK(qc_recall(qc_slot_index("7H"), -1, false, 0, 222, error, sizeof(error)) == 0);
+    CHECK(sent == 1 && last_destination == 2);
+    sent = 0;
+    endpoint_count = 1;
+    names[0] = "IAC Driver Bus 1";
+    uids[0] = 54321;
+    CHECK(qc_recall(qc_slot_index("7H"), -1, false, 0, 54321, error, sizeof(error)) != 0);
+    CHECK(sent == 0);
 
     const QCEndpointCandidate endpoints[] = {{11, 111}, {22, 222}};
     CHECK(qc_select_destination(endpoints, 1, 0) == 11);

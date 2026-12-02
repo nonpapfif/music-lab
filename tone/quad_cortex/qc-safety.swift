@@ -1,6 +1,26 @@
 import CoreGraphics
 import Foundation
 
+// A report can observe checks, but never override their result.
+final class SaveChecks {
+    private(set) var firstFailure: String?
+    private let report: ((String, Bool) -> Void)?
+
+    init(report: ((String, Bool) -> Void)? = nil) {
+        self.report = report
+    }
+
+    func check(_ name: @autoclosure () -> String, _ passed: Bool) -> Bool {
+        if !passed && firstFailure == nil { firstFailure = name() }
+        report?(name(), passed)
+        return passed
+    }
+
+    var error: DriverError {
+        DriverError("Save evidence check failed: \(firstFailure ?? "unknown check").")
+    }
+}
+
 struct SaveSlotEvidence {
     let slot: String
     let frame: CGRect
@@ -72,6 +92,50 @@ func standardBankButtons(_ titles: [String]) -> Bool {
     titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
 }
 
+func savePanelLayout(
+    outlines: [CGRect], titles: [String], frames: [CGRect?],
+    window: CGRect, checks: SaveChecks
+) -> Bool {
+    let outline = CGRect(x: 118, y: 436, width: 216, height: 397)
+        .offsetBy(dx: window.minX, dy: window.minY)
+    let bankRegion = CGRect(x: 333, y: 440, width: 187, height: 374)
+        .offsetBy(dx: window.minX, dy: window.minY)
+    return checks.check("save.setlistOutline", outlines.count == 1 && outlines[0] == outline) &&
+        checks.check("save.panelBankTitles", standardBankButtons(titles)) &&
+        checks.check("save.panelBankFrames", frames.count == titles.count && frames.allSatisfy {
+            guard let frame = $0 else { return false }
+            return bankRegion.contains(frame)
+        })
+}
+
+func saveNameFieldMatches(_ frame: CGRect, cancel: CGRect) -> Bool {
+    frame.width > cancel.width * 4 && abs(frame.maxY - cancel.maxY) < 3
+}
+
+func saveSetlistEvidence(
+    image: SaveDialogImage, screenshot: (CGImage, CGRect), checks: SaveChecks
+) throws -> [SaveSetlistEvidence]? {
+    let window = screenshot.1
+    let nameRegion = CGRect(x: 164, y: 477, width: 150, height: 353)
+    let lines = try recognizedLines(
+        in: nameRegion.offsetBy(dx: window.minX, dy: window.minY), screenshot: screenshot
+    )
+    let setlists = lines.map { line -> SaveSetlistEvidence in
+        let frame = line.frame.offsetBy(dx: -window.minX, dy: -window.minY)
+        let green = image.greenCount(in: frame)
+        return SaveSetlistEvidence(name: line.text, frame: frame, selected: green.map { $0 >= 10 })
+    }
+    guard checks.check("save.selectedMyPresets", selectedMyPresets(setlists)),
+          let preset = setlists.first(where: { $0.name == "My Presets" }),
+          checks.check("save.myPresetsFrame", saveSetlistFrame.contains(preset.frame)),
+          checks.check("save.noGreenAboveSetlist",
+                       image.greenCount(in: CGRect(x: 118, y: 436, width: 216, height: 41)) == 0),
+          checks.check("save.noGreenBelowSetlist",
+                       image.greenCount(in: CGRect(x: 118, y: 517, width: 216, height: 316)) == 0)
+    else { return nil }
+    return setlists
+}
+
 struct CaptureWindowBinding: Equatable {
     let id: CGWindowID
     let pid: pid_t
@@ -94,7 +158,7 @@ struct CaptureWindowBinding: Equatable {
 // Observed browser after Cancel (screen5.png), not the Save As layout.
 let presetBrowserSidebar = CGRect(x: 118, y: 274, width: 216, height: 414)
 
-func presetBrowserSidebarLabels(_ labels: [String]) -> Bool {
+func presetBrowserSidebarLabels(_ labels: [String], checks: SaveChecks = SaveChecks()) -> Bool {
     // Vision includes the search icon and disclosure mark in screen5.png.
     let observed = labels.map { label in
         if label == "Q Search" { return "Search" }
@@ -102,18 +166,22 @@ func presetBrowserSidebarLabels(_ labels: [String]) -> Bool {
         return label
     }
     return ["Search", "Recent", "Favorites", "PRESETS", "My Presets"].allSatisfy { label in
-        observed.filter { $0 == label }.count == 1
+        checks.check("browser.sidebar.\(label)", observed.filter { $0 == label }.count == 1)
     }
 }
 
-func presetBrowserLayout(_ tree: [SaveElementState], window: CGRect) -> Bool {
-    guard abs(window.width - 1308) <= 1, abs(window.height - 960) <= 1,
-          tree.filter({ $0.role == "AXRadioButton" && $0.title == "GRID" }).count == 1,
-          tree.allSatisfy({ state in
+func presetBrowserLayout(
+    _ tree: [SaveElementState], window: CGRect, checks: SaveChecks = SaveChecks()
+) -> Bool {
+    guard checks.check("browser.windowSize",
+                       abs(window.width - 1308) <= 1 && abs(window.height - 960) <= 1),
+          checks.check("browser.gridTab",
+                       tree.filter({ $0.role == "AXRadioButton" && $0.title == "GRID" }).count == 1),
+          checks.check("browser.completeControls", tree.allSatisfy({ state in
               !state.role.isEmpty &&
                   (!["AXButton", "AXRadioButton", "AXStaticText", "AXTextArea"].contains(state.role)
                    || state.frame != nil)
-          })
+          }))
     else { return false }
     func local(_ state: SaveElementState) -> CGRect? {
         state.frame?.offsetBy(dx: -window.minX, dy: -window.minY)
@@ -121,27 +189,33 @@ func presetBrowserLayout(_ tree: [SaveElementState], window: CGRect) -> Bool {
     let saveControls = CGRect(x: 1000, y: 270, width: 177, height: 47)
     let panel = CGRect(x: 118, y: 156, width: 1072, height: 676)
     let buttons = tree.filter { $0.role == "AXButton" }
-    guard buttons.allSatisfy({ button in
+    guard checks.check("browser.noSaveButtons", buttons.allSatisfy({ button in
         guard let frame = local(button) else { return false }
         return !saveControls.intersects(frame) &&
             !(panel.intersects(frame) && ["Cancel", "Save"].contains(button.title))
-    }) else { return false }
+    })) else { return false }
     // The Save As name field spans the panel; the browser has no such field.
-    guard !tree.contains(where: {
+    guard checks.check("browser.noSaveNameField", !tree.contains(where: {
         $0.role == "AXTextArea" && local($0).map {
             $0.width > 1000 && abs($0.minY - 214) < 3
         } == true
-    }) else { return false }
+    })) else { return false }
     let bankArea = CGRect(x: 332, y: 282, width: 190, height: 376)
     let banks = buttons.filter { Int($0.title) != nil }
-    guard standardBankButtons(banks.map(\.title)) else { return false }
+    guard checks.check("browser.bankTitles", standardBankButtons(banks.map(\.title)))
+    else { return false }
     var bankFrames: [CGRect] = []
     for bank in banks {
-        guard let number = Int(bank.title), let f = local(bank), !f.isEmpty,
-              bankArea.contains(f), (40...46).contains(f.width), (40...46).contains(f.height),
-              abs(f.minX - (334 + CGFloat((number - 1) % 4) * 46.5)) <= 3,
-              abs(f.minY - (284 + CGFloat((number - 1) / 4) * 46.8)) <= 3,
-              bankFrames.allSatisfy({ $0.intersection(f).isEmpty }) else { return false }
+        guard checks.check("browser.bank.\(bank.title).frame", local(bank) != nil),
+              let number = Int(bank.title), let f = local(bank),
+              checks.check("browser.bank.\(number).geometry",
+                           !f.isEmpty && bankArea.contains(f) &&
+                           (40...46).contains(f.width) && (40...46).contains(f.height) &&
+                           abs(f.minX - (334 + CGFloat((number - 1) % 4) * 46.5)) <= 3 &&
+                           abs(f.minY - (284 + CGFloat((number - 1) / 4) * 46.8)) <= 3),
+              checks.check("browser.bank.\(number).nonOverlapping",
+                           bankFrames.allSatisfy({ $0.intersection(f).isEmpty }))
+        else { return false }
         bankFrames.append(f)
     }
     let texts = tree.filter { $0.role == "AXStaticText" }
@@ -156,15 +230,22 @@ func presetBrowserLayout(_ tree: [SaveElementState], window: CGRect) -> Bool {
                 text.value.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
                                  options: .regularExpression) != nil
         }
-        guard matches.count == 1, let (offset, label) = matches.first,
-              offset + 1 < texts.count, let f = local(label),
-              abs(f.width - 50) <= 2, (39...43).contains(f.height),
-              let name = local(texts[offset + 1]), !texts[offset + 1].value.isEmpty,
-              abs(name.minX - 567) <= 2, name.width >= 100,
-              name.minY == f.minY, name.height == f.height else { return false }
+        let prefix = "browser.row.\(index + 1)"
+        guard checks.check("\(prefix).label", matches.count == 1),
+              let (offset, label) = matches.first,
+              checks.check("\(prefix).columns", offset + 1 < texts.count && local(label) != nil),
+              let f = local(label),
+              checks.check("\(prefix).labelSize", abs(f.width - 50) <= 2 &&
+                           (39...43).contains(f.height)),
+              checks.check("\(prefix).nameFrame", local(texts[offset + 1]) != nil),
+              let name = local(texts[offset + 1]),
+              checks.check("\(prefix).nameGeometry",
+                           !texts[offset + 1].value.isEmpty && abs(name.minX - 567) <= 2 &&
+                           name.width >= 100 && name.minY == f.minY && name.height == f.height)
+        else { return false }
         rows.append(SaveSlotEvidence(slot: label.value, frame: f, selected: nil, vacant: nil))
     }
-    return standardBank(rows)
+    return checks.check("browser.standardBank", standardBank(rows))
 }
 
 struct SaveDialogImage {
@@ -263,9 +344,10 @@ struct SaveDialogImage {
 }
 
 func saveRows(
-    _ texts: [SaveTextEvidence], buttons: [String], image: SaveDialogImage
+    _ texts: [SaveTextEvidence], buttons: [String], image: SaveDialogImage,
+    checks: SaveChecks = SaveChecks()
 ) -> [SaveSlotEvidence]? {
-    guard standardBankButtons(buttons) else { return nil }
+    guard checks.check("save.bankTitles", standardBankButtons(buttons)) else { return nil }
     var rows: [SaveSlotEvidence] = []
     for index in 0..<8 {
         let expectedY = 484 + CGFloat(index) * 41.8
@@ -275,18 +357,25 @@ func saveRows(
                 text.text.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
                                 options: .regularExpression) != nil
         }
-        guard candidates.count == 1, let (offset, label) = candidates.first,
-              offset + 1 < texts.count else { return nil }
+        let prefix = "save.row.\(index + 1)"
+        guard checks.check("\(prefix).label", candidates.count == 1),
+              let (offset, label) = candidates.first,
+              checks.check("\(prefix).columns", offset + 1 < texts.count) else { return nil }
         let name = texts[offset + 1]
         // The measured AX label and name overlap and span the full row height.
-        guard !name.text.isEmpty, abs(label.frame.width - 50) <= 1,
-              (40...41).contains(label.frame.height),
-              abs(name.frame.minX - 567) <= 1, abs(name.frame.width - 621) <= 1,
-              name.frame.minY == label.frame.minY, name.frame.height == label.frame.height
+        guard checks.check("\(prefix).geometry",
+                           !name.text.isEmpty && abs(label.frame.width - 50) <= 1 &&
+                           (40...41).contains(label.frame.height) &&
+                           abs(name.frame.minX - 567) <= 1 && abs(name.frame.width - 621) <= 1 &&
+                           name.frame.minY == label.frame.minY &&
+                           name.frame.height == label.frame.height)
         else { return nil }
         let row = saveRowFrame(label.frame, name: name.frame)
-        guard rows.last.map({ $0.frame.maxY <= row.minY }) ?? true,
-              let green = image.greenCount(in: row) else { return nil }
+        guard checks.check("\(prefix).nonOverlapping",
+                           rows.last.map({ $0.frame.maxY <= row.minY }) ?? true) else { return nil }
+        let count = image.greenCount(in: row)
+        guard checks.check("\(prefix).pixelsReadable", count != nil),
+              let green = count else { return nil }
         // Text occupies the central band; exclude the independently observed border,
         // the overlapping AX columns, and the name frame's right-hand overhang.
         let labelText = CGRect(x: label.frame.minX + 8, y: label.frame.minY + 4,
@@ -313,7 +402,7 @@ func saveRows(
         rows.append(SaveSlotEvidence(slot: label.text, frame: row,
                                      selected: selected, vacant: vacant))
     }
-    return standardBank(rows) ? rows : nil
+    return checks.check("save.standardBank", standardBank(rows)) ? rows : nil
 }
 
 

@@ -133,7 +133,13 @@ func testBrowserBankGeometry() {
     // Even two individually plausible non-empty frames must not overlap.
     tree[1] = SaveElementState(frame: CGRect(x: 336, y: 284, width: 46, height: 42),
                                role: "AXButton", title: "1", value: "")
-    require(!presetBrowserLayout(tree, window: window))
+    let overlapChecks = SaveChecks()
+    require(!presetBrowserLayout(tree, window: window, checks: overlapChecks))
+    require(overlapChecks.firstFailure == "browser.bank.2.nonOverlapping")
+
+    let emptyChecks = SaveChecks()
+    require(!presetBrowserLayout(badBankGeometry(.zero), window: window, checks: emptyChecks))
+    require(emptyChecks.firstFailure == "browser.bank.1.geometry")
 }
 
 func testWindowCaptureBinding() {
@@ -445,7 +451,7 @@ func testRealCancelInput() async throws {
         try await stuck.closeSaveDialog()
         require(false)
     } catch {
-        require(error.localizedDescription == "The Save As dialog did not close.")
+        require(error.localizedDescription == "Save evidence check failed: browser.noSaveButtons.")
     }
     require(stuck.open && stuck.closeChecks == 3)
     require(stuck.clicks == 1 && stuck.releases == 1 && stuck.escapes.isEmpty)
@@ -704,6 +710,10 @@ struct QCSafetyTests {
                                   setlists: setlists, slot: "7H"))
         require(observed(syntheticImage(selected: [7]), titles: (1...64).map(String.init)).isEmpty)
         require(observed(syntheticImage(selected: [7]), texts: Array(texts.dropLast())).isEmpty)
+        let missingNameChecks = SaveChecks()
+        require(saveRows(Array(texts.dropLast()), buttons: buttons,
+                         image: syntheticImage(selected: [7]), checks: missingNameChecks) == nil)
+        require(missingNameChecks.firstFailure == "save.row.8.columns")
         let doubleDigit = screenshotRows(bank: 17)
         require(selectedSaveSlot(observed(syntheticImage(selected: [7], bank: 17), texts: doubleDigit),
                                  setlists: setlists, slot: "17H"))

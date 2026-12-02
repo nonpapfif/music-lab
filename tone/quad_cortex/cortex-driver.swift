@@ -16,13 +16,17 @@ struct DriverError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+private func panelAXError(_ value: CFTypeRef) -> AXError? {
+    guard CFGetTypeID(value) == AXValueGetTypeID(),
+          AXValueGetType(value as! AXValue) == .axError else { return nil }
+    var error = AXError.success
+    return AXValueGetValue(value as! AXValue, .axError, &error) ? error : .failure
+}
+
 private func panelAttributeValue(_ value: CFTypeRef) throws -> CFTypeRef? {
     if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
-    if CFGetTypeID(value) == AXValueGetTypeID(),
-       AXValueGetType(value as! AXValue) == .axError {
-        var error = AXError.success
-        guard AXValueGetValue(value as! AXValue, .axError, &error),
-              error == .attributeUnsupported || error == .noValue else {
+    if let error = panelAXError(value) {
+        guard error == .attributeUnsupported || error == .noValue else {
             throw DriverError("A preset panel AX attribute could not be read.")
         }
         return nil
@@ -933,19 +937,45 @@ struct SaveElementState: Equatable {
     }
 }
 
+private struct DeadPanelAXElement: Error {}
+
+private func invalidPanelElement(_ error: AXError) -> Bool {
+    error == .illegalArgument || error == .invalidUIElement
+}
+
+private func deadPanelRole(_ element: AXUIElement) -> Bool {
+    var value: CFTypeRef?
+    return invalidPanelElement(AXUIElementCopyAttributeValue(
+        element, kAXRoleAttribute as CFString, &value
+    ))
+}
+
 private struct PanelAXNode {
     let element: AXUIElement
     let state: SaveElementState
     let children: [AXUIElement]
 
-    init(_ element: AXUIElement) throws {
+    init(_ element: AXUIElement, allowDead: Bool = false) throws {
         let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
                     kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
         var result: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(
-            element, keys as CFArray, [], &result
-        ) == .success, let values = result as? [Any], values.count == keys.count else {
+        let error = AXUIElementCopyMultipleAttributeValues(element, keys as CFArray, [], &result)
+        if allowDead && invalidPanelElement(error) && deadPanelRole(element) {
+            throw DeadPanelAXElement()
+        }
+        guard error == .success, let values = result as? [Any], values.count == keys.count else {
             throw DriverError("Could not read the complete preset panel AX node.")
+        }
+        if allowDead, let roleError = panelAXError(values[0] as CFTypeRef),
+           invalidPanelElement(roleError), deadPanelRole(element) {
+            // A batch may carry errors independently for otherwise readable attributes.
+            for value in values.dropFirst() {
+                if let error = panelAXError(value as CFTypeRef), invalidPanelElement(error) {
+                    continue
+                }
+                _ = try panelAttributeValue(value as CFTypeRef)
+            }
+            throw DeadPanelAXElement()
         }
         let attributes = try values.map { try panelAttributeValue($0 as CFTypeRef) }
         guard let role = try panelText(attributes[0]), !role.isEmpty else {
@@ -1482,11 +1512,59 @@ extension CortexControl {
         var pending = [window]
         var nodes: [PanelAXNode] = []
         while let element = pending.popLast() {
-            let node = try PanelAXNode(element)
-            nodes.append(node)
-            pending.append(contentsOf: node.children.reversed())
+            // The only observed dead node is the final direct window child, after the
+            // title-bar controls. Do not compact an unreadable gap in any panel block.
+            let trailingChild = pending.isEmpty && nodes.first?.children.last.map {
+                CFEqual($0, element)
+            } == true
+            do {
+                let node = try PanelAXNode(element, allowDead: trailingChild)
+                nodes.append(node)
+                pending.append(contentsOf: node.children.reversed())
+            } catch is DeadPanelAXElement {
+                guard trailingChild, trailingTitleBar(nodes) else {
+                    throw DriverError("Dead AX element outside the calibrated title-bar suffix.")
+                }
+            }
         }
         return nodes
+    }
+
+    private func trailingTitleBar(_ nodes: [PanelAXNode]) -> Bool {
+        guard let root = nodes.first, root.state.role == "AXWindow",
+              let window = root.state.frame, let layout = SaveLayout(window: window)
+        else { return false }
+        // Both calibrated window sizes put the native close, zoom and minimize
+        // controls after the complete application tree (including the slot list).
+        // The unknown final child alternates with the window title, not a panel row.
+        func matches(_ node: PanelAXNode, role: String, frame: CGRect) -> Bool {
+            let state = node.state
+            return state.role == role && state.title.isEmpty && state.value.isEmpty &&
+                state.frame == frame.offsetBy(dx: window.minX, dy: window.minY)
+        }
+        var suffix = nodes[...]
+        if let title = suffix.last?.state,
+           title.role == "AXStaticText", title.title.isEmpty, title.value == "Cortex Control",
+           title.frame == layout.titleFrame.offsetBy(dx: window.minX, dy: window.minY) {
+            suffix.removeLast()
+        }
+        guard let minimize = suffix.popLast(), matches(
+            minimize, role: "AXButton", frame: CGRect(x: 30, y: 7, width: 12, height: 14)
+        ) else { return false }
+        while let group = suffix.last, matches(
+            group, role: "AXGroup", frame: CGRect(x: 49, y: 6, width: 14, height: 16)
+        ) {
+            suffix.removeLast()
+        }
+        guard let zoom = suffix.popLast(), matches(
+            zoom, role: "AXButton", frame: CGRect(x: 50, y: 7, width: 12, height: 14)
+        ), let close = suffix.popLast(), matches(
+            close, role: "AXButton", frame: CGRect(x: 10, y: 7, width: 12, height: 14)
+        ) else { return false }
+        // A similarly shaped control inside another subtree is not a native window control.
+        return [close, zoom, minimize].allSatisfy { node in
+            root.children.contains { CFEqual($0, node.element) }
+        }
     }
 
     func readPresetBrowserTree(in window: AXUIElement) throws -> [SaveElementState] {

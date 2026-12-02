@@ -277,6 +277,10 @@ the browser sidebar labels (Search, Recent, Favorites, PRESETS and My Presets),
 a fresh matching sidebar image, the same focused window ID and frame, and a final
 foreground check within 200 ms. Screen capture and its cached filter are bound
 to the AX window's system window ID; ambiguous same-frame windows are rejected.
+The only unreadable AX node that may be omitted is the final direct window child
+after the calibrated native title-bar controls, and only when its AXRole read returns
+illegal argument or invalid element. A dead node within or between panel elements
+or any other unexpected read error stops the operation.
 Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture

@@ -10,6 +10,8 @@ private var overrides: [Int: [String: CFTypeRef]] = [:]
 private var failures: [Int: [String: AXError]] = [:]
 private var appFailures: [String: AXError] = [:]
 private var batchFailures: [Int: AXError] = [:]
+private var childIndices: [Int: [Int]]?
+private var absentValueError: AXError = .attributeUnsupported
 
 func fakeAXCopyAttributeValue(
     _ element: AXUIElement, _ key: CFString, _ result: inout CFTypeRef?
@@ -35,7 +37,7 @@ func fakeAXCopyAttributeValue(
         guard !state.title.isEmpty else { return .noValue }
         result = state.title as CFString
     case kAXValueAttribute:
-        guard !state.value.isEmpty else { return .attributeUnsupported }
+        guard !state.value.isEmpty else { return absentValueError }
         result = state.value as CFString
     case kAXPositionAttribute:
         guard var point = state.frame?.origin else { return .noValue }
@@ -44,6 +46,10 @@ func fakeAXCopyAttributeValue(
         guard var size = state.frame?.size else { return .noValue }
         result = AXValueCreate(.cgSize, &size)
     case kAXChildrenAttribute:
+        if let childIndices {
+            result = (childIndices[index] ?? []).map { elements[$0] } as CFArray
+            return .success
+        }
         guard index == 0 else { return .attributeUnsupported }
         result = Array(elements.dropFirst()) as CFArray
     default: return .attributeUnsupported
@@ -109,10 +115,77 @@ struct QCAxDecodeTests {
                 failures = [:]
                 appFailures = [:]
                 batchFailures = [:]
+                childIndices = nil
+                absentValueError = .attributeUnsupported
             }
             let prefix = browser ? "browser" : "save"
             reset()
             expect("\(prefix) normal absent attributes", accepted(driver, browser: browser, window: window))
+            let dead = SaveElementState(frame: nil, role: "", title: "", value: "")
+            for error: AXError in [.illegalArgument, .invalidUIElement] {
+                reset(tree.dropLast() + [dead])
+                let trailing = elements.count - 1
+                failures[trailing] = [kAXRoleAttribute: error]
+                expect("\(prefix) trailing dead role \(error.rawValue) accepted",
+                       accepted(driver, browser: browser, window: window))
+                expect("\(prefix) direct dead control rejected", rejected {
+                    _ = try driver.elementState(elements[trailing])
+                })
+                batchFailures[trailing] = error
+                expect("\(prefix) trailing dead batch \(error.rawValue) accepted",
+                       accepted(driver, browser: browser, window: window))
+                overrides[trailing] = [kAXRoleAttribute: "AXStaticText" as CFString]
+                failures[trailing] = [:]
+                expect("\(prefix) dead batch without dead role rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree.dropLast() + [dead])
+                failures[trailing] = [kAXRoleAttribute: error, kAXValueAttribute: .cannotComplete]
+                expect("\(prefix) unrelated error on dead node rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree + [dead])
+                failures[tree.count] = [kAXRoleAttribute: error]
+                expect("\(prefix) dead after readable title accepted",
+                       accepted(driver, browser: browser, window: window))
+                reset(tree.dropLast() + [dead])
+                failures[trailing] = [kAXRoleAttribute: error]
+                batchFailures[trailing] = .cannotComplete
+                expect("\(prefix) other batch failure rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree)
+                failures[tree.count - 1] = [kAXValueAttribute: error]
+                expect("\(prefix) dead value with readable role rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree.dropLast(2) + [dead])
+                failures[tree.count - 2] = [kAXRoleAttribute: error]
+                expect("\(prefix) dead without complete title-bar suffix rejected",
+                       !accepted(driver, browser: browser, window: window))
+                reset(tree.dropLast() + [dead, dead])
+                failures[tree.count - 1] = [kAXRoleAttribute: error]
+                failures[tree.count] = [kAXRoleAttribute: error]
+                expect("\(prefix) multiple dead children rejected",
+                       !accepted(driver, browser: browser, window: window))
+                // Insert an extra dead node rather than replacing a bank or row.
+                // Dropping it too early would hide the broken contiguous ordering.
+                let slot = tree.firstIndex {
+                    $0.role == "AXStaticText" && $0.value == "7A"
+                }!
+                let panel = tree.firstIndex {
+                    $0.role == "AXGroup" && $0.frame?.size == CGSize(width: 1071, height: 676)
+                }!
+                for index in [bank, bank + 1, slot, slot + 1, panel + 1] {
+                    var broken = tree
+                    broken.insert(dead, at: index)
+                    reset(broken)
+                    failures[index] = [kAXRoleAttribute: error]
+                    expect("\(prefix) interior dead node at \(index) rejected",
+                           !accepted(driver, browser: browser, window: window))
+                    if !browser {
+                        expect("save interior dead node prevents dialog identity", rejected {
+                            _ = try driver.saveDialogIdentity()
+                        })
+                    }
+                }
+            }
             let frame = tree[bank].frame!
             // Do not construct a CGRect in the fake result: it normalizes signed dimensions.
             for (sx, sy) in [(-1, 1), (1, -1), (-1, -1)] {
@@ -224,6 +297,54 @@ struct QCAxDecodeTests {
                 }
             }
         }
+        let attempt = fixture.deletingLastPathComponent().appendingPathComponent(
+            "qc-attempt7-20261202/dialog-axdump.txt"
+        )
+        states = try calibrationTree(attempt)
+        elements = states.indices.map { AXUIElementCreateApplication(pid_t(100_000 + $0)) }
+        overrides = [:]
+        failures = [:]
+        appFailures = [:]
+        batchFailures = [:]
+        absentValueError = .noValue
+        // Reconstruct the actual AX parent/child order from the dump indentation.
+        var parents: [Int] = []
+        childIndices = [:]
+        let lines = try String(contentsOf: attempt, encoding: .utf8).split(separator: "\n")
+        for (index, line) in lines.enumerated() {
+            let depth = line.prefix(while: { $0 == " " }).count
+            parents = Array(parents.prefix(depth))
+            if let parent = parents.last {
+                childIndices![parent, default: []].append(index)
+            }
+            parents.append(index)
+        }
+        let trailing = states.count - 1
+        expect("attempt 7 dead direct window child 404",
+               childIndices![0]?.count == 405 && childIndices![0]?.last == trailing)
+        let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
+                    kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
+        failures[trailing] = Dictionary(uniqueKeysWithValues: keys.map { ($0, .illegalArgument) })
+        batchFailures[trailing] = .illegalArgument
+        // The probe reports two CFBoolean values and 109 CFStrings in aggregate.
+        // The radio buttons are the two binary values in the matching dump.
+        for index in states.indices where states[index].role == "AXRadioButton" {
+            overrides[index] = [kAXValueAttribute: states[index].value == "1"
+                                ? kCFBooleanTrue : kCFBooleanFalse]
+        }
+        // The aggregate probe does not identify all absent-attribute indices. Exercise
+        // both observed absence codes on controls that have no value/children in the dump.
+        let bank = states.firstIndex { $0.role == "AXButton" && $0.title == "1" }!
+        failures[bank] = [kAXValueAttribute: .attributeUnsupported,
+                          kAXChildrenAttribute: .noValue]
+        let grid = states.firstIndex { $0.role == "AXRadioButton" && $0.title == "GRID" }!
+        expect("attempt 7 CFBoolean AXValue retained",
+               try driver.elementState(elements[grid]).value == "1")
+        let window = states[0].frame!
+        expect("attempt 7 complete Save As dialog identity",
+               (try? driver.saveDialogIdentity()) != nil)
+        expect("attempt 7 complete bank proof",
+               accepted(driver, browser: false, window: window))
         if failed { exit(1) }
     }
 }

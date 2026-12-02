@@ -378,6 +378,7 @@ final class FakeSaveInput: SaveInputBackend {
     var closeChecks = 0
     var escapes: [Bool] = []
     var returns = 0
+    var returnPreparations = 0
     var captures = 0
     var pending = 0
     var trace: [String] = []
@@ -608,7 +609,8 @@ final class FakeSaveInput: SaveInputBackend {
     }
 
     func prepareSaveReturn() throws -> () -> Void {
-        { self.trace.append("return"); self.returns += 1 }
+        returnPreparations += 1
+        return { self.trace.append("return"); self.returns += 1 }
     }
 
     func prepareSaveEscape(foreground: Bool) throws -> () -> Void {
@@ -1083,53 +1085,71 @@ func testRetryMoveRechecksRowOwnershipAndDialogEvidence() async throws {
 
 @MainActor
 func testRealSaveInput() async throws {
-    for (fault, failure): (FakeSaveInput.ClickFault, String) in [
-        (.moved, "click.dialogIdentityAfterMove"), (.closed, "click.dialogIdentityAfterMove"),
-        (.row, "click.targetEvidence"), (.hit, "click.finalHit"),
-        (.lateFocus, "click.finalFrontmost"), (.focusAtHit, "click.finalFrontmost"),
-        (.slowDialog, "click.captureFreshness"), (.slowHit, "click.captureFreshness"),
-    ] {
-        let fake = FakeSaveInput()
-        fake.clickFault = fault
+    for automaticallySave in [false, true] {
+        for (fault, failure): (FakeSaveInput.ClickFault, String) in [
+            (.moved, "click.dialogIdentityAfterMove"), (.closed, "click.dialogIdentityAfterMove"),
+            (.row, "click.targetEvidence"), (.hit, "click.finalHit"),
+            (.lateFocus, "click.finalFrontmost"), (.focusAtHit, "click.finalFrontmost"),
+            (.slowDialog, "click.captureFreshness"), (.slowHit, "click.captureFreshness"),
+        ] {
+            let fake = FakeSaveInput()
+            fake.clickFault = fault
+            do {
+                try await fake.savePreset(
+                    slot: "7H", name: "Crunch", automaticallySave: automaticallySave
+                ) { fake.pending += 1 }
+                require(false)
+            } catch {
+                require(error.localizedDescription == "Save evidence check failed: \(failure).")
+            }
+            require(fake.moves == 1)
+            require(fake.clicks == 0 && fake.releases == 0 && fake.returns == 0 && fake.pending == 0)
+        }
+        for (fault, failure): (FakeSaveInput.ReturnFault, String) in [
+            (.selection, "return.panelPixelsUnchanged"), (.vacancy, "return.panelPixelsUnchanged"),
+            (.focus, "return.focusedNameField"), (.slowCapture, "return.captureFreshness"),
+        ] {
+            let fake = FakeSaveInput()
+            fake.returnFault = fault
+            do {
+                try await fake.savePreset(
+                    slot: "7H", name: "Crunch", automaticallySave: automaticallySave
+                ) { fake.pending += 1 }
+                require(false)
+            } catch {
+                require(error.localizedDescription == "Save evidence check failed: \(failure).")
+            }
+            require(fake.clicks == 2 && fake.releases == 2)
+            require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
+        }
+        let wrongCapture = FakeSaveInput()
+        wrongCapture.freshCaptureID = 11
         do {
-            try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
+            try await wrongCapture.savePreset(
+                slot: "7H", name: "Crunch", automaticallySave: automaticallySave
+            ) {
+                wrongCapture.pending += 1
+            }
             require(false)
-        } catch {
-            require(error.localizedDescription == "Save evidence check failed: \(failure).")
-        }
-        require(fake.moves == 1)
-        require(fake.clicks == 0 && fake.releases == 0 && fake.returns == 0 && fake.pending == 0)
+        } catch { require(error is DriverError) }
+        require(wrongCapture.captures == 1 && wrongCapture.returns == 0 && wrongCapture.pending == 0)
     }
-    for (fault, failure): (FakeSaveInput.ReturnFault, String) in [
-        (.selection, "return.panelPixelsUnchanged"), (.vacancy, "return.panelPixelsUnchanged"),
-        (.focus, "return.focusedNameField"), (.slowCapture, "return.captureFreshness"),
-    ] {
-        let fake = FakeSaveInput()
-        fake.returnFault = fault
-        do {
-            try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
-            require(false)
-        } catch {
-            require(error.localizedDescription == "Save evidence check failed: \(failure).")
-        }
-        require(fake.clicks == 2 && fake.releases == 2)
-        require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
+    let manual = FakeSaveInput()
+    try await manual.savePreset(slot: "7H", name: "Crunch") {
+        manual.trace.append("ready")
+        manual.pending += 1
     }
-    let wrongCapture = FakeSaveInput()
-    wrongCapture.freshCaptureID = 11
-    do {
-        try await wrongCapture.savePreset(slot: "7H", name: "Crunch") {
-            wrongCapture.pending += 1
-        }
-        require(false)
-    } catch { require(error is DriverError) }
-    require(wrongCapture.captures == 1 && wrongCapture.returns == 0 && wrongCapture.pending == 0)
+    require(manual.clicks == 2 && manual.releases == 2 && manual.returns == 0)
+    require(manual.pending == 1 && manual.open && manual.fieldValue == "Crunch")
+    require(manual.returnPreparations == 0 && manual.escapes.isEmpty)
+    require(Array(manual.trace.suffix(3)) == ["frontmost", "clock", "ready"])
     let good = FakeSaveInput()
-    try await good.savePreset(slot: "7H", name: "Crunch") {
+    try await good.savePreset(slot: "7H", name: "Crunch", automaticallySave: true) {
         good.trace.append("pending")
         good.pending += 1
     }
     require(good.clicks == 2 && good.releases == 2 && good.returns == 1 && good.pending == 1)
+    require(good.returnPreparations == 1)
     for (index, event) in good.trace.enumerated() where event == "down" {
         require(Array(good.trace[(index - 3)..<index]) == ["hit", "frontmost", "clock"])
     }

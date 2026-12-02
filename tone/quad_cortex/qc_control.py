@@ -21,20 +21,25 @@ def read_qc_driver_result(
     assets: list[dict[str, Any]],
     target_slots: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Accept a verification only when the driver accounts for the requested bank."""
+    """Validate a preparation or readback receipt against the requested presets."""
     result = json.loads(process.stdout)
     if not isinstance(result, dict):
         raise ValueError("The Cortex driver did not return a result object.")
     status = result.get("status")
-    if status not in ("verified", "failed", "save_unconfirmed", "saved_unverified", "partial"):
+    if status not in (
+        "verified", "failed", "save_unconfirmed", "saved_unverified", "partial",
+        "ready_for_user_save",
+    ):
         raise ValueError("The Cortex driver returned an unknown status.")
-    if process.returncode < 0 or (status == "verified" and process.returncode):
+    if process.returncode < 0 or (
+        status in ("verified", "ready_for_user_save") and process.returncode
+    ):
         raise ValueError("The Cortex driver exited abnormally.")
     presets = result.get("presets")
     if not isinstance(presets, list):
         raise ValueError("The Cortex driver did not return a preset list.")
     pending = result.get("pending_preset")
-    if pending is not None and status != "save_unconfirmed":
+    if pending is not None and status not in ("save_unconfirmed", "ready_for_user_save"):
         raise ValueError("The Cortex driver returned an unexpected pending preset.")
     expected = {asset["name"]: asset["blocks"] for asset in assets}
     requested_slots = dict(zip(expected, target_slots, strict=True)) if target_slots else None
@@ -67,7 +72,7 @@ def read_qc_driver_result(
             )
         ):
             raise ValueError("The Cortex driver returned invalid preset details.")
-        if preset["verified"]:
+        if preset["verified"] or status == "ready_for_user_save":
             expected_blocks = expected[requested]
             if (
                 preset.get("setlist") != "My Presets"
@@ -96,6 +101,11 @@ def read_qc_driver_result(
     if (
         status == "failed" and entries
         or status == "save_unconfirmed" and pending is None
+        or status == "ready_for_user_save" and (
+            pending is None or presets or result.get("error") is not None
+            or result.get("stage") != "save"
+            or next(iter(names), None) != next(iter(expected), None)
+        )
         or status == "saved_unverified"
         and not any(not preset["verified"] for preset in presets)
         or status == "partial"
@@ -206,7 +216,7 @@ def _apply_locked(
     ) != len(slots):
         raise ValueError("Specify one target slot per uniquely named recipe in report order.")
     command = [
-        str(driver), "--report", str(report_path), "--safety-protocol", "vacancy-v1",
+        str(driver), "--report", str(report_path), "--safety-protocol", "user-save-v1",
         "--report-lock-fd", str(descriptor),
     ]
     for slot in slots:
@@ -236,6 +246,8 @@ def _apply_locked(
     else:
         try:
             native = read_qc_driver_result(process, report["assets"], slots)
+            if native["status"] == "verified":
+                raise ValueError("User-save apply requires a separate readback for verification.")
         except ValueError as error:
             native = {"status": "unknown", "presets": [], "error": str(error)}
             native["exit_code"] = process.returncode
@@ -244,7 +256,7 @@ def _apply_locked(
             if stderr := process.stderr.strip():
                 native["stderr"] = stderr
     report["native_qc"] = native
-    report["hardware_verified"] = native["status"] == "verified"
+    report["hardware_verified"] = False
     with TemporaryDirectory(prefix=".qc-result-", dir=report_path.parent) as tmp:
         replacement = Path(tmp) / report_path.name
         replacement.write_text(
@@ -265,7 +277,7 @@ def main() -> None:
     validate.add_argument("result", type=Path)
     validate.add_argument("--exit-code", type=int, default=0)
     apply = commands.add_parser(
-        "apply", help="Apply a report to explicitly selected empty slots", allow_abbrev=False
+        "apply", help="Prepare a preset in an explicitly selected empty slot", allow_abbrev=False
     )
     apply.add_argument("output", type=Path)
     apply.add_argument("--driver", type=Path, action="append", required=True)
@@ -321,7 +333,12 @@ def main() -> None:
             allow_reference=args.allow_reference[0] if args.allow_reference else None,
             allow_banks=[int(bank) for bank in args.allow_bank or []], midi_uid=uid,
         )
-        if not json.loads((args.output / "Generation.json").read_text())["hardware_verified"]:
+        generation = json.loads((args.output / "Generation.json").read_text())
+        if generation["native_qc"]["status"] == "ready_for_user_save":
+            pending = generation["native_qc"]["pending_preset"]
+            print(f"Ready for user save: {pending['slot']} — {pending['name']}. "
+                  "Check the open Save As dialog and save manually.")
+        else:
             raise SystemExit(1)
 
 

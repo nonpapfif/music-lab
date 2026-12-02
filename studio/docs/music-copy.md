@@ -58,8 +58,8 @@ checkpoints; the PDF option needs the configured LilyPond compiler. The TabCNN t
 used `environments/muscriptor`, which is not installed in the current layout.
 Run `python -m studio copy doctor` to report the local model environment and transcriber.
 
-Historical runs are under `~/Music/music-archive/music-copy-lab/runs/` and
-`~/Music/music-archive/rearrange/runs/`. Separation registry entries may use paths relative
+Historical runs are under `/Volumes/external/music/archive/music-copy-lab/runs/` and
+`/Volumes/external/music/archive/rearrange/runs/`. Separation registry entries may use paths relative
 to the assets root; existing absolute paths retain their original meaning. Archived plans and
 saved manifests may name the previous locations of inputs, outputs or model files. Reconcile
 paths and verify hashes before resuming. In particular, changing a resolved model path can

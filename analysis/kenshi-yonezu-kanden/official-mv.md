@@ -3,7 +3,7 @@
 Recording: official-mv · [source](https://www.youtube.com/watch?v=UFQEttrn6CQ)
 
 - Source ID: `kanden-official-mv-UFQEttrn6CQ`
-- Audio: `~/Music/music-archive/music-copy-lab/runs/kanden/input.flac`
+- Audio: `/Volumes/external/music/archive/music-copy-lab/runs/kanden/input.flac`
 - Audio SHA-256: `f2c9252c674290144ee3f43652dd0fd0fa8abbef370ee494a9f5fe0a690e1a9f`
 - Retained source interval: 0–292.71 s.
 
@@ -21,10 +21,10 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/music-archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/KANDEN/source.json`
-- `~/Music/music-archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/KANDEN/analysis.json`
-- `~/Music/music-archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/KANDEN/instrument-map.json`
-- `~/Music/music-archive/music-copy-lab/runs/kanden/analysis.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/KANDEN/source.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/KANDEN/analysis.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/KANDEN/instrument-map.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/kanden/analysis.json`
 
 ## Open questions
 

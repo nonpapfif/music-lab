@@ -8,7 +8,11 @@ from pathlib import Path
 
 
 def safe_message(exc: BaseException) -> str:
-    message = re.sub(r"(?:[A-Za-z]:)?[/\\][^\s'\"]+", "[path]", str(exc))
+    message = re.sub(
+        r"(?:[A-Za-z]:)?[/\\][^\s'\"]+",
+        lambda match: "[path]" + match[0][len(match[0].rstrip(".,;:!?)]}")) :],
+        str(exc),
+    )
     return " ".join(message.split())[:400] or type(exc).__name__
 
 

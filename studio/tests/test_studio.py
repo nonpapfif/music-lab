@@ -13,6 +13,7 @@ import pytest
 import soundfile as sf
 
 from rearrange_studio import service as studio_service
+from rearrange_studio.audit import safe_message
 from rearrange_studio.service import (
     AnalysisOptions,
     ArrangementRequest,
@@ -23,6 +24,19 @@ from rearrange_studio.service import (
 from rearrange_studio.store import read
 from rearrange_studio.workflow import presets
 from studio import main
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Missing /secret/path; set MCOPY_PYTHON", "Missing [path]; set MCOPY_PYTHON"),
+        ("Missing C:\\secret\\path.", "Missing [path]."),
+        ("File unavailable at /secret/path.wav", "File unavailable at [path]"),
+        ("Unchanged   message", "Unchanged message"),
+    ],
+)
+def test_safe_message_preserves_path_punctuation(message: str, expected: str) -> None:
+    assert safe_message(ValueError(message)) == expected
 
 
 def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None:

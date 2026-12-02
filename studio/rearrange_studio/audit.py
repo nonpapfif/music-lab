@@ -9,7 +9,9 @@ from pathlib import Path
 
 def safe_message(exc: BaseException) -> str:
     message = re.sub(
-        r"(['\"])(?=(?:[A-Za-z]:)?[/\\])(?:\\.|(?!\1)[^\\\r\n])*\1",
+        # A quoted path ends at the first matching quote followed by a delimiter, so a trailing
+        # backslash in an unescaped message cannot swallow the rest of the message.
+        r"(['\"])(?=(?:[A-Za-z]:)?[/\\])[^\r\n]*?\1(?=[\s:;,.!?)\]}]|$)",
         r"\1[path]\1",
         str(exc),
     )

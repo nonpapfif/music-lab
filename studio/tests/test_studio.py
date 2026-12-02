@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 import subprocess
@@ -45,6 +46,15 @@ def test_safe_message_masks_entire_quoted_filename(tmp_path: Path, name: str) ->
         (tmp_path / name).read_bytes()
     quote = '"' if "'" in name else "'"
     assert safe_message(error.value) == f"[Errno 2] No such file or directory: {quote}[path]{quote}"
+
+
+def test_safe_message_keeps_diagnostic_after_trailing_backslash(tmp_path: Path) -> None:
+    missing = f"{tmp_path}/missing\\"
+    with pytest.raises(argparse.ArgumentTypeError) as error:
+        argparse.FileType("rb")(missing)
+    assert safe_message(error.value) == (
+        "can't open '[path]': [Errno 2] No such file or directory: '[path]'"
+    )
 
 
 def test_safe_message_keeps_punctuation_outside_quoted_path() -> None:

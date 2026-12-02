@@ -955,6 +955,19 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
             replacement = ("fakeAXCopyAttributeValue" if function == "AXUIElementCopyAttributeValue"
                            else "fakeAXCopyMultipleAttributeValues")
             source = source.replace(function + "(", replacement + "(")
+        for actual, fake in {
+            "AXUIElementCopyElementAtPosition(": "fakeAXCopyElementAtPosition(",
+            "AXUIElementGetPid(": "fakeAXGetPid(",
+            "NSWorkspace.shared.frontmostApplication": "fakeFrontmost()",
+            "CGWarpMouseCursorPosition(": "fakeWarp(",
+            "event.post(tap: .cghidEventTap)": "fakePost(event)",
+            "event.postToPid(": "fakePostToPid(event, ",
+            "try await Task.sleep(for: .seconds(seconds))": "fakePause(seconds)",
+            "Date()": "fakeDate()",
+            "try recognizedLines(in: region, screenshot: await screenshot())": "fakeModelLines()",
+        }.items():
+            self.assertIn(actual, source)
+            source = source.replace(actual, fake)
         driver = self.helpers / "fake-ax-driver.swift"
         driver.write_text(source)
         executable = self.helpers / "qc-ax-decode-tests"

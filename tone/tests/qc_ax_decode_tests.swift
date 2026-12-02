@@ -2,8 +2,8 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-// Only the two AX read functions in the compiled test driver are substituted.
-// Handles are inert identifiers; no AX reads, events or device calls reach the OS.
+// The compiled test driver substitutes AX reads, hit testing, focus, event delivery,
+// OCR and time. Handles are inert identifiers; no AX reads or events reach the OS.
 private var states: [SaveElementState] = []
 private var elements: [AXUIElement] = []
 private var overrides: [Int: [String: CFTypeRef]] = [:]
@@ -12,6 +12,125 @@ private var appFailures: [String: AXError] = [:]
 private var batchFailures: [Int: AXError] = [:]
 private var childIndices: [Int: [Int]]?
 private var absentValueError: AXError = .attributeUnsupported
+
+private var clock: TimeInterval = 0
+private var frontmost = true
+private var wrongHit = false
+private var wrongHitAfterMove = false
+private var loseFocusAfterMove = false
+private var categoryPoints: [CGPoint] = []
+private var releases = 0
+private var swallowed = 0
+private var modelOpen = false
+private var categoryIndex = 0
+private var modelLabel = ""
+private var modelDrags = 0
+private let modelPoint = CGPoint(x: 220, y: 310)
+
+func fakeDate() -> Date { Date(timeIntervalSince1970: clock) }
+func fakePause(_ seconds: Double) { clock += seconds }
+func fakeFrontmost() -> NSRunningApplication? { frontmost ? .current : nil }
+func fakeWarp(_ point: CGPoint) -> CGError { .success }
+
+func fakeAXCopyElementAtPosition(
+    _ system: AXUIElement, _ x: Float, _ y: Float, _ result: inout AXUIElement?
+) -> AXError {
+    let point = CGPoint(x: CGFloat(x), y: CGFloat(y))
+    if categoryIndex > 0, states[categoryIndex].frame!.contains(point) {
+        result = elements[wrongHit ? 3 : categoryIndex]
+    } else {
+        result = elements[0]
+    }
+    return .success
+}
+
+func fakeAXGetPid(_ element: AXUIElement, _ owner: inout pid_t) -> AXError {
+    owner = NSRunningApplication.current.processIdentifier
+    return .success
+}
+
+func fakePost(_ event: CGEvent) {
+    let point = event.location
+    if states[categoryIndex].frame!.contains(point) {
+        if event.type == .mouseMoved && wrongHitAfterMove { wrongHit = true }
+        if event.type == .mouseMoved && loseFocusAfterMove { frontmost = false }
+        if event.type == .leftMouseDown { categoryPoints.append(point) }
+        if event.type == .leftMouseUp {
+            releases += 1
+            if releases > swallowed {
+                modelOpen = true
+                let row = states[categoryIndex]
+                states[categoryIndex] = SaveElementState(
+                    frame: CGRect(x: 100, y: 165, width: 290, height: 30),
+                    role: row.role, title: row.title, value: row.value
+                )
+            }
+        }
+    } else if event.type == .leftMouseDown && point == modelPoint {
+        modelDrags += 1
+    }
+}
+
+func fakePostToPid(_ event: CGEvent, _ pid: pid_t) {
+    preconditionFailure("Unexpected PID event in category test")
+}
+
+func fakeModelLines() -> [RecognizedLine] {
+    precondition(modelOpen)
+    return [RecognizedLine(text: modelLabel,
+                           frame: CGRect(x: 200, y: 300, width: 40, height: 20))]
+}
+
+@MainActor
+private func categoryClickTests(_ driver: CortexControl) async -> Bool {
+    var passed = true
+    let models = ["AMP": "Brit 2203", "CAB": "212 Zila Fatboy V30 '02",
+                  "OVERDRIVE": "Green 808", "DELAY": "Digital Delay", "REVERB": "Room"]
+    for (category, name) in models.sorted(by: { $0.key < $1.key }) {
+        for (label, drops, hit, hover, loseFocus, expectedClicks, opens) in [
+            ("first click", 0, false, false, false, 1, true),
+            ("one swallowed", 1, false, false, false, 2, true),
+            ("two swallowed", 2, false, false, false, 2, false),
+            ("wrong hit", 0, true, false, false, 0, false),
+            ("wrong hit after hover", 0, false, true, false, 0, false),
+            ("focus lost after hover", 0, false, false, true, 0, false),
+        ] {
+            let row = CGRect(x: 100, y: 443, width: 290, height: 40)
+            states = [
+                SaveElementState(frame: CGRect(x: 80, y: 50, width: 1305, height: 958),
+                                 role: "AXWindow", title: "", value: ""),
+                SaveElementState(frame: CGRect(x: 80, y: 100, width: 80, height: 60),
+                                 role: "AXRadioButton", title: "GRID", value: "1"),
+                SaveElementState(frame: row, role: "AXStaticText", title: "", value: category),
+            ]
+            for other in ["AMP", "CAB"] where other != category {
+                states.append(SaveElementState(frame: CGRect(x: 100, y: 370, width: 290, height: 40),
+                                               role: "AXStaticText", title: "", value: other))
+            }
+            elements = states.indices.map { AXUIElementCreateApplication(pid_t(100_000 + $0)) }
+            overrides = [:]; failures = [:]; appFailures = [:]; batchFailures = [:]
+            childIndices = nil
+            clock = 0; frontmost = true; wrongHit = hit; wrongHitAfterMove = hover
+            loseFocusAfterMove = loseFocus
+            categoryPoints = []; releases = 0; swallowed = drops; modelOpen = false
+            categoryIndex = 2; modelLabel = name; modelDrags = 0
+            let block = RecipeBlock(name: name, cortex_control_name: nil, settings: [:])
+            var error = ""
+            do {
+                try await driver.selectModel(block, at: CGRect(x: 460, y: 300, width: 100, height: 100))
+            } catch let failure { error = failure.localizedDescription }
+            let expectedError = drops == 2 ? "model list did not open after guarded row click 2"
+                : "category row click 1 failed"
+            let correct = categoryPoints == Array(repeating: row.center, count: expectedClicks)
+                && releases == expectedClicks && modelOpen == opens && (error.isEmpty == opens)
+                && modelDrags == (opens ? 1 : 0)
+                && (opens || (error.contains(category) && error.contains(expectedError)))
+            print("\(correct ? "PASS" : "FAIL") \(category) \(label): \(categoryPoints), \(error)")
+            if !correct { passed = false }
+        }
+    }
+    return passed
+}
 
 func fakeAXCopyAttributeValue(
     _ element: AXUIElement, _ key: CFString, _ result: inout CFTypeRef?
@@ -91,7 +210,7 @@ private func accepted(_ driver: CortexControl, browser: Bool, window: CGRect) ->
 @main
 struct QCAxDecodeTests {
     @MainActor
-    static func main() throws {
+    static func main() async throws {
         let fixture = URL(fileURLWithPath: CommandLine.arguments[1])
         let driver = CortexControl(app: NSRunningApplication.current)
         var failed = false
@@ -428,6 +547,7 @@ struct QCAxDecodeTests {
                (try? driver.saveDialogIdentity()) != nil)
         expect("attempt 7 complete bank proof with per-attribute errors",
                accepted(driver, browser: false, window: window))
+        expect("model category guarded clicks", await categoryClickTests(driver))
         if failed { exit(1) }
     }
 }

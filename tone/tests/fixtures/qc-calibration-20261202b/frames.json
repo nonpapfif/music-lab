@@ -1,0 +1,4942 @@
+{
+  "elements" : [
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        0,
+        1308,
+        960
+      ],
+      "role" : "AXWindow",
+      "title" : "Cortex Control",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        12,
+        773,
+        1282,
+        186
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        12,
+        773,
+        1282,
+        186
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        443,
+        28,
+        159,
+        60
+      ],
+      "role" : "AXRadioButton",
+      "title" : "GRID",
+      "value" : "1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        705,
+        28,
+        158,
+        60
+      ],
+      "role" : "AXRadioButton",
+      "title" : "DIRECTORY",
+      "value" : "0"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        947,
+        28,
+        370,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1016,
+        28,
+        99,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1070,
+        40,
+        36,
+        35
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1113,
+        47,
+        2,
+        21
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1129,
+        28,
+        36,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1129,
+        40,
+        36,
+        35
+      ],
+      "role" : "AXSlider",
+      "title" : "",
+      "value" : "0.77"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1174,
+        28,
+        35,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1174,
+        40,
+        35,
+        35
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1218,
+        28,
+        35,
+        60
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1218,
+        40,
+        35,
+        35
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1262,
+        28,
+        35,
+        60
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1262,
+        40,
+        35,
+        35
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1262,
+        40,
+        35,
+        35
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        93,
+        36,
+        370,
+        41
+      ],
+      "role" : "AXTextArea",
+      "title" : "",
+      "value" : "Neural DSP Quad Cortex"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        14,
+        41,
+        26,
+        33
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        59,
+        42,
+        30,
+        31
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        28,
+        1308,
+        932
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        155,
+        1072,
+        678
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        155,
+        1072,
+        277
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        165,
+        123,
+        100
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        214,
+        1072,
+        100
+      ],
+      "role" : "AXTextArea",
+      "title" : "",
+      "value" : "lion-on-the-shore-2"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        297,
+        214,
+        124,
+        100
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7B"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1008,
+        273,
+        69,
+        41
+      ],
+      "role" : "AXButton",
+      "title" : "Cancel",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1086,
+        273,
+        85,
+        41
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1150,
+        283,
+        21,
+        21
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        323,
+        94,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        602,
+        323,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        661,
+        323,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        720,
+        323,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        779,
+        323,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        555,
+        372,
+        198,
+        18
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "PREFERRED INSTRUMENT"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        436,
+        1072,
+        397
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        436,
+        216,
+        397
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        436,
+        216,
+        397
+      ],
+      "role" : "AXOutline",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        436,
+        216,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        475,
+        216,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        517,
+        216,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        118,
+        559,
+        216,
+        42
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        441,
+        185,
+        554
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        441,
+        185,
+        45
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        441,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "1",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        441,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "2",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        441,
+        46,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "3",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        441,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "4",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        475,
+        15,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        475,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        475,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        475,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        487,
+        185,
+        46
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        487,
+        45,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "5",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        487,
+        45,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "6",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        487,
+        46,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "7",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        487,
+        45,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "8",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        522,
+        15,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        522,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        522,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        522,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        534,
+        185,
+        45
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        534,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "9",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        534,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "10",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        534,
+        46,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "11",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        534,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "12",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        568,
+        15,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        568,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        568,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        568,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        581,
+        185,
+        45
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        581,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "13",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        581,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "14",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        581,
+        46,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "15",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        581,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "16",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        615,
+        15,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        615,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        615,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        615,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        627,
+        185,
+        46
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        627,
+        45,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "17",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        627,
+        45,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "18",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        627,
+        46,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "19",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        627,
+        45,
+        46
+      ],
+      "role" : "AXButton",
+      "title" : "20",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        662,
+        15,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        662,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        662,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        662,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        674,
+        185,
+        45
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        674,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "21",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        674,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "22",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        674,
+        46,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "23",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        674,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "24",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        709,
+        15,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        709,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        709,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        709,
+        16,
+        3
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        721,
+        185,
+        45
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        721,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "25",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        721,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "26",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        721,
+        46,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "27",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        721,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "28",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        755,
+        15,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        755,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        755,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        755,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        768,
+        185,
+        45
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        768,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "29",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        381,
+        768,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "30",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        427,
+        768,
+        46,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "31",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        474,
+        768,
+        45,
+        45
+      ],
+      "role" : "AXButton",
+      "title" : "32",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        349,
+        802,
+        15,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        395,
+        802,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        442,
+        802,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        489,
+        802,
+        16,
+        4
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        441,
+        667,
+        396
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        441,
+        667,
+        396
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        441,
+        667,
+        396
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        -1816,
+        667,
+        12038
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        23,
+        665,
+        42
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        24,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "5H"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        24,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Unsaved"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        24,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        64,
+        667,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        66,
+        69,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "BANK 6"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1118,
+        66,
+        63,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        106,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        107,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6A"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        107,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "wasu-synth"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        107,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        148,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        149,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6B"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        149,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "lion-on-the-shore"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        149,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        190,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        191,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6C"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        191,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Kick-back"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        191,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        232,
+        665,
+        42
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        233,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6D"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        233,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Universe"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        233,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        273,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        275,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6E"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        275,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "TD KB Single"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        275,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        315,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        316,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6F"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        316,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "TD Universe Single"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        316,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        357,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        358,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6G"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        358,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "TD Universe Single2"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        358,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        399,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        400,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "6H"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        400,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Unsaved"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        400,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        441,
+        667,
+        42
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        442,
+        69,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "BANK 7"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1118,
+        442,
+        63,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        482,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        484,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7A"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        484,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "lion-on-the-shore-1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        484,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        524,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        525,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7B"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        525,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "lion-on-the-shore-2"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        525,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        566,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        567,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7C"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        567,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "kick-back-single-1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        567,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        608,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        609,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7D"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        609,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "universe-single-1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        609,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        650,
+        665,
+        42
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        651,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7E"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        651,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "samurai-heart-1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        651,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        691,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        693,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7F"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        693,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "wasurerarenaino-1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        693,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        733,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        734,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7G"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        734,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "zero-1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        734,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        775,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        776,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "7H"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        776,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Unsaved"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        776,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        817,
+        667,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        818,
+        69,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "BANK 8"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1118,
+        818,
+        63,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "8"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        859,
+        665,
+        42
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        860,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "8A"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        860,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "J-Funk Parallel"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        860,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        900,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        902,
+        50,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "8B"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        902,
+        621,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "New Makers"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        902,
+        88,
+        40
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        521,
+        942,
+        665,
+        43
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        528,
+        943,
+        50,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "8C"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        567,
+        943,
+        621,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Blues Edge"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1071,
+        943,
+        88,
+        41
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        87,
+        1308,
+        873
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        87,
+        1308,
+        873
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        87,
+        1308,
+        873
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        87,
+        1308,
+        873
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        834
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        834
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        834
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        834
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        834
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        1776
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        87,
+        316,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        89,
+        186,
+        90
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "PLUGINS"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        180,
+        316,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        182,
+        186,
+        90
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "AMP"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        273,
+        316,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        276,
+        186,
+        89
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "NEURAL CAPTURE"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        367,
+        316,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        369,
+        186,
+        90
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "CAB"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        460,
+        316,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        463,
+        186,
+        89
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "OVERDRIVE"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        554,
+        316,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        556,
+        186,
+        90
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "DELAY"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        647,
+        316,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        650,
+        186,
+        89
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "REVERB"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        741,
+        316,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        743,
+        186,
+        90
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "COMPRESSOR"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        834,
+        316,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        836,
+        186,
+        90
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "PITCH"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        927,
+        316,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        930,
+        186,
+        89
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "MODULATION"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        87,
+        965,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        87,
+        965,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        374,
+        87,
+        41,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        415,
+        87,
+        377,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        425,
+        87,
+        451,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        792,
+        87,
+        41,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        833,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        882,
+        87,
+        333,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        882,
+        87,
+        333,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        882,
+        87,
+        333,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        882,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "A",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        923,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "B",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        963,
+        87,
+        41,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "C",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1004,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "D",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1053,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "E",
+      "value" : "On"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1094,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "F",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1134,
+        87,
+        41,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "G",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1175,
+        87,
+        40,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "H",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1224,
+        87,
+        75,
+        40
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1250,
+        95,
+        23,
+        23
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        146,
+        965,
+        463
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        146,
+        965,
+        463
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        146,
+        965,
+        232
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        146,
+        965,
+        106
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        403,
+        147,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        506,
+        147,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        609,
+        147,
+        105,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        713,
+        147,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        816,
+        147,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        919,
+        147,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1022,
+        147,
+        105,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1126,
+        147,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        152,
+        55,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        173,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "In"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        202,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "1"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        152,
+        55,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        173,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Row"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        202,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "3"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        411,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        515,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        618,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        721,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        824,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        928,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1031,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1134,
+        155,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        384,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        488,
+        180,
+        37,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        591,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        694,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        797,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        901,
+        180,
+        37,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1004,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1107,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1210,
+        180,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        261,
+        965,
+        107
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        403,
+        262,
+        104,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        506,
+        262,
+        104,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        609,
+        262,
+        105,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        713,
+        262,
+        104,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        816,
+        262,
+        104,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        919,
+        262,
+        104,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1022,
+        262,
+        105,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1126,
+        262,
+        104,
+        105
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        267,
+        55,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        267,
+        55,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        411,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        515,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        618,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        721,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        824,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        928,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1031,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1134,
+        271,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        370,
+        296,
+        37,
+        37
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1225,
+        296,
+        38,
+        37
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        377,
+        965,
+        232
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        377,
+        965,
+        106
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        403,
+        378,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        506,
+        378,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        609,
+        378,
+        105,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        713,
+        378,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        816,
+        378,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        919,
+        378,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1022,
+        378,
+        105,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1126,
+        378,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        383,
+        55,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        404,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Prev."
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        433,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "row"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        383,
+        55,
+        94
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        404,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Out"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        433,
+        55,
+        23
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "3"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        411,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        515,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        618,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        721,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        824,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        928,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1031,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1134,
+        387,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        384,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        488,
+        411,
+        37,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        591,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        694,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        797,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        901,
+        411,
+        37,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1004,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1107,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1210,
+        411,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        492,
+        965,
+        107
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        403,
+        494,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        506,
+        494,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        609,
+        494,
+        105,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        713,
+        494,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        816,
+        494,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        919,
+        494,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1022,
+        494,
+        105,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1126,
+        494,
+        104,
+        104
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        334,
+        498,
+        55,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1244,
+        498,
+        55,
+        95
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        411,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        515,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        618,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        721,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        824,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        928,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1031,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1134,
+        502,
+        87,
+        87
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        370,
+        527,
+        37,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1225,
+        527,
+        38,
+        38
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        333,
+        616,
+        966,
+        305
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        333,
+        618,
+        966,
+        303
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        920,
+        1308,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        920,
+        1308,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        0,
+        920,
+        738,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        84,
+        920,
+        616,
+        40
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        925,
+        204,
+        30
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        105,
+        925,
+        69,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "TEMPO",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        177,
+        925,
+        79,
+        30
+      ],
+      "role" : "AXSlider",
+      "title" : "",
+      "value" : "124BPM"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        238,
+        934,
+        10,
+        4
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        238,
+        942,
+        10,
+        5
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        259,
+        925,
+        50,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "TAP",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        329,
+        925,
+        60,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "MIDI",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        409,
+        925,
+        84,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "GIG VIEW",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        513,
+        925,
+        91,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "CPU 32%",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        94,
+        932,
+        2,
+        16
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        318,
+        932,
+        2,
+        16
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        398,
+        932,
+        2,
+        16
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        502,
+        932,
+        3,
+        16
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        9,
+        925,
+        76,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "TUNER",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        768,
+        925,
+        284,
+        30
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Cortex Control v4.1.0"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1060,
+        925,
+        210,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "DEVELOPED BY NEURAL DSP",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        1268,
+        925,
+        31,
+        30
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : "Off"
+    },
+    {
+      "description" : "",
+      "frame" : [
+        14,
+        41,
+        26,
+        33
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        10,
+        7,
+        12,
+        14
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        50,
+        7,
+        12,
+        14
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        49,
+        6,
+        14,
+        16
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        49,
+        6,
+        14,
+        16
+      ],
+      "role" : "AXGroup",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        30,
+        7,
+        12,
+        14
+      ],
+      "role" : "AXButton",
+      "title" : "",
+      "value" : ""
+    },
+    {
+      "description" : "",
+      "frame" : [
+        604,
+        5,
+        99,
+        16
+      ],
+      "role" : "AXStaticText",
+      "title" : "",
+      "value" : "Cortex Control"
+    }
+  ],
+  "window" : [
+    2035,
+    214,
+    1308,
+    960
+  ]
+}

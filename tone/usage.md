@@ -238,14 +238,16 @@ buttons and eight distinct A–H slot identifiers from a single fully displayed 
 each PC. It requires independent vacancy evidence before recall and editing, then requires
 the exact selected vacant slot, My Presets and the focused new name immediately before Return.
 
-The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 used a
-1308 × 960 point window. The archived evidence is at
+The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 calibrated
+exactly two window sizes: 1308 × 960 and 1305 × 958 points. The latter is the
+monitor-off layout. Other window sizes stop native apply; read-only calibration
+remains available. The archived evidence is at
 `~/Music/repository-backups/qc-save-as-20261202/` (`findings.md`,
 `ax-frames-open.txt`, `ax-frames-7h-selected.txt`, and `frames-*.png`).
 The Save As dialog has plain AX text pairs, not selected AX rows. Its header slot is the
 current preset, not the chosen save destination. The driver checks live AX text frame
-geometry against these measured frames, including the overlapping 50-point label and
-621-point name frames. The visible row starts at the label's left edge and ends 10 points
+geometry against the measured layout, including the overlapping 50-point label and
+621-point (1308 × 960) or 619-point (1305 × 958) name frames. The visible row starts at the label's left edge and ends 10 points
 before the name frame's right edge. It checks the unobscured central text region inside
 each relevant frame, excluding the border and overlapping columns.
 
@@ -263,7 +265,10 @@ No green is allowed in another displayed row. My Presets requires its exact OCR 
 with green text in the measured setlist row and no other selected setlist.
 Save As clicks recheck the exact window, dialog, clicked element and current row
 identity after pointer movement, followed by the last hit-test and foreground check
-immediately before mouse down. These checks must complete within 200 ms. Cancel uses the
+immediately before mouse down. These checks must complete within 200 ms. Every row
+click is independently verified; one retry is allowed only when the exact dialog and
+name field, vacant slot evidence, unselected rows and complete panel pixels remain
+unchanged. The retry repeats the full guarded click and verification. Cancel uses the
 center of the live AX Cancel frame and the same guarded pointer click, not AX press.
 The driver waits for the preset browser's distinct bank and slot layout without the
 Save As controls. Escape intentionally closes that browser, not Save As. Both Escape
@@ -276,13 +281,19 @@ Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture
 latency and all post-capture checks must fit within 200 ms on a monotonic clock.
-Any unexpected version, window size, frame, color, selection, or unreadable evidence
+The Save button identity and frame and the name-field value are checked across
+capture and OCR. Any unexpected version, window size, frame, color, selection, or unreadable evidence
 stops before Return. A failed check can leave the Save As dialog open; close it manually.
 
 For a read-only calibration receipt, open Save As manually in the foreground and run
 `cortex-driver --calibrate NEW_DIRECTORY`. It reads the AX elements and writes
 `frames.json` (window-relative AX frames) and `dialog.png` without input, recall or saving.
-The output directory must not exist. Native save/reload has not yet been tested; perform
+The output directory must not exist. With a calibration receipt and screen-coordinate
+`dialog-axdump.txt`, `browser-axdump.txt`, and `after-cancel.png`, run
+`cortex-driver --replay-calibration DIRECTORY` offline. It exercises the production layout,
+pixel and OCR checks, names the first failing check, and reports each row's evidence.
+The replay cannot establish live AX identity, focus, MIDI connection, capture freshness or
+safe input posting. Native save/reload has not yet been tested; perform
 the first save only under supervision into a confirmed empty slot in bank 7 or later.
 The wrapper records the driver's result in `Generation.json` and sets `hardware_verified`
 only for a matching verified result. Reports with prior saved, pending or uncertain

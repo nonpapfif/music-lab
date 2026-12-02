@@ -1,5 +1,6 @@
 """Install the pinned Apache-2.0 Spotify Basic Pitch ONNX checkpoint locally."""
 
+import argparse
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -30,4 +31,6 @@ def install(destination: Path = MODEL) -> Path:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.parse_args()
     print(install())

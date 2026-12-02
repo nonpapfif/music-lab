@@ -94,6 +94,8 @@ On the original Mac, the reproducible scan and artifact comparisons are under
 MiniFreak experiments, Neural DSP and stem research code, Quad Cortex device automation,
 and score verification tools were removed. The compaction also removed ToneDesk and text-to-tone,
 root shims, the paid OpenAI stages of Music Copy, standalone WAV cleanup, and Docker files.
+PR #21 removed the Studio web app (HTTP server, `serve`, browser UI and Node tooling),
+leaving the CLI and shared backend checks. Saved sessions remain in place.
 Git tracks no files in `projects/`.
 
 GitHub has the source before these changes at `archive/music-lab/pre-compaction-20261201`
@@ -115,3 +117,18 @@ at `~/Music/repository-backups/music-lab-baseline-20261201`. Some external audio
 | #14 | Remove the remaining Docker setup |
 | #15 | Merge Studio, timeline and transcription into studio |
 | #16 | Merge stem separation and score analysis into studio |
+| #17 | Update the Music Lab guides and agy advice |
+| #18 | Fix MiniFreak reload checks and cutoff edits |
+| #19 | Fix the Studio browser audio check and show missing model status |
+| #20 | Overlap score page rasterization with PDF assembly |
+| #21 | Remove the Studio web app |
+| #22 | Add the band-live lineup profile |
+| #23 | Add an opt-in Tsumugi bass source to Studio |
+
+PR #17 updated the guides, agy advice, and archive recovery. PR #18 revised MiniFreak
+reload verification and cutoff edits; matcher manifests now use v2 and old cache
+entries are rendered again. PR #19 fixed the browser audio check and added missing
+model status to source review before the web app was removed in #21. PR #20 overlapped
+score page rasterization with PDF assembly. PR #22 added the five-player `band-live`
+profile. PR #23 added opt-in Tsumugi bass transcription, using the existing Music Copy
+worker without changing the default bass source.

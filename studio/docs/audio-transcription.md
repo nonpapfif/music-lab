@@ -62,7 +62,7 @@ uv run --locked pytest -q checks/test_stem_transcription.py
 
 The Studio development environment provides the audio test dependencies. `make check`
 runs the inspect-stems tests and the shared audio accuracy, note grid, harmony, and TabCNN
-decoder tests. Run the DSP command check separately with the second command above.
+decoder tests, including the DSP command check. The second command above runs only that check.
 A previous Basic Pitch smoke test produced identical note JSON and MIDI on macOS and Linux arm64
 using the same input bundle and checkpoint.
 A generated eight-second chord sequence was prepared by recording-timeline, separated locally by

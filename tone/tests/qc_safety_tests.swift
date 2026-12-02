@@ -102,12 +102,27 @@ struct FakeSaveDialog: SaveInputDialog {
 func browserTree() -> [SaveElementState] {
     var tree = [SaveElementState(frame: CGRect(x: 443, y: 28, width: 159, height: 60),
                                  role: "AXRadioButton", title: "GRID", value: "1")]
-    for index in 0..<32 {
-        let frame = CGRect(x: 334 + (index % 4) * 46, y: 284 + (index / 4) * 47,
-                           width: 44, height: 42)
-        tree.append(SaveElementState(frame: frame, role: "AXButton",
-                                     title: String(index + 1), value: ""))
+    tree.append(SaveElementState(frame: CGRect(x: 334, y: 283, width: 185, height: 554),
+                                 role: "AXGroup", title: "", value: ""))
+    for row in 0..<8 {
+        let y = [283, 330, 377, 423, 470, 517, 564, 610][row]
+        let height = [46, 45, 45, 46, 45, 45, 45, 46][row]
+        tree.append(SaveElementState(frame: CGRect(x: 334, y: y, width: 185, height: height),
+                                     role: "AXGroup", title: "", value: ""))
+        for col in 0..<4 {
+            let frame = CGRect(x: [334, 381, 427, 474][col], y: y,
+                               width: col == 2 ? 46 : 45, height: height)
+            tree.append(SaveElementState(frame: frame, role: "AXButton",
+                                         title: String(row * 4 + col + 1), value: ""))
+        }
+        for col in 0..<4 {
+            let frame = CGRect(x: [349, 395, 442, 489][col], y: y + 34,
+                               width: col == 0 ? 15 : 16, height: 4)
+            tree.append(SaveElementState(frame: frame, role: "AXButton", title: "", value: ""))
+        }
     }
+    tree.append(SaveElementState(frame: CGRect(x: 521, y: 283, width: 667, height: 554),
+                                 role: "AXGroup", title: "", value: ""))
     tree += screenshotRows().map {
         SaveElementState(frame: $0.frame.offsetBy(dx: 0, dy: -158),
                          role: "AXStaticText", title: "", value: $0.text)
@@ -132,8 +147,12 @@ func testBrowserBankGeometry() {
                                  window: window))
     var tree = browserTree()
     // Even two individually plausible non-empty frames must not overlap.
-    tree[1] = SaveElementState(frame: CGRect(x: 336, y: 284, width: 46, height: 42),
+    let first = tree.firstIndex { $0.title == "1" }!
+    tree[first] = SaveElementState(frame: CGRect(x: 335, y: 283, width: 46, height: 46),
                                role: "AXButton", title: "1", value: "")
+    require(presetBrowserLayout(tree, window: window))
+    tree[first + 1] = SaveElementState(frame: CGRect(x: 380, y: 283, width: 45, height: 46),
+                                      role: "AXButton", title: "2", value: "")
     let overlapChecks = SaveChecks()
     require(!presetBrowserLayout(tree, window: window, checks: overlapChecks))
     require(overlapChecks.firstFailure == "browser.bank.2.nonOverlapping")
@@ -242,6 +261,65 @@ func testCompactSelectedReceipt() throws {
     }
 }
 
+func testSaveStageReceipt() throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-save-stage-20261202")
+    let tree = try calibrationTree(fixture.appendingPathComponent("dialog-axdump.txt"))
+    let window = tree.first!.frame!
+    let layout = SaveLayout(window: window)!
+    let numeric = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
+    let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
+    func panel(_ candidates: [SaveElementState], checks: SaveChecks = SaveChecks()) -> Bool {
+        let banks = savePanelBanks(candidates, window: window, frameAt: { $0.frame })
+        return savePanelLayout(outlines: outlines, titles: banks.map(\.title),
+                               frameAt: { banks[$0].frame }, window: window, checks: checks)
+    }
+    require(numeric.count == 34)
+    require(panel(numeric))
+    let banks = savePanelBanks(numeric, window: window, frameAt: { $0.frame })
+    require(banks.map(\.title) == (1...32).map(String.init))
+    require(!panel(numeric + [banks[0]]))
+    require(!panel(Array(numeric.dropFirst())))
+    let bank = banks[0]
+    let partialFrame = bank.frame!.offsetBy(dx: -1, dy: 0)
+    for frame in [nil, CGRect.zero, partialFrame] as [CGRect?] {
+        let extra = SaveElementState(frame: frame, role: bank.role, title: bank.title,
+                                     value: bank.value)
+        require(!panel(numeric + [extra]))
+    }
+    let shifted = SaveElementState(frame: partialFrame, role: bank.role, title: bank.title,
+                                   value: bank.value)
+    let checks = SaveChecks()
+    require(!panel([shifted] + numeric.dropFirst(), checks: checks))
+    require(checks.firstFailure == "save.panelBankFrames")
+
+    let cancel = tree.filter { $0.role == "AXButton" && $0.title == "Cancel" }
+    require(cancel.count == 1)
+    let fields = tree.filter {
+        $0.role == "AXTextArea" && $0.frame.map {
+            saveNameFieldMatches($0, cancel: cancel[0].frame!)
+        } == true
+    }
+    require(fields.count == 1 && fields[0].value.isEmpty)
+    let saveFrame = layout.saveButton.offsetBy(dx: window.minX, dy: window.minY)
+    require(tree.filter {
+        $0.role == "AXButton" && $0.title.isEmpty && $0.frame == saveFrame
+    }.count == 1)
+
+    let bitmap = NSBitmapImageRep(data: try Data(contentsOf:
+        fixture.appendingPathComponent("dialog.png")))!
+    let image = SaveDialogImage(bitmap.cgImage!, frame: window)!
+    let texts = tree.compactMap { state -> SaveTextEvidence? in
+        guard state.role == "AXStaticText", let frame = state.frame else { return nil }
+        return saveTextEvidence(state.value, frame: frame, window: window)
+    }
+    let rows = saveRows(texts, buttons: banks.map(\.title), image: image)!
+    let setlists = try saveSetlistEvidence(image: image, screenshot: (bitmap.cgImage!, window),
+                                          checks: SaveChecks())!
+    require(selectedSaveSlot(rows, setlists: setlists, slot: "7H"))
+    require(!selectedSaveSlot(rows, setlists: setlists, slot: "7G"))
+}
+
 func testWindowCaptureBinding() {
     let frame = CGRect(x: 2035, y: 214, width: 1308, height: 960)
     let a = CaptureWindowBinding(id: 11, pid: 7, frame: frame)
@@ -286,6 +364,7 @@ final class FakeSaveInput: SaveInputBackend {
     var rowGroupHit = false
     var rowGroupChildren = ["label", "name"]
     var fieldReadable = true
+    var bankChangesOnMove = false
     var browserClicks = 0
     var focused: String?
     var fieldValue = ""
@@ -415,6 +494,9 @@ final class FakeSaveInput: SaveInputBackend {
         case "field":
             return SaveElementState(frame: dialog.fieldFrame, role: "AXTextArea",
                                     title: "", value: fieldValue)
+        case "bank-8":
+            return SaveElementState(frame: CGRect(x: 474, y: 487, width: 45, height: 46),
+                                    role: "AXButton", title: "8", value: "")
         case "row-group":
             return SaveElementState(frame: saveRowFrame(texts[14].frame, name: texts[15].frame),
                                     role: "AXGroup", title: "", value: "")
@@ -437,7 +519,9 @@ final class FakeSaveInput: SaveInputBackend {
     }
     func sameElement(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
 
-    func saveBankButton(_ title: String, in region: CGRect) throws -> String? { nil }
+    func saveBankButton(_ title: String, in region: CGRect) throws -> String? {
+        bankChangesOnMove && title == "8" && moves == 0 ? "bank-8" : nil
+    }
 
     func assertTarget(_ point: CGPoint) throws -> String {
         trace.append("hit")
@@ -449,6 +533,9 @@ final class FakeSaveInput: SaveInputBackend {
         if clickFault == .initialHit { return "Save button" }
         if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
         if moves > 0 && clickFault == .focusAtHit { frontmost = false }
+        if bankChangesOnMove, elementState("bank-8").frame?.contains(point) == true {
+            return "bank-8"
+        }
         if dialog.cancelFrame.contains(point) { return "cancel" }
         return dialog.fieldFrame.contains(point) ? "field" : (rowGroupHit ? "row-group" : "name")
     }
@@ -838,6 +925,57 @@ func testRealCloseAnimation() async throws {
 }
 
 @MainActor
+func testBrowserWithCabEditor() async throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-save-stage-20261202")
+    let tree = try calibrationTree(fixture.appendingPathComponent("browser-axdump.txt"),
+                                   browser: true)
+    let window = tree.first!.frame!
+    let numeric = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
+    require(numeric.count == 34)
+    require(presetBrowserLayout(tree, window: window))
+
+    let first = tree.firstIndex { $0.role == "AXButton" && $0.title == "1" }!
+    let bank = tree[first]
+    var missing = tree
+    missing.remove(at: first)
+    let missingChecks = SaveChecks()
+    require(!presetBrowserLayout(missing, window: window, checks: missingChecks))
+    require(missingChecks.firstFailure == "browser.bankTitles")
+    for frame in [bank.frame, bank.frame!.offsetBy(dx: -4, dy: 0), .zero, nil] as [CGRect?] {
+        let extra = SaveElementState(frame: frame, role: bank.role, title: bank.title,
+                                     value: bank.value)
+        require(!presetBrowserLayout(tree + [extra], window: window))
+    }
+    var shifted = tree
+    shifted[first] = SaveElementState(frame: bank.frame!.offsetBy(dx: -4, dy: 0),
+                                      role: bank.role, title: bank.title, value: bank.value)
+    let shiftedChecks = SaveChecks()
+    require(!presetBrowserLayout(shifted, window: window, checks: shiftedChecks))
+    require(shiftedChecks.firstFailure == "browser.bank.1.geometry")
+
+    let shot = try Data(contentsOf: fixture.appendingPathComponent("after-cancel.png"))
+    // Run both the Cancel and post-Return dismissal paths against the actual
+    // settled browser evidence, with no real AX queries or posted input.
+    for foreground in [true, false] {
+        let fake = FakeSaveInput()
+        fake.dialog.frame = window
+        fake.browserEvidence = tree
+        fake.browserImage = NSBitmapImageRep(data: shot)!.cgImage!
+        if foreground {
+            try await fake.closeSaveDialog()
+            require(fake.clicks == 1 && fake.releases == 1)
+        } else {
+            fake.open = false
+            try await fake.dismissPresetBrowser(in: fake.dialog.window, frame: window,
+                                                foreground: false)
+            require(fake.clicks == 0 && fake.releases == 0)
+        }
+        require(fake.escapes == [foreground] && fake.returns == 0)
+    }
+}
+
+@MainActor
 func testRealRowSelectionRejectsBrowser() async throws {
     let fake = FakeSaveInput()
     fake.clickFault = .browser
@@ -856,6 +994,19 @@ func testRealRowSelectionRejectsBrowser() async throws {
     if fake.browserClicks != 0 { print("Unexpected fake mouseDown on browser 8C.") }
     require(fake.clicks == 0 && fake.releases == 0 && fake.browserClicks == 0)
     require(fake.returns == 0 && fake.pending == 0)
+}
+
+@MainActor
+func testBankOwnershipChangesBeforeClick() async throws {
+    let fake = FakeSaveInput()
+    fake.bankChangesOnMove = true
+    do {
+        try await fake.selectEmptySaveDestination(targetSlot: "8H")
+        require(false)
+    } catch {
+        require(error.localizedDescription == "Save evidence check failed: click.targetEvidence.")
+    }
+    require(fake.moves == 1 && fake.clicks == 0 && fake.releases == 0 && fake.returns == 0)
 }
 
 @MainActor
@@ -1061,10 +1212,13 @@ struct QCSafetyTests {
         testLazySavePanelFrames()
         try testRealVolatileSaveTexts()
         try testCompactSelectedReceipt()
+        try testSaveStageReceipt()
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealCloseAnimation()
+        try await testBrowserWithCabEditor()
         try await testRealRowSelectionRejectsBrowser()
+        try await testBankOwnershipChangesBeforeClick()
         try await testSwallowedSaveClick()
         try await testRetryMoveRechecksRowOwnershipAndDialogEvidence()
         try await testRealSaveInput()

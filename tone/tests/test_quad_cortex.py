@@ -337,6 +337,35 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         ):
             self.assertIn(evidence, replay.stdout)
 
+    def test_save_stage_replay_with_cab_editor(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-save-stage-20261202"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            for dump in ("dialog-axdump.txt", "dialog-axdump-2.txt"):
+                with self.subTest(dump=dump):
+                    shutil.copyfile(fixture / dump, copied / "dialog-axdump.txt")
+                    result = subprocess.run(
+                        [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                        capture_output=True, text=True, check=False,
+                    )
+                    # Both the Save As and settled browser receipts expose the editor.
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("PASS save.panelBankTitles", result.stdout)
+                    self.assertIn("PASS save.panelBankFrames", result.stdout)
+                    self.assertIn("PASS save.nameFieldIdentity", result.stdout)
+                    self.assertIn("PASS receipt.nameFieldValueMatch", result.stdout)
+                    self.assertIn("PASS save.saveIdentity", result.stdout)
+                    self.assertIn("PASS save.standardBank", result.stdout)
+                    self.assertIn("PASS save.noGreenBelowSetlist", result.stdout)
+                    self.assertIn("PASS browser.bankTitles", result.stdout)
+                    self.assertIn("PASS browser.bank.32.nonOverlapping", result.stdout)
+                    self.assertIn("PASS browser.standardBank", result.stdout)
+                    self.assertIn("PASS browser.sidebar.My Presets", result.stdout)
+                    self.assertIn("EVIDENCE 7H: vacant=Optional(true), selected=Optional(true)",
+                                  result.stdout)
+                    self.assertIn("First failing check: none", result.stdout)
+
     def test_calibration_replay_reports_duplicate_browser_bank(self) -> None:
         fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
         with tempfile.TemporaryDirectory() as directory:
@@ -354,6 +383,107 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         self.assertIn("PASS save.standardBank", result.stdout)
         self.assertIn("First failing check: browser.bankTitles", result.stdout)
         self.assertIn("Save evidence check failed: browser.bankTitles.", result.stderr)
+
+    def test_replay_rejects_moved_and_unowned_bank_buttons(self) -> None:
+        def replay_mutation(
+            fixture: Path, browser: bool, mutation: str
+        ) -> subprocess.CompletedProcess[str]:
+            with tempfile.TemporaryDirectory() as directory:
+                copied = Path(directory) / "calibration"
+                shutil.copytree(fixture, copied)
+                dump = copied / ("browser-axdump.txt" if browser else "dialog-axdump.txt")
+                lines = dump.read_text().splitlines()
+                first = next(i for i, line in enumerate(lines) if "AXButton [1] []" in line)
+                second = first + 1
+                mic = next((i for i, line in enumerate(lines) if "AXButton [1] [On]" in line), -1)
+                self.assertIn("AXButton [2] []", lines[second])
+                frames = copied / "frames.json"
+                receipt = json.loads(frames.read_text())
+                elements = receipt["elements"]
+                ids = {
+                    index: next(i for i, e in enumerate(elements)
+                                if e["role"] == "AXButton" and e["title"] == title
+                                and e["value"] == value)
+                    for index, title, value in ((first, "1", ""), (second, "2", ""),
+                                                (mic, "1", "On")) if index >= 0
+                }
+                origin = receipt["window"][:2]
+
+                def frame(index: int) -> list[float]:
+                    return list(map(float, lines[index].split()[-5:-1]))
+
+                def set_frame(index: int, rect: list[float]) -> None:
+                    old = " ".join(lines[index].split()[-5:-1])
+                    lines[index] = lines[index].replace(old, " ".join(str(float(v)) for v in rect))
+                    if not browser:
+                        elements[ids[index]]["frame"] = [
+                            rect[0] - origin[0], rect[1] - origin[1], rect[2], rect[3]
+                        ]
+
+                a, b = frame(first), frame(second)
+                if mutation == "move":
+                    set_frame(first, [a[0], a[1] + (2 if browser else 9), *a[2:]])
+                elif mutation == "overlap":
+                    set_frame(first, b)
+                elif mutation == "swap":
+                    set_frame(first, b)
+                    set_frame(second, a)
+                elif mutation == "shrink":
+                    set_frame(first, [*a[:2], *([40, 40] if browser else [1, 1])])
+                elif mutation in ("mic", "exact-mic"):
+                    self.assertGreaterEqual(mic, 0)
+                    size = a[2:] if mutation == "exact-mic" else (
+                        [40, 40] if browser else frame(mic)[2:]
+                    )
+                    set_frame(mic, [*a[:2], *size])
+                    del lines[first]
+                    if not browser:
+                        del elements[ids[first]]
+                elif mutation == "group":
+                    del lines[first - 1]
+                    if not browser:
+                        del elements[ids[first] - 1]
+                elif mutation == "indicator":
+                    del lines[first + 4]
+                    if not browser:
+                        del elements[ids[first] + 4]
+                elif mutation == "extra-indicator":
+                    lines.insert(first + 71, lines[first + 70])
+                    if not browser:
+                        elements.insert(ids[first] + 71, elements[ids[first] + 70])
+                else:
+                    lines[first], lines[second] = lines[second], lines[first]
+                    if not browser:
+                        i, j = ids[first], ids[second]
+                        elements[i], elements[j] = elements[j], elements[i]
+                dump.write_text("\n".join(lines) + "\n")
+                if not browser:
+                    frames.write_text(json.dumps(receipt))
+                return subprocess.run(
+                    [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                    capture_output=True, text=True, check=False,
+                )
+
+        for fixture in ("qc-calibration-20261202b", "qc-save-stage-20261202"):
+            mutations = ["move", "overlap", "swap", "shrink", "order", "group", "indicator",
+                         "extra-indicator"]
+            if fixture == "qc-save-stage-20261202":
+                mutations += ["mic", "exact-mic"]
+            for browser in (False, True):
+                for mutation in mutations:
+                    with self.subTest(fixture=fixture, browser=browser, mutation=mutation):
+                        result = replay_mutation(
+                            ROOT / "tests/fixtures" / fixture, browser, mutation
+                        )
+                        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                        order = mutation in (
+                            "order", "group", "indicator", "extra-indicator", "exact-mic"
+                        )
+                        if browser:
+                            expected = "browser.bankOrder" if order else "browser.bank.1.geometry"
+                        else:
+                            expected = "save.panelBankOrder" if order else "save.panelBankFrames"
+                        self.assertIn(f"First failing check: {expected}", result.stdout)
 
     def test_calibration_rejects_changed_dialog_controls(self) -> None:
         fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
@@ -731,6 +861,30 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
             check=True, capture_output=True, text=True,
         )
         subprocess.run([str(executable)], check=True, capture_output=True, text=True)
+
+    def test_live_panel_ax_decode_fails_closed(self) -> None:
+        source = (ROOT / "quad_cortex/cortex-driver.swift").read_text()
+        for function in ("AXUIElementCopyAttributeValue", "AXUIElementCopyMultipleAttributeValues"):
+            self.assertIn(function + "(", source)
+            replacement = ("fakeAXCopyAttributeValue" if function == "AXUIElementCopyAttributeValue"
+                           else "fakeAXCopyMultipleAttributeValues")
+            source = source.replace(function + "(", replacement + "(")
+        driver = self.helpers / "fake-ax-driver.swift"
+        driver.write_text(source)
+        executable = self.helpers / "qc-ax-decode-tests"
+        subprocess.run(
+            ["xcrun", "swiftc", "-parse-as-library", "-import-objc-header",
+             str(ROOT / "quad_cortex/qc-midi.h"), str(driver),
+             str(ROOT / "quad_cortex/qc-safety.swift"),
+             str(ROOT / "tests/qc_ax_decode_tests.swift"),
+             "-o", str(executable)],
+            check=True, capture_output=True, text=True,
+        )
+        result = subprocess.run(
+            [str(executable), str(ROOT / "tests/fixtures/qc-save-stage-20261202")],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_fake_sender_captures_the_actual_midi_packet(self) -> None:
         executable = self.helpers / "qc-midi-tests"

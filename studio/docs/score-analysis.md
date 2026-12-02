@@ -67,5 +67,5 @@ uv run --locked --extra pdf python -m score_pdf analyze tests/fixtures/repeat.mu
 The fixture command produces an analysis JSON and a draft MIDI with an unverified playback
 order. The migrated prepare, crop and analyze outputs were compared with the previous CLI.
 Extracted text, geometry, decoded preview and crop pixels, and draft MIDI matched across macOS
-and Linux arm64 for the Universe Horns I PDF and a sample MusicXML. A macOS homr smoke test
+and Linux arm64 for a sample part PDF and MusicXML. A macOS homr smoke test
 produced five recognized measures that remain marked for source review.

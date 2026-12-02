@@ -15,7 +15,7 @@ source and should be kept with their input, constraints, and review records. The
 | Known-answer attacks and pitch matching | `acoustic/quality_fixture.py`, `acoustic/guitar_reference.py`, `tests/test_audio_accuracy.py` | Run `python -m acoustic.quality` or the complete EGSet12 evaluation `python -m checks.guitar_accuracy` from `studio/` with the required dataset and models. |
 | Basic Pitch | `acoustic/note_model.py` | Model at `rearrange/models/basic-pitch/nmp.onnx`. SHA-256 `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec`. [Spotify source revision](https://github.com/spotify/basic-pitch/tree/fa5997af0a8210982619003269994a1be25eddf3) |
 | Tsumugi note candidates and score engraving | `musiccopy/transcription/audio_worker.py` | `rearrange/vendor/tsumugi`, `rearrange/models/transcription`, the original `environments/musiccopy`, and local LilyPond for engraving. |
-| TabCNN fret and string candidates | `musiccopy/transcription/transcribe_tabcnn.py` and the migrated decoder tests | `rearrange/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx`; saved pilot and environment evidence under `kick-back-tabcnn-test-2026-10-30`. [Original pilot notes](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/tabcnn-pilot.md) |
+| TabCNN fret and string candidates | `musiccopy/transcription/transcribe_tabcnn.py` and the migrated decoder tests | `rearrange/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx`. [Original pilot notes](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/tabcnn-pilot.md) |
 | MuScriptor, model comparisons and vocal pilots | Historical source and evidence links below | Legacy isolated runtime. Model or pilot labels are machine evidence and listening review remains unresolved. |
 | Paused guitar research | Separate source checkout `local-data/paused-guitar-source` when restored | Tagged repository and restart guide below. |
 
@@ -45,16 +45,12 @@ mutes or slides still require direct musical evidence.
 
 ## Saved pilots and recovery
 
-- MuScriptor KICK BACK excerpts are in `kick-back-muscriptor-test-2026-10-30`. This run holds
-  the inference scripts, comparisons, logs, and notes. The matching package snapshots are in
+- The MuScriptor package snapshots are in
   `muscriptor-environment-audit-2026-10-30` and `muscriptor-environment-setup-2026-10-30`.
   The installed MuScriptor runtime is `rearrange/environments/muscriptor`. Its prior launcher
   is `rearrange/environments/run-muscriptor`. The checkpoint cache resides on the external
   volume at `/Volumes/external/rearrange/models/transcription/muscriptor`.
   [Model terms and original verification write-up](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/automatic-verification.md)
-- `kick-back-tabcnn-test-2026-10-30` includes raw and Viterbi candidates and the comparison with
-  MuScriptor. `music-models-kickback-20261118` preserves ROSVOT/RMVPE and MOSS records.
-  GPT and Hydrogen pilot results remain in the same run root for comparison.
 - Score-linked and solo-guitar audit runs are also on
   `/Volumes/external/T7/music/MusicCopyLab/runs`. Mount the original volume before using
   their metadata, checksums or material. The score-analysis checkout documents score PDF review.

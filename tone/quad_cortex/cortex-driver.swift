@@ -400,35 +400,35 @@ final class CortexControl {
     func lines(in region: CGRect? = nil) async throws -> [RecognizedLine] {
         try recognizedLines(in: region, screenshot: await screenshot())
     }
+}
 
-    func recognizedLines(in region: CGRect?, screenshot: (CGImage, CGRect)) throws -> [RecognizedLine] {
-        let (image, frame) = screenshot
-        let region = region ?? frame
-        let clipped = frame.intersection(region)
-        guard !clipped.isNull else { return [] }
-        let scaleX = CGFloat(image.width) / frame.width
-        let scaleY = CGFloat(image.height) / frame.height
-        let pixelRect = CGRect(
-            x: (clipped.minX - frame.minX) * scaleX, y: (clipped.minY - frame.minY) * scaleY,
-            width: clipped.width * scaleX, height: clipped.height * scaleY
+func recognizedLines(in region: CGRect?, screenshot: (CGImage, CGRect)) throws -> [RecognizedLine] {
+    let (image, frame) = screenshot
+    let region = region ?? frame
+    let clipped = frame.intersection(region)
+    guard !clipped.isNull else { return [] }
+    let scaleX = CGFloat(image.width) / frame.width
+    let scaleY = CGFloat(image.height) / frame.height
+    let pixelRect = CGRect(
+        x: (clipped.minX - frame.minX) * scaleX, y: (clipped.minY - frame.minY) * scaleY,
+        width: clipped.width * scaleX, height: clipped.height * scaleY
+    )
+    guard let cropped = image.cropping(to: pixelRect.integral) else { return [] }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.recognitionLanguages = ["en-US"]
+    request.usesLanguageCorrection = false
+    try VNImageRequestHandler(cgImage: cropped).perform([request])
+    return (request.results ?? []).compactMap { observation in
+        guard let candidate = observation.topCandidates(1).first else { return nil }
+        let bounds = observation.boundingBox
+        let rect = CGRect(
+            x: clipped.minX + bounds.minX * clipped.width,
+            y: clipped.minY + (1 - bounds.maxY) * clipped.height,
+            width: bounds.width * clipped.width,
+            height: bounds.height * clipped.height
         )
-        guard let cropped = image.cropping(to: pixelRect.integral) else { return [] }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["en-US"]
-        request.usesLanguageCorrection = false
-        try VNImageRequestHandler(cgImage: cropped).perform([request])
-        return (request.results ?? []).compactMap { observation in
-            guard let candidate = observation.topCandidates(1).first else { return nil }
-            let bounds = observation.boundingBox
-            let rect = CGRect(
-                x: clipped.minX + bounds.minX * clipped.width,
-                y: clipped.minY + (1 - bounds.maxY) * clipped.height,
-                width: bounds.width * clipped.width,
-                height: bounds.height * clipped.height
-            )
-            return RecognizedLine(text: candidate.string, frame: rect)
-        }
+        return RecognizedLine(text: candidate.string, frame: rect)
     }
 }
 
@@ -598,6 +598,9 @@ extension CortexControl {
     }
 
     func requireCalibratedCapture() async throws {
+        guard SaveLayout(window: try windowFrame()) != nil else {
+            throw DriverError("Save evidence check failed: save.windowSize.")
+        }
         let tab = try gridTab()
         let labels = try await lines(in: tab)
         guard labels.contains(where: { normalized($0.text) == "grid" }) else {
@@ -746,11 +749,21 @@ struct SaveDialogIdentity: SaveInputDialog {
     let fieldFrame: CGRect
     let cancel: AXUIElement
     let cancelFrame: CGRect
+    let save: AXUIElement?
+    let saveFrame: CGRect?
 
     static func == (lhs: SaveDialogIdentity, rhs: SaveDialogIdentity) -> Bool {
-        CFEqual(lhs.window, rhs.window) && lhs.frame == rhs.frame &&
-            CFEqual(lhs.field, rhs.field) && lhs.fieldFrame == rhs.fieldFrame &&
-            CFEqual(lhs.cancel, rhs.cancel) && lhs.cancelFrame == rhs.cancelFrame
+        guard CFEqual(lhs.window, rhs.window) && lhs.frame == rhs.frame &&
+              CFEqual(lhs.field, rhs.field) && lhs.fieldFrame == rhs.fieldFrame &&
+              CFEqual(lhs.cancel, rhs.cancel) && lhs.cancelFrame == rhs.cancelFrame
+        else { return false }
+        let sameSave: Bool
+        switch (lhs.save, rhs.save) {
+        case (nil, nil): sameSave = true
+        case let (left?, right?): sameSave = CFEqual(left, right)
+        default: sameSave = false
+        }
+        return sameSave && lhs.saveFrame == rhs.saveFrame
     }
 }
 
@@ -761,6 +774,7 @@ struct SaveObservation<Dialog: SaveInputDialog> {
     let setlists: [SaveSetlistEvidence]
     let texts: [SaveTextEvidence]
     let titles: [String]
+    let fieldValue: String
     let image: SaveDialogImage
 }
 
@@ -803,6 +817,7 @@ protocol SaveInputBackend {
     func elementState(_ element: Dialog.Element) -> SaveElementState
     func elementFrame(_ element: Dialog.Element) -> CGRect?
     func elementValue(_ element: Dialog.Element) -> String
+    func readableElementValue(_ element: Dialog.Element) -> String?
     func elementRole(_ element: Dialog.Element) -> String
     func elementChildren(_ element: Dialog.Element) -> [Dialog.Element]
     func sameElement(_ lhs: Dialog.Element, _ rhs: Dialog.Element) -> Bool
@@ -841,9 +856,14 @@ extension SaveInputBackend {
         return true
     }
 
-    func presetBrowserVisible(in window: Dialog.Element, frame: CGRect) throws -> Bool {
-        guard isFrontmost, sameSaveWindow(window, frame: frame) else { return false }
-        return presetBrowserLayout(try readPresetBrowserTree(in: window), window: frame)
+    func presetBrowserVisible(
+        in window: Dialog.Element, frame: CGRect, checks: SaveChecks
+    ) throws -> Bool {
+        guard checks.check("browser.frontmost", isFrontmost),
+              checks.check("browser.focusedWindow", sameSaveWindow(window, frame: frame))
+        else { return false }
+        return presetBrowserLayout(try readPresetBrowserTree(in: window), window: frame,
+                                   checks: checks)
     }
 
     func clickSaveElement(
@@ -851,27 +871,34 @@ extension SaveInputBackend {
         valid: @escaping () throws -> Bool = { true }
     ) async throws {
         let expected = elementState(element)
-        guard isFrontmost, try saveDialogIdentity() == dialog,
-              expected.frame?.contains(point) == true,
-              sameElement(try assertTarget(point), element) else {
-            throw DriverError("The exact Save As element could not be hit-tested.")
-        }
+        let checks = SaveChecks()
+        guard checks.check("click.initialFrontmost", isFrontmost),
+              try checks.check("click.initialDialogIdentity", saveDialogIdentity() == dialog),
+              checks.check("click.pointInFrame", expected.frame?.contains(point) == true),
+              try checks.check("click.initialHit", sameElement(assertTarget(point), element))
+        else { throw checks.error }
         let actions = try prepareSaveMouse(point)
         actions.move()
         try await pause(0.10)
         let checksStarted = now()
         guard try checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
             // All AX dialog and row reads must finish before the final hit and focus proof.
-            guard self.isFrontmost, try self.saveDialogIdentity() == dialog,
-                  self.elementState(element) == expected, try valid(),
-                  self.sameSaveDialog(dialog),
-                  self.sameElement(try self.assertTarget(point), element),
-                  self.isFrontmost else { return false }
+            guard checks.check("click.frontmostAfterMove", self.isFrontmost),
+                  try checks.check("click.dialogIdentityAfterMove", self.saveDialogIdentity() == dialog),
+                  checks.check("click.elementStateAfterMove", self.elementState(element) == expected),
+                  try checks.check("click.targetEvidence", valid()),
+                  checks.check("click.finalDialogIdentity", self.sameSaveDialog(dialog)),
+                  try checks.check("click.finalHit", self.sameElement(self.assertTarget(point), element)),
+                  checks.check("click.finalFrontmost", self.isFrontmost)
+            else { return false }
             return true
         }, post: {
             actions.down()
             actions.up()
-        }) else { throw DriverError("The Save As click target or freshness changed before mouse down.") }
+        }) else {
+            throw checks.firstFailure == nil
+                ? DriverError("Save evidence check failed: click.captureFreshness.") : checks.error
+        }
         try await pause(0.13)
     }
 
@@ -881,8 +908,16 @@ extension SaveInputBackend {
             throw DriverError("The Save As dialog changed unexpectedly.")
         }
         try await clickSaveElement(dialog.cancel, at: dialog.cancelFrame.center, in: dialog)
-        _ = try await wait("The Save As dialog did not close.", seconds: 4) {
-            try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame) ? true : nil
+        let timeout = "The Save As dialog did not close."
+        var checks = SaveChecks()
+        do {
+            _ = try await wait(timeout, seconds: 4) {
+                checks = SaveChecks()
+                return try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame,
+                                                     checks: checks) ? true : nil
+            }
+        } catch let error as DriverError where error.message == timeout {
+            throw checks.error
         }
         // Cancel leaves the preset browser open. Never click a slot in that browser.
         guard sameSaveWindow(dialog.window, frame: dialog.frame) else {
@@ -894,30 +929,41 @@ extension SaveInputBackend {
     func dismissPresetBrowser(
         in window: Dialog.Element, frame: CGRect, foreground: Bool
     ) async throws {
-        guard let id = windowID(window), id != 0,
-              try presetBrowserVisible(in: window, frame: frame) else {
-            throw DriverError("The preset browser is not positively identified.")
+        guard let layout = SaveLayout(window: frame) else {
+            throw DriverError("Save evidence check failed: browser.windowSize.")
         }
+        guard let id = windowID(window), id != 0 else {
+            throw DriverError("Save evidence check failed: browser.windowID.")
+        }
+        let checks = SaveChecks()
+        guard try presetBrowserVisible(in: window, frame: frame, checks: checks)
+        else { throw checks.error }
         let (previous, previousFrame, previousID, labels) = try await capturePresetBrowserSidebar(
             in: window, frame: frame, windowID: id
         )
-        guard previousFrame == frame, previousID == id, presetBrowserSidebarLabels(labels) else {
-            throw DriverError("The preset browser sidebar is not positively identified.")
-        }
+        guard checks.check("browser.sidebarCaptureFrame", previousFrame == frame),
+              checks.check("browser.sidebarCaptureWindowID", previousID == id),
+              presetBrowserSidebarLabels(labels, checks: checks)
+        else { throw checks.error }
         let postEscape = try prepareSaveEscape(foreground: foreground)
         let checksStarted = now()
         let (fresh, freshFrame, freshID) = try await captureSaveImage(
             in: window, frame: frame, windowID: id
         )
         // Escape intentionally closes the identified preset browser, not Save As.
-        guard freshFrame == frame, freshID == id,
-              fresh.samePixels(in: presetBrowserSidebar, as: previous),
+        guard checks.check("browser.freshCaptureFrame", freshFrame == frame),
+              checks.check("browser.freshCaptureWindowID", freshID == id),
+              checks.check("browser.sidebarPixelsUnchanged",
+                           fresh.samePixels(in: layout.browserSidebar, as: previous)),
               try checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
-            try self.presetBrowserVisible(in: window, frame: frame) &&
-                self.sameSaveWindow(window, frame: frame) &&
-                self.windowID(window) == id && self.isFrontmost
+            try self.presetBrowserVisible(in: window, frame: frame, checks: checks) &&
+                checks.check("browser.finalFocusedWindow",
+                             self.sameSaveWindow(window, frame: frame)) &&
+                checks.check("browser.finalWindowID", self.windowID(window) == id) &&
+                checks.check("browser.finalFrontmost", self.isFrontmost)
         }, post: postEscape) else {
-            throw DriverError("The preset browser dismissal target or freshness changed.")
+            throw checks.firstFailure == nil
+                ? DriverError("Save evidence check failed: browser.captureFreshness.") : checks.error
         }
         try await pause(0.13)
     }
@@ -925,37 +971,69 @@ extension SaveInputBackend {
     func selectEmptySaveDestination(targetSlot: String) async throws {
         var evidence = try await saveSlotRows()
         if !evidence.rows.contains(where: { $0.slot == targetSlot }) {
-            let bankRegion = CGRect(x: 333, y: 440, width: 187, height: 374)
+            let bankRegion = evidence.image.layout.bankRegion
                 .offsetBy(dx: evidence.dialog.frame.minX, dy: evidence.dialog.frame.minY)
             guard let bank = try saveBankButton(String(targetSlot.dropLast()), in: bankRegion),
                   let frame = elementFrame(bank) else {
                 throw DriverError("The requested save bank could not be identified.")
             }
             try await clickSaveElement(bank, at: frame.center, in: evidence.dialog)
-            evidence = try await saveSlotRows()
-        }
-        guard let target = exactVacantSlot(evidence.rows, slot: targetSlot),
-              let (label, name) = try saveRowElements(target) else {
-            throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
-        }
-        let point = target.frame.center
-        let hit = try assertTarget(point)
-        // Only the precise name or its own measured AX row group is permitted.
-        let ownGroup = elementRole(hit) == "AXGroup" && elementFrame(hit).map {
-            target.frame.insetBy(dx: -8, dy: -2).contains($0) && $0.contains(target.frame)
-        } == true && elementChildren(hit).contains { sameElement($0, name) } &&
-            elementChildren(hit).contains { sameElement($0, label) }
-        guard sameElement(hit, name) || ownGroup else {
-            throw DriverError("The exact Save As row could not be hit-tested.")
-        }
-        try await clickSaveElement(hit, at: point, in: evidence.dialog) {
-            guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
-                return false
+            let after = try await saveSlotRows()
+            guard after.dialog == evidence.dialog, after.windowID == evidence.windowID,
+                  after.fieldValue == evidence.fieldValue,
+                  after.rows.contains(where: { $0.slot == targetSlot }) else {
+                throw DriverError("Save evidence check failed: click.bankSelection.")
             }
-            return self.sameElement(currentLabel, label) && self.sameElement(currentName, name)
+            evidence = after
         }
-        guard try await selectedSaveDestination(targetSlot) else {
-            throw DriverError("The exact empty destination is not independently selected.")
+        for attempt in 0..<2 {
+            guard let target = exactVacantSlot(evidence.rows, slot: targetSlot),
+                  let (label, name) = try saveRowElements(target) else {
+                throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
+            }
+            let point = target.frame.center
+            let hit = try assertTarget(point)
+            // Only the precise name or its own measured AX row group is permitted.
+            func ownsRow(_ rowLabel: Dialog.Element, _ rowName: Dialog.Element) -> Bool {
+                if sameElement(hit, rowName) { return true }
+                guard elementRole(hit) == "AXGroup", let frame = elementFrame(hit),
+                      target.frame.insetBy(dx: -8, dy: -2).contains(frame),
+                      frame.contains(target.frame) else { return false }
+                let children = elementChildren(hit)
+                return children.contains { sameElement($0, rowName) } &&
+                    children.contains { sameElement($0, rowLabel) }
+            }
+            guard ownsRow(label, name) else {
+                throw DriverError("The exact Save As row could not be hit-tested.")
+            }
+            try await clickSaveElement(hit, at: point, in: evidence.dialog) { [evidence] in
+                guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
+                    return false
+                }
+                return self.sameElement(currentLabel, label) &&
+                    self.sameElement(currentName, name) && ownsRow(currentLabel, currentName) &&
+                    self.windowID(evidence.dialog.window) == evidence.windowID &&
+                    self.readableElementValue(evidence.dialog.field) == evidence.fieldValue
+            }
+            let after = try await saveSlotRows()
+            guard after.dialog == evidence.dialog, after.windowID == evidence.windowID,
+                  after.fieldValue == evidence.fieldValue else {
+                throw DriverError("Save evidence check failed: click.selectionDialogIdentity.")
+            }
+            if selectedSaveSlot(after.rows, setlists: after.setlists, slot: targetSlot) {
+                return
+            }
+            // Retry once only when the first click produced no selection or panel change.
+            // A different state is not a swallowed click; stop rather than click again.
+            guard attempt == 0, selectedMyPresets(after.setlists),
+                  after.rows.allSatisfy({ $0.selected == false }),
+                  evidence.rows.allSatisfy({ $0.selected == false }),
+                  after.texts == evidence.texts, after.titles == evidence.titles,
+                  after.image.samePixels(in: evidence.image.layout.slotPanel, as: evidence.image),
+                  exactVacantSlot(after.rows, slot: targetSlot) != nil else {
+                throw DriverError("The exact empty destination is not independently selected.")
+            }
+            evidence = after
         }
     }
 
@@ -968,40 +1046,55 @@ extension SaveInputBackend {
         slot: String, name: String, dialog: Dialog, markPending: () -> Void
     ) async throws {
         let evidence = try await saveSlotRows()
-        guard evidence.dialog == dialog,
-              selectedSaveSlot(evidence.rows, setlists: evidence.setlists, slot: slot),
-              let row = exactVacantSlot(evidence.rows, slot: slot),
-              let (label, nameElement) = try saveRowElements(row),
-              let labelFrame = elementFrame(label), let nameFrame = elementFrame(nameElement),
-              try saveDialogIdentity() == dialog, let focus = focusedNameField(),
-              sameElement(focus, dialog.field), elementValue(focus) == name else {
-            throw DriverError("Could not confirm the exact name and empty Save As destination.")
+        let checks = SaveChecks()
+        guard checks.check("return.observedDialogIdentity", evidence.dialog == dialog),
+              selectedSaveSlot(evidence.rows, setlists: evidence.setlists, slot: slot, checks: checks),
+              let row = exactVacantSlot(evidence.rows, slot: slot)
+        else { throw checks.error }
+        guard let (label, nameElement) = try saveRowElements(row) else {
+            throw DriverError("Save evidence check failed: return.rowElements.")
         }
+        guard let labelFrame = elementFrame(label), let nameFrame = elementFrame(nameElement) else {
+            throw DriverError("Save evidence check failed: return.rowFrames.")
+        }
+        guard try checks.check("return.dialogIdentityBeforeCapture", saveDialogIdentity() == dialog)
+        else { throw checks.error }
+        guard let focus = focusedNameField() else {
+            throw DriverError("Save evidence check failed: return.focusedNameFieldBeforeCapture.")
+        }
+        guard checks.check("return.focusIdentityBeforeCapture", sameElement(focus, dialog.field)),
+              checks.check("return.nameBeforeCapture", elementValue(focus) == name)
+        else { throw checks.error }
         // Slow OCR and AX walks are done. Capture and direct checks share the 200 ms budget.
         let capturedAt = now()
         let (image, frame, id) = try await captureSaveImage(
             in: dialog.window, frame: dialog.frame, windowID: evidence.windowID
         )
-        guard frame == dialog.frame, id == evidence.windowID else {
-            throw DriverError("Save As image changed before Return.")
-        }
+        guard checks.check("return.captureFrame", frame == dialog.frame),
+              checks.check("return.captureWindowID", id == evidence.windowID)
+        else { throw checks.error }
         let postReturn = try prepareSaveReturn()
         guard checkedSaveReturn(
             texts: evidence.texts, buttons: evidence.titles, setlists: evidence.setlists,
             slot: slot, previous: evidence.image, fresh: image, capturedAt: capturedAt,
-            now: now, valid: {
-                self.sameSaveDialog(dialog) && self.elementFrame(label) == labelFrame &&
-                    self.elementValue(label) == slot && self.elementFrame(nameElement) == nameFrame &&
-                    self.elementValue(nameElement) == "Unsaved" &&
-                    self.focusedNameField().map {
-                        self.sameElement($0, dialog.field) && self.elementValue($0) == name
-                    } == true && self.windowID(dialog.window) == id && self.isFrontmost
+            now: now, checks: checks, valid: {
+                checks.check("return.finalDialogIdentity", self.sameSaveDialog(dialog)) &&
+                    checks.check("return.labelFrame", self.elementFrame(label) == labelFrame) &&
+                    checks.check("return.labelValue", self.elementValue(label) == slot) &&
+                    checks.check("return.nameFrame", self.elementFrame(nameElement) == nameFrame) &&
+                    checks.check("return.nameVacant", self.elementValue(nameElement) == "Unsaved") &&
+                    checks.check("return.focusedNameField", self.focusedNameField().map {
+                        checks.check("return.focusIdentity", self.sameElement($0, dialog.field)) &&
+                            checks.check("return.focusValue", self.elementValue($0) == name)
+                    } == true) &&
+                    checks.check("return.finalWindowID", self.windowID(dialog.window) == id) &&
+                    checks.check("return.finalFrontmost", self.isFrontmost)
             },
             post: {
                 markPending()
                 postReturn()
             }
-        ) else { throw DriverError("Save As state or capture freshness changed before Return.") }
+        ) else { throw checks.error }
         try await pause(0.13)
     }
 
@@ -1031,6 +1124,9 @@ extension CortexControl: SaveInputBackend {
 
     func elementFrame(_ element: AXUIElement) -> CGRect? { element.frame }
     func elementValue(_ element: AXUIElement) -> String { element.valueText }
+    func readableElementValue(_ element: AXUIElement) -> String? {
+        element.string(kAXValueAttribute)
+    }
     func elementRole(_ element: AXUIElement) -> String { element.role }
     func elementChildren(_ element: AXUIElement) -> [AXUIElement] { element.children }
     func sameElement(_ lhs: AXUIElement, _ rhs: AXUIElement) -> Bool { CFEqual(lhs, rhs) }
@@ -1115,6 +1211,10 @@ extension CortexControl {
     }
 
     func saveDialogIdentity() throws -> SaveDialogIdentity? {
+        readSaveDialogIdentity(requireSave: true)
+    }
+
+    private func readSaveDialogIdentity(requireSave: Bool) -> SaveDialogIdentity? {
         guard let window, let frame = window.frame else { return nil }
         let tree = window.descendants()
         let buttons = tree.filter { $0.role == "AXButton" && $0.title == "Cancel" }
@@ -1122,12 +1222,25 @@ extension CortexControl {
               let position = cancel.frame else { return nil }
         let fields = tree.filter {
             guard $0.role == "AXTextArea", let frame = $0.frame else { return false }
-            return frame.width > position.width * 4 && abs(frame.maxY - position.maxY) < 3
+            return saveNameFieldMatches(frame, cancel: position)
         }
         guard fields.count == 1, let field = fields.first, let fieldFrame = field.frame
         else { return nil }
+        var save: AXUIElement?
+        var saveFrame: CGRect?
+        if requireSave {
+            guard let layout = SaveLayout(window: frame) else { return nil }
+            let expected = layout.saveButton.offsetBy(dx: frame.minX, dy: frame.minY)
+            let saveButtons = tree.filter {
+                $0.role == "AXButton" && $0.title.isEmpty && $0.frame == expected
+            }
+            guard saveButtons.count == 1, let button = saveButtons.first else { return nil }
+            save = button
+            saveFrame = expected
+        }
         return SaveDialogIdentity(window: window, frame: frame, field: field,
-                                  fieldFrame: fieldFrame, cancel: cancel, cancelFrame: position)
+                                  fieldFrame: fieldFrame, cancel: cancel, cancelFrame: position,
+                                  save: save, saveFrame: saveFrame)
     }
 
     func saveNameField() throws -> AXUIElement? {
@@ -1139,7 +1252,10 @@ extension CortexControl {
               window.frame == dialog.frame,
               dialog.field.role == "AXTextArea", dialog.field.frame == dialog.fieldFrame,
               dialog.cancel.role == "AXButton", dialog.cancel.title == "Cancel",
-              dialog.cancel.frame == dialog.cancelFrame else { return false }
+              dialog.cancel.frame == dialog.cancelFrame,
+              let save = dialog.save, let saveFrame = dialog.saveFrame,
+              save.role == "AXButton", save.title.isEmpty,
+              save.frame == saveFrame else { return false }
         return true
     }
 
@@ -1219,7 +1335,8 @@ extension CortexControl {
         guard let image = SaveDialogImage(shot, frame: capturedFrame) else {
             throw DriverError("Preset browser image is unavailable.")
         }
-        let region = presetBrowserSidebar.offsetBy(dx: capturedFrame.minX, dy: capturedFrame.minY)
+        let region = image.layout.browserSidebar.offsetBy(dx: capturedFrame.minX,
+                                                           dy: capturedFrame.minY)
         let labels = try recognizedLines(in: region, screenshot: (shot, capturedFrame)).map(\.text)
         return (image, capturedFrame, capturedID, labels)
     }
@@ -1227,10 +1344,7 @@ extension CortexControl {
     func saveTexts(_ tree: [AXUIElement], window: CGRect) -> [SaveTextEvidence] {
         tree.compactMap { element in
             guard element.role == "AXStaticText", let frame = element.frame else { return nil }
-            return SaveTextEvidence(
-                text: element.valueText,
-                frame: frame.offsetBy(dx: -window.minX, dy: -window.minY)
-            )
+            return saveTextEvidence(element.valueText, frame: frame, window: window)
         }
     }
 
@@ -1240,73 +1354,84 @@ extension CortexControl {
 
     func saveSlotRows() async throws -> SaveObservation<SaveDialogIdentity> {
         try assertFrontmost("reading Save As")
-        guard try requireConnection() == "Cortex Control v4.1.0",
-              let dialog = try saveDialogIdentity(), let id = windowID(dialog.window) else {
-            throw DriverError("The calibrated Cortex Control 4.1.0 Save As dialog is unavailable.")
+        guard try requireConnection() == "Cortex Control v4.1.0" else {
+            throw DriverError("Save evidence check failed: save.connectionVersion.")
+        }
+        guard let dialog = try saveDialogIdentity() else {
+            throw DriverError("Save evidence check failed: save.dialogIdentity.")
+        }
+        guard let id = windowID(dialog.window) else {
+            throw DriverError("Save evidence check failed: save.windowID.")
         }
         let window = dialog.frame
+        guard let fieldValue = dialog.field.string(kAXValueAttribute) else {
+            throw DriverError("Save evidence check failed: save.nameFieldValue.")
+        }
+        guard let save = dialog.save else {
+            throw DriverError("Save evidence check failed: save.saveIdentity.")
+        }
+        let saveState = elementState(save)
         let tree = try elements()
         let texts = saveTexts(tree, window: window)
         let banks = saveBanks(tree)
         let titles = banks.map(\.title)
+        let checks = SaveChecks()
         let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
-        let outline = CGRect(x: 118, y: 436, width: 216, height: 397)
-            .offsetBy(dx: window.minX, dy: window.minY)
-        let bankRegion = CGRect(x: 333, y: 440, width: 187, height: 374)
-            .offsetBy(dx: window.minX, dy: window.minY)
-        guard outlines.count == 1, outlines[0] == outline,
-              standardBankButtons(titles), banks.allSatisfy({
-                  guard let frame = $0.frame else { return false }
-                  return bankRegion.contains(frame)
-              }) else {
-            throw DriverError("Cannot establish the standard bank display and setlist panel.")
-        }
+        var bankFrames: [CGRect?] = []
+        guard savePanelLayout(outlines: outlines, titles: titles, frameAt: {
+            let frame = banks[$0].frame
+            bankFrames.append(frame)
+            return frame
+        }, window: window, checks: checks) else { throw checks.error }
         let (pixels, capturedFrame, capturedID) = try await screenshot(
             in: dialog.window, frame: window, windowID: id
         )
         let shot = (pixels, capturedFrame)
         try assertFrontmost("checking Save As")
         let current = try elements()
-        guard shot.1 == window, capturedID == id, try saveDialogIdentity() == dialog,
-              try requireConnection() == "Cortex Control v4.1.0",
-              saveTexts(current, window: window) == texts, saveBanks(current).map(\.title) == titles,
-              let image = SaveDialogImage(shot.0, frame: shot.1),
-              let rows = saveRows(texts, buttons: titles, image: image) else {
-            throw DriverError("Save As geometry or slot evidence changed or is uncalibrated.")
-        }
-        let nameRegion = CGRect(x: 164, y: 477, width: 150, height: 353)
-        let lines = try recognizedLines(
-            in: nameRegion.offsetBy(dx: window.minX, dy: window.minY), screenshot: shot
-        )
-        let setlists = lines.map { line -> SaveSetlistEvidence in
-            let frame = line.frame.offsetBy(dx: -window.minX, dy: -window.minY)
-            let green = image.greenCount(in: frame)
-            return SaveSetlistEvidence(
-                name: line.text, frame: frame, selected: green.map { $0 >= 10 }
-            )
-        }
-        guard selectedMyPresets(setlists),
-              let preset = setlists.first(where: { $0.name == "My Presets" }),
-              saveSetlistFrame.contains(preset.frame),
-              image.greenCount(in: CGRect(x: 118, y: 436, width: 216, height: 41)) == 0,
-              image.greenCount(in: CGRect(x: 118, y: 517, width: 216, height: 316)) == 0 else {
-            throw DriverError("My Presets is not independently confirmed as selected.")
-        }
+        guard checks.check("save.captureFrame", shot.1 == window),
+              checks.check("save.captureWindowID", capturedID == id),
+              try checks.check("save.dialogIdentityAfterCapture", saveDialogIdentity() == dialog),
+              checks.check("save.nameFieldValueAfterCapture",
+                           dialog.field.string(kAXValueAttribute) == fieldValue),
+              checks.check("save.saveControlAfterCapture", elementState(save) == saveState),
+              try checks.check("save.connectionVersionAfterCapture",
+                               requireConnection() == "Cortex Control v4.1.0"),
+              checks.check("save.textsAfterCapture", saveTexts(current, window: window) == texts)
+        else { throw checks.error }
+        let currentBanks = saveBanks(current)
+        guard checks.check("save.bankTitlesAfterCapture", currentBanks.map(\.title) == titles),
+              checks.check("save.bankFramesAfterCapture", currentBanks.map(\.frame) == bankFrames)
+        else { throw checks.error }
+        let decoded = SaveDialogImage(shot.0, frame: shot.1)
+        guard checks.check("save.imageFormat", decoded != nil), let image = decoded,
+              let rows = saveRows(texts, buttons: titles, image: image, checks: checks),
+              let setlists = try saveSetlistEvidence(image: image, screenshot: shot, checks: checks)
+        else { throw checks.error }
         try assertFrontmost("finishing Save As evidence")
-        guard try saveDialogIdentity() == dialog, windowID(dialog.window) == id,
-              try saveTexts(elements(), window: window) == texts else {
-            throw DriverError("The Save As dialog changed while checking the image.")
-        }
+        guard try checks.check("save.dialogIdentityAfterOCR", saveDialogIdentity() == dialog),
+              checks.check("save.nameFieldValueAfterOCR",
+                           dialog.field.string(kAXValueAttribute) == fieldValue),
+              checks.check("save.saveControlAfterOCR", elementState(save) == saveState),
+              checks.check("save.windowIDAfterOCR", windowID(dialog.window) == id)
+        else { throw checks.error }
+        let final = try elements()
+        guard checks.check("save.textsAfterOCR", saveTexts(final, window: window) == texts)
+        else { throw checks.error }
+        let finalBanks = saveBanks(final)
+        guard checks.check("save.bankTitlesAfterOCR", finalBanks.map(\.title) == titles),
+              checks.check("save.bankFramesAfterOCR", finalBanks.map(\.frame) == bankFrames)
+        else { throw checks.error }
         return SaveObservation(dialog: dialog, windowID: id, rows: rows.map { row in
             SaveSlotEvidence(slot: row.slot,
                              frame: row.frame.offsetBy(dx: window.minX, dy: window.minY),
                              selected: row.selected, vacant: row.vacant)
-        }, setlists: setlists, texts: texts, titles: titles, image: image)
+        }, setlists: setlists, texts: texts, titles: titles, fieldValue: fieldValue, image: image)
     }
 
     func calibrateSaveDialog(output: URL) async throws {
         try assertFrontmost("capturing Save As calibration")
-        guard let dialog = try saveDialogIdentity(), let id = windowID(dialog.window) else {
+        guard let dialog = readSaveDialogIdentity(requireSave: false), let id = windowID(dialog.window) else {
             throw DriverError("Open the Save As dialog manually before calibration.")
         }
         let window = dialog.frame
@@ -1327,7 +1452,7 @@ extension CortexControl {
             in: dialog.window, frame: window, windowID: id
         )
         try assertFrontmost("finishing Save As calibration")
-        guard frame == window, capturedID == id, try saveDialogIdentity() == dialog,
+        guard frame == window, capturedID == id, readSaveDialogIdentity(requireSave: false) == dialog,
               windowID(dialog.window) == id,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { throw DriverError("The calibration dialog changed during capture.") }
@@ -1388,7 +1513,10 @@ extension CortexControl {
     }
 
     func openSaveDialog() async throws {
-        guard try saveNameField() == nil else {
+        guard SaveLayout(window: try windowFrame()) != nil else {
+            throw DriverError("Save evidence check failed: save.windowSize.")
+        }
+        guard readSaveDialogIdentity(requireSave: false) == nil else {
             throw DriverError("Close the existing Save As dialog before proceeding.")
         }
         try await key(1, flags: [.maskCommand, .maskShift], foreground: true)

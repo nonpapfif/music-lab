@@ -54,7 +54,11 @@ def test_repository_revision_and_failure_survive_restart(tmp_path: Path) -> None
     assert record == failed["arrangements"][0]
     repaired = restored.render(demo.key, ArrangementRequest(2, presets()["two-guitars"], []))
     repaired.future.result(timeout=60)
-    assert restored.detail(demo.key)["revision"] == 3
+    repaired_state = restored.detail(demo.key)
+    assert repaired_state["revision"] == 3
+    new_id = Path(repaired_state["source"]).parent.name
+    assert new_id != record["id"]
+    assert [item["id"] for item in repaired_state["arrangements"]] == [record["id"], new_id]
     restored.jobs.close()
     events = [json.loads(s) for s in (tmp_path / "audit.jsonl").read_text().splitlines()]
     assert any(e["status"] == "failed" and e["error_type"] for e in events)
@@ -82,7 +86,10 @@ def test_queue_and_duplicate_rejection(tmp_path: Path, monkeypatch: pytest.Monke
             service.import_audio(Recording("reference.wav", stream), [], AnalysisOptions())
         assert stream.tell() == 0
         assert set(tmp_path.iterdir()) == before
-        assert len(service.library()) == 4
+        pending = service.library()
+        assert len(pending) == 4
+        assert {item["id"] for item in pending} == {job.key for job in jobs}
+        assert {item["status"] for item in pending} == {"analyzing"}
     finally:
         gate.set()
         service.jobs.close()
@@ -94,8 +101,9 @@ def test_import_validation_and_audited_errors(tmp_path: Path) -> None:
         assert presets()["six-piece"]["players"]
         with pytest.raises(ValueError, match="supported audio"):
             service.import_audio(Recording("bad.exe", BytesIO(b"x")), [], AnalysisOptions())
-        with pytest.raises(KeyError):
-            service.repo.folder("unknown")
+        for lookup in (service.repo.folder, service.detail):
+            with pytest.raises(KeyError):
+                lookup("unknown")
         job = service.demo()
         job.future.result(timeout=30)
         audio = service.repo.artifact(job.key, "Reference")
@@ -302,16 +310,26 @@ def test_cli_note_model_status(
     assert source["title"] == recording_flac.stem
     assert source["note_model_status"] == status
     assert (Path(result["arrangement"]) / "score.musicxml").is_file()
+    service = StudioService(tmp_path / "library")
+    try:
+        key = result["session"]
+        state = service.detail(key)
+        original = service.repo.folder(key) / state["original_source"]
+        document = read(original)
+        assert (
+            service.repo.artifact(key, "Reference")
+            == (original.parent / document["mix_path"]).resolve()
+        )
+        track = next(item for item in document["tracks"] if item["name"] == stem)
+        assert service.repo.artifact(key, stem) == (original.parent / track["path"]).resolve()
+        assert state["document"]["note_model_status"] == status
+    finally:
+        service.jobs.close()
     if detail:
         assert err.count("Warning:") == 1
         assert "Basic Pitch" in err and "simpler" in err and detail in err
         if status == "checkpoint_absent":
             assert str(checkpoint) in err
-        service = StudioService(tmp_path / "library")
-        try:
-            assert service.detail(result["session"])["document"]["note_model_status"] == status
-        finally:
-            service.jobs.close()
     else:
         assert "Warning:" not in err
 
@@ -353,8 +371,10 @@ def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> No
         assert second["arrangements"] == first["arrangements"]
         assert second["document"]["steps_per_beat"] == 4
         assert len(second["analyses"]) == 2
+        assert [archived["revision"] for archived in second["analyses"]] == [1, 3]
         for archived in second["analyses"]:
             midi = service.repo.analysis_file(job.key, archived["id"], "mix")
+            assert midi.suffix == ".mid"
             assert midi.read_bytes().startswith(b"MThd")
         with pytest.raises(KeyError):
             service.repo.analysis_file(job.key, first["analysis_id"], "../session.json")
@@ -476,6 +496,10 @@ def test_backing_staff_and_practice_manifest_preserve_same_owner(tmp_path: Path)
         variant = service.detail(job.key)["arrangements"][0]
         owner = profile["players"][0]["id"]
         assert variant["staves"]["P4"] == {"owner": owner, "name": f"{owner} (backing vocals)"}
+        for name in ("parts/P4.pdf", "practice/P1-minus-one.flac"):
+            assert (
+                service.repo.artifact(job.key, name, variant["id"]) == folder / variant["id"] / name
+            )
         report = read(service.repo.artifact(job.key, "review.json", variant["id"]))
         assert {
             r["phrase"] for r in report["decisions"] if r["owner"] == owner and r["bar"] == 1

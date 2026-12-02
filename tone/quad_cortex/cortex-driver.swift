@@ -913,8 +913,15 @@ extension SaveInputBackend {
         do {
             _ = try await wait(timeout, seconds: 4) {
                 checks = SaveChecks()
-                return try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame,
-                                                     checks: checks) ? true : nil
+                do {
+                    return try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame,
+                                                         checks: checks) ? true : nil
+                } catch is DriverError {
+                    // AX may be incomplete while Save As is closing. Poll without input;
+                    // the full browser proof is still required before Escape.
+                    _ = checks.check("browser.completeTree", false)
+                    return nil
+                }
             }
         } catch let error as DriverError where error.message == timeout {
             throw checks.error

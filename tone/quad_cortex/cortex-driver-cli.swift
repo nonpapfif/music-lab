@@ -124,8 +124,7 @@ private func replayCalibration(_ directory: URL) throws {
     func texts(_ states: [SaveElementState]) -> [SaveTextEvidence] {
         states.compactMap { state in
             guard state.role == "AXStaticText", let frame = state.frame else { return nil }
-            return SaveTextEvidence(text: state.value,
-                                    frame: frame.offsetBy(dx: -window.minX, dy: -window.minY))
+            return saveTextEvidence(state.value, frame: frame, window: window)
         }
     }
     func banks(_ states: [SaveElementState]) -> [SaveElementState] {

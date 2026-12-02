@@ -162,6 +162,52 @@ func testLazySavePanelFrames() {
     require(reads == [0, 1])
 }
 
+func testRealVolatileSaveTexts() throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-calibration-20261202c")
+    let first = try calibrationTree(fixture.appendingPathComponent("dialog-axdump-1.txt"))
+    let second = try calibrationTree(fixture.appendingPathComponent("dialog-axdump-2.txt"))
+    let window = first.first!.frame!
+    require(window == second.first?.frame)
+    func texts(_ tree: [SaveElementState], filtered: Bool = true) -> [SaveTextEvidence] {
+        tree.compactMap {
+            guard $0.role == "AXStaticText", let frame = $0.frame else { return nil }
+            return filtered ? saveTextEvidence($0.value, frame: frame, window: window)
+                : SaveTextEvidence(text: $0.value,
+                                   frame: frame.offsetBy(dx: -window.minX, dy: -window.minY))
+        }
+    }
+    // The previous comparison rejected the actual two captures.
+    require(texts(first, filtered: false) != texts(second, filtered: false))
+    require(texts(first) == texts(second))
+    for slot in "ABCDEFGH".map({ "7\($0)" }) {
+        let label = second.firstIndex {
+            $0.role == "AXStaticText" && $0.value == slot &&
+                $0.frame?.minX == window.minX + 528 &&
+                ($0.frame?.minY ?? 0) >= window.minY + 484
+        }!
+        for index in [label, label + 1] {
+            let original = second[index]
+            var changed = second
+            changed[index] = SaveElementState(frame: original.frame, role: original.role,
+                                              title: original.title, value: "Cortex Control")
+            require(texts(first) != texts(changed))
+            changed[index] = SaveElementState(frame: original.frame?.offsetBy(dx: 1, dy: 0),
+                                              role: original.role, title: original.title,
+                                              value: original.value)
+            require(texts(first) != texts(changed))
+        }
+    }
+    // An unrelated same-text element is not excluded.
+    let title = second.last!
+    var movedTitle = second
+    movedTitle[movedTitle.count - 1] = SaveElementState(
+        frame: title.frame?.offsetBy(dx: 0, dy: 1), role: title.role,
+        title: title.title, value: title.value
+    )
+    require(texts(first) != texts(movedTitle))
+}
+
 func testWindowCaptureBinding() {
     let frame = CGRect(x: 2035, y: 214, width: 1308, height: 960)
     let a = CaptureWindowBinding(id: 11, pid: 7, frame: frame)
@@ -708,6 +754,7 @@ struct QCSafetyTests {
     static func main() async throws {
         testBrowserBankGeometry()
         testLazySavePanelFrames()
+        try testRealVolatileSaveTexts()
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()

@@ -83,6 +83,16 @@ struct SaveTextEvidence: Equatable {
     let frame: CGRect
 }
 
+func saveTextEvidence(_ text: String, frame: CGRect, window: CGRect) -> SaveTextEvidence? {
+    let local = frame.offsetBy(dx: -window.minX, dy: -window.minY)
+    // The title-bar AXStaticText intermittently disappears during Save As.
+    // Match its exact calibrated text and frame, never a preset name.
+    if text == "Cortex Control", local == CGRect(x: 604, y: 5, width: 99, height: 16) {
+        return nil
+    }
+    return SaveTextEvidence(text: text, frame: local)
+}
+
 let saveSetlistFrame = CGRect(x: 140, y: 477, width: 180, height: 40)
 
 func saveRowFrame(_ label: CGRect, name: CGRect) -> CGRect {

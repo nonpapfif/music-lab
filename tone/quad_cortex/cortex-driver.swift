@@ -464,6 +464,30 @@ struct RecipeBlock: Decodable {
     var label: String { cortex_control_name ?? name }
 }
 
+func editorLineName(_ line: String, block: RecipeBlock) -> String? {
+    // Cortex Control 4.1.0 moves the cab list marker ahead of the model in the editor.
+    if block.category == "CAB" {
+        for marker in ["(M)", "(S)"] {
+            let suffix = " " + marker
+            if block.label.hasSuffix(suffix),
+               line == "G Cab " + marker + " " + block.label.dropLast(suffix.count) {
+                return block.label
+            }
+        }
+    }
+    let expected = normalized(block.label)
+    let headings = [
+        "Guitar Amplifier ", "Guitar Cabinet ", "Guitar Cab ", "Cabinet ", "Cab ",
+        "Overdrive ", "Reverb ", "Delay ",
+    ]
+    if normalized(line) == expected { return line }
+    for prefix in headings where line.hasPrefix(prefix) {
+        let label = String(line.dropFirst(prefix.count))
+        if normalized(label) == expected { return label }
+    }
+    return nil
+}
+
 struct AppliedBlock: Codable {
     let name: String
     let settings: [String: Double]
@@ -1629,16 +1653,8 @@ extension CortexControl {
         }) {
             return name.title.isEmpty ? name.valueText : name.title
         }
-        let headings = [
-            "Guitar Amplifier ", "Guitar Cabinet ", "Guitar Cab ", "Cabinet ", "Cab ",
-            "Overdrive ", "Reverb ", "Delay ",
-        ]
         for line in try await lines(in: region) {
-            if normalized(line.text) == expected { return line.text }
-            for prefix in headings where line.text.hasPrefix(prefix) {
-                let label = String(line.text.dropFirst(prefix.count))
-                if normalized(label) == expected { return label }
-            }
+            if let name = editorLineName(line.text, block: block) { return name }
         }
         return nil
     }

@@ -14,7 +14,9 @@ def safe_message(exc: BaseException) -> str:
     # general patterns, including names from a wrapped cause such as an argparse.FileType error.
     quoted: dict[str, str] = {}
     error: BaseException | None = exc
-    while error is not None and len(quoted) < 16:
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
         for name in (getattr(error, "filename", None), getattr(error, "filename2", None)):
             if isinstance(name, os.PathLike):
                 name = os.fspath(name)

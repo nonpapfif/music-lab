@@ -14,7 +14,7 @@ import pytest
 import soundfile as sf
 
 from rearrange_studio import service as studio_service
-from rearrange_studio.audit import safe_message
+from rearrange_studio.audit import AuditLog, safe_message
 from rearrange_studio.service import (
     AnalysisOptions,
     ArrangementRequest,
@@ -76,6 +76,14 @@ def test_safe_message_masks_file_name_inside_wrapped_message(tmp_path: Path) -> 
         argparse.FileType("rb")(str(missing))
     message = safe_message(error.value)
     assert "Private" not in message and message.startswith("can't open ")
+
+
+def test_safe_message_stops_on_a_cyclic_cause(tmp_path: Path) -> None:
+    error = FileNotFoundError(2, "No such file or directory", str(tmp_path / "take"))
+    error.__cause__ = error
+    assert safe_message(error) == "[Errno 2] No such file or directory: '[path]'"
+    AuditLog(tmp_path).record("job", "analyze", "failed", error=error)
+    assert "[path]" in (tmp_path / "audit.jsonl").read_text()
 
 
 def test_safe_message_keeps_punctuation_outside_quoted_path() -> None:

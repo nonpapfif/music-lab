@@ -36,7 +36,7 @@ Pass the library directory as the second argument to `studio run` to create a ne
 On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
 directories.
 Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs
-are archived under `~/Music/music-archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
+are archived under `/Volumes/external/music/archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
 an existing Music Copy run root. Check recorded paths and identities before resuming.
 In the main checkout, `MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are not required. From another
 worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` to use those assets.

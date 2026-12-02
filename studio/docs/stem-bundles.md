@@ -31,13 +31,15 @@ exit status. Stem separation and layer analysis are outside this command.
 
 ## Separate selected stems
 
-Install the locked project dependencies with `uv sync --locked`. Select the
-[assets root](music-copy.md#runtime-and-assets) containing `models/`, `vendor/msst/`,
-and `environments/msst/`.
+Install the locked project dependencies with `uv sync --locked`. On this Mac, the
+[assets root](music-copy.md#runtime-and-assets) is the main checkout's
+`~/Music/music-lab/studio/`, containing `models/`, `vendor/msst/`, and `environments/msst/`.
+From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`
+or pass that directory with `--assets-root`.
 
 ```sh
 uv run --locked python -m stem_analysis separate /path/to/recording/manifest.json \
-  /path/to/new/stem-bundle --model msst-6 --targets vocals --assets-root /path/to/assets
+  /path/to/new/stem-bundle --model msst-6 --targets vocals
 ```
 
 The model registry and MSST environment lock are bundled under

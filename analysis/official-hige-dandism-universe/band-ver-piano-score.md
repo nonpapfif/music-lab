@@ -6,4 +6,4 @@
 
 homr 0.7.0 exported five measures from one cropped score frame. The original image produced 128 note elements including rests. After preprocessing the output had 129. Neither run produced harmony elements. These counts describe the two XML exports. Note and rhythm accuracy and alignment to the recording still need review.
 
-Evidence and outputs are in `~/Music/music-copy-lab/runs/score-omr-rW2d-nrE7po/`, including `test-result.json`, `sample.mp4` and `score-clean.musicxml`.
+Evidence and outputs are in `~/Music/music-archive/music-copy-lab/runs/score-omr-rW2d-nrE7po/`, including `test-result.json`, `sample.mp4` and `score-clean.musicxml`.

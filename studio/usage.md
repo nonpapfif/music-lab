@@ -54,6 +54,15 @@ MIDI range 12–127, simultaneous note limits and instrument switches with avail
 Opt in to simultaneous backing vocals and enter that performer’s vocal range and skill.
 See `profiles/` for examples.
 
+Use `--profile band-live` for the five-player live lineup confirmed on 2026-12-02:
+vocals, drums, bass, a dedicated keyboardist who also plays the MiniFreak, and a performer
+switching between a Fender Miyavi Telecaster and keys. The profile uses the existing
+keyboard and synth ranges, polyphony limits and skill settings as planning defaults.
+All keyboard ranges, the dedicated keyboardist's other keyboards and the switching
+performer's keyboard are unconfirmed. The profile reserves one idle bar for a guitar/keys
+switch and uses the existing zero-bar keyboard/synth switch assumption for the keyboardist.
+These timing defaults require rehearsal confirmation.
+
 Open full or individual PDFs to print, import MusicXML into notation software or practice with
 the synthesized guide. Guitar and bass charts also include TAB. Each player also receives a
 FLAC solo guide and a minus-one mix. Review arrangement decisions and effect cues.

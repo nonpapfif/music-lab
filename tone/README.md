@@ -97,14 +97,15 @@ The destination directory must allow creating the temporary file and replacing t
 
 The [Quad Cortex tools](usage.md#quad-cortex) plan native chains and validate reports
 with Python 3.12. A native Quad Cortex preset is not a plugin-compatible preset file.
-The macOS helper contains the Cortex Control chain-building and save/readback automation.
+The macOS helper contains the Cortex Control chain-building and guarded Save As preparation.
 Native apply requires the verified Cortex Control 4.1.0 Save As layout, an independent
 vacancy color check, and one selected destination border. The standalone MIDI helper recalls
 explicitly selected presets and optionally scenes. Banks 1–6 require a separate explicit
 `--allow-bank N` for each bank. Multiple online Quad Cortex MIDI destinations are refused
 unless an explicitly identified `--midi-uid UID` selects exactly one of the
 exact-named Quad Cortex endpoints. Unreadable endpoint identity also stops the operation. The driver rechecks the Save As image
-and AX identities within a strict 200 ms capture-age limit before Return.
+and AX identities within a strict 200 ms capture-age limit before handing the open dialog
+to the user. The final save is manual; the report remains hardware-unverified.
 
 For an offline smoke check, build both helpers with Apple command-line tools and create
 a generated report. No device or Cortex Control access is needed for these commands.
@@ -114,7 +115,7 @@ work=$(mktemp -d)
 ./quad_cortex/build-helpers.command "$work/helpers"
 python3.12 -m quad_cortex.qc_control plan "$work/chain"
 "$work/helpers/cortex-driver" --validate "$work/chain/Generation.json" \
-  --safety-protocol vacancy-v1 --slot 7H --verify-via 7G
+  --safety-protocol user-save-v1 --slot 7H --verify-via 7G
 "$work/helpers/qc-recall" 7H --bank-scheme standard-8 --validate
 ```
 

@@ -440,6 +440,10 @@ func numericValue(_ text: String) -> Double? {
     return Double(text[range].replacingOccurrences(of: "−", with: "-"))
 }
 
+func knobWireValue(_ value: Double) -> String {
+    String(format: "%.1f", value)
+}
+
 func devicePresetName(_ name: String) -> String {
     let latin = (name.applyingTransform(.toLatin, reverse: false) ?? name)
         .folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US_POSIX"))
@@ -682,23 +686,64 @@ extension CortexControl {
         return fields.count == 1 ? fields.first : nil
     }
 
-    func emptySaveRows(viewport: CGRect) throws -> [(slot: String, frame: CGRect)] {
-        let tree = try elements().filter {
-            $0.role == "AXStaticText" && $0.frame.map { viewport.contains($0.center) } == true
-        }
-        let slots = tree.filter {
-            $0.valueText.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
-                               options: .regularExpression) != nil
-        }
-        let names = tree.filter { $0.valueText == "Unsaved" }
-        return slots.compactMap { slot -> (String, CGRect)? in
-            guard let id = slot.frame else { return nil }
-            let pairs = names.compactMap(\.frame).filter { name in
-                abs(name.midY - id.midY) < 3 && name.minX > id.minX
-                    && name.minX < id.maxX + 20 && name.width > id.width * 4
+    // Row identity comes from a separate first accessibility column, never OCR proximity.
+    func rowTextColumns(_ row: AXUIElement) -> [String]? {
+        let children = row.children
+        let columns = children.compactMap { child -> String? in
+            if child.role == "AXStaticText" { return child.valueText }
+            if child.role == "AXCell", child.children.count == 1,
+               let text = child.children.first, text.role == "AXStaticText" {
+                return text.valueText
             }
-            guard pairs.count == 1, let name = pairs.first else { return nil }
-            return (slot.valueText, id.union(name))
+            return nil
+        }
+        return columns.count == children.count ? columns : nil
+    }
+
+    func saveDialogOutline() throws -> CGRect {
+        let outlines = try elements().filter { $0.role == "AXOutline" }.compactMap(\.frame)
+        guard outlines.count == 1, let outline = outlines.first else {
+            throw DriverError("The Save As setlist panel could not be identified.")
+        }
+        return outline
+    }
+
+    func saveSlotRows(outline: CGRect) throws -> [SaveSlotEvidence] {
+        let frame = try windowFrame()
+        let viewport = CGRect(
+            x: outline.maxX, y: outline.minY, width: frame.maxX - outline.maxX,
+            height: outline.height
+        )
+        return try elements().compactMap { row in
+            guard row.role == "AXRow" else { return nil }
+            guard let frame = row.frame else {
+                throw DriverError("Cannot identify a Save As accessibility row.")
+            }
+            guard viewport.contains(frame.center) else { return nil }
+            guard let columns = rowTextColumns(row), columns.count >= 2,
+                  qc_slot_index(columns[0]) >= 0 else {
+                throw DriverError("Cannot identify a standard Save As slot row.")
+            }
+            return SaveSlotEvidence(
+                accessibleColumns: columns, frame: frame,
+                selected: row.attribute(kAXSelectedAttribute) as? Bool
+            )
+        }
+    }
+
+    func saveSetlistRows(outline: CGRect) throws -> [SaveSetlistEvidence] {
+        try elements().compactMap { row in
+            guard row.role == "AXRow" else { return nil }
+            guard let frame = row.frame else {
+                throw DriverError("Cannot identify a Save As accessibility row.")
+            }
+            guard outline.contains(frame.center) else { return nil }
+            guard let columns = rowTextColumns(row), columns.count == 1 else {
+                throw DriverError("Cannot identify a Save As setlist row.")
+            }
+            return SaveSetlistEvidence(
+                name: columns[0], frame: frame, selected: row.attribute(kAXSelectedAttribute) as? Bool
+            )
         }
     }
 
@@ -729,14 +774,6 @@ extension CortexControl {
         return count
     }
 
-    func greenPixels(in region: CGRect, screenshot: (CGImage, CGRect)) -> Int {
-        matchingPixels(in: region, screenshot: screenshot) { rgb in
-            rgb.greenComponent > 0.38 &&
-                rgb.greenComponent - rgb.redComponent > 0.12 &&
-                rgb.greenComponent - rgb.blueComponent > 0.06
-        }
-    }
-
     func verifyBlockCount(_ expected: Int, rows: [[CGRect]]) async throws {
         let image = try await screenshot()
         for (row, cells) in rows.enumerated() {
@@ -754,31 +791,54 @@ extension CortexControl {
         }
     }
 
-    func selectEmptySaveDestination(
-        targetSlot: String
-    ) async throws -> (slot: String, frame: CGRect, setlist: CGRect, viewport: CGRect) {
-        guard let outline = try elements().first(where: { $0.role == "AXOutline" })?.frame else {
-            throw DriverError("The Save As setlist panel is missing.")
+    func openSaveDialog() async throws {
+        guard try saveNameField() == nil else {
+            throw DriverError("Close the existing Save As dialog before proceeding.")
         }
-        let choices = try await lines(in: outline).filter { normalized($0.text) == "mypresets" }
-        guard choices.count == 1, let setlist = choices.first?.frame else {
+        try await key(1, flags: [.maskCommand, .maskShift])
+        _ = try await wait("The Cortex Control Save As dialog did not open.") {
+            try self.saveNameField()
+        }
+    }
+
+    func closeSaveDialog() async throws {
+        guard try saveNameField() != nil else {
+            throw DriverError("The Save As dialog changed unexpectedly.")
+        }
+        try await key(53)
+        _ = try await wait("The Save As dialog did not close.") {
+            try self.saveNameField() == nil ? true : nil
+        }
+    }
+
+    func requireStandardBank() async throws {
+        try await openSaveDialog()
+        let rows = try saveSlotRows(outline: saveDialogOutline())
+        try await closeSaveDialog()
+        guard standardBank(rows) else {
+            throw DriverError("Cannot prove the standard eight-slot bank display; no MIDI sent.")
+        }
+    }
+
+    func selectEmptySaveDestination(targetSlot: String) async throws {
+        let outline = try saveDialogOutline()
+        let setlists = try saveSetlistRows(outline: outline)
+        let choices = setlists.filter { $0.name == "My Presets" }
+        guard choices.count == 1, let setlist = choices.first else {
             throw DriverError("My Presets could not be identified in the Save As dialog.")
         }
-        if try await greenPixels(in: setlist.insetBy(dx: -2, dy: -2), screenshot: screenshot()) < 4 {
-            try await click(setlist.center)
+        if !selectedMyPresets(setlists) {
+            try await click(setlist.frame.center)
         }
-        guard try await greenPixels(
-            in: setlist.insetBy(dx: -2, dy: -2), screenshot: screenshot()
-        ) >= 4 else {
-            throw DriverError("My Presets was not selected in the Save As dialog.")
+        guard try selectedMyPresets(saveSetlistRows(outline: outline)) else {
+            throw DriverError("My Presets has no independent selected-row confirmation.")
         }
-        let frame = try windowFrame()
-        let viewport = CGRect(
-            x: outline.maxX, y: outline.minY, width: frame.maxX - outline.maxX,
-            height: outline.height
-        )
-        var rows = try emptySaveRows(viewport: viewport)
+        var rows = try saveSlotRows(outline: outline)
+        guard standardBank(rows) else {
+            throw DriverError("Cannot prove the standard eight-slot bank display.")
+        }
         if !rows.contains(where: { $0.slot == targetSlot }) {
+            let frame = try windowFrame()
             let bankRegion = CGRect(
                 x: outline.maxX, y: outline.minY,
                 width: frame.width * 0.15, height: outline.height
@@ -792,30 +852,39 @@ extension CortexControl {
                 throw DriverError("The requested save bank could not be identified.")
             }
             try await click(bank)
-            rows = try emptySaveRows(viewport: viewport)
+            rows = try saveSlotRows(outline: outline)
         }
-        guard let target = rows.first(where: { $0.slot == targetSlot }) else {
-            throw DriverError("The requested slot could not be confirmed empty in My Presets.")
+        guard let target = exactVacantSlot(rows, slot: targetSlot) else {
+            throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
         }
         try await click(target.frame.center)
-        return (target.slot, target.frame, setlist, viewport)
     }
 
-    func selectedSaveDestination(
-        _ target: (slot: String, frame: CGRect, setlist: CGRect, viewport: CGRect)
-    ) async throws -> Bool {
-        guard try emptySaveRows(viewport: target.viewport).contains(where: {
-            $0.slot == target.slot && $0.frame == target.frame
-        }) else { return false }
-        let image = try await screenshot()
-        return greenPixels(in: target.frame.insetBy(dx: -10, dy: -3), screenshot: image) >= 10
-            && greenPixels(in: target.setlist.insetBy(dx: -2, dy: -2), screenshot: image) >= 4
+    func selectedSaveDestination(_ slot: String) throws -> Bool {
+        let outline = try saveDialogOutline()
+        return try selectedSaveSlot(
+            saveSlotRows(outline: outline), setlists: saveSetlistRows(outline: outline), slot: slot
+        )
+    }
+
+    func requireEmptyDestinationBeforeEdit(_ slot: String) async throws {
+        try await openSaveDialog()
+        try await selectEmptySaveDestination(targetSlot: slot)
+        guard try selectedSaveDestination(slot) else {
+            throw DriverError("Could not confirm the requested empty destination.")
+        }
+        try await closeSaveDialog()
     }
 
     func recall(_ slot: String, allowReference: Bool) async throws -> PresetHeader {
         guard let previous = try await presetHeader(), !previous.dirty else {
             throw DriverError("Save or discard the current preset edits before recall.")
         }
+        try await requireStandardBank()
+        guard try await presetHeader() == previous else {
+            throw DriverError("The active preset changed during bank scheme verification.")
+        }
+        try assertFrontmost("recalling the explicit slot")
         guard qc_recall(qc_slot_index(slot), -1, allowReference) == 0 else {
             throw DriverError("Could not recall the explicitly requested slot.")
         }
@@ -909,7 +978,7 @@ extension CortexControl {
             }
             if apply {
                 try assertFrontmost("setting \(name) \(label)")
-                try slider.set(kAXValueAttribute, String(format: "%.1f", expected) as CFString)
+                try slider.set(kAXValueAttribute, knobWireValue(expected) as CFString)
             }
             let raw = try await wait("\(name) \(label) did not read back as \(expected).") {
                 guard let value = numericValue(slider.valueText), abs(value - expected) < 0.049
@@ -956,9 +1025,9 @@ struct ApplyTarget {
         guard index == arguments.count, !slots.isEmpty,
               Set(slots).count == slots.count, let verifyVia, !slots.contains(verifyVia),
               (slots + [verifyVia]).allSatisfy({
-                  qc_slot_index($0) >= 0 && ($0 != "7A" || allowReference)
+                  qc_slot_index($0) >= 0 && (!qc_reference_index(qc_slot_index($0)) || allowReference)
               }) else {
-            throw DriverError("Explicit distinct slots and verification slot are required; 7A requires --allow-reference 7A.")
+            throw DriverError("Explicit distinct slots and verification slot are required; 4A and 7A require --allow-reference 7A.")
         }
         self.slots = slots
         self.verifyVia = verifyVia
@@ -966,15 +1035,33 @@ struct ApplyTarget {
     }
 }
 
-func validatedReport(_ path: String, target: ApplyTarget) throws -> RecipeReport {
+func validatedReport(_ path: String, target: ApplyTarget, forApply: Bool = false) throws -> RecipeReport {
     let data = try Data(contentsOf: URL(fileURLWithPath: path))
     let report = try JSONDecoder().decode(RecipeReport.self, from: data)
+    if forApply {
+        guard let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              raw["hardware_verified"] == nil || raw["hardware_verified"] as? Bool == false else {
+            throw DriverError("Existing or uncertain saves must be reconciled before another apply.")
+        }
+        if let previous = raw["native_qc"] {
+            guard let prior = previous as? [String: Any], prior["status"] as? String == "failed",
+                  let presets = prior["presets"] as? [Any], presets.isEmpty,
+                  prior["pending_preset"] == nil || prior["pending_preset"] is NSNull else {
+                throw DriverError("Existing or uncertain saves must be reconciled before another apply.")
+            }
+        }
+    }
     guard report.channel == "QC", report.assets.count == target.slots.count,
           Set(report.assets.map(\.name)).count == report.assets.count,
           report.assets.allSatisfy({ recipe in
-              !recipe.name.isEmpty && recipe.settings_scale == "knob_position_0_to_10" &&
+              !recipe.name.isEmpty && devicePresetName(recipe.name).count >= 4 &&
+                  recipe.settings_scale == "knob_position_0_to_10" &&
                   (2...8).contains(recipe.blocks.count) && recipe.blocks.allSatisfy {
-                      $0.category != nil && $0.settings.values.allSatisfy { (0...10).contains($0) }
+                      $0.category != nil && $0.settings.values.allSatisfy { value in
+                          guard (0...10).contains(value),
+                                let sent = numericValue(knobWireValue(value)) else { return false }
+                          return abs(sent - value) < 0.049
+                      }
                   }
           }) else {
         throw DriverError("The report does not contain supported Quad Cortex recipes for the requested slots.")
@@ -986,7 +1073,7 @@ func validatedReport(_ path: String, target: ApplyTarget) throws -> RecipeReport
 func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
     var result = DriverResult()
     do {
-        let report = try validatedReport(path, target: target)
+        let report = try validatedReport(path, target: target, forApply: true)
 
         let lockPath = FileManager.default.temporaryDirectory.appendingPathComponent(
             "music-lab-cortex-driver.lock"
@@ -1019,11 +1106,16 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
 
         for (recipe, slot) in zip(report.assets, target.slots) {
             result.stage = "build"
+            guard let current = try await cortex.presetHeader(), !current.dirty else {
+                throw DriverError("Save or discard current preset edits before checking the destination.")
+            }
+            try await cortex.requireEmptyDestinationBeforeEdit(slot)
             _ = try await cortex.recall(target.verifyVia, allowReference: target.allowReference)
             let blank = try await cortex.recall(slot, allowReference: target.allowReference)
             guard blank.isEmpty else {
                 throw DriverError("The explicitly requested slot is not empty.")
             }
+            try await cortex.requireEmptyDestinationBeforeEdit(slot)
             try await cortex.ensureCategories()
             let rows = try cortex.gridCells()
             try cortex.requireRoute(rows)
@@ -1047,13 +1139,10 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
                   current.slot == blank.slot else {
                 throw DriverError("The active preset changed before Save As.")
             }
-            try await cortex.key(1, flags: [.maskCommand, .maskShift])
-            _ = try await cortex.wait("The Cortex Control Save As dialog did not open.") {
-                try cortex.saveNameField()
-            }
-            let destination = try await cortex.selectEmptySaveDestination(targetSlot: slot)
+            try await cortex.openSaveDialog()
+            try await cortex.selectEmptySaveDestination(targetSlot: slot)
             let preset = AppliedPreset(
-                requested_name: recipe.name, name: name, slot: destination.slot, blocks: blocks
+                requested_name: recipe.name, name: name, slot: slot, blocks: blocks
             )
             guard let nameField = try cortex.saveNameField(), nameField.valueText.isEmpty else {
                 throw DriverError("Cortex Control did not provide an empty preset name field.")
@@ -1069,7 +1158,7 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
             }
             try await cortex.type(name)
             guard cortex.focusedNameField()?.valueText == name,
-                  try await cortex.selectedSaveDestination(destination) else {
+                  try cortex.selectedSaveDestination(slot) else {
                 throw DriverError("Could not confirm the exact name and empty Save As destination.")
             }
             result.pending_preset = preset
@@ -1127,7 +1216,7 @@ struct CortexDriver {
             if arguments.count >= 2, ["--report", "--validate"].contains(arguments[0]) {
                 let target = try ApplyTarget(Array(arguments.dropFirst(2)))
                 if arguments[0] == "--validate" {
-                    _ = try validatedReport(arguments[1], target: target)
+                    _ = try validatedReport(arguments[1], target: target, forApply: true)
                     print("Report and explicit slots validated.")
                     return
                 }

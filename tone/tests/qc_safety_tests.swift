@@ -263,6 +263,7 @@ final class FakeSaveInput: SaveInputBackend {
         case none, moved, closed, browser, row, hit, initialHit, otherHit
         case lateFocus, focusAtHit, slowDialog, slowHit
     }
+    enum RetryMoveFault { case none, groupChildren, field, windowID, unreadableField }
     enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
     enum EscapeFault { case none, window, swapped, reopened, partial, lateFocus, slow }
     let dialog = FakeSaveDialog()
@@ -281,6 +282,10 @@ final class FakeSaveInput: SaveInputBackend {
     var wrongRowSelection = false
     var changeFieldOnRowClick = false
     var changeWindowIDOnRowClick = false
+    var retryMoveFault: RetryMoveFault = .none
+    var rowGroupHit = false
+    var rowGroupChildren = ["label", "name"]
+    var fieldReadable = true
     var browserClicks = 0
     var focused: String?
     var fieldValue = ""
@@ -395,6 +400,9 @@ final class FakeSaveInput: SaveInputBackend {
         case "field":
             return SaveElementState(frame: dialog.fieldFrame, role: "AXTextArea",
                                     title: "", value: fieldValue)
+        case "row-group":
+            return SaveElementState(frame: saveRowFrame(texts[14].frame, name: texts[15].frame),
+                                    role: "AXGroup", title: "", value: "")
         case "label":
             return SaveElementState(frame: texts[14].frame, role: "AXStaticText",
                                     title: "", value: rowLabel)
@@ -404,7 +412,14 @@ final class FakeSaveInput: SaveInputBackend {
         }
     }
 
-    func elementChildren(_ element: String) -> [String] { [] }
+    func readableElementValue(_ element: String) -> String? {
+        if element == dialog.field && !fieldReadable { return nil }
+        return elementState(element).value
+    }
+
+    func elementChildren(_ element: String) -> [String] {
+        element == "row-group" ? rowGroupChildren : []
+    }
     func sameElement(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
 
     func saveBankButton(_ title: String, in region: CGRect) throws -> String? { nil }
@@ -420,7 +435,7 @@ final class FakeSaveInput: SaveInputBackend {
         if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
         if moves > 0 && clickFault == .focusAtHit { frontmost = false }
         if dialog.cancelFrame.contains(point) { return "cancel" }
-        return dialog.fieldFrame.contains(point) ? "field" : "name"
+        return dialog.fieldFrame.contains(point) ? "field" : (rowGroupHit ? "row-group" : "name")
     }
 
     func saveSlotRows() async throws -> SaveObservation<FakeSaveDialog> {
@@ -513,6 +528,15 @@ final class FakeSaveInput: SaveInputBackend {
             if clickFault == .closed { open = false }
             if clickFault == .browser { open = false; rowLabel = "8C" }
             if clickFault == .row { rowLabel = "8C" }
+            if moves == 2 {
+                switch retryMoveFault {
+                case .groupChildren: rowGroupChildren = ["other-label", "other-name"]
+                case .field: fieldValue = "Changed before retry"
+                case .windowID: intendedWindowID = 33
+                case .unreadableField: fieldReadable = false
+                case .none: break
+                }
+            }
         }
     }
 
@@ -760,6 +784,38 @@ func testSwallowedSaveClick() async throws {
 }
 
 @MainActor
+func testRetryMoveRechecksRowOwnershipAndDialogEvidence() async throws {
+    let stable = FakeSaveInput()
+    stable.rowGroupHit = true
+    stable.swallowedRowClicks = 1
+    try await stable.selectEmptySaveDestination(targetSlot: "7H")
+    require(stable.selected && stable.moves == 2 && stable.clicks == 2 && stable.releases == 2)
+    for (index, event) in stable.trace.enumerated() where event == "down" {
+        require(Array(stable.trace[(index - 3)..<index]) == ["hit", "frontmost", "clock"])
+    }
+
+    var allRejected = true
+    for fault: FakeSaveInput.RetryMoveFault in [.groupChildren, .field, .windowID, .unreadableField] {
+        let fake = FakeSaveInput()
+        fake.swallowedRowClicks = 1
+        fake.rowGroupHit = fault == .groupChildren
+        fake.retryMoveFault = fault
+        var rejected = false
+        do {
+            try await fake.selectEmptySaveDestination(targetSlot: "7H")
+        } catch {
+            rejected = error.localizedDescription == "Save evidence check failed: click.targetEvidence."
+        }
+        // The first down was swallowed. Nothing may post after the second move.
+        let safe = rejected && fake.moves == 2 && fake.clicks == 1 && fake.releases == 1 &&
+            !fake.selected && fake.returns == 0 && fake.pending == 0
+        if !safe { print("Unsafe retry for \(fault): \(fake.clicks) downs, \(fake.releases) ups") }
+        allRejected = allRejected && safe
+    }
+    require(allRejected)
+}
+
+@MainActor
 func testRealSaveInput() async throws {
     for (fault, failure): (FakeSaveInput.ClickFault, String) in [
         (.moved, "click.dialogIdentityAfterMove"), (.closed, "click.dialogIdentityAfterMove"),
@@ -845,6 +901,7 @@ struct QCSafetyTests {
         try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()
         try await testSwallowedSaveClick()
+        try await testRetryMoveRechecksRowOwnershipAndDialogEvidence()
         try await testRealSaveInput()
         try testPreflightArguments()
         let setlists = [

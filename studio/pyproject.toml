@@ -14,13 +14,12 @@ pdf = ["pdfplumber", "music21"]
 
 [dependency-groups]
 dev = [
-    "pytest", "httpx", "mypy", "ruff", "scipy-stubs", "playwright",
+    "pytest", "mypy", "ruff", "scipy-stubs",
     "librosa", "music21", "onnxruntime",
     "pretty-midi", "requests", "types-requests",
 ]
 studio = [
-    "fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.20",
-    "reportlab", "verovio", "resvg-py", "pypdf", "mido",
+    "pydantic>=2,<3", "reportlab", "verovio", "resvg-py", "pypdf", "mido",
 ]
 
 [build-system]
@@ -48,7 +47,7 @@ check_untyped_defs = true
 disallow_untyped_defs = true
 warn_unused_ignores = true
 exclude_gitignore = true
-exclude = ["^out/", "^runs/", "^node_modules/", "^\\.venv/"]
+exclude = ["^out/", "^runs/", "^\\.venv/"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

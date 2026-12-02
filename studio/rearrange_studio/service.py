@@ -1,4 +1,4 @@
-"""Shared application facade for command-line and HTTP presenters."""
+"""Application facade for command-line arrangement."""
 
 import math
 import re

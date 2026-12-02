@@ -337,6 +337,30 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         ):
             self.assertIn(evidence, replay.stdout)
 
+    def test_save_stage_replay_with_cab_editor(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-save-stage-20261202"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            for dump in ("dialog-axdump.txt", "dialog-axdump-2.txt"):
+                with self.subTest(dump=dump):
+                    shutil.copyfile(fixture / dump, copied / "dialog-axdump.txt")
+                    result = subprocess.run(
+                        [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                        capture_output=True, text=True, check=False,
+                    )
+                    # The real Cancel receipt still exposes the editor. Keep the
+                    # separate browser guard unchanged and prove the save panel first.
+                    self.assertIn("PASS save.panelBankTitles", result.stdout)
+                    self.assertIn("PASS save.panelBankFrames", result.stdout)
+                    self.assertIn("PASS save.nameFieldIdentity", result.stdout)
+                    self.assertIn("PASS receipt.nameFieldValueMatch", result.stdout)
+                    self.assertIn("PASS save.saveIdentity", result.stdout)
+                    self.assertIn("PASS save.standardBank", result.stdout)
+                    self.assertIn("PASS save.noGreenBelowSetlist", result.stdout)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("First failing check: browser.bankTitles", result.stdout)
+
     def test_calibration_replay_reports_duplicate_browser_bank(self) -> None:
         fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
         with tempfile.TemporaryDirectory() as directory:

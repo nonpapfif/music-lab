@@ -191,6 +191,21 @@ func standardBankButtons(_ titles: [String]) -> Bool {
     titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
 }
 
+func savePanelBanks<T>(_ buttons: [T], window: CGRect, frameAt: (T) -> CGRect?) -> [T] {
+    // With at most 32 candidates, removing any cannot turn a failed bank proof
+    // into a valid one. Keep the normal layout check's lazy frame reads.
+    guard buttons.count > 32, let layout = SaveLayout(window: window) else { return buttons }
+    let region = layout.bankRegion.offsetBy(dx: window.minX, dy: window.minY)
+    return buttons.filter {
+        // The cab editor behind Save As has numeric mic buttons. Exclude only
+        // known disjoint frames; unreadable or partially overlapping banks must fail.
+        guard let frame = frameAt($0), !frame.isEmpty,
+              [frame.minX, frame.minY, frame.maxX, frame.maxY].allSatisfy(\.isFinite)
+        else { return true }
+        return region.intersects(frame)
+    }
+}
+
 func savePanelLayout(
     outlines: [CGRect], titles: [String], frameAt: (Int) -> CGRect?,
     window: CGRect, checks: SaveChecks

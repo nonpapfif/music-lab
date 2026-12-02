@@ -1397,8 +1397,10 @@ extension CortexControl {
         }
     }
 
-    func saveBanks(_ tree: [AXUIElement]) -> [AXUIElement] {
-        tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
+    func saveBanks(_ tree: [AXUIElement], window: CGRect? = nil) -> [AXUIElement] {
+        let banks = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
+        guard let window else { return banks }
+        return savePanelBanks(banks, window: window, frameAt: { $0.frame })
     }
 
     func saveSlotRows() async throws -> SaveObservation<SaveDialogIdentity> {
@@ -1422,7 +1424,7 @@ extension CortexControl {
         let saveState = elementState(save)
         let tree = try elements()
         let texts = saveTexts(tree, window: window)
-        let banks = saveBanks(tree)
+        let banks = saveBanks(tree, window: window)
         let titles = banks.map(\.title)
         let checks = SaveChecks()
         let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
@@ -1448,7 +1450,7 @@ extension CortexControl {
                                requireConnection() == "Cortex Control v4.1.0"),
               checks.check("save.textsAfterCapture", saveTexts(current, window: window) == texts)
         else { throw checks.error }
-        let currentBanks = saveBanks(current)
+        let currentBanks = saveBanks(current, window: window)
         guard checks.check("save.bankTitlesAfterCapture", currentBanks.map(\.title) == titles),
               checks.check("save.bankFramesAfterCapture", currentBanks.map(\.frame) == bankFrames)
         else { throw checks.error }
@@ -1467,7 +1469,7 @@ extension CortexControl {
         let final = try elements()
         guard checks.check("save.textsAfterOCR", saveTexts(final, window: window) == texts)
         else { throw checks.error }
-        let finalBanks = saveBanks(final)
+        let finalBanks = saveBanks(final, window: window)
         guard checks.check("save.bankTitlesAfterOCR", finalBanks.map(\.title) == titles),
               checks.check("save.bankFramesAfterOCR", finalBanks.map(\.frame) == bankFrames)
         else { throw checks.error }

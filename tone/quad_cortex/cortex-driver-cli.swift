@@ -129,7 +129,8 @@ private func replayCalibration(_ directory: URL) throws {
         }
     }
     func banks(_ states: [SaveElementState]) -> [SaveElementState] {
-        states.filter { $0.role == "AXButton" && Int($0.title) != nil }
+        let numeric = states.filter { $0.role == "AXButton" && Int($0.title) != nil }
+        return savePanelBanks(numeric, window: window, frameAt: { $0.frame })
     }
     func shot(_ name: String) throws -> CGImage {
         guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: directory.appendingPathComponent(name))),

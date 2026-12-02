@@ -115,6 +115,21 @@ struct SaveDialogImage {
         return true
     }
 
+    func samePixels(in frame: CGRect, as other: SaveDialogImage) -> Bool {
+        guard width == other.width, height == other.height,
+              !frame.isEmpty, CGRect(x: 0, y: 0, width: 1308, height: 960).contains(frame)
+        else { return false }
+        let scale = CGFloat(height) / 960
+        let rect = CGRect(x: frame.minX * scale, y: frame.minY * scale,
+                          width: frame.width * scale, height: frame.height * scale).integral
+        for y in Int(rect.minY)..<Int(rect.maxY) {
+            let begin = (y * width + Int(rect.minX)) * 4
+            let end = (y * width + Int(rect.maxX)) * 4
+            if !bytes[begin..<end].elementsEqual(other.bytes[begin..<end]) { return false }
+        }
+        return true
+    }
+
     func labelGray(in frame: CGRect) -> Int? {
         var peak = 0
         var grayPixels = 0
@@ -187,12 +202,54 @@ func saveRows(
                               height: name.frame.height - 8)
         let labelPeak = image.labelGray(in: labelText)
         let namePeak = image.labelGray(in: nameText)
+        let nameStart = max(label.frame.maxX, nameText.minX)
+        // The observed "Unsaved" glyphs stop around x=635. Require pixels in their
+        // independent region, not a label overlap or unrelated trailing row icon.
+        let nameOnly = CGRect(x: nameStart, y: nameText.minY,
+                              width: min(nameText.maxX, name.frame.minX + 74) - nameStart,
+                              height: nameText.height)
+        // The overlapping label can never supply the independent name glyph pixels.
+        let glyphPeak = image.labelGray(in: nameOnly)
         let vacant = name.text == "Unsaved" && labelPeak != nil && namePeak != nil &&
-            abs((labelPeak ?? 0) - (namePeak ?? 0)) <= 2
+            glyphPeak != nil && abs((labelPeak ?? 0) - (namePeak ?? 0)) <= 2 &&
+            abs((labelPeak ?? 0) - (glyphPeak ?? 0)) <= 2
         // Any green outside a complete single-row border is ambiguous, not unselected.
         let selected: Bool? = green == 0 ? false : (image.border(in: row) ? true : nil)
         rows.append(SaveSlotEvidence(slot: label.text, frame: row,
                                      selected: selected, vacant: vacant))
     }
     return standardBank(rows) ? rows : nil
+}
+
+
+// The age includes capture latency and every check after capture, up to event posting.
+let saveInputMaxAge: UInt64 = 200_000_000
+
+func checkedSaveInput(
+    capturedAt: UInt64? = nil,
+    now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+    valid: () throws -> Bool,
+    post: () throws -> Void
+) rethrows -> Bool {
+    guard try valid() else { return false }
+    if let capturedAt {
+        let current = now()
+        guard current >= capturedAt, current - capturedAt <= saveInputMaxAge else { return false }
+    }
+    try post()
+    return true
+}
+
+
+func checkedSaveReturn(
+    texts: [SaveTextEvidence], buttons: [String], setlists: [SaveSetlistEvidence], slot: String,
+    previous: SaveDialogImage, fresh: SaveDialogImage, capturedAt: UInt64,
+    now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+    valid: () -> Bool, post: () -> Void
+) -> Bool {
+    // The last OCR result is only usable if the entire setlist and slot panel is unchanged.
+    guard fresh.samePixels(in: CGRect(x: 118, y: 436, width: 1072, height: 397), as: previous),
+          let rows = saveRows(texts, buttons: buttons, image: fresh),
+          selectedSaveSlot(rows, setlists: setlists, slot: slot) else { return false }
+    return checkedSaveInput(capturedAt: capturedAt, now: now, valid: valid, post: post)
 }

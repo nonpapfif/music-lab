@@ -125,6 +125,24 @@ Studio can import the prepared `source/input.flac` and aligned FLAC stems from t
 Pass each stem as `--stem NAME=PATH` to `studio run`. The user-supplied stem labels and hashes are recorded in Studio's analysis
 evidence. See [Music Copy setup and commands](docs/music-copy.md).
 
+Add `--tsumugi-bass` to use Music Copy's local Tsumugi bass candidates instead of
+Studio's normal bass note source. The option requires an aligned bass stem (supplied
+or separated by the selected backend), the existing Music Copy interpreter
+(`MCOPY_PYTHON`) and `vendor/tsumugi` plus `models/transcription/bass_v2.pth` under
+`MCOPY_ASSETS_ROOT`.
+
+```sh
+uv run --locked python -m studio run reference.flac runs --backend auto \
+  --stem bass=bass.flac --stem guitar=guitar.flac --tsumugi-bass
+```
+
+Other tracks use the selected backend as before. Bass candidates use the recording's
+existing grid and Studio's spectral, attribution, and playability checks. The raw
+worker JSON is retained in the analysis audio folder; its notes have no confidence
+field, so Studio uses a fixed, uncalibrated weight of 0.5. The session manifest records
+the opt-in and the bass track identifies its transcription backend. Missing assets
+or a failed worker stop the run; there is no fallback for the opted-in bass track.
+
 ## Components and handoffs
 
 | Component | Responsibility and output |

@@ -43,6 +43,7 @@ class AnalysisOptions:
     first_downbeat: float | None = None
     steps_per_beat: int = 2
     prepared_reference: Data | None = None
+    tsumugi_bass: bool | None = None
 
     def validate(self) -> None:
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
@@ -153,6 +154,7 @@ class StudioService:
                 meter=options.meter,
                 first_downbeat=options.first_downbeat,
                 steps_per_beat=options.steps_per_beat,
+                **({"tsumugi_bass": True} if options.tsumugi_bass else {}),
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference
@@ -199,6 +201,8 @@ class StudioService:
             state.get(name) != settings[name] for name in settings if name != "backend"
         ):
             settings["prepared_reference"] = None
+        if options.tsumugi_bass is not None and (options.tsumugi_bass or "tsumugi_bass" in state):
+            settings["tsumugi_bass"] = options.tsumugi_bass
 
         def work() -> Data:
             return {**analyze(directory, {**state, **settings}), **settings}

@@ -100,9 +100,10 @@ The destination directory must allow creating the temporary file and replacing t
 
 The [Quad Cortex tools](usage.md#quad-cortex) plan native chains and validate reports
 with Python 3.12. A native Quad Cortex preset is not a plugin-compatible preset file.
-The macOS helper builds the chain using Cortex Control, saves it to an explicitly
-selected empty My Presets slot, and checks it after recall. The MIDI helper recalls
-explicitly selected presets and optionally scenes.
+The macOS helper contains the Cortex Control chain-building and save/readback automation.
+Native apply currently fails closed before MIDI or editing: no independent evidence of
+slot vacancy has been established in the archived accessibility data. The standalone
+MIDI helper recalls explicitly selected presets and optionally scenes.
 
 For an offline smoke check, build both helpers with Apple command-line tools and create
 a generated report. No device or Cortex Control access is needed for these commands.
@@ -112,16 +113,17 @@ work=$(mktemp -d)
 ./quad_cortex/build-helpers.command "$work/helpers"
 python3.12 -m quad_cortex.qc_control plan "$work/chain"
 "$work/helpers/cortex-driver" --validate "$work/chain/Generation.json" --slot 2F --verify-via 2G
-"$work/helpers/qc-recall" 2F --validate
+"$work/helpers/qc-recall" 2F --bank-scheme standard-8 --validate
 ```
 
-The report should include Brit 2203 and the Zila Fatboy cabinet. Slot 7A is protected:
-both helpers and the Python apply command require an explicit `--allow-reference 7A`
-to select it as a destination or a recall target. No implicit destinations are supported.
-Apply also requires an explicitly named, different verification slot. Read the usage
-guide before operating the device. The restored helpers need a real-device test of the
-empty-slot, save/reload, and scene recall paths. Sound and level still need listening
-validation.
+The report should include Brit 2203 and the Zila Fatboy cabinet. The 632-entry catalog
+includes official device data and 503 entries with fields matched from a private
+spreadsheet. Both possible physical reference addresses (standard 7A and standard 4A,
+which displays as 7A in top-row PRESET Hybrid) require literal `--allow-reference 7A`.
+Only the standard eight-slot bank scheme is supported. No implicit destinations are
+supported. Apply also requires an explicitly named, different verification slot.
+Read the usage guide before operating the device. Real read-only UI evidence is needed
+to enable native save safely; scene recall, save/reload, sound and level remain unverified.
 
 ## Verify
 

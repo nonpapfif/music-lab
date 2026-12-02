@@ -89,6 +89,7 @@ On the original Mac, the reproducible scan and artifact comparisons are under
 | --- | --- |
 | `rearrange`, `recording-timeline`, `audio-transcription`, `stem-analysis`, `score-analysis` | [`studio/`](../studio/README.md) |
 | `minifreak-lab`, `mantra-vocal`, preset codec from `quad-cortex-tone` | [`tone/`](../tone/README.md) |
+| Restored native Quad Cortex automation from `quad-cortex-tone` | [`tone/quad_cortex/`](../tone/quad_cortex/) |
 | `local-learning`, `guitar-transcription-lab`, `rehearsal-review`, retired tools from `projects/tone` | Pre-compaction tag |
 
 MiniFreak experiments, Neural DSP and stem research code, Quad Cortex device automation,
@@ -97,6 +98,10 @@ root shims, the paid OpenAI stages of Music Copy, standalone WAV cleanup, and Do
 PR #21 removed the Studio web app (HTTP server, `serve`, browser UI and Node tooling),
 leaving the CLI and shared backend checks. Saved sessions remain in place.
 Git tracks no files in `projects/`.
+
+The native Quad Cortex helpers, recipes, and catalog were restored after compaction.
+The archived artist preset study and ToneDesk remain retired. Native apply stops before
+MIDI or saving until independent vacancy evidence is established in Cortex Control.
 
 GitHub has the source before these changes at `archive/music-lab/pre-compaction-20261201`
 (`118f994`). Archived research results are at `~/Music/repository-backups/research-results-20261201`,

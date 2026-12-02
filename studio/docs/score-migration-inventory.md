@@ -9,7 +9,7 @@ homr adapter. The original skill still holds its original invocation and procedu
 The previous local run root is `/Users/elsholtzia/Music/score-analysis`. Historical outputs
 stay there with their existing paths and hashes. Their reports distinguish source review,
 notation corrections, XML analysis, rendering, and listening. Archived project-local data
-is under `~/Music/music-archive/projects/score-analysis/local-data/`.
+is under `/Volumes/external/music/archive/projects/score-analysis/local-data/`.
 
 | Local relative path under the previous run root | Evidence |
 | --- | --- |

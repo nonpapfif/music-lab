@@ -110,10 +110,10 @@ Historical artifacts now use the following local archive locations:
 
 | Artifact | Archive location |
 | --- | --- |
-| Rearrange runs and score outputs | `~/Music/music-archive/rearrange/runs/` and `~/Music/music-archive/rearrange/out/` |
-| Music Copy Lab runs | `~/Music/music-archive/music-copy-lab/runs/` |
-| Earlier MiniFreak Lab checkout and outputs | `~/Music/music-archive/minifreak-lab/` |
-| Earlier component-local data | `~/Music/music-archive/projects/<name>/local-data/` |
+| Rearrange runs and score outputs | `/Volumes/external/music/archive/rearrange/runs/` and `/Volumes/external/music/archive/rearrange/out/` |
+| Music Copy Lab runs | `/Volumes/external/music/archive/music-copy-lab/runs/` |
+| Earlier MiniFreak Lab checkout and outputs | `/Volumes/external/music/archive/minifreak-lab/` |
+| Earlier component-local data | `/Volumes/external/music/archive/projects/<name>/local-data/` |
 
 Keep saved identities and paths as historical evidence; check hashes and reconcile locations
 before resuming. The archive relocation does not change the recording evidence.

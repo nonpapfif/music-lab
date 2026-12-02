@@ -114,6 +114,43 @@ func browserTree() -> [SaveElementState] {
     return tree
 }
 
+func badBankGeometry(_ frame: CGRect) -> [SaveElementState] {
+    browserTree().map { element in
+        guard element.role == "AXButton", Int(element.title) != nil else { return element }
+        return SaveElementState(frame: frame, role: element.role,
+                                title: element.title, value: element.value)
+    }
+}
+
+func testBrowserBankGeometry() {
+    let window = CGRect(x: 0, y: 0, width: 1308, height: 960)
+    require(presetBrowserLayout(browserTree(), window: window))
+    require(!presetBrowserLayout(badBankGeometry(CGRect(x: 334, y: 284, width: 0, height: 0)),
+                                 window: window))
+    require(!presetBrowserLayout(badBankGeometry(CGRect(x: 334, y: 284, width: 44, height: 42)),
+                                 window: window))
+    var tree = browserTree()
+    // Even two individually plausible non-empty frames must not overlap.
+    tree[1] = SaveElementState(frame: CGRect(x: 336, y: 284, width: 46, height: 42),
+                               role: "AXButton", title: "1", value: "")
+    require(!presetBrowserLayout(tree, window: window))
+}
+
+func testWindowCaptureBinding() {
+    let frame = CGRect(x: 2035, y: 214, width: 1308, height: 960)
+    let a = CaptureWindowBinding(id: 11, pid: 7, frame: frame)
+    let b = CaptureWindowBinding(id: 22, pid: 7, frame: frame)
+    let otherPID = CaptureWindowBinding(id: 33, pid: 8, frame: frame)
+    require(b.uniquelyMatches([b, otherPID]))
+    require(!b.uniquelyMatches([a]))
+    require(!b.uniquelyMatches([a, b]))
+    require(!b.uniquelyMatches([b, a]))
+    require(b.canReuse(b, sameAXWindow: true))
+    require(!b.canReuse(a, sameAXWindow: true))
+    require(!b.canReuse(b, sameAXWindow: false))
+    require(!b.canReuse(nil, sameAXWindow: true))
+}
+
 @MainActor
 final class FakeSaveInput: SaveInputBackend {
     enum ClickFault {
@@ -159,6 +196,10 @@ final class FakeSaveInput: SaveInputBackend {
     var browserLabels = ["Search", "Recent", "Favorites", "PRESETS", "My Presets"]
     var escapeAge: UInt64 = 0
     var changedBrowserImage = false
+    var intendedWindowID: CGWindowID = 22
+    var previousCaptureID: CGWindowID?
+    var freshCaptureID: CGWindowID?
+    var changedWindowID = false
 
     var isFrontmost: Bool {
         trace.append("frontmost")
@@ -196,6 +237,10 @@ final class FakeSaveInput: SaveInputBackend {
         return focusedWindowID
     }
 
+    func windowID(_ element: String) -> CGWindowID? {
+        intendedWindowID
+    }
+
     func readPresetBrowserTree(in window: String) throws -> [SaveElementState] {
         trace.append("closed AX")
         closeChecks += 1
@@ -205,6 +250,7 @@ final class FakeSaveInput: SaveInputBackend {
         }
         if escapePrepared {
             if escapeFault == .swapped { focusedWindowID = "other window" }
+            if changedWindowID { intendedWindowID = 11 }
             clock += escapeAge
             if escapeFault == .slow { clock += 200_000_001 }
             if escapeFault == .partial { return Array(evidence.prefix(1)) }
@@ -218,8 +264,11 @@ final class FakeSaveInput: SaveInputBackend {
         return evidence
     }
 
-    func capturePresetBrowserSidebar() async throws -> (SaveDialogImage, CGRect, [String]) {
-        (selectedImage, dialog.frame, browserLabels)
+    func capturePresetBrowserSidebar(
+        in window: String, frame: CGRect, windowID: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String]) {
+        require(window == dialog.window && frame == dialog.frame && windowID == intendedWindowID)
+        return (selectedImage, frame, previousCaptureID ?? windowID, browserLabels)
     }
 
     func elementFrame(_ element: String) -> CGRect? {
@@ -268,7 +317,7 @@ final class FakeSaveInput: SaveInputBackend {
         trace.append("AX and OCR")
         guard open else { throw DriverError("Fake Save As dialog is closed.") }
         let image = selected ? selectedImage : unselectedImage
-        return SaveObservation(dialog: dialog,
+        return SaveObservation(dialog: dialog, windowID: intendedWindowID,
                                rows: saveRows(texts, buttons: buttons, image: image)!,
                                setlists: setlists, texts: texts, titles: buttons, image: image)
     }
@@ -280,17 +329,21 @@ final class FakeSaveInput: SaveInputBackend {
 
     func focusedNameField() -> String? { focused }
 
-    func captureSaveImage() async throws -> (SaveDialogImage, CGRect) {
+    func captureSaveImage(
+        in window: String, frame: CGRect, windowID: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID) {
+        require(window == dialog.window && frame == dialog.frame && windowID == intendedWindowID)
         trace.append("fresh capture")
         captures += 1
+        let id = freshCaptureID ?? windowID
         if escapePrepared && changedBrowserImage {
-            return (syntheticImage(selected: [7], changedSetlist: true), dialog.frame)
+            return (syntheticImage(selected: [7], changedSetlist: true), frame, id)
         }
         switch returnFault {
         case .selection:
-            return (changedImage, dialog.frame)
+            return (changedImage, frame, id)
         case .vacancy:
-            return (syntheticImage(selected: [7], saved: [7]), dialog.frame)
+            return (syntheticImage(selected: [7], saved: [7]), frame, id)
         case .focus:
             frontmost = false
             focused = nil
@@ -299,7 +352,7 @@ final class FakeSaveInput: SaveInputBackend {
         case .none:
             break
         }
-        return (selectedImage, dialog.frame)
+        return (selectedImage, frame, id)
     }
 
     func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions {
@@ -438,6 +491,35 @@ func testRealCancelInput() async throws {
         SaveElementState(frame: nil, role: "AXButton", title: "", value: ""),
     ]
     for foreground in [true, false] {
+        for (previousID, freshID, changed): (CGWindowID?, CGWindowID?, Bool) in [
+            (11, 11, false), (11, nil, false), (nil, 11, false), (nil, nil, true),
+        ] {
+            let fake = FakeSaveInput()
+            fake.open = false
+            fake.previousCaptureID = previousID
+            fake.freshCaptureID = freshID
+            fake.changedWindowID = changed
+            do {
+                try await fake.dismissPresetBrowser(
+                    in: fake.dialog.window, frame: fake.dialog.frame, foreground: foreground
+                )
+                require(false)
+            } catch { require(error is DriverError) }
+            require(fake.escapes.isEmpty)
+        }
+        for frame in [CGRect(x: 334, y: 284, width: 0, height: 0),
+                      CGRect(x: 334, y: 284, width: 44, height: 42)] {
+            let fake = FakeSaveInput()
+            fake.open = false
+            fake.browserEvidence = badBankGeometry(frame)
+            do {
+                try await fake.dismissPresetBrowser(
+                    in: fake.dialog.window, frame: fake.dialog.frame, foreground: foreground
+                )
+                require(false)
+            } catch { require(error is DriverError) }
+            require(fake.escapes.isEmpty)
+        }
         for tree: [SaveElementState]? in [nil, grid, Array(browserTree().dropLast()), incomplete] {
             let fake = FakeSaveInput()
             fake.open = false
@@ -545,6 +627,15 @@ func testRealSaveInput() async throws {
         require(fake.clicks == 2 && fake.releases == 2)
         require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
     }
+    let wrongCapture = FakeSaveInput()
+    wrongCapture.freshCaptureID = 11
+    do {
+        try await wrongCapture.savePreset(slot: "7H", name: "Crunch") {
+            wrongCapture.pending += 1
+        }
+        require(false)
+    } catch { require(error is DriverError) }
+    require(wrongCapture.captures == 1 && wrongCapture.returns == 0 && wrongCapture.pending == 0)
     let good = FakeSaveInput()
     try await good.savePreset(slot: "7H", name: "Crunch") { good.pending += 1 }
     require(good.clicks == 2 && good.releases == 2 && good.returns == 1 && good.pending == 1)
@@ -576,6 +667,8 @@ func testPreflightArguments() throws {
 struct QCSafetyTests {
     @MainActor
     static func main() async throws {
+        testBrowserBankGeometry()
+        testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()
         try await testRealSaveInput()

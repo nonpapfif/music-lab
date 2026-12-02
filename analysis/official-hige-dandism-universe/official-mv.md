@@ -3,7 +3,7 @@
 Recording: official music video · [source](https://www.youtube.com/watch?v=6lnS-8FVod4)
 
 - Source ID: `universe-official-mv-6lnS-8FVod4-reanalysis-20261020`
-- Audio: `~/Music/music-archive/music-copy-lab/runs/universe-reanalysis-20261020/input.flac`
+- Audio: `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/input.flac`
 - Audio SHA-256: `bc51cd5c727e611801f87d31bbb7692983c3b5d3bc04299e2e197a0d2f46301f`
 - Retained source interval: 31–315.00 s.
 
@@ -25,12 +25,12 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/music-archive/music-copy-lab/runs/universe-reanalysis-20261020/source.json`
-- `~/Music/music-archive/music-copy-lab/runs/universe-reanalysis-20261020/analysis.json`
-- `~/Music/music-archive/music-copy-lab/runs/universe-reanalysis-20261020/instrument-map.json`
-- `~/Music/music-archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/Universe/source.json`
-- `~/Music/music-archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/Universe/analysis.json`
-- `~/Music/music-archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-review.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/source.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/analysis.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/instrument-map.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/Universe/source.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/Universe/analysis.json`
+- `/Volumes/external/music/archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/Universe/separation-review.json`
 
 ## Open questions
 

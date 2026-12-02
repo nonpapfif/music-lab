@@ -2,10 +2,10 @@
 
 The recorded source for extracted code is
 [rearrange at d0c40cb](https://github.com/nonpapfif/rearrange/tree/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45).
-Historical runs now live under `~/Music/music-archive/rearrange/runs` and
-`~/Music/music-archive/music-copy-lab/runs`. The historical Music Copy Lab local HEAD was
+Historical runs now live under `/Volumes/external/music/archive/rearrange/runs` and
+`/Volumes/external/music/archive/music-copy-lab/runs`. The historical Music Copy Lab local HEAD was
 `3a52dd6ad510b45aaf4cbbe54a214a83d94a5c77`. Keep the evidence with its input, constraints, and
-review records. Archived component-local data is under `~/Music/music-archive/projects/`;
+review records. Archived component-local data is under `/Volumes/external/music/archive/projects/`;
 references inside archived records may still name their original paths.
 
 | Task | This checkout | Original execution or evidence |

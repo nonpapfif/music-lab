@@ -356,7 +356,9 @@ def test_exact_octave_reattacks_and_held_chord_simplification() -> None:
     assert song.length == pytest.approx(2.0)
 
 
-@pytest.mark.parametrize("name", ["five-piece", "six-piece", "six-two-keys", "six-two-guitars"])
+@pytest.mark.parametrize(
+    "name", ["five-piece", "six-piece", "six-two-keys", "six-two-guitars", "band-live"]
+)
 def test_vocal_hook_and_piano_aliases(name: str) -> None:
     roster = profile(name)
     melody = phrase("chorus", 1, [[64], [67], [], []], "hook")
@@ -369,6 +371,38 @@ def test_vocal_hook_and_piano_aliases(name: str) -> None:
         assert lead["instrument"] == "vocals" and lead["role"] == "hook" and lead["required"]
         assert accompaniment["instrument"] == "keys"
         assert accompaniment["source_instrument"] == alias
+
+
+def test_band_live_guitar_keys_switch() -> None:
+    roster = profile("band-live")
+    assert [p["instrument"] for p in roster["players"]] == [
+        "vocals",
+        "guitar",
+        "keys",
+        "bass",
+        "drums",
+    ]
+    switcher, keyboardist = roster["players"][1:3]
+    assert switcher["switch_rest_bars"] == 1
+    assert [s["instrument"] for s in switcher["alternates"]] == ["keys"]
+    assert keyboardist["alternates"][0]["equipment"] == "MiniFreak"
+    source = {
+        "title": "Live instrument switch",
+        "tempo": 120,
+        "phrases": [
+            {**phrase("riff", 1, [[64], [], [], []], "hook"), "instrument": "guitar"},
+            {**phrase("chords-a", 3, [[60, 64, 67], [], [], []], "harmony"), "instrument": "keys"},
+            {
+                **phrase("chords-b", 3, [[65, 69, 72], [], [], []], "harmony"),
+                "instrument": "keys 2",
+            },
+        ],
+    }
+    rows = arrange(source, roster)
+    assert [(r["bar"], r["instrument"]) for r in rows if r["player"] == switcher["id"]] == [
+        (1, "guitar"),
+        (3, "keys"),
+    ]
 
 
 def test_fast_melody_reduction_keeps_first_attack_of_each_beat() -> None:

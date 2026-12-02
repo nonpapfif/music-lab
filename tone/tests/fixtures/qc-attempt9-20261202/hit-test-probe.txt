@@ -1,0 +1,8 @@
+point 497.5,257.0 app-hit r=0 AXGroup [] [-] 309.0,210.0 315.0x94.0
+   system-hit r=0 AXGroup [] 309.0,210.0 315.0x94.0
+point 497.5,443.5 app-hit r=0 AXGroup [] [-] 309.0,396.0 315.0x94.0
+   system-hit r=0 AXGroup [] 309.0,396.0 315.0x94.0
+point 400.0,257.0 app-hit r=0 AXGroup [] [-] 309.0,210.0 315.0x94.0
+   system-hit r=0 AXGroup [] 309.0,210.0 315.0x94.0
+point 360.0,257.0 app-hit r=0 AXGroup [] [-] 309.0,210.0 315.0x94.0
+   system-hit r=0 AXGroup [] 309.0,210.0 315.0x94.0

@@ -641,8 +641,8 @@ func checkedSaveReturn(
     texts: [SaveTextEvidence], buttons: [String], setlists: [SaveSetlistEvidence], slot: String,
     previous: SaveDialogImage, fresh: SaveDialogImage, capturedAt: UInt64,
     now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
-    checks: SaveChecks = SaveChecks(), valid: () -> Bool, post: () -> Void
-) -> Bool {
+    checks: SaveChecks = SaveChecks(), valid: () throws -> Bool, post: () -> Void
+) rethrows -> Bool {
     // The last OCR result is only usable if the entire setlist and slot panel is unchanged.
     guard checks.check("return.panelPixelsUnchanged",
                        fresh.samePixels(in: fresh.layout.slotPanel,
@@ -650,8 +650,8 @@ func checkedSaveReturn(
           let rows = saveRows(texts, buttons: buttons, image: fresh, checks: checks),
           selectedSaveSlot(rows, setlists: setlists, slot: slot, checks: checks)
     else { return false }
-    let posted = checkedSaveInput(capturedAt: capturedAt, now: now, valid: {
-        checks.check("return.targetIdentity", valid())
+    let posted = try checkedSaveInput(capturedAt: capturedAt, now: now, valid: {
+        try checks.check("return.targetIdentity", valid())
     }, post: post)
     if !posted && checks.firstFailure == nil {
         _ = checks.check("return.captureFreshness", false)

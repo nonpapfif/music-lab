@@ -49,10 +49,20 @@ under `runs/mvsep-universe-kick-back-2026-10-20/`. The twelve previously deliver
 reused when their saved hashes match. `config/mvsep-api-fallback.json` records the possible
 fallback jobs and uses input paths relative to the file's directory.
 
-To reuse an existing workflow with absolute plan paths, pass its saved plan to `--plan`.
-For an old bundled plan with relative paths, make a copy and write absolute paths for the old
-inputs, registry and work directories in that copy. Use its old API plan paths so that their
-relative inputs still resolve in place. Keep the saved plan and run files at their existing paths.
+To resume an existing workflow, pass its unchanged saved plan to `--plan` if all paths
+still resolve. For an old bundled plan with relative paths, make a copy and write absolute
+paths for the old inputs and work directories. Set its `registry` to the absolute path of
+`studio/stem_separation/config/separation-models.json` in this checkout. An old absolute
+registry path that no longer exists can fail with `FileNotFoundError`. Use the old API plan
+paths so their relative inputs still resolve in place. Use `status` and `check` with the
+copied plan; `check` writes `preflight.json` in its work directory. Keep the original plan
+and saved workflow state in place.
+
+The runner compares the entire resolved plan hash with `workflow.json`. An edited plan
+cannot resume a saved workflow with a different hash: `run` reports
+`Execution plan has changed; use a separate work directory`, and `launch` reports the
+failure in its worker log. To run an edited plan again, use a new work directory and
+new output paths rather than overwriting the saved run.
 
 For a different recording, use absolute paths and bind a new plan and work directory to its
 source ID, input SHA-256, instrument-map revision, and selected target IDs. Group local jobs by

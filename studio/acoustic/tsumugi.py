@@ -65,9 +65,11 @@ def transcribe_bass(source: Path, output: Path, duration: float) -> list[NoteSpa
             type(pitch) is not int
             or not 0 <= pitch <= 127
             or any(type(t) not in (int, float) or not math.isfinite(t) for t in (start, end))
-            or not 0 <= start < end
+            or not 0 <= start <= end
         ):
             raise ValueError("Invalid Tsumugi bass note")
+        if start == end:
+            continue
         if start < duration:
             # The worker has no confidence field. This is a fixed, uncalibrated weight.
             spans.append(NoteSpan(pitch, start, min(end, duration), 0.5))

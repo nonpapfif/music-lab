@@ -17,6 +17,32 @@ static inline int qc_slot_index(const char *slot) {
     return (bank - 1) * 8 + letter - 'A';
 }
 
+// My Presets group 0: standard 7A is PC 48; hybrid top-row 7A is PC 24.
+static inline bool qc_reference_index(int index) {
+    return index == 24 || index == 48;
+}
+
+typedef int (*QCRecallSender)(const MIDIEventList *events, void *context);
+
+static inline int qc_dispatch_recall(int index, int scene, bool allow_reference,
+                                     QCRecallSender sender, void *context) {
+    if (index < 0 || index > 255 || (qc_reference_index(index) && !allow_reference) ||
+        scene < -1 || scene > 7) return 2;
+    const UInt32 words[] = {
+        MIDI1UPControlChange(0, 0, 0, index / 128),
+        MIDI1UPControlChange(0, 0, 32, 1),
+        MIDI1UPProgramChange(0, 0, index % 128),
+        MIDI1UPControlChange(0, 0, 43, scene < 0 ? 0 : scene)
+    };
+    MIDIEventList events;
+    MIDIEventPacket *packet = MIDIEventListInit(&events, kMIDIProtocol_1_0);
+    if (!MIDIEventListAdd(&events, sizeof(events), packet, 0, scene < 0 ? 3 : 4, words)) {
+        fprintf(stderr, "Could not prepare the preset message.\n");
+        return 1;
+    }
+    return sender(&events, context);
+}
+
 static inline MIDIEndpointRef find_quad_cortex(void) {
     MIDIEndpointRef match = 0;
     for (ItemCount i = 0; i < MIDIGetNumberOfDestinations(); ++i) {
@@ -39,9 +65,8 @@ static inline MIDIEndpointRef find_quad_cortex(void) {
     return match;
 }
 
-static inline int qc_recall(int index, int scene, bool allow_reference) {
-    if (index < 0 || index > 255 || (index == 48 && !allow_reference) ||
-        scene < -1 || scene > 7) return 2;
+static inline int qc_send_events(const MIDIEventList *events, void *context) {
+    (void)context;
     MIDIEndpointRef destination = find_quad_cortex();
     if (!destination) {
         fprintf(stderr, "Connect one Quad Cortex USB MIDI destination.\n");
@@ -55,22 +80,7 @@ static inline int qc_recall(int index, int scene, bool allow_reference) {
         status = MIDIOutputPortCreate(client, CFSTR("Preset recall"), &port);
     }
     if (status == noErr) {
-        // My Presets, eight slots per bank and 128 presets per MIDI group.
-        UInt8 program = (UInt8)(index % 128);
-        const UInt32 words[] = {
-            MIDI1UPControlChange(0, 0, 0, index / 128),
-            MIDI1UPControlChange(0, 0, 32, 1),
-            MIDI1UPProgramChange(0, 0, program),
-            MIDI1UPControlChange(0, 0, 43, scene < 0 ? 0 : scene)
-        };
-        MIDIEventList events;
-        MIDIEventPacket *packet = MIDIEventListInit(&events, kMIDIProtocol_1_0);
-        if (!MIDIEventListAdd(&events, sizeof(events), packet, 0, scene < 0 ? 3 : 4, words)) {
-            fprintf(stderr, "Could not prepare the preset message.\n");
-            MIDIClientDispose(client);
-            return 1;
-        }
-        status = MIDISendEventList(port, destination, &events);
+        status = MIDISendEventList(port, destination, events);
     }
     if (client) MIDIClientDispose(client);
     if (status != noErr) {
@@ -78,4 +88,8 @@ static inline int qc_recall(int index, int scene, bool allow_reference) {
         return 1;
     }
     return 0;
+}
+
+static inline int qc_recall(int index, int scene, bool allow_reference) {
+    return qc_dispatch_recall(index, scene, allow_reference, qc_send_events, NULL);
 }

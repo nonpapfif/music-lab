@@ -10,8 +10,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from .qc_catalog import describe_chain
-from .qc_recipes import guitar_chains
 from .tone_common import normalized
 
 
@@ -123,11 +121,11 @@ def validate_targets(
         or len(set(all_slots)) != len(all_slots)
         or any(not re.fullmatch(r"(?:[1-9]|[12][0-9]|3[0-2])[A-H]", s) for s in all_slots)
         or allow_reference not in (None, "7A")
-        or ("7A" in all_slots and allow_reference != "7A")
+        or ({"4A", "7A"}.intersection(all_slots) and allow_reference != "7A")
     ):
         raise ValueError(
             "Explicit distinct slots and verification slot are required; "
-            "7A requires --allow-reference 7A."
+            "4A and 7A require --allow-reference 7A."
         )
 
 
@@ -145,6 +143,17 @@ def apply_native_qc(
     report = json.loads(report_path.read_text(encoding="utf-8"))
     if report["channel"] != "QC":
         raise ValueError("The Cortex driver requires a Quad Cortex generation report.")
+    if "hardware_verified" in report and report["hardware_verified"] is not False:
+        raise ValueError("Existing or uncertain saves must be reconciled before another apply.")
+    if "native_qc" in report:
+        prior = report["native_qc"]
+        if (
+            not isinstance(prior, dict)
+            or prior.get("presets") != []
+            or prior.get("pending_preset") is not None
+            or prior.get("status") != "failed"
+        ):
+            raise ValueError("Existing or uncertain saves must be reconciled before another apply.")
     if len(report["assets"]) != len(slots) or len(
         {asset["name"] for asset in report["assets"]}
     ) != len(slots):
@@ -190,7 +199,7 @@ def apply_native_qc(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
     plan = commands.add_parser("plan", help="Write a native chain report without hardware")
     plan.add_argument("output", type=Path)
@@ -200,14 +209,19 @@ def main() -> None:
     validate.add_argument("report", type=Path)
     validate.add_argument("result", type=Path)
     validate.add_argument("--exit-code", type=int, default=0)
-    apply = commands.add_parser("apply", help="Apply a report to explicitly selected empty slots")
+    apply = commands.add_parser(
+        "apply", help="Apply a report to explicitly selected empty slots", allow_abbrev=False
+    )
     apply.add_argument("output", type=Path)
-    apply.add_argument("--driver", type=Path, required=True)
+    apply.add_argument("--driver", type=Path, action="append", required=True)
     apply.add_argument("--slot", action="append", required=True)
-    apply.add_argument("--verify-via", required=True)
-    apply.add_argument("--allow-reference", choices=("7A",))
+    apply.add_argument("--verify-via", action="append", required=True)
+    apply.add_argument("--allow-reference", action="append", choices=("7A",))
     args = parser.parse_args()
     if args.command == "plan":
+        from .qc_catalog import describe_chain
+        from .qc_recipes import guitar_chains
+
         assets = guitar_chains(args.name, {"gain": args.gain}, 0.1, 8.0, None)
         args.output.mkdir(parents=True, exist_ok=False)
         describe_chain(args.output / "Quad Cortex Settings.md", assets)
@@ -230,9 +244,14 @@ def main() -> None:
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
+        if len(args.driver) != 1 or len(args.verify_via) != 1 or (
+            args.allow_reference and len(args.allow_reference) != 1
+        ):
+            apply.error("--driver, --verify-via and --allow-reference must not be repeated.")
         apply_native_qc(
-            args.output, args.driver.resolve(), slots=args.slot,
-            verify_via=args.verify_via, allow_reference=args.allow_reference,
+            args.output, args.driver[0].resolve(), slots=args.slot,
+            verify_via=args.verify_via[0],
+            allow_reference=args.allow_reference[0] if args.allow_reference else None,
         )
         if not json.loads((args.output / "Generation.json").read_text())["hardware_verified"]:
             raise SystemExit(1)

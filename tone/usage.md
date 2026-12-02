@@ -264,7 +264,10 @@ with green text in the measured setlist row and no other selected setlist.
 Save As clicks recheck the exact window, dialog, clicked element and current row
 identity after pointer movement, followed by the last hit-test and foreground check
 immediately before mouse down. These checks must complete within 200 ms. Cancel uses the
-exact AX button action, never a screen coordinate. Before Return, after OCR and AX
+center of the live AX Cancel frame and the same guarded pointer click, not AX press.
+The driver waits for the dialog to close before dismissing the preset browser. Both
+browser-dismissal Escape events require the same focused window and frame, closure of
+Save As, and a final foreground check within 200 ms. Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture
 latency and all post-capture checks must fit within 200 ms on a monotonic clock.

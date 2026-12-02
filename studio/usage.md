@@ -52,9 +52,12 @@ uv run --locked --no-dev python -m studio serve
    a dominant line. WAV/AIFF/FLAC use libsndfile; common compressed inputs also use FFmpeg.
    The web upload limit is 256 MiB including multipart overhead, with at most eight stems.
 3. Review sections, track levels and uncertain phrases under **Source review**. Audition the
-   original bar or choose any available stem in **Listening desk**. Enter one grid step per
-   space. Choose one, two or four steps per beat when analyzing (two by default). Download
-   each track’s raw/model or quantized source MIDI under **Source transcription MIDI**. Enter MIDI pitches joined with `+` for a chord, `-` for rest or `?` for a missing phrase.
+   original bar or choose any available stem in **Listening desk**. Source review shows when
+   simpler DSP analysis was used because the Basic Pitch checkpoint or runtime was missing.
+   Enter one grid step per space. Choose one, two or four steps per beat when analyzing
+   (two by default). Download each track’s raw/model or quantized source MIDI under
+   **Source transcription MIDI**. Enter MIDI pitches joined with `+` for a chord, `-` for rest or
+   `?` for a missing phrase.
    Changed steps retain their original notes and analysis provenance. Set a first downbeat in
    source seconds, tempo or meter before importing, or reanalyze the current recording with
    corrected settings. This starts a new analysis revision and keeps prior arrangements.
@@ -163,6 +166,8 @@ make browser-check BROWSER_ARGS='--executable-path "/Applications/Brave Browser.
 ```
 
 The browser check starts a temporary local service, edits a phrase, reloads the draft, renders two
-lineups, downloads a PDF and checks the mobile layout. It uploads a second source, auditions a bar
-and reruns analysis with a corrected downbeat. Model checkpoints, libraries, outputs and
-environment files are excluded from version control.
+lineups, downloads a PDF and checks the mobile layout. It uploads a second source, checks playback
+from the start and from a later bar, and reruns analysis with a corrected downbeat. Chromium uses
+a fake audio output stream for the check, so playback still advances without a working speaker
+or audio device. The check verifies decoding, seeking and stopping in the real media player.
+Model checkpoints, libraries, outputs and environment files are excluded from version control.

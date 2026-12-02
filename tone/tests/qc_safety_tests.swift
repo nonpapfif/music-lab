@@ -311,6 +311,7 @@ final class FakeSaveInput: SaveInputBackend {
     var closingImages: [CGImage] = []
     var browserImage: CGImage?
     var unreadableBrowserReads = 0
+    var sidebarCaptures = 0
     var browserLabels = ["Search", "Recent", "Favorites", "PRESETS", "My Presets"]
     var escapeAge: UInt64 = 0
     var changedBrowserImage = false
@@ -362,7 +363,6 @@ final class FakeSaveInput: SaveInputBackend {
     func readPresetBrowserTree(in window: String) throws -> [SaveElementState] {
         trace.append("closed AX")
         closeChecks += 1
-        if !closingImages.isEmpty { browserImage = closingImages.removeFirst() }
         if unreadableBrowserReads > 0 {
             unreadableBrowserReads -= 1
             throw DriverError("Could not read the complete preset browser AX tree.")
@@ -391,6 +391,7 @@ final class FakeSaveInput: SaveInputBackend {
         in window: String, frame: CGRect, windowID: CGWindowID
     ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String]) {
         require(window == dialog.window && frame == dialog.frame && windowID == intendedWindowID)
+        sidebarCaptures += 1
         if let shot = browserImage {
             let image = SaveDialogImage(shot, frame: frame)!
             let region = image.layout.browserSidebar.offsetBy(dx: frame.minX, dy: frame.minY)
@@ -533,7 +534,9 @@ final class FakeSaveInput: SaveInputBackend {
 
     func wait<T>(_ message: String, seconds: Double,
                  _ condition: () async throws -> T?) async throws -> T {
+        require(seconds == 4)
         for _ in 0..<3 {
+            if !closingImages.isEmpty { browserImage = closingImages.removeFirst() }
             if let result = try await condition() { return result }
             try await pause(0.16)
         }
@@ -793,9 +796,45 @@ func testRealCloseAnimation() async throws {
         }
         require(fake.clicks == 1 && fake.releases == 1 && fake.returns == 0)
         require(fake.closeChecks == (readable ? 4 : 3))
+        require(fake.sidebarCaptures == (readable ? 2 : 0))
         require(fake.escapes == (readable ? [true] : []))
         require(fake.escapePrepared == readable)
     }
+
+    // AX can recover while the sidebar is still moving. Do not leave the close
+    // wait until the OCR evidence also identifies the settled browser.
+    for settles in [true, false] {
+        let fake = FakeSaveInput()
+        fake.dialog.frame = window
+        fake.browserEvidence = tree
+        fake.closingImages = [transition, transition, settles ? settled : transition]
+        fake.unreadableBrowserReads = 1
+        do {
+            try await fake.closeSaveDialog()
+            require(settles)
+        } catch {
+            require(!settles && error.localizedDescription ==
+                    "Save evidence check failed: browser.sidebar.PRESETS.")
+        }
+        require(fake.closeChecks == (settles ? 5 : 3))
+        require(fake.sidebarCaptures == (settles ? 3 : 2))
+        require(fake.closingImages.isEmpty)
+        require(fake.clicks == 1 && fake.releases == 1 && fake.returns == 0)
+        require(fake.escapes == (settles ? [true] : []))
+        require(fake.escapePrepared == settles)
+    }
+
+    let wrongWindow = FakeSaveInput()
+    wrongWindow.previousCaptureID = 11
+    do {
+        try await wrongWindow.closeSaveDialog()
+        require(false)
+    } catch {
+        require(error.localizedDescription ==
+                "Save evidence check failed: browser.sidebarCaptureWindowID.")
+    }
+    require(wrongWindow.closeChecks == 3 && wrongWindow.sidebarCaptures == 3)
+    require(wrongWindow.escapes.isEmpty && !wrongWindow.escapePrepared)
 }
 
 @MainActor

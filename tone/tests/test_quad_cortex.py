@@ -48,6 +48,11 @@ class QuadCortexTests(unittest.TestCase):
         self.assertEqual(source.count("func closeSaveDialog("), 1)
         self.assertFalse("key(53" in source, "Escape must use the guarded dismissal path")
 
+    def test_native_panel_does_not_eagerly_read_all_bank_frames(self) -> None:
+        source = (ROOT / "quad_cortex/cortex-driver.swift").read_text()
+        self.assertNotIn("frames: banks.map(\\.frame)", source)
+        self.assertIn("frameAt: {", source)
+
     def test_native_escape_requires_positive_browser_evidence(self) -> None:
         source = (ROOT / "quad_cortex/cortex-driver.swift").read_text()
         self.assertFalse("func saveDialogClosed(" in source, "Absence of Cancel is ambiguous")
@@ -349,6 +354,72 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         self.assertIn("PASS save.standardBank", result.stdout)
         self.assertIn("First failing check: browser.bankTitles", result.stdout)
         self.assertIn("Save evidence check failed: browser.bankTitles.", result.stderr)
+
+    def test_calibration_rejects_changed_dialog_controls(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        for old, new, failure in (
+            ("AXButton [Cancel]", "AXButton [Close]", "receipt.dialogDump.cancelIdentity"),
+            ("2153.0 428.0 1072.0 100.0", "2153.0 428.0 1072.0 90.0",
+             "receipt.dialogDump.nameFieldIdentity"),
+            ("3043.0 487.0 69.0 41.0", "3044.0 487.0 69.0 41.0",
+             "receipt.cancelFrameMatch"),
+            ("2153.0 428.0 1072.0 100.0", "2154.0 428.0 1072.0 100.0",
+             "receipt.nameFieldFrameMatch"),
+        ):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
+                copied = Path(directory) / "calibration"
+                shutil.copytree(fixture, copied)
+                dump = copied / "dialog-axdump.txt"
+                data = dump.read_text()
+                self.assertEqual(data.count(old), 1)
+                dump.write_text(data.replace(old, new))
+                result = subprocess.run(
+                    [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"First failing check: {failure}", result.stdout)
+
+    def test_calibration_rejects_zero_bank_frame(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            dump = copied / "dialog-axdump.txt"
+            data = dump.read_text()
+            old = "AXButton [1] [] 2369.0 655.0 45.0 45.0"
+            self.assertEqual(data.count(old), 1)
+            dump.write_text(data.replace(old, "AXButton [1] [] 2369.0 655.0 0.0 45.0"))
+            frames = copied / "frames.json"
+            receipt = json.loads(frames.read_text())
+            bank = next(e for e in receipt["elements"]
+                        if e["role"] == "AXButton" and e["title"] == "1")
+            bank["frame"][2] = 0
+            frames.write_text(json.dumps(receipt))
+            result = subprocess.run(
+                [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("First failing check: save.panelBankFrames", result.stdout)
+
+    def test_calibration_parse_error_does_not_expose_ax_text(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            dump = copied / "dialog-axdump.txt"
+            data = dump.read_text()
+            line = len(data.splitlines()) + 1
+            dump.write_text(data + "PRIVATE_TEST_SENTINEL\n")
+            result = subprocess.run(
+                [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("PRIVATE_TEST_SENTINEL", result.stderr)
+        self.assertIn(f"Calibration AX parse check failed: dialog-axdump.txt, line {line}.",
+                      result.stderr)
 
     def test_driver_offline_validation(self) -> None:
         driver = str(self.helpers / "cortex-driver")

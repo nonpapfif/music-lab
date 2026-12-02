@@ -142,6 +142,26 @@ func testBrowserBankGeometry() {
     require(emptyChecks.firstFailure == "browser.bank.1.geometry")
 }
 
+func testLazySavePanelFrames() {
+    let window = CGRect(x: 0, y: 0, width: 1308, height: 960)
+    let outline = CGRect(x: 118, y: 436, width: 216, height: 397)
+    let titles = (1...32).map(String.init)
+    var reads: [Int] = []
+    func frameAt(_ index: Int) -> CGRect? {
+        reads.append(index)
+        return index == 1 ? nil : CGRect(x: 334, y: 441, width: 45, height: 45)
+    }
+    require(!savePanelLayout(outlines: [], titles: titles, frameAt: frameAt,
+                             window: window, checks: SaveChecks()))
+    require(reads.isEmpty)
+    require(!savePanelLayout(outlines: [outline], titles: [], frameAt: frameAt,
+                             window: window, checks: SaveChecks()))
+    require(reads.isEmpty)
+    require(!savePanelLayout(outlines: [outline], titles: titles, frameAt: frameAt,
+                             window: window, checks: SaveChecks()))
+    require(reads == [0, 1])
+}
+
 func testWindowCaptureBinding() {
     let frame = CGRect(x: 2035, y: 214, width: 1308, height: 960)
     let a = CaptureWindowBinding(id: 11, pid: 7, frame: frame)
@@ -377,7 +397,7 @@ final class FakeSaveInput: SaveInputBackend {
     }
 
     func prepareSaveReturn() throws -> () -> Void {
-        { self.returns += 1 }
+        { self.trace.append("return"); self.returns += 1 }
     }
 
     func prepareSaveEscape(foreground: Bool) throws -> () -> Void {
@@ -429,9 +449,12 @@ final class FakeSaveInput: SaveInputBackend {
 
 @MainActor
 func testRealCancelInput() async throws {
-    for fault: FakeSaveInput.ClickFault in [
-        .moved, .closed, .browser, .initialHit, .hit, .otherHit,
-        .lateFocus, .focusAtHit, .slowDialog, .slowHit,
+    for (fault, failure): (FakeSaveInput.ClickFault, String) in [
+        (.moved, "click.dialogIdentityAfterMove"), (.closed, "click.dialogIdentityAfterMove"),
+        (.browser, "click.dialogIdentityAfterMove"), (.initialHit, "click.initialHit"),
+        (.hit, "click.finalHit"), (.otherHit, "click.finalHit"),
+        (.lateFocus, "click.finalFrontmost"), (.focusAtHit, "click.finalFrontmost"),
+        (.slowDialog, "click.captureFreshness"), (.slowHit, "click.captureFreshness"),
     ] {
         let fake = FakeSaveInput()
         fake.clickFault = fault
@@ -439,7 +462,7 @@ func testRealCancelInput() async throws {
             try await fake.closeSaveDialog()
             require(false)
         } catch {
-            require(error is DriverError)
+            require(error.localizedDescription == "Save evidence check failed: \(failure).")
         }
         require(fake.moves == (fault == .initialHit ? 0 : 1))
         require(fake.clicks == 0 && fake.releases == 0 && fake.escapes.isEmpty)
@@ -607,8 +630,11 @@ func testRealRowSelectionRejectsBrowser() async throws {
 
 @MainActor
 func testRealSaveInput() async throws {
-    for fault: FakeSaveInput.ClickFault in [
-        .moved, .closed, .row, .hit, .lateFocus, .focusAtHit, .slowDialog, .slowHit,
+    for (fault, failure): (FakeSaveInput.ClickFault, String) in [
+        (.moved, "click.dialogIdentityAfterMove"), (.closed, "click.dialogIdentityAfterMove"),
+        (.row, "click.targetEvidence"), (.hit, "click.finalHit"),
+        (.lateFocus, "click.finalFrontmost"), (.focusAtHit, "click.finalFrontmost"),
+        (.slowDialog, "click.captureFreshness"), (.slowHit, "click.captureFreshness"),
     ] {
         let fake = FakeSaveInput()
         fake.clickFault = fault
@@ -616,19 +642,22 @@ func testRealSaveInput() async throws {
             try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
             require(false)
         } catch {
-            require(error is DriverError)
+            require(error.localizedDescription == "Save evidence check failed: \(failure).")
         }
         require(fake.moves == 1)
         require(fake.clicks == 0 && fake.releases == 0 && fake.returns == 0 && fake.pending == 0)
     }
-    for fault: FakeSaveInput.ReturnFault in [.selection, .vacancy, .focus, .slowCapture] {
+    for (fault, failure): (FakeSaveInput.ReturnFault, String) in [
+        (.selection, "return.panelPixelsUnchanged"), (.vacancy, "return.panelPixelsUnchanged"),
+        (.focus, "return.focusedNameField"), (.slowCapture, "return.captureFreshness"),
+    ] {
         let fake = FakeSaveInput()
         fake.returnFault = fault
         do {
             try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
             require(false)
         } catch {
-            require(error is DriverError)
+            require(error.localizedDescription == "Save evidence check failed: \(failure).")
         }
         require(fake.clicks == 2 && fake.releases == 2)
         require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
@@ -643,11 +672,15 @@ func testRealSaveInput() async throws {
     } catch { require(error is DriverError) }
     require(wrongCapture.captures == 1 && wrongCapture.returns == 0 && wrongCapture.pending == 0)
     let good = FakeSaveInput()
-    try await good.savePreset(slot: "7H", name: "Crunch") { good.pending += 1 }
+    try await good.savePreset(slot: "7H", name: "Crunch") {
+        good.trace.append("pending")
+        good.pending += 1
+    }
     require(good.clicks == 2 && good.releases == 2 && good.returns == 1 && good.pending == 1)
     for (index, event) in good.trace.enumerated() where event == "down" {
         require(Array(good.trace[(index - 3)..<index]) == ["hit", "frontmost", "clock"])
     }
+    require(Array(good.trace.suffix(4)) == ["frontmost", "clock", "pending", "return"])
 }
 
 func testPreflightArguments() throws {
@@ -674,6 +707,7 @@ struct QCSafetyTests {
     @MainActor
     static func main() async throws {
         testBrowserBankGeometry()
+        testLazySavePanelFrames()
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()
@@ -760,6 +794,19 @@ struct QCSafetyTests {
         require(!checkedSaveReturn(texts: texts, buttons: buttons, setlists: setlists,
                                    slot: "7H", previous: wrong, fresh: wrong, capturedAt: 100,
                                    now: { 100 }, valid: { true }, post: { returns += 1 }))
+        // If fresh and prior pixels agree but are unsafe, report the predicate
+        // that actually rejected the selection or vacancy rather than pixel drift.
+        for (image, failure) in [
+            (wrong, "save.selectedSlot"),
+            (syntheticImage(selected: [7], saved: [7]), "save.vacantSlot"),
+        ] {
+            let checks = SaveChecks()
+            require(!checkedSaveReturn(texts: texts, buttons: buttons, setlists: setlists,
+                                       slot: "7H", previous: image, fresh: image, capturedAt: 100,
+                                       now: { 100 }, checks: checks, valid: { true },
+                                       post: { returns += 1 }))
+            require(checks.firstFailure == failure)
+        }
         require(!submit(previous, age: saveInputMaxAge + 1))
         require(!submit(previous, valid: false))
         require(returns == 0)

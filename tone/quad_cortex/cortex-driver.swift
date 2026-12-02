@@ -856,27 +856,34 @@ extension SaveInputBackend {
         valid: @escaping () throws -> Bool = { true }
     ) async throws {
         let expected = elementState(element)
-        guard isFrontmost, try saveDialogIdentity() == dialog,
-              expected.frame?.contains(point) == true,
-              sameElement(try assertTarget(point), element) else {
-            throw DriverError("The exact Save As element could not be hit-tested.")
-        }
+        let checks = SaveChecks()
+        guard checks.check("click.initialFrontmost", isFrontmost),
+              try checks.check("click.initialDialogIdentity", saveDialogIdentity() == dialog),
+              checks.check("click.pointInFrame", expected.frame?.contains(point) == true),
+              try checks.check("click.initialHit", sameElement(assertTarget(point), element))
+        else { throw checks.error }
         let actions = try prepareSaveMouse(point)
         actions.move()
         try await pause(0.10)
         let checksStarted = now()
         guard try checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
             // All AX dialog and row reads must finish before the final hit and focus proof.
-            guard self.isFrontmost, try self.saveDialogIdentity() == dialog,
-                  self.elementState(element) == expected, try valid(),
-                  self.sameSaveDialog(dialog),
-                  self.sameElement(try self.assertTarget(point), element),
-                  self.isFrontmost else { return false }
+            guard checks.check("click.frontmostAfterMove", self.isFrontmost),
+                  try checks.check("click.dialogIdentityAfterMove", self.saveDialogIdentity() == dialog),
+                  checks.check("click.elementStateAfterMove", self.elementState(element) == expected),
+                  try checks.check("click.targetEvidence", valid()),
+                  checks.check("click.finalDialogIdentity", self.sameSaveDialog(dialog)),
+                  try checks.check("click.finalHit", self.sameElement(self.assertTarget(point), element)),
+                  checks.check("click.finalFrontmost", self.isFrontmost)
+            else { return false }
             return true
         }, post: {
             actions.down()
             actions.up()
-        }) else { throw DriverError("The Save As click target or freshness changed before mouse down.") }
+        }) else {
+            throw checks.firstFailure == nil
+                ? DriverError("Save evidence check failed: click.captureFreshness.") : checks.error
+        }
         try await pause(0.13)
     }
 
@@ -989,40 +996,55 @@ extension SaveInputBackend {
         slot: String, name: String, dialog: Dialog, markPending: () -> Void
     ) async throws {
         let evidence = try await saveSlotRows()
-        guard evidence.dialog == dialog,
-              selectedSaveSlot(evidence.rows, setlists: evidence.setlists, slot: slot),
-              let row = exactVacantSlot(evidence.rows, slot: slot),
-              let (label, nameElement) = try saveRowElements(row),
-              let labelFrame = elementFrame(label), let nameFrame = elementFrame(nameElement),
-              try saveDialogIdentity() == dialog, let focus = focusedNameField(),
-              sameElement(focus, dialog.field), elementValue(focus) == name else {
-            throw DriverError("Could not confirm the exact name and empty Save As destination.")
+        let checks = SaveChecks()
+        guard checks.check("return.observedDialogIdentity", evidence.dialog == dialog),
+              selectedSaveSlot(evidence.rows, setlists: evidence.setlists, slot: slot, checks: checks),
+              let row = exactVacantSlot(evidence.rows, slot: slot)
+        else { throw checks.error }
+        guard let (label, nameElement) = try saveRowElements(row) else {
+            throw DriverError("Save evidence check failed: return.rowElements.")
         }
+        guard let labelFrame = elementFrame(label), let nameFrame = elementFrame(nameElement) else {
+            throw DriverError("Save evidence check failed: return.rowFrames.")
+        }
+        guard try checks.check("return.dialogIdentityBeforeCapture", saveDialogIdentity() == dialog)
+        else { throw checks.error }
+        guard let focus = focusedNameField() else {
+            throw DriverError("Save evidence check failed: return.focusedNameFieldBeforeCapture.")
+        }
+        guard checks.check("return.focusIdentityBeforeCapture", sameElement(focus, dialog.field)),
+              checks.check("return.nameBeforeCapture", elementValue(focus) == name)
+        else { throw checks.error }
         // Slow OCR and AX walks are done. Capture and direct checks share the 200 ms budget.
         let capturedAt = now()
         let (image, frame, id) = try await captureSaveImage(
             in: dialog.window, frame: dialog.frame, windowID: evidence.windowID
         )
-        guard frame == dialog.frame, id == evidence.windowID else {
-            throw DriverError("Save As image changed before Return.")
-        }
+        guard checks.check("return.captureFrame", frame == dialog.frame),
+              checks.check("return.captureWindowID", id == evidence.windowID)
+        else { throw checks.error }
         let postReturn = try prepareSaveReturn()
         guard checkedSaveReturn(
             texts: evidence.texts, buttons: evidence.titles, setlists: evidence.setlists,
             slot: slot, previous: evidence.image, fresh: image, capturedAt: capturedAt,
-            now: now, valid: {
-                self.sameSaveDialog(dialog) && self.elementFrame(label) == labelFrame &&
-                    self.elementValue(label) == slot && self.elementFrame(nameElement) == nameFrame &&
-                    self.elementValue(nameElement) == "Unsaved" &&
-                    self.focusedNameField().map {
-                        self.sameElement($0, dialog.field) && self.elementValue($0) == name
-                    } == true && self.windowID(dialog.window) == id && self.isFrontmost
+            now: now, checks: checks, valid: {
+                checks.check("return.finalDialogIdentity", self.sameSaveDialog(dialog)) &&
+                    checks.check("return.labelFrame", self.elementFrame(label) == labelFrame) &&
+                    checks.check("return.labelValue", self.elementValue(label) == slot) &&
+                    checks.check("return.nameFrame", self.elementFrame(nameElement) == nameFrame) &&
+                    checks.check("return.nameVacant", self.elementValue(nameElement) == "Unsaved") &&
+                    checks.check("return.focusedNameField", self.focusedNameField().map {
+                        checks.check("return.focusIdentity", self.sameElement($0, dialog.field)) &&
+                            checks.check("return.focusValue", self.elementValue($0) == name)
+                    } == true) &&
+                    checks.check("return.finalWindowID", self.windowID(dialog.window) == id) &&
+                    checks.check("return.finalFrontmost", self.isFrontmost)
             },
             post: {
                 markPending()
                 postReturn()
             }
-        ) else { throw DriverError("Save As state or capture freshness changed before Return.") }
+        ) else { throw checks.error }
         try await pause(0.13)
     }
 
@@ -1277,7 +1299,7 @@ extension CortexControl {
         let titles = banks.map(\.title)
         let checks = SaveChecks()
         let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
-        guard savePanelLayout(outlines: outlines, titles: titles, frames: banks.map(\.frame),
+        guard savePanelLayout(outlines: outlines, titles: titles, frameAt: { banks[$0].frame },
                               window: window, checks: checks) else { throw checks.error }
         let (pixels, capturedFrame, capturedID) = try await screenshot(
             in: dialog.window, frame: window, windowID: id

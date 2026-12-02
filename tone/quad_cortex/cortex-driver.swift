@@ -950,6 +950,42 @@ private func deadPanelRole(_ element: AXUIElement) -> Bool {
     ))
 }
 
+private func deadPanelAttributeValue(_ value: CFTypeRef) throws -> CFTypeRef? {
+    if let error = panelAXError(value), invalidPanelElement(error) { return nil }
+    return try panelAttributeValue(value)
+}
+
+private func deadPanelAttribute(_ element: AXUIElement, _ key: String) throws -> CFTypeRef? {
+    var value: CFTypeRef?
+    let error = AXUIElementCopyAttributeValue(element, key as CFString, &value)
+    if invalidPanelElement(error) || error == .noValue || error == .attributeUnsupported {
+        return nil
+    }
+    guard error == .success, let value else {
+        throw DriverError("Preset panel AX attribute \(key) could not be read (\(error.rawValue)).")
+    }
+    return try deadPanelAttributeValue(value)
+}
+
+private func requireEmptyDeadPanelAttributes(_ attributes: [CFTypeRef?]) throws {
+    let error = DriverError("Dead preset panel AX element still has control evidence.")
+    guard try (panelText(attributes[0]) ?? "").isEmpty,
+          try (panelText(attributes[1]) ?? "").isEmpty,
+          try panelElements(attributes[4]).isEmpty else { throw error }
+    if let position = attributes[2] {
+        var point = CGPoint.zero
+        guard CFGetTypeID(position) == AXValueGetTypeID(),
+              AXValueGetValue(position as! AXValue, .cgPoint, &point),
+              point == .zero else { throw error }
+    }
+    if let dimensions = attributes[3] {
+        var size = CGSize.zero
+        guard CFGetTypeID(dimensions) == AXValueGetTypeID(),
+              AXValueGetValue(dimensions as! AXValue, .cgSize, &size),
+              size == .zero else { throw error }
+    }
+}
+
 private struct PanelAXNode {
     let element: AXUIElement
     let state: SaveElementState
@@ -961,6 +997,10 @@ private struct PanelAXNode {
         var result: CFArray?
         let error = AXUIElementCopyMultipleAttributeValues(element, keys as CFArray, [], &result)
         if allowDead && invalidPanelElement(error) && deadPanelRole(element) {
+            // A dead role alone does not prove that the node has no live controls.
+            try requireEmptyDeadPanelAttributes(keys.dropFirst().map {
+                try deadPanelAttribute(element, $0)
+            })
             throw DeadPanelAXElement()
         }
         guard error == .success, let values = result as? [Any], values.count == keys.count else {
@@ -968,13 +1008,9 @@ private struct PanelAXNode {
         }
         if allowDead, let roleError = panelAXError(values[0] as CFTypeRef),
            invalidPanelElement(roleError), deadPanelRole(element) {
-            // A batch may carry errors independently for otherwise readable attributes.
-            for value in values.dropFirst() {
-                if let error = panelAXError(value as CFTypeRef), invalidPanelElement(error) {
-                    continue
-                }
-                _ = try panelAttributeValue(value as CFTypeRef)
-            }
+            try requireEmptyDeadPanelAttributes(values.dropFirst().map {
+                try deadPanelAttributeValue($0 as CFTypeRef)
+            })
             throw DeadPanelAXElement()
         }
         let attributes = try values.map { try panelAttributeValue($0 as CFTypeRef) }

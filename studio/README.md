@@ -13,9 +13,14 @@ If you have an old MusicCopyLab `.venv`, select the two interpreters before the 
 See [Studio setup](usage.md#start-the-studio).
 
 ```sh
-uv sync --locked --python 3.12 --no-dev
+uv sync --locked --python 3.12 --extra pdf
 uv run --locked --no-dev python -m studio run reference.wav runs --backend dsp
 ```
+
+This setup includes development and PDF dependencies. A runtime-only sync with
+`--no-dev` removes development packages, and omitting `--extra pdf` removes PDF packages
+from the same environment. To keep a separate runtime-only environment, set
+`UV_PROJECT_ENVIRONMENT` to a different path before syncing or running it.
 
 Existing session libraries remain in place. Pass the library directory as the second argument to
 `studio run` to create a new session there.

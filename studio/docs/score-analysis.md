@@ -11,7 +11,7 @@ OMR and OCR weights. The original smoke test used Apple Silicon and Python 3.12.
 Use a fresh output path for each step.
 
 ```sh
-uv sync --locked --extra pdf
+uv sync --locked --python 3.12 --extra pdf
 uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf \
   --output runs/example/prepared
 uv run --locked --extra pdf python -m score_pdf crop /path/to/score.pdf --page 1 --box 30 90 540 240 \
@@ -22,6 +22,10 @@ uv run --locked --extra pdf python -m score_pdf omr runs/example/crop.png \
 uv run --locked --extra pdf python -m score_pdf analyze runs/example/recognition/crop.musicxml \
   --output runs/example/raw-analysis --midi
 ```
+
+This setup retains the development packages for `make check`. A runtime-only sync
+with `--no-dev` and without `--extra pdf` removes development and PDF packages from
+the same environment. Use a different `UV_PROJECT_ENVIRONMENT` for a separate runtime.
 
 Choose a crop around the intended staff and include its clef, key and time signatures where
 possible. Coordinates are PDF points from the upper left. The OMR command keeps a local copy

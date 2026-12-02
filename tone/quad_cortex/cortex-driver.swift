@@ -1270,10 +1270,7 @@ extension CortexControl {
     func saveTexts(_ tree: [AXUIElement], window: CGRect) -> [SaveTextEvidence] {
         tree.compactMap { element in
             guard element.role == "AXStaticText", let frame = element.frame else { return nil }
-            return SaveTextEvidence(
-                text: element.valueText,
-                frame: frame.offsetBy(dx: -window.minX, dy: -window.minY)
-            )
+            return saveTextEvidence(element.valueText, frame: frame, window: window)
         }
     }
 
@@ -1299,8 +1296,12 @@ extension CortexControl {
         let titles = banks.map(\.title)
         let checks = SaveChecks()
         let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
-        guard savePanelLayout(outlines: outlines, titles: titles, frameAt: { banks[$0].frame },
-                              window: window, checks: checks) else { throw checks.error }
+        var bankFrames: [CGRect?] = []
+        guard savePanelLayout(outlines: outlines, titles: titles, frameAt: {
+            let frame = banks[$0].frame
+            bankFrames.append(frame)
+            return frame
+        }, window: window, checks: checks) else { throw checks.error }
         let (pixels, capturedFrame, capturedID) = try await screenshot(
             in: dialog.window, frame: window, windowID: id
         )
@@ -1312,8 +1313,11 @@ extension CortexControl {
               try checks.check("save.dialogIdentityAfterCapture", saveDialogIdentity() == dialog),
               try checks.check("save.connectionVersionAfterCapture",
                                requireConnection() == "Cortex Control v4.1.0"),
-              checks.check("save.textsAfterCapture", saveTexts(current, window: window) == texts),
-              checks.check("save.bankTitlesAfterCapture", saveBanks(current).map(\.title) == titles)
+              checks.check("save.textsAfterCapture", saveTexts(current, window: window) == texts)
+        else { throw checks.error }
+        let currentBanks = saveBanks(current)
+        guard checks.check("save.bankTitlesAfterCapture", currentBanks.map(\.title) == titles),
+              checks.check("save.bankFramesAfterCapture", currentBanks.map(\.frame) == bankFrames)
         else { throw checks.error }
         let decoded = SaveDialogImage(shot.0, frame: shot.1)
         guard checks.check("save.imageFormat", decoded != nil), let image = decoded,
@@ -1322,8 +1326,14 @@ extension CortexControl {
         else { throw checks.error }
         try assertFrontmost("finishing Save As evidence")
         guard try checks.check("save.dialogIdentityAfterOCR", saveDialogIdentity() == dialog),
-              checks.check("save.windowIDAfterOCR", windowID(dialog.window) == id),
-              try checks.check("save.textsAfterOCR", saveTexts(elements(), window: window) == texts)
+              checks.check("save.windowIDAfterOCR", windowID(dialog.window) == id)
+        else { throw checks.error }
+        let final = try elements()
+        guard checks.check("save.textsAfterOCR", saveTexts(final, window: window) == texts)
+        else { throw checks.error }
+        let finalBanks = saveBanks(final)
+        guard checks.check("save.bankTitlesAfterOCR", finalBanks.map(\.title) == titles),
+              checks.check("save.bankFramesAfterOCR", finalBanks.map(\.frame) == bankFrames)
         else { throw checks.error }
         return SaveObservation(dialog: dialog, windowID: id, rows: rows.map { row in
             SaveSlotEvidence(slot: row.slot,

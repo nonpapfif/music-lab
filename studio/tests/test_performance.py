@@ -383,6 +383,7 @@ def test_band_live_guitar_keys_switch() -> None:
         "drums",
     ]
     switcher, keyboardist = roster["players"][1:3]
+    assert switcher["range"][1] == 85
     assert switcher["switch_rest_bars"] == 1
     assert [s["instrument"] for s in switcher["alternates"]] == ["keys"]
     assert keyboardist["alternates"][0]["equipment"] == "MiniFreak"

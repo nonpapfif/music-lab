@@ -24,8 +24,7 @@ def studio_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     studio = tmp_path / "studio"
     for directory in ("musiccopy", "rearrange_studio", "stem_separation"):
         shutil.copytree(source / directory, studio / directory)
-    for name in ("studio.py", "run-mvsep.command"):
-        shutil.copy2(source / name, studio / name)
+    shutil.copy2(source / "studio.py", studio / "studio.py")
     (studio / "config").mkdir()
     monkeypatch.setattr(runtime, "ROOT", studio)
     monkeypatch.setattr(runtime, "PACKAGE", studio / "stem_separation")
@@ -264,7 +263,7 @@ def test_studio_separation_passes_original_pythonpath_to_model(
     assert json.loads((work / "model-validation.json").read_text())["status"] == "complete"
 
 
-def test_shell_starts_a_detached_plan_without_checkout_imports(
+def test_studio_starts_a_detached_plan_without_checkout_imports(
     studio_copy: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -272,7 +271,6 @@ def test_shell_starts_a_detached_plan_without_checkout_imports(
     hostile_pythonpath: str,
 ) -> None:
     poison(studio_copy, "numpy")
-    (tmp_path / "dirname").symlink_to("/usr/bin/dirname")
     python, packages = child_runtime
     monkeypatch.setenv("MCOPY_PYTHON", str(python))
     trace = tmp_path / "detached-pythonpath"
@@ -319,8 +317,8 @@ def test_shell_starts_a_detached_plan_without_checkout_imports(
         )
     )
     completed = subprocess.run(
-        [studio_copy / "run-mvsep.command", "--plan", plan],
-        cwd=tmp_path,
+        [python, "-m", "studio", "separation", "launch", "--plan", plan],
+        cwd=studio_copy,
         capture_output=True,
         text=True,
         check=True,

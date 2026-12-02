@@ -11,6 +11,7 @@ import soundfile as sf
 
 from acoustic.features import RATE
 from acoustic.note_model import NoteSpan
+from acoustic.tsumugi import transcribe_bass
 from rearrange_studio.service import AnalysisOptions, StudioService
 from studio import main
 
@@ -105,6 +106,52 @@ def test_opt_in_bass_only(
     assert state["tsumugi_bass"] is True
     old = json.loads((library / default_result["session"] / "session.json").read_text())
     assert "tsumugi_bass" not in old
+
+
+@pytest.mark.parametrize(
+    ("pitch", "start", "end", "valid"),
+    [
+        (40, 0.5, 0.5, True),
+        (40, 0, 0, True),
+        (40, -0.5, -0.5, False),
+        (40, 0.5, 0.4, False),
+        (40, float("nan"), float("nan"), False),
+        (40, float("inf"), float("inf"), False),
+        (128, 0.5, 0.5, False),
+    ],
+)
+def test_zero_length_and_invalid_worker_notes(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pitch: int,
+    start: float,
+    end: float,
+    valid: bool,
+) -> None:
+    output = tmp_path / "notes.json"
+    output.write_text(
+        json.dumps(
+            {
+                "status": "machine_candidates",
+                "notes": [
+                    {"pitch": 40, "start_seconds": 0.1, "end_seconds": 0.4},
+                    {"pitch": pitch, "start_seconds": start, "end_seconds": end},
+                    {"pitch": 43, "start_seconds": 1.75, "end_seconds": 2.1},
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr("acoustic.tsumugi.subprocess.run", Mock(return_value=Mock(returncode=0)))
+    if valid:
+        assert transcribe_bass(recording, output, 2.0) == [
+            NoteSpan(40, 0.1, 0.4, 0.5),
+            NoteSpan(43, 1.75, 2.0, 0.5),
+        ]
+    else:
+        with pytest.raises(ValueError, match="Invalid Tsumugi bass note"):
+            transcribe_bass(recording, output, 2.0)
 
 
 def test_missing_model_fails(

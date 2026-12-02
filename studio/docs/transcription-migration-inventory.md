@@ -2,39 +2,38 @@
 
 The recorded source for extracted code is
 [rearrange at d0c40cb](https://github.com/nonpapfif/rearrange/tree/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45).
-On this host its checkout is `/Users/elsholtzia/Music/rearrange`. Historical Music Copy runs
-are under `/Users/elsholtzia/Music/music-copy-lab/runs`. The corresponding Music Copy Lab local
-HEAD is `3a52dd6ad510b45aaf4cbbe54a214a83d94a5c77`. These historical files remain an evidence
-source and should be kept with their input, constraints, and review records. The ignored
-`local-data/sources/` directory also links to selected runs and model assets on this host.
+Historical runs now live under `~/Music/music-archive/rearrange/runs` and
+`~/Music/music-archive/music-copy-lab/runs`. The historical Music Copy Lab local HEAD was
+`3a52dd6ad510b45aaf4cbbe54a214a83d94a5c77`. Keep the evidence with its input, constraints, and
+review records. Archived component-local data is under `~/Music/music-archive/projects/`;
+references inside archived records may still name their original paths.
 
 | Task | This checkout | Original execution or evidence |
 | --- | --- | --- |
-| Note grid, harmonic voice candidates, transient percussion, acoustic effect/difficulty measurements and source MIDI | `acoustic/` and `stem_transcription.py` | Rearrange `acoustic/`. The integrated source acquisition and separation controller remains at `acoustic/analyzer.py` in the original checkout. |
+| Note grid, harmonic voice candidates, transient percussion, acoustic effect/difficulty measurements and source MIDI | `acoustic/` and `stem_transcription.py` | Rearrange `acoustic/`. The original source acquisition and separation controller is at `acoustic/analyzer.py` in the pinned revision. |
 | Legacy timekeeping and section evidence | `source.json` reads prepared bars and section estimates from [Recording Timeline](recording-timeline.md) | Rearrange `acoustic/rhythm.py` and the extracted recording-timeline project. |
 | Known-answer attacks and pitch matching | `acoustic/quality_fixture.py`, `acoustic/guitar_reference.py`, `tests/test_audio_accuracy.py` | Run `python -m acoustic.quality` or the complete EGSet12 evaluation `python -m checks.guitar_accuracy` from `studio/` with the required dataset and models. |
-| Basic Pitch | `acoustic/note_model.py` | Model at `rearrange/models/basic-pitch/nmp.onnx`. SHA-256 `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec`. [Spotify source revision](https://github.com/spotify/basic-pitch/tree/fa5997af0a8210982619003269994a1be25eddf3) |
-| Tsumugi note candidates and score engraving | `musiccopy/transcription/audio_worker.py` | `rearrange/vendor/tsumugi`, `rearrange/models/transcription`, the original `environments/musiccopy`, and local LilyPond for engraving. |
-| TabCNN fret and string candidates | `musiccopy/transcription/transcribe_tabcnn.py` and the migrated decoder tests | `rearrange/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx`. [Original pilot notes](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/tabcnn-pilot.md) |
+| Basic Pitch | `acoustic/note_model.py` | Model at `studio/models/basic-pitch/nmp.onnx`. SHA-256 `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec`. [Spotify source revision](https://github.com/spotify/basic-pitch/tree/fa5997af0a8210982619003269994a1be25eddf3) |
+| Tsumugi note candidates and score engraving | `musiccopy/transcription/audio_worker.py` | `studio/vendor/tsumugi`, `studio/models/transcription`, `studio/environments/musiccopy`, and `studio/tools/lilypond` for engraving. |
+| TabCNN fret and string candidates | `musiccopy/transcription/transcribe_tabcnn.py` and the migrated decoder tests | `studio/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx`. [Original pilot notes](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/tabcnn-pilot.md) |
 | MuScriptor, model comparisons and vocal pilots | Historical source and evidence links below | Legacy isolated runtime. Model or pilot labels are machine evidence and listening review remains unresolved. |
 | Paused guitar research | Separate source checkout `local-data/paused-guitar-source` when restored | Tagged repository and restart guide below. |
 
 ## Local workers
 
-Run from this checkout. `legacy_python` refers to the earlier worker environment with the
-required model libraries. Tsumugi uses `environments/musiccopy/bin/python`. TabCNN uses
-`environments/muscriptor/bin/python`.
-`legacy_root` points to the verified local assets checkout
-`/Users/elsholtzia/Music/rearrange`. Set `MCOPY_ASSETS_ROOT` explicitly to load its vendor code,
-checkpoints and tools. The prior isolated environment and models are local assets.
+Run from `studio/`. Tsumugi uses the existing `environments/musiccopy/bin/python` and the
+default [Studio assets root](music-copy.md#runtime-and-assets). No path override is needed.
+The TabCNN pilot used a separate `environments/muscriptor` environment that is not installed
+on this Mac. Run its example only after restoring that optional runtime as described in
+[the pilot notes](tabcnn-pilot.md).
 
 ```sh
-MCOPY_ASSETS_ROOT="$legacy_root" "$legacy_python" -m musiccopy.transcription.audio_worker \
+environments/musiccopy/bin/python -m musiccopy.transcription.audio_worker \
   transcribe --input /path/to/guitar.flac --part guitar --output runs/tsumugi/notes.json
 
-"$legacy_python" -m musiccopy.transcription.transcribe_tabcnn \
+environments/muscriptor/bin/python -m musiccopy.transcription.transcribe_tabcnn \
   --input /path/to/guitar.flac \
-  --model "$legacy_root/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx" \
+  --model models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx \
   --start 32 --duration 10 --output runs/tabcnn-example
 ```
 
@@ -45,11 +44,11 @@ mutes or slides still require direct musical evidence.
 
 ## Saved pilots and recovery
 
-- The MuScriptor package snapshots are in
+- The historical MuScriptor package snapshots were named
   `muscriptor-environment-audit-2026-10-30` and `muscriptor-environment-setup-2026-10-30`.
-  The installed MuScriptor runtime is `rearrange/environments/muscriptor`. Its prior launcher
-  is `rearrange/environments/run-muscriptor`. The checkpoint cache resides on the external
-  volume at `/Volumes/external/rearrange/models/transcription/muscriptor`.
+  MuScriptor is not installed in the current layout. The original environment and launcher
+  were `environments/muscriptor` and `environments/run-muscriptor` in the old checkout.
+  The checkpoint cache resides on the external volume at `/Volumes/external/rearrange/models/transcription/muscriptor`.
   [Model terms and original verification write-up](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/automatic-verification.md)
 - Score-linked and solo-guitar audit runs are also on
   `/Volumes/external/T7/music/MusicCopyLab/runs`. Mount the original volume before using

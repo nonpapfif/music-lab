@@ -3,7 +3,7 @@
 Recording: 2011-original-official-mv · [source](https://www.youtube.com/watch?v=KpM6xNAgRoI)
 
 - Source ID: `samurai-heart-2011-original-official-mv-KpM6xNAgRoI`
-- Audio: `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/source/input.flac`
+- Audio: `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/source/input.flac`
 - Audio SHA-256: `0c36c2c0ff1d20dc0c1dae26ca0df6e5d445be4fa112d4f72b9f0b70dd1ae92f`
 - Retained source interval: 0–214.71 s.
 
@@ -18,10 +18,10 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/source.json`
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/analysis.json`
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/instrument-map.json`
-- `~/Music/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/separation-review.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/source.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/analysis.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/instrument-map.json`
+- `~/Music/music-archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/separation-review.json`
 
 ## Open questions
 

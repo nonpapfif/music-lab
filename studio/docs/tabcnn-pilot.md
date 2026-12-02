@@ -10,7 +10,9 @@ The original `environments/muscriptor` environment added `onnxruntime==1.31.1`,
 Music Copy environment were preserved. The environment grew by about 77.2 MiB. The model
 file is 3,339,568 bytes.
 
-Use the existing package versions as constraints when updating the same environment.
+The old MuScriptor environment is not installed in the current Studio layout. These historical
+setup commands require restoring a compatible separate environment first. Use the existing
+package versions as constraints when updating that environment.
 
 ```sh
 mkdir -p runs/tabcnn-setup

@@ -6,54 +6,58 @@ resumable run state.
 
 ## Runtime and assets
 
-From `studio/`, set up a separate Python environment for Music Copy.
+On this Mac, the default assets root is `studio/`. The local directories below are ignored by
+Git. Run commands from this checkout with no `MCOPY_ASSETS_ROOT` or `MCOPY_PYTHON` override.
+
+| Studio path | Contents |
+| --- | --- |
+| `environments/musiccopy/` | Music Copy interpreter and Torch packages |
+| `environments/msst/` | Separate local separation model interpreter |
+| `environments/score-omr/` | Local PDF score recognition interpreter and weights |
+| `models/basic-pitch/`, `models/torch/` | Local Basic Pitch and Demucs checkpoints |
+| `models/separation/`, `models/transcription/`, `models/music-understanding/` | Symlinks to the corresponding directories under `/Volumes/external/rearrange/models/` |
+| `vendor/msst/`, `vendor/tsumugi/` | Local model source code |
+| `tools/lilypond/` | Local score engraving compiler |
+
+The 2026-12-02 relocation check matched the earlier results exactly for a 20-second
+separation and a Tsumugi run. Mount the external disk before using its linked model assets.
+On a new installation, set up a
+separate Music Copy environment from `studio/` if it does not already exist:
 
 ```sh
 uv venv --python 3.12 environments/musiccopy
 uv pip install --python environments/musiccopy/bin/python -r musiccopy/requirements.txt
 ```
 
-Set these path variables to choose a different interpreter, asset location, configuration, or
-run root:
+The following variables are optional overrides for other installations or existing runs:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `MCOPY_PYTHON` | Absolute path to the Music Copy Python interpreter. On an existing MusicCopyLab installation this can be its `.venv/bin/python`. | `environments/musiccopy/bin/python` under the assets root |
-| `MCOPY_ASSETS_ROOT` | Absolute path to the directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | `studio/` |
+| `MCOPY_PYTHON` | Absolute path to a different Music Copy Python interpreter. | `environments/musiccopy/bin/python` under the assets root |
+| `MCOPY_ASSETS_ROOT` | Absolute path to a different directory containing `models/`, `vendor/`, `tools/`, and `environments/`. | `studio/` |
 | `MCOPY_CONFIG` | Absolute path to an existing Music Copy `config.json` with local settings. | This checkout's `config.json` |
 | `MCOPY_RUN_ROOT` | Override the run directory in the configuration. `--run-root` takes precedence. | `runs/music-copy/` under this checkout with the bundled configuration |
 
-Replace `STEM_ANALYSIS_ASSETS_ROOT`, which Studio no longer reads, with `MCOPY_ASSETS_ROOT`.
+Replace `STEM_ANALYSIS_ASSETS_ROOT`, which Studio no longer reads, with `MCOPY_ASSETS_ROOT`
+only when a different assets root is needed. Use absolute paths for children that run from
+another directory. Studio uses a separate `.venv`; if overriding `UV_PROJECT_ENVIRONMENT`,
+do not point it to the Music Copy or MSST environment.
 
-To use an old MusicCopyLab environment, set its interpreter and keep its existing assets:
+Music Copy uses Torch 2.11 independently of Studio's optional Demucs runtime. MSST and Music
+Copy load `stem_separation` from `studio/`. The local score stage needs Tsumugi's code and
+checkpoints; the PDF option needs the configured LilyPond compiler. The TabCNN tool originally
+used `environments/muscriptor`, which is not installed in the current layout.
+Run `python -m studio copy doctor` to report the local model environment and transcriber.
 
-```sh
-export MCOPY_ASSETS_ROOT="/absolute/path/to/old/music-copy"
-export MCOPY_PYTHON="$MCOPY_ASSETS_ROOT/.venv/bin/python"
-export UV_PROJECT_ENVIRONMENT="$PWD/environments/studio"
-```
-
-Set these before the first Studio `uv sync` or `uv run` to preserve the original Music Copy
-runtime and its Torch packages. If the old interpreter already lives in
-`environments/musiccopy/bin/python`, use that path for `MCOPY_PYTHON`.
-
-Music Copy uses Torch 2.11 independently of Studio's optional Demucs runtime. MSST uses
-`environments/msst` under the assets root. Both load `stem_separation` from `studio/`.
-Keep `UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
-The TabCNN tool uses `environments/muscriptor` there. The local score stage needs
-Tsumugi's code and checkpoints.
-The PDF option needs the configured LilyPond compiler. Run `python -m studio copy doctor`
-to report the local model environment and transcriber.
-
-New separation registry entries may use paths relative to the assets root. Existing absolute
-model paths keep their original meaning. When resuming an original run, use the assets
-directory's original absolute path in `MCOPY_ASSETS_ROOT` so hashes that include the model
-paths still match. Point `MCOPY_CONFIG` to the original settings for its run root.
-If that configuration uses a relative run root, also set `MCOPY_RUN_ROOT` to the old run
-directory's absolute path. The bundled separation plan resolves relative paths under
-`studio/`. See the [local-first workflow](local-separation.md) for inspecting copied plans
-and running them in a new work directory, and the [MVSep workflow](mvsep-workflow.md)
-for API fallback jobs.
+Historical runs are under `~/Music/music-archive/music-copy-lab/runs/` and
+`~/Music/music-archive/rearrange/runs/`. Separation registry entries may use paths relative
+to the assets root; existing absolute paths retain their original meaning. Archived plans and
+saved manifests may name the previous locations of inputs, outputs or model files. Reconcile
+paths and verify hashes before resuming. In particular, changing a resolved model path can
+change its saved identity even if the bytes are identical. Use a new work directory if the
+resolved plan hash differs from the saved workflow. Point `MCOPY_CONFIG` to the original
+settings if needed and use `--run-root` to select the archived run root.
+See the [local-first workflow](local-separation.md) and [MVSep workflow](mvsep-workflow.md).
 
 ## Prepare and import a recording
 

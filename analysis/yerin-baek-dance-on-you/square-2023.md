@@ -3,7 +3,7 @@
 Recording: 2023 Square concert, public subtitled repost by MsMiaoooo · [source](https://www.bilibili.com/video/BV1ju411T7r7/)
 
 - Source ID: `yerin-baek-dance-on-you-square-2023-BV1ju411T7r7`
-- Audio: `~/Music/MusicCopyLab/runs/yerin-baek-dance-on-you/input.flac`
+- Audio: `~/Music/music-archive/music-copy-lab/runs/yerin-baek-dance-on-you/input.flac`
 - Audio SHA-256: `0b4964f01226198c83681683805e867317baaff9f6ebc5245a3f483b039ad01c`
 - Retained source interval: 0–173.45 s.
 
@@ -26,10 +26,10 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 ## Prior evidence
 
-- `~/Music/music-copy-lab/runs/yerin-baek-dance-on-you/source.json`
-- `~/Music/music-copy-lab/runs/yerin-baek-dance-on-you/analysis.json`
-- `~/Music/music-copy-lab/runs/yerin-baek-dance-on-you/instrument-map.json`
-- `~/Music/music-copy-lab/runs/yerin-baek-dance-on-you/separation-review.json`
+- `~/Music/music-archive/music-copy-lab/runs/yerin-baek-dance-on-you/source.json`
+- `~/Music/music-archive/music-copy-lab/runs/yerin-baek-dance-on-you/analysis.json`
+- `~/Music/music-archive/music-copy-lab/runs/yerin-baek-dance-on-you/instrument-map.json`
+- `~/Music/music-archive/music-copy-lab/runs/yerin-baek-dance-on-you/separation-review.json`
 
 ## Open questions
 

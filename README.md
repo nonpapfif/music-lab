@@ -31,10 +31,10 @@ For chat clients without workspace discovery, attach the guide and the matching 
 ## Find a recording note
 
 ```sh
-python3 tools/song_analysis.py kenshi-yonezu-kick-back/official-mv
+python3 tools/song_analysis.py kenshi-yonezu-kanden/official-mv
 ```
 
-The lookup prints the [KICK BACK official MV note](analysis/kenshi-yonezu-kick-back/official-mv.md).
+The lookup prints the [KANDEN official MV note](analysis/kenshi-yonezu-kanden/official-mv.md).
 
 ## Gemini audio analysis
 
@@ -80,7 +80,7 @@ Inspect a pending receipt under the Git common directory's `song-analysis/` befo
 
 ## Verify
 
-Confirm the recording lookup above prints the existing KICK BACK note. From the root, check
+Confirm the recording lookup above prints the existing KANDEN note. From the root, check
 that both imports point to the shared guide and run the tool tests.
 
 ```sh

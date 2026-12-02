@@ -45,9 +45,6 @@ print(preset.field("reverbActive")[1], preset.field("reverbAmountMain")[1])
 PY
 ```
 
-Saved presets for manual editing are in `kick-back/` and `universe/` under
-`~/Music/mantra-kick-back-and-universe-reference`. Earlier stereo-side comparisons and
-original stem measurements are in `~/Music/kick-back-and-universe-vocal-analysis`.
 Pitch intervals inferred from separated stems are candidates. Harmonies and Doubler settings
 are suggestions for recreating the vocal parts.
 

@@ -282,7 +282,12 @@ stops before Return. A failed check can leave the Save As dialog open; close it 
 For a read-only calibration receipt, open Save As manually in the foreground and run
 `cortex-driver --calibrate NEW_DIRECTORY`. It reads the AX elements and writes
 `frames.json` (window-relative AX frames) and `dialog.png` without input, recall or saving.
-The output directory must not exist. Native save/reload has not yet been tested; perform
+The output directory must not exist. With a calibration receipt and screen-coordinate
+`dialog-axdump.txt`, `browser-axdump.txt`, and `after-cancel.png`, run
+`cortex-driver --replay-calibration DIRECTORY` offline. It exercises the production layout,
+pixel and OCR checks, names the first failing check, and reports each row's evidence.
+The replay cannot establish live AX identity, focus, MIDI connection, capture freshness or
+safe input posting. Native save/reload has not yet been tested; perform
 the first save only under supervision into a confirmed empty slot in bank 7 or later.
 The wrapper records the driver's result in `Generation.json` and sets `hardware_verified`
 only for a matching verified result. Reports with prior saved, pending or uncertain

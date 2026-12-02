@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import subprocess
@@ -83,8 +84,10 @@ class QuadCortexTests(unittest.TestCase):
                 ):
                     apply_native_qc(path.parent, Path("fake-driver"), slots=[slot],
                                     verify_via="8G", allow_reference=allow)
+                (descriptor,) = run.call_args.kwargs["pass_fds"]
                 command = ["fake-driver", "--report", str(path.resolve()),
                            "--safety-protocol", "vacancy-v1",
+                           "--report-lock-fd", str(descriptor),
                            "--slot", slot, "--verify-via", "8G"]
                 if allow:
                     command.extend(["--allow-reference", allow])
@@ -197,6 +200,9 @@ class QuadCortexTests(unittest.TestCase):
         release_first, release_second = Event(), Event()
 
         def fake_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            (descriptor,) = kwargs["pass_fds"]
+            self.assertEqual(os.fstat(descriptor).st_ino, lock.stat().st_ino)
+            self.assertIn(str(descriptor), args[0])
             if not first_entered.is_set():
                 first_entered.set()
                 if not release_first.wait(5):
@@ -325,6 +331,47 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                                  capture_output=True, text=True)
             self.assertEqual(run.returncode, 1)
             self.assertIn("Explicit distinct slots", run.stderr)
+
+    def test_direct_report_obeys_shared_report_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Generation.json"
+            path.write_text("invalid JSON")  # Cannot reach app or device in any case.
+            lock = path.with_name(".Generation.json.qc.lock")
+            descriptor = os.open(lock, os.O_CREAT | os.O_RDWR, 0o600)
+            command = [
+                str(self.helpers / "cortex-driver"), "--report", str(path),
+                "--safety-protocol", "vacancy-v1", "--slot", "7H", "--verify-via", "7G",
+            ]
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                run = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("report", json.loads(run.stdout)["error"].lower())
+                self.assertIn("lock", json.loads(run.stdout)["error"].lower())
+                inherited = subprocess.run(
+                    [*command, "--report-lock-fd", str(descriptor)], pass_fds=(descriptor,),
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(inherited.returncode, 1)
+                self.assertNotIn("lock", json.loads(inherited.stdout)["error"].lower())
+                competitor = os.open(lock, os.O_RDWR)
+                try:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(competitor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                finally:
+                    os.close(competitor)
+                other = os.open(path, os.O_RDONLY)
+                try:
+                    mismatched = subprocess.run(
+                        [*command, "--report-lock-fd", str(other)], pass_fds=(other,),
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(mismatched.returncode, 1)
+                    self.assertIn("lock", json.loads(mismatched.stdout)["error"].lower())
+                finally:
+                    os.close(other)
+            finally:
+                os.close(descriptor)
 
     def test_driver_requires_exact_safety_protocol(self) -> None:
         command = [str(self.helpers / "cortex-driver"), "--validate", str(self.report),

@@ -216,9 +216,10 @@ channel 1 and expects a blank preset with In 1 to Multi Out. Connect exactly one
 Quad Cortex MIDI destination. After a USB reconnect, two
 online destinations with the same name were observed. The helpers refuse ambiguity by default
 and report candidates by name and UID if the destination cannot be identified. Only use
-`--midi-uid UID` after independently identifying the correct online endpoint. Disable Ignore duplicate PC in the device MIDI settings to permit
-verified
-recall across banks. Use `--permissions` to inspect permissions, `--request-permissions`
+`--midi-uid UID` after independently identifying the correct online endpoint. An explicit
+UID may match a custom display name; an unreadable endpoint name or ambiguous identity
+still refuses selection. The connection check and sender share the same selector.
+Disable Ignore duplicate PC in the device MIDI settings to permit verified recall across banks. Use `--permissions` to inspect permissions, `--request-permissions`
 to request them, and `--preflight` to check the connected app. `--snapshot` prints the
 accessibility tree and `--ocr` prints recognized window text; neither saves a preset.
 
@@ -246,16 +247,24 @@ geometry against these measured frames, including the overlapping 50-point label
 before the name frame's right edge. It checks the unobscured central text region inside
 each relevant frame, excluding the border and overlapping columns.
 
-Vacancy requires the exact label `Unsaved` and independent pixel evidence: the peak
+Vacancy requires the exact AX name `Unsaved` and independent pixel evidence: the peak
 8-bit sRGB brightness of both the label and name must be 146–152 (observed 149) and
 within two levels of each other, with at least three near-neutral peak-range pixels
-in each. Every pixel is checked; any brighter pixel, including saved-name brightness
+in each. Independent gray glyph pixels must also occur after the label frame's right edge,
+inside the measured name glyph region (not in the overlapping label or trailing icons).
+Every pixel in the wider name area is checked; any brighter pixel, including saved-name brightness
 (observed 205), fails. A saved preset literally named `Unsaved` was not tested on
 hardware. Selection requires a continuous green border along all four straight edges
 inside the target row only. Green means G ≥ 140, G − R ≥ 65, G − B ≥ 65; the lower
 green threshold includes the antialiased right edge observed at G=141.
 No green is allowed in another displayed row. My Presets requires its exact OCR name
 with green text in the measured setlist row and no other selected setlist.
+Save As clicks recheck the exact window, dialog, clicked element and current row
+identity after pointer movement and immediately before mouse down. Cancel uses the
+exact AX button action, never a screen coordinate. Before Return, after OCR and AX
+checks, the driver captures a fresh image, requires the whole setlist/slot panel to
+match, and checks vacancy, border, neighbors and current AX focus again. Capture
+latency and all post-capture checks must fit within 200 ms on a monotonic clock.
 Any unexpected version, window size, frame, color, selection, or unreadable evidence
 stops before Return. A failed check can leave the Save As dialog open; close it manually.
 
@@ -268,7 +277,9 @@ The wrapper records the driver's result in `Generation.json` and sets `hardware_
 only for a matching verified result. Reports with prior saved, pending or uncertain
 results cannot be reapplied; reconcile them without erasing the earlier receipts.
 The wrapper holds the persistent sibling `.Generation.json.qc.lock` file exclusively
-from report inspection through result replacement. A concurrent apply fails immediately;
+from report inspection through result replacement. It passes the locked descriptor to the
+driver, which verifies the lock inode before reading the report. The direct driver also
+acquires the same report lock before reading. A concurrent apply fails immediately;
 do not delete the lock file while an operation might be running.
 The driver can also be called directly using
 `--report OUTPUT/Generation.json --safety-protocol vacancy-v1 --slot SLOT --verify-via SLOT`;

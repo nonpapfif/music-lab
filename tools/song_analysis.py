@@ -98,8 +98,21 @@ def provider_error_status(body: bytes) -> str | None:
     return status if status in GOOGLE_ERROR_STATUSES else None
 
 
+def response_object(raw: str) -> dict[str, Any]:
+    result = json.loads(raw)
+    if not isinstance(result, dict):
+        raise TypeError("Expected a JSON object.")
+    return result
+
+
 def render(record: str, saved: dict[str, str], receipt: Path) -> str:
-    result = json.loads(saved["raw"])
+    try:
+        result = response_object(saved["raw"])
+    except (TypeError, ValueError, RecursionError):
+        raise ValueError(
+            "Unexpected Gemini response (raw response saved in receipt). "
+            f"Inspect the pending receipt at {receipt} before another call."
+        ) from None
     candidate: dict[str, Any] = next(iter(result.get("candidates") or []), {})
     parts = (candidate.get("content") or {}).get("parts") or []
     notes = "\n".join(
@@ -171,6 +184,9 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
     if not key:
         key = (Path.home() / ".config/secrets/GEMINI_API_KEY").read_text().strip()
 
+    if any(char in key for char in "\r\n"):
+        raise ValueError("GEMINI_API_KEY must not contain a newline.")
+
     audio = path.read_bytes()
     digest = hashlib.sha256(audio).hexdigest()
     prompt = (
@@ -230,10 +246,25 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
         raise ValueError(f"Gemini request failed ({transport_type(exc)}).") from None
     try:
         with response:
-            raw = response.read().decode()
+            body_bytes = response.read()
     except (OSError, HTTPException, ValueError) as exc:
         raise ValueError(
             f"Error reading Gemini response ({transport_type(exc)})."
+        ) from None
+    try:
+        raw = body_bytes.decode("utf-8")
+        response_object(raw)
+    except (TypeError, ValueError, RecursionError):
+        metadata["raw_base64"] = base64.b64encode(body_bytes).decode("ascii")
+        try:
+            atomic_write(receipt, json.dumps(metadata))
+        except OSError:
+            detail = "could not save the raw response"
+        else:
+            detail = "raw response saved as raw_base64"
+        raise ValueError(
+            f"Unexpected Gemini response ({detail}). "
+            f"Inspect the pending receipt at {receipt} before another call."
         ) from None
     metadata["raw"] = raw
     atomic_write(receipt, json.dumps(metadata))

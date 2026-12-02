@@ -19,9 +19,11 @@ class MantraPresetTests(unittest.TestCase):
         self.target = self.folder / "target.xml"
         self.source.write_bytes(PREFIX + b"0\0" + ACTIVE)
 
-    def test_reverb_size_zero_is_repaired_during_explicit_edits(self) -> None:
+    def test_reverb_size_zero_honors_explicit_edits(self) -> None:
         for size, edits, expected in (
-            (b"0", {"reverbActive": "false", "reverbSize": "3"}, PREFIX + b"1\0" + INACTIVE),
+            (b"0", {"reverbActive": "false", "reverbSize": "3"}, PREFIX + b"3\0" + INACTIVE),
+            (b"0", {"reverbSize": "0"}, PREFIX + b"0\0" + ACTIVE),
+            (b"0", {"reverbActive": "false"}, PREFIX + b"1\0" + INACTIVE),
             (b"2", {"reverbSize": "3"}, PREFIX + b"3\0" + ACTIVE),
         ):
             with self.subTest(size=size):

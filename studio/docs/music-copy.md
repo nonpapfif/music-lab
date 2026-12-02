@@ -40,8 +40,8 @@ runtime and its Torch packages. If the old interpreter already lives in
 Music Copy uses Torch 2.11 independently of Studio's optional Demucs runtime. MSST uses
 `environments/msst` under the assets root. Both load `stem_separation` from `studio/`.
 Keep `UV_PROJECT_ENVIRONMENT` set when using a nondefault Studio environment.
-The TabCNN and MuScriptor tools use
-`environments/muscriptor` there. The local score stage needs Tsumugi's code and checkpoints.
+The TabCNN tool uses `environments/muscriptor` there. The local score stage needs
+Tsumugi's code and checkpoints.
 The PDF option needs the configured LilyPond compiler. Run `python -m studio copy doctor`
 to report the local model environment and transcriber.
 
@@ -51,9 +51,9 @@ directory's original absolute path in `MCOPY_ASSETS_ROOT` so hashes that include
 paths still match. Point `MCOPY_CONFIG` to the original settings for its run root.
 If that configuration uses a relative run root, also set `MCOPY_RUN_ROOT` to the old run
 directory's absolute path. The bundled separation plan resolves relative paths under
-`studio/`. Use an absolute-path plan to reopen an existing workflow in place.
-See the [local-first workflow](local-separation.md) and
-[MVSep workflow](mvsep-workflow.md).
+`studio/`. See the [local-first workflow](local-separation.md) for inspecting copied plans
+and running them in a new work directory, and the [MVSep workflow](mvsep-workflow.md)
+for API fallback jobs.
 
 ## Prepare and import a recording
 

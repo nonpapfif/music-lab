@@ -12,4 +12,4 @@
 
 Evidence: English automatic captions and selected video frames. These are teaching topics, not a transcription of the studio recording. Audio listening was not reviewed.
 
-Local lesson report: `~/Music/music-archive/music-copy-lab/runs/tomo-fujita-just-the-two-of-us-20261102/analysis.json`.
+Local lesson report: `/Volumes/external/music/archive/music-copy-lab/runs/tomo-fujita-just-the-two-of-us-20261102/analysis.json`.

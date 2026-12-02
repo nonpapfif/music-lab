@@ -277,6 +277,10 @@ final class FakeSaveInput: SaveInputBackend {
     var open = true
     var frontmost = true
     var selected = false
+    var swallowedRowClicks = 0
+    var wrongRowSelection = false
+    var changeFieldOnRowClick = false
+    var changeWindowIDOnRowClick = false
     var browserClicks = 0
     var focused: String?
     var fieldValue = ""
@@ -422,10 +426,12 @@ final class FakeSaveInput: SaveInputBackend {
     func saveSlotRows() async throws -> SaveObservation<FakeSaveDialog> {
         trace.append("AX and OCR")
         guard open else { throw DriverError("Fake Save As dialog is closed.") }
-        let image = selected ? selectedImage : unselectedImage
+        let image = wrongRowSelection && clicks > 0 ? changedImage
+            : (selected ? selectedImage : unselectedImage)
         return SaveObservation(dialog: dialog, windowID: intendedWindowID,
                                rows: saveRows(texts, buttons: buttons, image: image)!,
-                               setlists: setlists, texts: texts, titles: buttons, image: image)
+                               setlists: setlists, texts: texts, titles: buttons, fieldValue: fieldValue,
+                               image: image)
     }
 
     func saveRowElements(_ row: SaveSlotEvidence) throws -> (String, String)? {
@@ -472,7 +478,12 @@ final class FakeSaveInput: SaveInputBackend {
             if self.dialog.cancelFrame.contains(point) {
                 if !self.cancelSticks { self.open = false }
             } else if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
-            else { self.selected = true }
+            else {
+                if self.changeFieldOnRowClick { self.fieldValue = "Changed name" }
+                if self.changeWindowIDOnRowClick { self.intendedWindowID = 33 }
+                if self.swallowedRowClicks > 0 { self.swallowedRowClicks -= 1 }
+                else { self.selected = true }
+            }
         }, up: { self.releases += 1 })
     }
 
@@ -709,6 +720,46 @@ func testRealRowSelectionRejectsBrowser() async throws {
 }
 
 @MainActor
+func testSwallowedSaveClick() async throws {
+    let swallowed = FakeSaveInput()
+    swallowed.swallowedRowClicks = 1
+    try await swallowed.selectEmptySaveDestination(targetSlot: "7H")
+    require(swallowed.selected && swallowed.clicks == 2 && swallowed.releases == 2)
+    require(swallowed.moves == 2 && swallowed.returns == 0 && swallowed.pending == 0)
+    for (index, event) in swallowed.trace.enumerated() where event == "down" {
+        require(Array(swallowed.trace[(index - 3)..<index]) == ["hit", "frontmost", "clock"])
+    }
+    let twice = FakeSaveInput()
+    twice.swallowedRowClicks = 2
+    do {
+        try await twice.selectEmptySaveDestination(targetSlot: "7H")
+        require(false)
+    } catch { require(error is DriverError) }
+    require(!twice.selected && twice.clicks == 2 && twice.releases == 2)
+    require(twice.returns == 0 && twice.pending == 0)
+
+    let wrong = FakeSaveInput()
+    wrong.wrongRowSelection = true
+    do {
+        try await wrong.selectEmptySaveDestination(targetSlot: "7H")
+        require(false)
+    } catch { require(error is DriverError) }
+    require(wrong.clicks == 1 && wrong.releases == 1 && wrong.returns == 0 && wrong.pending == 0)
+    for changeField in [true, false] {
+        let changed = FakeSaveInput()
+        changed.swallowedRowClicks = 1
+        changed.changeFieldOnRowClick = changeField
+        changed.changeWindowIDOnRowClick = !changeField
+        do {
+            try await changed.selectEmptySaveDestination(targetSlot: "7H")
+            require(false)
+        } catch { require(error is DriverError) }
+        require(changed.clicks == 1 && changed.releases == 1)
+        require(changed.returns == 0 && changed.pending == 0)
+    }
+}
+
+@MainActor
 func testRealSaveInput() async throws {
     for (fault, failure): (FakeSaveInput.ClickFault, String) in [
         (.moved, "click.dialogIdentityAfterMove"), (.closed, "click.dialogIdentityAfterMove"),
@@ -793,6 +844,7 @@ struct QCSafetyTests {
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()
+        try await testSwallowedSaveClick()
         try await testRealSaveInput()
         try testPreflightArguments()
         let setlists = [

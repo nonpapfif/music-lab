@@ -774,6 +774,7 @@ struct SaveObservation<Dialog: SaveInputDialog> {
     let setlists: [SaveSetlistEvidence]
     let texts: [SaveTextEvidence]
     let titles: [String]
+    let fieldValue: String
     let image: SaveDialogImage
 }
 
@@ -976,30 +977,54 @@ extension SaveInputBackend {
                 throw DriverError("The requested save bank could not be identified.")
             }
             try await clickSaveElement(bank, at: frame.center, in: evidence.dialog)
-            evidence = try await saveSlotRows()
-        }
-        guard let target = exactVacantSlot(evidence.rows, slot: targetSlot),
-              let (label, name) = try saveRowElements(target) else {
-            throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
-        }
-        let point = target.frame.center
-        let hit = try assertTarget(point)
-        // Only the precise name or its own measured AX row group is permitted.
-        let ownGroup = elementRole(hit) == "AXGroup" && elementFrame(hit).map {
-            target.frame.insetBy(dx: -8, dy: -2).contains($0) && $0.contains(target.frame)
-        } == true && elementChildren(hit).contains { sameElement($0, name) } &&
-            elementChildren(hit).contains { sameElement($0, label) }
-        guard sameElement(hit, name) || ownGroup else {
-            throw DriverError("The exact Save As row could not be hit-tested.")
-        }
-        try await clickSaveElement(hit, at: point, in: evidence.dialog) {
-            guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
-                return false
+            let after = try await saveSlotRows()
+            guard after.dialog == evidence.dialog, after.windowID == evidence.windowID,
+                  after.fieldValue == evidence.fieldValue,
+                  after.rows.contains(where: { $0.slot == targetSlot }) else {
+                throw DriverError("Save evidence check failed: click.bankSelection.")
             }
-            return self.sameElement(currentLabel, label) && self.sameElement(currentName, name)
+            evidence = after
         }
-        guard try await selectedSaveDestination(targetSlot) else {
-            throw DriverError("The exact empty destination is not independently selected.")
+        for attempt in 0..<2 {
+            guard let target = exactVacantSlot(evidence.rows, slot: targetSlot),
+                  let (label, name) = try saveRowElements(target) else {
+                throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
+            }
+            let point = target.frame.center
+            let hit = try assertTarget(point)
+            // Only the precise name or its own measured AX row group is permitted.
+            let ownGroup = elementRole(hit) == "AXGroup" && elementFrame(hit).map {
+                target.frame.insetBy(dx: -8, dy: -2).contains($0) && $0.contains(target.frame)
+            } == true && elementChildren(hit).contains { sameElement($0, name) } &&
+                elementChildren(hit).contains { sameElement($0, label) }
+            guard sameElement(hit, name) || ownGroup else {
+                throw DriverError("The exact Save As row could not be hit-tested.")
+            }
+            try await clickSaveElement(hit, at: point, in: evidence.dialog) {
+                guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
+                    return false
+                }
+                return self.sameElement(currentLabel, label) && self.sameElement(currentName, name)
+            }
+            let after = try await saveSlotRows()
+            guard after.dialog == evidence.dialog, after.windowID == evidence.windowID,
+                  after.fieldValue == evidence.fieldValue else {
+                throw DriverError("Save evidence check failed: click.selectionDialogIdentity.")
+            }
+            if selectedSaveSlot(after.rows, setlists: after.setlists, slot: targetSlot) {
+                return
+            }
+            // Retry once only when the first click produced no selection or panel change.
+            // A different state is not a swallowed click; stop rather than click again.
+            guard attempt == 0, selectedMyPresets(after.setlists),
+                  after.rows.allSatisfy({ $0.selected == false }),
+                  evidence.rows.allSatisfy({ $0.selected == false }),
+                  after.texts == evidence.texts, after.titles == evidence.titles,
+                  after.image.samePixels(in: evidence.image.layout.slotPanel, as: evidence.image),
+                  exactVacantSlot(after.rows, slot: targetSlot) != nil else {
+                throw DriverError("The exact empty destination is not independently selected.")
+            }
+            evidence = after
         }
     }
 
@@ -1389,7 +1414,7 @@ extension CortexControl {
             SaveSlotEvidence(slot: row.slot,
                              frame: row.frame.offsetBy(dx: window.minX, dy: window.minY),
                              selected: row.selected, vacant: row.vacant)
-        }, setlists: setlists, texts: texts, titles: titles, image: image)
+        }, setlists: setlists, texts: texts, titles: titles, fieldValue: fieldValue, image: image)
     }
 
     func calibrateSaveDialog(output: URL) async throws {

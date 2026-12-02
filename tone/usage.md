@@ -265,7 +265,10 @@ No green is allowed in another displayed row. My Presets requires its exact OCR 
 with green text in the measured setlist row and no other selected setlist.
 Save As clicks recheck the exact window, dialog, clicked element and current row
 identity after pointer movement, followed by the last hit-test and foreground check
-immediately before mouse down. These checks must complete within 200 ms. Cancel uses the
+immediately before mouse down. These checks must complete within 200 ms. Every row
+click is independently verified; one retry is allowed only when the exact dialog and
+name field, vacant slot evidence, unselected rows and complete panel pixels remain
+unchanged. The retry repeats the full guarded click and verification. Cancel uses the
 center of the live AX Cancel frame and the same guarded pointer click, not AX press.
 The driver waits for the preset browser's distinct bank and slot layout without the
 Save As controls. Escape intentionally closes that browser, not Save As. Both Escape

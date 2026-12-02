@@ -735,8 +735,9 @@ protocol SaveInputBackend {
     var isFrontmost: Bool { get }
     func saveDialogIdentity() throws -> Dialog?
     func sameSaveDialog(_ dialog: Dialog) -> Bool
-    func sameSaveWindow(_ window: Dialog.Element, frame: CGRect) -> Bool
-    func saveDialogClosed(in window: Dialog.Element, frame: CGRect) -> Bool
+    func focusedSaveWindow() -> Dialog.Element?
+    func readPresetBrowserTree(in window: Dialog.Element) throws -> [SaveElementState]
+    func capturePresetBrowserSidebar() async throws -> (SaveDialogImage, CGRect, [String])
     func elementState(_ element: Dialog.Element) -> SaveElementState
     func elementFrame(_ element: Dialog.Element) -> CGRect?
     func elementValue(_ element: Dialog.Element) -> String
@@ -769,6 +770,17 @@ extension SaveInputBackend {
     func elementRole(_ element: Dialog.Element) -> String { elementState(element).role }
 
     func click(_ point: CGPoint) async throws { try await click(point, count: 1) }
+
+    func sameSaveWindow(_ window: Dialog.Element, frame: CGRect) -> Bool {
+        guard let focused = focusedSaveWindow(), sameElement(focused, window),
+              elementFrame(focused) == frame else { return false }
+        return true
+    }
+
+    func presetBrowserVisible(in window: Dialog.Element, frame: CGRect) throws -> Bool {
+        guard isFrontmost, sameSaveWindow(window, frame: frame) else { return false }
+        return presetBrowserLayout(try readPresetBrowserTree(in: window), window: frame)
+    }
 
     func clickSaveElement(
         _ element: Dialog.Element, at point: CGPoint, in dialog: Dialog,
@@ -806,7 +818,7 @@ extension SaveInputBackend {
         }
         try await clickSaveElement(dialog.cancel, at: dialog.cancelFrame.center, in: dialog)
         _ = try await wait("The Save As dialog did not close.", seconds: 4) {
-            self.saveDialogClosed(in: dialog.window, frame: dialog.frame) ? true : nil
+            try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame) ? true : nil
         }
         // Cancel leaves the preset browser open. Never click a slot in that browser.
         guard sameSaveWindow(dialog.window, frame: dialog.frame) else {
@@ -818,11 +830,20 @@ extension SaveInputBackend {
     func dismissPresetBrowser(
         in window: Dialog.Element, frame: CGRect, foreground: Bool
     ) async throws {
+        guard try presetBrowserVisible(in: window, frame: frame) else {
+            throw DriverError("The preset browser is not positively identified.")
+        }
+        let (previous, previousFrame, labels) = try await capturePresetBrowserSidebar()
+        guard previousFrame == frame, presetBrowserSidebarLabels(labels) else {
+            throw DriverError("The preset browser sidebar is not positively identified.")
+        }
         let postEscape = try prepareSaveEscape(foreground: foreground)
         let checksStarted = now()
-        // Keyboard input targets the focused window, not a pointer hit.
-        guard checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
-            self.isFrontmost && self.saveDialogClosed(in: window, frame: frame) &&
+        let (fresh, freshFrame) = try await captureSaveImage()
+        // Escape intentionally closes the identified preset browser, not Save As.
+        guard freshFrame == frame, fresh.samePixels(in: presetBrowserSidebar, as: previous),
+              try checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
+            try self.presetBrowserVisible(in: window, frame: frame) &&
                 self.sameSaveWindow(window, frame: frame) && self.isFrontmost
         }, post: postEscape) else {
             throw DriverError("The preset browser dismissal target or freshness changed.")
@@ -1043,18 +1064,81 @@ extension CortexControl {
         return true
     }
 
-    func sameSaveWindow(_ window: AXUIElement, frame: CGRect) -> Bool {
-        guard let focused = ax.element(kAXFocusedWindowAttribute),
-              CFEqual(focused, window), focused.frame == frame else { return false }
-        return true
+    func focusedSaveWindow() -> AXUIElement? { ax.element(kAXFocusedWindowAttribute) }
+
+    func readPresetBrowserTree(in window: AXUIElement) throws -> [SaveElementState] {
+        let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
+                    kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
+        var pending = [window]
+        var states: [SaveElementState] = []
+        while let element = pending.popLast() {
+            var result: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(
+                element, keys as CFArray, [], &result
+            ) == .success, let values = result as? [Any], values.count == keys.count else {
+                throw DriverError("Could not read the complete preset browser AX tree.")
+            }
+            let attributes = try values.map { raw -> CFTypeRef? in
+                let value = raw as CFTypeRef
+                if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
+                if CFGetTypeID(value) == AXValueGetTypeID(),
+                   AXValueGetType(value as! AXValue) == .axError {
+                    var error = AXError.success
+                    guard AXValueGetValue(value as! AXValue, .axError, &error),
+                          error == .attributeUnsupported || error == .noValue else {
+                        throw DriverError("A preset browser AX attribute could not be read.")
+                    }
+                    return nil
+                }
+                return value
+            }
+            guard let role = attributes[0] as? String, !role.isEmpty,
+                  attributes[1] == nil || attributes[1] is String,
+                  attributes[5] == nil || attributes[5] is [AXUIElement] else {
+                throw DriverError("Incomplete preset browser AX node.")
+            }
+            var frame: CGRect?
+            if attributes[3] != nil || attributes[4] != nil {
+                guard let position = attributes[3], let size = attributes[4],
+                      CFGetTypeID(position) == AXValueGetTypeID(),
+                      CFGetTypeID(size) == AXValueGetTypeID() else {
+                    throw DriverError("Incomplete preset browser AX frame.")
+                }
+                var origin = CGPoint.zero
+                var dimensions = CGSize.zero
+                guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+                      AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
+                      origin.x.isFinite, origin.y.isFinite,
+                      dimensions.width.isFinite, dimensions.height.isFinite else {
+                    throw DriverError("Invalid preset browser AX frame.")
+                }
+                frame = CGRect(origin: origin, size: dimensions)
+            }
+            if ["AXButton", "AXRadioButton", "AXStaticText", "AXTextArea"].contains(role),
+               frame == nil {
+                throw DriverError("A preset browser AX control has no frame.")
+            }
+            if role == "AXStaticText" || role == "AXTextArea" {
+                guard attributes[2] == nil || attributes[2] is String else {
+                    throw DriverError("Invalid preset browser AX text.")
+                }
+            }
+            states.append(SaveElementState(frame: frame, role: role,
+                                          title: attributes[1] as? String ?? "",
+                                          value: attributes[2] as? String ?? ""))
+            pending.append(contentsOf: (attributes[5] as? [AXUIElement] ?? []).reversed())
+        }
+        return states
     }
 
-    func saveDialogClosed(in window: AXUIElement, frame: CGRect) -> Bool {
-        guard sameSaveWindow(window, frame: frame) else { return false }
-        let tree = window.descendants()
-        // A missing or incomplete Save As identity alone is not proof of closure.
-        return tree.contains { $0.role == "AXRadioButton" && $0.title == "GRID" } &&
-            !tree.contains { $0.role == "AXButton" && $0.title == "Cancel" }
+    func capturePresetBrowserSidebar() async throws -> (SaveDialogImage, CGRect, [String]) {
+        let shot = try await screenshot()
+        guard let image = SaveDialogImage(shot.0, frame: shot.1) else {
+            throw DriverError("Preset browser image is unavailable.")
+        }
+        let region = presetBrowserSidebar.offsetBy(dx: shot.1.minX, dy: shot.1.minY)
+        let labels = try recognizedLines(in: region, screenshot: shot).map(\.text)
+        return (image, shot.1, labels)
     }
 
     func saveTexts(_ tree: [AXUIElement], window: CGRect) -> [SaveTextEvidence] {

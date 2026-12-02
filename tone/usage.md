@@ -265,9 +265,11 @@ Save As clicks recheck the exact window, dialog, clicked element and current row
 identity after pointer movement, followed by the last hit-test and foreground check
 immediately before mouse down. These checks must complete within 200 ms. Cancel uses the
 center of the live AX Cancel frame and the same guarded pointer click, not AX press.
-The driver waits for the dialog to close before dismissing the preset browser. Both
-browser-dismissal Escape events require the same focused window and frame, closure of
-Save As, and a final foreground check within 200 ms. Before Return, after OCR and AX
+The driver waits for the preset browser's distinct bank and slot layout without the
+Save As controls. Escape intentionally closes that browser, not Save As. Both Escape
+events require complete AX reads, the browser sidebar labels (Search, Recent, Favorites,
+PRESETS and My Presets), a fresh matching sidebar image, the same focused window and
+frame, and a final foreground check within 200 ms. Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture
 latency and all post-capture checks must fit within 200 ms on a monotonic clock.

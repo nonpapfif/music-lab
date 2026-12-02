@@ -101,7 +101,7 @@ The destination directory must allow creating the temporary file and replacing t
 The [Quad Cortex tools](usage.md#quad-cortex) plan native chains and validate reports
 with Python 3.12. A native Quad Cortex preset is not a plugin-compatible preset file.
 The macOS helper contains the Cortex Control chain-building and save/readback automation.
-Native apply currently fails closed before MIDI or editing: no independent evidence of
+Python native apply currently fails closed before launching any helper: no independent evidence of
 slot vacancy has been established in the archived accessibility data. The standalone
 MIDI helper recalls explicitly selected presets and optionally scenes.
 
@@ -112,7 +112,8 @@ a generated report. No device or Cortex Control access is needed for these comma
 work=$(mktemp -d)
 ./quad_cortex/build-helpers.command "$work/helpers"
 python3.12 -m quad_cortex.qc_control plan "$work/chain"
-"$work/helpers/cortex-driver" --validate "$work/chain/Generation.json" --slot 2F --verify-via 2G
+"$work/helpers/cortex-driver" --validate "$work/chain/Generation.json" \
+  --safety-protocol vacancy-v1 --slot 2F --verify-via 2G
 "$work/helpers/qc-recall" 2F --bank-scheme standard-8 --validate
 ```
 

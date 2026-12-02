@@ -136,3 +136,100 @@ and local environments outside Git. Store generated files under `outputs/`.
 See the [learning guide](documentation/learning-guide.md) for listening exercises and the
 [automation research notes](documentation/automation-research.md) for the boundaries of the public MIDI
 and preset-management interfaces.
+
+## Quad Cortex
+
+### Setup and offline commands
+
+Run from `tone/` with Python 3.12. The Python tools use only the standard library and
+the bundled catalog (the 2026-11-18 archive). The native helper build requires macOS
+and Xcode command-line tools.
+
+```sh
+./quad_cortex/build-helpers.command
+python3.12 -m quad_cortex.qc_control --help
+python3.12 -m quad_cortex.qc_control plan outputs/qc-crunch --name Crunch --gain medium
+./quad_cortex/.build/cortex-driver --help
+./quad_cortex/.build/cortex-driver --validate outputs/qc-crunch/Generation.json \
+  --slot 2F --verify-via 2G
+./quad_cortex/.build/qc-recall --help
+./quad_cortex/.build/qc-recall 2F --validate
+```
+
+Use a fresh output directory when planning. The planner writes `Generation.json` and
+`Quad Cortex Settings.md`. The settings are proposed knob positions, not verified native
+parameter ranges. The original `qc_recipes.guitar_chains` function accepts explicit
+tone directions, audio features, and an optional song profile. For Nolly X plugin presets,
+`qc_recipes.build_nolly` uses the shared `neural_preset.py` codec instead of copying it.
+
+The native driver checks report structure and explicit slot arguments before opening the app.
+`--validate` checks those arguments offline and does not apply the report. The recall helper
+`--validate` prints MIDI group, setlist, program and scene values without creating a MIDI
+client. To validate a saved driver JSON result independently, use:
+
+```sh
+python3.12 -m quad_cortex.qc_control validate-result OUTPUT/Generation.json DRIVER-RESULT.json
+```
+
+Pass `--exit-code` with the original driver process exit code if it was nonzero.
+This validates the result structure and reported settings, not audio or hardware independently.
+
+### Local data
+
+The default catalog and English setup template are in `quad_cortex/reference/qc-devices.json`
+and `quad_cortex/qc-setup.json`. The template includes previously observed control labels.
+For a private local template, set `QC_SETUP` to its absolute path (for example
+`quad_cortex/qc-setup.local.json`). To use a different catalog, set `QC_CATALOG` to a file
+with the same structure. A private historical KICK BACK preset record is used only when its
+song profile is supplied without tone overrides. Set `QC_SAVED_PRESETS` to the local JSON or
+place it at `quad_cortex/local-data/kick-back-presets.json`. The historical record is
+available at `projects/quad-cortex-tone/reference/kick-back-presets.json` in the pre-compaction
+Git tag. Do not treat the record as proof of the currently installed presets. Keep these
+local overrides untracked.
+
+### Hardware operations
+
+Only run the following when the user specifies the exact destination and verification
+slots. The examples are placeholders, not permission to use those slots. Slot 7A is a
+reference: every operation that targets or recalls 7A requires `--allow-reference 7A`.
+The flag does not select a slot by itself and does not bypass the empty-slot requirement.
+The driver and recall helper share an exclusive lock; do not operate another device tool
+or change the app while a command is running.
+
+The native apply path requires the connected USB Quad Cortex, Cortex Control, Accessibility,
+Screen Recording, and input-posting permission on macOS. It targets My Presets with MIDI
+channel 1 and expects a blank preset with In 1 to Multi Out. Connect exactly one Quad Cortex
+MIDI destination. Disable Ignore duplicate PC in the device MIDI settings to permit verified
+recall across banks. Use `--permissions` to inspect permissions, `--request-permissions`
+to request them, and `--preflight` to check the connected app. `--snapshot` prints the
+accessibility tree and `--ocr` prints recognized window text; neither saves a preset.
+
+```sh
+python3.12 -m quad_cortex.qc_control apply OUTPUT \
+  --driver quad_cortex/.build/cortex-driver --slot 2F --verify-via 2G
+```
+
+Repeat `--slot` once per report asset, in report order. All slots must be distinct. The
+verification slot must be different from every destination and should be a known saved preset.
+The driver recalls only the explicitly named slots, requires the destination to be empty,
+adds the supported native blocks in order, selects the exact empty Save As destination,
+then checks block count, settings and route after recalling the verification slot and
+destination. It does not overwrite an occupied slot or select another empty slot on failure.
+The wrapper records the driver's result in `Generation.json` and sets `hardware_verified`
+only for a matching verified result. Inspect any pending preset or partial save before
+attempting another operation. The driver can also be called directly using
+`--report OUTPUT/Generation.json --slot SLOT --verify-via SLOT`; it prints its result JSON.
+
+For preset recall alone, use the MIDI helper with the exact My Presets slot and optionally
+a scene (A–H). This requires the device but not Cortex Control. For example:
+
+```sh
+./quad_cortex/.build/qc-recall 2F
+./quad_cortex/.build/qc-recall 2F --scene C
+```
+
+The MIDI helper sends bank select, program change, and optional scene CC 43 in order
+([Neural DSP MIDI reference](https://neuraldsp.com/manual/quad-cortex)).
+It cannot confirm the device readback. Scene timing, selection of empty slots, save
+destination selection and reload need real-device validation. Check the selected preset,
+scene and output level manually. Do not use the protected reference for an initial test.

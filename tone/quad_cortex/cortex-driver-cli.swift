@@ -120,7 +120,8 @@ private func replayCalibration(_ directory: URL) throws {
         }, role: element.role, title: element.title, value: element.value)
     }
     let dialogDump = try calibrationTree(directory.appendingPathComponent("dialog-axdump.txt"))
-    let browser = try calibrationTree(directory.appendingPathComponent("browser-axdump.txt"))
+    let browser = try calibrationTree(directory.appendingPathComponent("browser-axdump.txt"),
+                                      browser: true)
     func texts(_ states: [SaveElementState]) -> [SaveTextEvidence] {
         states.compactMap { state in
             guard state.role == "AXStaticText", let frame = state.frame else { return nil }
@@ -144,7 +145,8 @@ private func replayCalibration(_ directory: URL) throws {
     let afterCancel = try shot("after-cancel.png")
     let bankStates = banks(tree)
     let decoded = SaveDialogImage(dialog, frame: window)
-    func dialogControls(_ states: [SaveElementState], prefix: String) -> (CGRect, CGRect)? {
+    func dialogControls(_ states: [SaveElementState], prefix: String)
+        -> (CGRect, CGRect, String, SaveElementState)? {
         let cancel = states.filter { $0.role == "AXButton" && $0.title == "Cancel" }
         guard checks.check("\(prefix).cancelIdentity", cancel.count == 1 &&
                            cancel.first?.frame != nil), let cancelFrame = cancel.first?.frame
@@ -154,8 +156,17 @@ private func replayCalibration(_ directory: URL) throws {
             return saveNameFieldMatches(frame, cancel: cancelFrame)
         }
         guard checks.check("\(prefix).nameFieldIdentity", fields.count == 1),
-              let fieldFrame = fields.first?.frame else { return nil }
-        return (cancelFrame, fieldFrame)
+              let field = fields.first, let fieldFrame = field.frame else { return nil }
+        guard let layout = SaveLayout(window: window) else {
+            _ = checks.check("\(prefix).windowSize", false)
+            return nil
+        }
+        let saveFrame = layout.saveButton.offsetBy(dx: window.minX, dy: window.minY)
+        let saves = states.filter { $0.role == "AXButton" && $0.title.isEmpty &&
+            $0.frame == saveFrame }
+        guard checks.check("\(prefix).saveIdentity", saves.count == 1),
+              let save = saves.first else { return nil }
+        return (cancelFrame, fieldFrame, field.value, save)
     }
     guard checks.check("receipt.dialogWindow", dialogDump.first?.frame == window),
           checks.check("receipt.browserWindow", browser.first?.frame == window),
@@ -165,6 +176,8 @@ private func replayCalibration(_ directory: URL) throws {
           let dumpControls = dialogControls(dialogDump, prefix: "receipt.dialogDump"),
           checks.check("receipt.cancelFrameMatch", controls.0 == dumpControls.0),
           checks.check("receipt.nameFieldFrameMatch", controls.1 == dumpControls.1),
+          checks.check("receipt.nameFieldValueMatch", controls.2 == dumpControls.2),
+          checks.check("receipt.saveControlMatch", controls.3 == dumpControls.3),
           savePanelLayout(outlines: tree.filter { $0.role == "AXOutline" }.compactMap(\.frame),
                           titles: bankStates.map(\.title), frameAt: { bankStates[$0].frame },
                           window: window, checks: checks),
@@ -176,7 +189,7 @@ private func replayCalibration(_ directory: URL) throws {
           checks.check("browser.imageFormat", SaveDialogImage(afterCancel, frame: window) != nil),
           try presetBrowserSidebarLabels(
             recognizedLines(
-                in: presetBrowserSidebar.offsetBy(dx: window.minX, dy: window.minY),
+                in: image.layout.browserSidebar.offsetBy(dx: window.minX, dy: window.minY),
                 screenshot: (afterCancel, window)
             ).map(\.text), checks: checks)
     else {

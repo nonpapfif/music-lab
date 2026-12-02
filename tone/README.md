@@ -1,7 +1,8 @@
 # Tone
 
 Use this Music Lab component for MiniFreak patches and matching, Mantra presets and
-measurements, and Neural DSP preset editing. Each task runs on demand from `tone/`.
+measurements, Neural DSP preset editing, and native Quad Cortex chains. Each task runs on
+demand from `tone/`.
 
 ## MiniFreak patches and matching
 
@@ -95,6 +96,33 @@ and extended attributes. Hard links continue to point to the old file. For an ou
 the codec keeps the link and replaces its existing referent. It rejects dangling output symlinks.
 The destination directory must allow creating the temporary file and replacing the target.
 
+## Quad Cortex native automation
+
+The [Quad Cortex tools](usage.md#quad-cortex) plan native chains and validate reports
+with Python 3.12. A native Quad Cortex preset is not a plugin-compatible preset file.
+The macOS helper builds the chain using Cortex Control, saves it to an explicitly
+selected empty My Presets slot, and checks it after recall. The MIDI helper recalls
+explicitly selected presets and optionally scenes.
+
+For an offline smoke check, build both helpers with Apple command-line tools and create
+a generated report. No device or Cortex Control access is needed for these commands.
+
+```sh
+work=$(mktemp -d)
+./quad_cortex/build-helpers.command "$work/helpers"
+python3.12 -m quad_cortex.qc_control plan "$work/chain"
+"$work/helpers/cortex-driver" --validate "$work/chain/Generation.json" --slot 2F --verify-via 2G
+"$work/helpers/qc-recall" 2F --validate
+```
+
+The report should include Brit 2203 and the Zila Fatboy cabinet. Slot 7A is protected:
+both helpers and the Python apply command require an explicit `--allow-reference 7A`
+to select it as a destination or a recall target. No implicit destinations are supported.
+Apply also requires an explicitly named, different verification slot. Read the usage
+guide before operating the device. The restored helpers need a real-device test of the
+empty-slot, save/reload, and scene recall paths. Sound and level still need listening
+validation.
+
 ## Verify
 
 ```sh
@@ -105,5 +133,6 @@ uv run --locked --offline python -m unittest discover -v
 
 The full suite includes MiniFreak integration checks that require the installed Arturia factory
 library and MiniFreak V. The Mantra and Neural DSP tests verify synthetic preset bytes without
-running an Audio Unit. See [MiniFreak validation history](documentation/validation.md) for
-prior checks and the [library regeneration commands](usage.md#regenerate-the-local-library).
+running an Audio Unit. Quad Cortex tests build the native helpers and run offline argument
+validation; they never access the app or send MIDI. See
+[MiniFreak validation history](documentation/validation.md) for prior checks and the [library regeneration commands](usage.md#regenerate-the-local-library).

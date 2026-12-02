@@ -72,10 +72,9 @@ class RunRepository:
     def state(self, key: str) -> Data:
         return read(self.folder(key) / "session.json")
 
-    def analysis_file(self, key: str, analysis_id: str | None, track: str | None = None) -> Path:
+    def analysis_file(self, key: str, analysis_id: str, track: str) -> Path:
         state = self.state(key)
-        chosen = analysis_id or state.get("analysis_id")
-        if not chosen or not ID.fullmatch(chosen):
+        if not analysis_id or not ID.fullmatch(analysis_id):
             raise KeyError("Unknown analysis")
         archives = {entry["id"]: entry for entry in state.get("analyses", [])}
         allowed = (
@@ -83,16 +82,13 @@ class RunRepository:
             | {state.get("analysis_id")}
             | set(archives)
         )
-        if chosen not in allowed:
+        if analysis_id not in allowed:
             raise KeyError("Unknown analysis")
-        folder = self.folder(key) / chosen
-        if track is None:
-            relative = "source.json"
-        else:
-            try:
-                relative = archives[chosen]["midi"][track]["path"]
-            except KeyError as exc:
-                raise KeyError("Unknown source MIDI") from exc
+        folder = self.folder(key) / analysis_id
+        try:
+            relative = archives[analysis_id]["midi"][track]["path"]
+        except KeyError as exc:
+            raise KeyError("Unknown source MIDI") from exc
         path = (folder / relative).resolve()
         if not path.is_relative_to(folder) or not path.is_file():
             raise KeyError("Missing source artifact")

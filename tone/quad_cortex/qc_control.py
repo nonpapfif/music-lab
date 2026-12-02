@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
+import os
 import re
+import stat
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from .tone_common import normalized
+
+
+def _require_native_apply_ready() -> None:
+    raise ValueError("Native apply is disabled until independent slot vacancy is established.")
 
 
 def read_qc_driver_result(
@@ -140,6 +147,30 @@ def apply_native_qc(
     """Apply the published guitar recipe and record the driver's observation."""
     validate_targets(slots, verify_via, allow_reference)
     report_path = output.resolve() / "Generation.json"
+    # Keep the lock inode stable across atomic replacement of Generation.json.
+    lock_path = report_path.with_name(".Generation.json.qc.lock")
+    descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("The generation report lock is not a regular file.")
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("Another apply is in progress for this generation report.") from error
+        _apply_locked(report_path, driver, slots, verify_via, allow_reference)
+    finally:
+        os.close(descriptor)
+
+
+def _apply_locked(
+    report_path: Path,
+    driver: Path,
+    slots: list[str],
+    verify_via: str,
+    allow_reference: str | None,
+) -> None:
+    if report_path.is_symlink():
+        raise ValueError("The generation report must not be a symbolic link.")
     report = json.loads(report_path.read_text(encoding="utf-8"))
     if report["channel"] != "QC":
         raise ValueError("The Cortex driver requires a Quad Cortex generation report.")
@@ -158,12 +189,13 @@ def apply_native_qc(
         {asset["name"] for asset in report["assets"]}
     ) != len(slots):
         raise ValueError("Specify one target slot per uniquely named recipe in report order.")
-    command = [str(driver), "--report", str(report_path)]
+    command = [str(driver), "--report", str(report_path), "--safety-protocol", "vacancy-v1"]
     for slot in slots:
         command.extend(["--slot", slot])
     command.extend(["--verify-via", verify_via])
     if allow_reference:
         command.extend(["--allow-reference", allow_reference])
+    _require_native_apply_ready()
     native: dict[str, Any]
     try:
         process = subprocess.run(

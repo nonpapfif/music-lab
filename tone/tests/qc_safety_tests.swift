@@ -242,6 +242,65 @@ func testCompactSelectedReceipt() throws {
     }
 }
 
+func testSaveStageReceipt() throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-save-stage-20261202")
+    let tree = try calibrationTree(fixture.appendingPathComponent("dialog-axdump.txt"))
+    let window = tree.first!.frame!
+    let layout = SaveLayout(window: window)!
+    let numeric = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }
+    let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
+    func panel(_ candidates: [SaveElementState], checks: SaveChecks = SaveChecks()) -> Bool {
+        let banks = savePanelBanks(candidates, window: window, frameAt: { $0.frame })
+        return savePanelLayout(outlines: outlines, titles: banks.map(\.title),
+                               frameAt: { banks[$0].frame }, window: window, checks: checks)
+    }
+    require(numeric.count == 34)
+    require(panel(numeric))
+    let banks = savePanelBanks(numeric, window: window, frameAt: { $0.frame })
+    require(banks.map(\.title) == (1...32).map(String.init))
+    require(!panel(numeric + [banks[0]]))
+    require(!panel(Array(numeric.dropFirst())))
+    let bank = banks[0]
+    let partialFrame = bank.frame!.offsetBy(dx: -1, dy: 0)
+    for frame in [nil, CGRect.zero, partialFrame] as [CGRect?] {
+        let extra = SaveElementState(frame: frame, role: bank.role, title: bank.title,
+                                     value: bank.value)
+        require(!panel(numeric + [extra]))
+    }
+    let shifted = SaveElementState(frame: partialFrame, role: bank.role, title: bank.title,
+                                   value: bank.value)
+    let checks = SaveChecks()
+    require(!panel([shifted] + numeric.dropFirst(), checks: checks))
+    require(checks.firstFailure == "save.panelBankFrames")
+
+    let cancel = tree.filter { $0.role == "AXButton" && $0.title == "Cancel" }
+    require(cancel.count == 1)
+    let fields = tree.filter {
+        $0.role == "AXTextArea" && $0.frame.map {
+            saveNameFieldMatches($0, cancel: cancel[0].frame!)
+        } == true
+    }
+    require(fields.count == 1 && fields[0].value.isEmpty)
+    let saveFrame = layout.saveButton.offsetBy(dx: window.minX, dy: window.minY)
+    require(tree.filter {
+        $0.role == "AXButton" && $0.title.isEmpty && $0.frame == saveFrame
+    }.count == 1)
+
+    let bitmap = NSBitmapImageRep(data: try Data(contentsOf:
+        fixture.appendingPathComponent("dialog.png")))!
+    let image = SaveDialogImage(bitmap.cgImage!, frame: window)!
+    let texts = tree.compactMap { state -> SaveTextEvidence? in
+        guard state.role == "AXStaticText", let frame = state.frame else { return nil }
+        return saveTextEvidence(state.value, frame: frame, window: window)
+    }
+    let rows = saveRows(texts, buttons: banks.map(\.title), image: image)!
+    let setlists = try saveSetlistEvidence(image: image, screenshot: (bitmap.cgImage!, window),
+                                          checks: SaveChecks())!
+    require(selectedSaveSlot(rows, setlists: setlists, slot: "7H"))
+    require(!selectedSaveSlot(rows, setlists: setlists, slot: "7G"))
+}
+
 func testWindowCaptureBinding() {
     let frame = CGRect(x: 2035, y: 214, width: 1308, height: 960)
     let a = CaptureWindowBinding(id: 11, pid: 7, frame: frame)
@@ -1061,6 +1120,7 @@ struct QCSafetyTests {
         testLazySavePanelFrames()
         try testRealVolatileSaveTexts()
         try testCompactSelectedReceipt()
+        try testSaveStageReceipt()
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealCloseAnimation()

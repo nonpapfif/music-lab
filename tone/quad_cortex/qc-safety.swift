@@ -72,6 +72,25 @@ func standardBankButtons(_ titles: [String]) -> Bool {
     titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
 }
 
+struct CaptureWindowBinding: Equatable {
+    let id: CGWindowID
+    let pid: pid_t
+    let frame: CGRect
+
+    func uniquelyMatches(_ candidates: [CaptureWindowBinding]) -> Bool {
+        let matches = candidates.filter {
+            $0.pid == pid && abs($0.frame.width - frame.width) < 2 &&
+                abs($0.frame.height - frame.height) < 2 &&
+                abs($0.frame.minX - frame.minX) < 2 && abs($0.frame.minY - frame.minY) < 2
+        }
+        return id != 0 && matches.count == 1 && matches[0].id == id
+    }
+
+    func canReuse(_ cached: CaptureWindowBinding?, sameAXWindow: Bool) -> Bool {
+        cached == self && sameAXWindow
+    }
+}
+
 // Observed browser after Cancel (screen5.png), not the Save As layout.
 let presetBrowserSidebar = CGRect(x: 118, y: 274, width: 216, height: 414)
 
@@ -115,9 +134,16 @@ func presetBrowserLayout(_ tree: [SaveElementState], window: CGRect) -> Bool {
     }) else { return false }
     let bankArea = CGRect(x: 332, y: 282, width: 190, height: 376)
     let banks = buttons.filter { Int($0.title) != nil }
-    guard standardBankButtons(banks.map(\.title)), banks.allSatisfy({
-        local($0).map(bankArea.contains) == true
-    }) else { return false }
+    guard standardBankButtons(banks.map(\.title)) else { return false }
+    var bankFrames: [CGRect] = []
+    for bank in banks {
+        guard let number = Int(bank.title), let f = local(bank), !f.isEmpty,
+              bankArea.contains(f), (40...46).contains(f.width), (40...46).contains(f.height),
+              abs(f.minX - (334 + CGFloat((number - 1) % 4) * 46.5)) <= 3,
+              abs(f.minY - (284 + CGFloat((number - 1) / 4) * 46.8)) <= 3,
+              bankFrames.allSatisfy({ $0.intersection(f).isEmpty }) else { return false }
+        bankFrames.append(f)
+    }
     let texts = tree.filter { $0.role == "AXStaticText" }
     // The complete visible bank begins below the browser heading, about 158 pt
     // above the Save As rows. Verify the two columns, not just eight slot strings.

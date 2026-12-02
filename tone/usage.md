@@ -267,9 +267,12 @@ immediately before mouse down. These checks must complete within 200 ms. Cancel 
 center of the live AX Cancel frame and the same guarded pointer click, not AX press.
 The driver waits for the preset browser's distinct bank and slot layout without the
 Save As controls. Escape intentionally closes that browser, not Save As. Both Escape
-events require complete AX reads, the browser sidebar labels (Search, Recent, Favorites,
-PRESETS and My Presets), a fresh matching sidebar image, the same focused window and
-frame, and a final foreground check within 200 ms. Before Return, after OCR and AX
+events require complete AX reads, 32 non-overlapping bank buttons in their grid,
+the browser sidebar labels (Search, Recent, Favorites, PRESETS and My Presets),
+a fresh matching sidebar image, the same focused window ID and frame, and a final
+foreground check within 200 ms. Screen capture and its cached filter are bound
+to the AX window's system window ID; ambiguous same-frame windows are rejected.
+Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture
 latency and all post-capture checks must fit within 200 ms on a monotonic clock.

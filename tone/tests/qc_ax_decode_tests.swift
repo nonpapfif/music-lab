@@ -93,6 +93,9 @@ struct QCAxDecodeTests {
             print("\(result ? "PASS" : "FAIL") \(label)")
             if !result { failed = true }
         }
+        func rejected(_ read: () throws -> Void) -> Bool {
+            do { try read(); return false } catch { return true }
+        }
         for browser in [false, true] {
             let tree = try calibrationTree(fixture.appendingPathComponent(
                 browser ? "browser-axdump.txt" : "dialog-axdump.txt"
@@ -110,6 +113,45 @@ struct QCAxDecodeTests {
             let prefix = browser ? "browser" : "save"
             reset()
             expect("\(prefix) normal absent attributes", accepted(driver, browser: browser, window: window))
+            let frame = tree[bank].frame!
+            // Do not construct a CGRect in the fake result: it normalizes signed dimensions.
+            for (sx, sy) in [(-1, 1), (1, -1), (-1, -1)] {
+                reset()
+                var origin = CGPoint(x: sx < 0 ? frame.maxX : frame.minX,
+                                     y: sy < 0 ? frame.maxY : frame.minY)
+                var size = CGSize(width: frame.width * CGFloat(sx),
+                                  height: frame.height * CGFloat(sy))
+                overrides[bank] = [kAXPositionAttribute: AXValueCreate(.cgPoint, &origin)!,
+                                   kAXSizeAttribute: AXValueCreate(.cgSize, &size)!]
+                expect("\(prefix) negative dimensions \(sx),\(sy) rejected",
+                       !accepted(driver, browser: browser, window: window))
+            }
+            reset()
+            var zero = CGSize.zero
+            let zeroSize = AXValueCreate(.cgSize, &zero)!
+            overrides[bank] = [kAXSizeAttribute: zeroSize]
+            expect("\(prefix) zero bank rejected", !accepted(driver, browser: browser, window: window))
+            reset()
+            let grid = tree.firstIndex { $0.role == "AXRadioButton" && $0.title == "GRID" }!
+            overrides[grid] = [kAXSizeAttribute: zeroSize]
+            expect("\(prefix) zero grid still allowed", accepted(driver, browser: browser, window: window))
+
+            reset()
+            let child = elements[bank + 1]
+            overrides[bank] = [kAXChildrenAttribute: [child] as CFArray]
+            expect("\(prefix) valid child array", try driver.elementChildren(elements[bank]).count == 1)
+            let mixed: [CFTypeRef] = [child, "invalid" as CFString]
+            overrides[bank] = [kAXChildrenAttribute: mixed as CFArray]
+            expect("\(prefix) mixed children rejected", rejected {
+                _ = try driver.elementChildren(elements[bank])
+            })
+            expect("\(prefix) mixed children in batch rejected", rejected {
+                _ = try driver.elementState(elements[bank])
+            })
+            overrides[bank] = [kAXChildrenAttribute: "invalid" as CFString]
+            expect("\(prefix) nonarray children rejected", rejected {
+                _ = try driver.elementChildren(elements[bank])
+            })
             for error: AXError in [.cannotComplete, .failure] {
                 reset(tree + [tree[bank]])
                 expect("\(prefix) extra bank rejected", !accepted(driver, browser: browser, window: window))

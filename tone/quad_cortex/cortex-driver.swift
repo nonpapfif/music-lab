@@ -49,7 +49,8 @@ private func panelFrame(_ position: CFTypeRef?, _ size: CFTypeRef?) throws -> CG
     guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
           AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
           origin.x.isFinite, origin.y.isFinite,
-          dimensions.width.isFinite, dimensions.height.isFinite else {
+          dimensions.width.isFinite, dimensions.height.isFinite,
+          dimensions.width >= 0, dimensions.height >= 0 else {
         throw DriverError("Invalid preset panel AX frame.")
     }
     return CGRect(origin: origin, size: dimensions)
@@ -57,10 +58,16 @@ private func panelFrame(_ position: CFTypeRef?, _ size: CFTypeRef?) throws -> CG
 
 private func panelElements(_ value: CFTypeRef?) throws -> [AXUIElement] {
     guard let value else { return [] }
-    guard let elements = value as? [AXUIElement] else {
+    guard CFGetTypeID(value) == CFArrayGetTypeID(), let elements = value as? [Any] else {
         throw DriverError("Invalid preset panel AX children.")
     }
-    return elements
+    return try elements.map {
+        let element = $0 as CFTypeRef
+        guard CFGetTypeID(element) == AXUIElementGetTypeID() else {
+            throw DriverError("Invalid preset panel AX children.")
+        }
+        return (element as! AXUIElement)
+    }
 }
 
 extension AXUIElement {

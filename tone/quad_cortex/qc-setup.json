@@ -1,0 +1,44 @@
+{
+  "instructions": [
+    "# Quad Cortex setup",
+    "Open an empty preset in Cortex Control and select the input and output for your rig.",
+    "Add the blocks in the order shown. Knob values use a scale from 0 to 10. Use the device default for omitted values.",
+    "Check control names and ranges in Cortex Control before applying the settings.",
+    "Save to an available slot, then reopen the preset and check its sound and output level."
+  ],
+  "sheet_tone": "Tone reference",
+  "official_name": "Official catalog",
+  "observed_controls": "Recorded Cortex Control labels",
+  "saved_recalled": "Local recall record for {preset} in {setlist} slot {slot}, with {input} to {output} and amplifier output {amp_output_approx:g}.",
+  "cortex_labels": {
+    "112 US DLX Black C12K 00s": "112 US DLX Black C12K 00s (M)",
+    "212 Zila Fatboy V30 '02": "212 Zila Fatboy V30 02 (M)",
+    "212 CA Recto V30 ’98": "212 CA Recto V30 98 (M)"
+  },
+  "observed_control_names": {
+    "Green 808": [
+      "OVERDRIVE",
+      "TONE",
+      "LEVEL"
+    ],
+    "Brit 2203": [
+      "GAIN",
+      "BASS",
+      "MID",
+      "TREBLE",
+      "PRESENCE",
+      "MASTER",
+      "OUTPUT"
+    ],
+    "CA Duo Ch3 Vintage": [
+      "GAIN",
+      "BASS",
+      "MID",
+      "TREBLE",
+      "PRESENCE",
+      "MASTER",
+      "OUTPUT"
+    ]
+  },
+  "observed_mics": "Recorded microphones: Dynamic 57 / Ribbon 160"
+}

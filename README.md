@@ -9,7 +9,7 @@ Existing jobs and sessions use their recorded source and state paths.
 | Task | Setup, commands, and results |
 | --- | --- |
 | Recording timelines, stem separation and layer evidence, audio transcription, band arrangements and scores, Music Copy, and PDF score analysis | [Studio](studio/README.md) |
-| MiniFreak patches and matching, Mantra presets and measurements, and Neural DSP preset editing | [Tone](tone/README.md) |
+| MiniFreak patches and matching, Mantra presets and measurements, Neural DSP preset editing, and native Quad Cortex planning and automation | [Tone](tone/README.md), [Quad Cortex](tone/quad_cortex/) |
 
 The [timeline command](studio/docs/recording-timeline.md) runs `python -m recording_timeline`
 from `studio/`. Its [entry point](studio/recording_timeline/__main__.py) calls `bundle.prepare`

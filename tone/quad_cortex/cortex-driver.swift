@@ -1,0 +1,1291 @@
+import AppKit
+import ApplicationServices
+import CoreMIDI
+import Foundation
+import ScreenCaptureKit
+import Vision
+
+struct DriverError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+extension AXUIElement {
+    func attribute(_ key: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(self, key as CFString, &value) == .success else {
+            return nil
+        }
+        return value
+    }
+
+    func string(_ key: String) -> String? {
+        if let string = attribute(key) as? String { return string }
+        return (attribute(key) as? NSNumber)?.stringValue
+    }
+
+    func element(_ key: String) -> AXUIElement? {
+        guard let value = attribute(key), CFGetTypeID(value) == AXUIElementGetTypeID() else {
+            return nil
+        }
+        return (value as! AXUIElement)
+    }
+
+    var children: [AXUIElement] { attribute(kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+    var role: String { string(kAXRoleAttribute) ?? "" }
+    var title: String { string(kAXTitleAttribute) ?? "" }
+    var descriptionText: String { string(kAXDescriptionAttribute) ?? "" }
+    var valueText: String { string(kAXValueAttribute) ?? "" }
+
+    var frame: CGRect? {
+        guard let position = attribute(kAXPositionAttribute),
+              let dimensions = attribute(kAXSizeAttribute),
+              CFGetTypeID(position) == AXValueGetTypeID(),
+              CFGetTypeID(dimensions) == AXValueGetTypeID()
+        else { return nil }
+        var origin = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+              AXValueGetValue(dimensions as! AXValue, .cgSize, &size),
+              size.width > 0, size.height > 0
+        else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+
+    func descendants() -> [AXUIElement] { [self] + children.flatMap { $0.descendants() } }
+
+    func set(_ key: String, _ value: CFTypeRef) throws {
+        let code = AXUIElementSetAttributeValue(self, key as CFString, value)
+        guard code == .success else {
+            throw DriverError("Cortex Control refused to set \(key) (\(code.rawValue)).")
+        }
+    }
+}
+
+struct RecognizedLine {
+    let text: String
+    let frame: CGRect
+}
+
+extension CGRect {
+    var center: CGPoint { CGPoint(x: midX, y: midY) }
+}
+
+@MainActor
+final class CortexControl {
+    let app: NSRunningApplication
+    let ax: AXUIElement
+    private var capture: SCContentFilter?
+    private var capturingFrame: CGRect?
+    private static var screenInitialized = false
+    private var mouseEventNumber: Int64 = 1_000
+
+    private static let bundleID = "com.NeuralDSP.CortexControl"
+
+    init(app: NSRunningApplication) {
+        self.app = app
+        self.ax = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(ax, 1.5)
+    }
+
+    static func running() throws -> CortexControl {
+        guard let app = NSRunningApplication.runningApplications(
+            withBundleIdentifier: bundleID
+        ).first else {
+            throw DriverError("Open Cortex Control and connect the Quad Cortex.")
+        }
+        return CortexControl(app: app)
+    }
+
+    static func open() async throws -> CortexControl {
+        if let running = try? running() { return running }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            throw DriverError("Cortex Control is not installed.")
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        let started = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
+        return CortexControl(app: started)
+    }
+
+    var window: AXUIElement? {
+        ax.element(kAXFocusedWindowAttribute) ?? ax.element(kAXMainWindowAttribute)
+            ?? (ax.attribute(kAXWindowsAttribute) as? [AXUIElement])?.first
+    }
+
+    func windowFrame() throws -> CGRect {
+        guard let frame = window?.frame else {
+            throw DriverError("Cortex Control has no available window.")
+        }
+        return frame
+    }
+
+    func elements() throws -> [AXUIElement] {
+        guard let window else { throw DriverError("Cortex Control has no available window.") }
+        return window.descendants()
+    }
+
+    static func initializeWindowServer() {
+        if !screenInitialized {
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            screenInitialized = true
+        }
+    }
+
+    var isFrontmost: Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    }
+
+    func activate() async throws {
+        if !isFrontmost {
+            guard let url = app.bundleURL else {
+                throw DriverError("Cortex Control has no launchable application bundle.")
+            }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            config.addsToRecentItems = false
+            try await NSWorkspace.shared.openApplication(at: url, configuration: config)
+        }
+        if let window { AXUIElementPerformAction(window, kAXRaiseAction as CFString) }
+        _ = try await wait("Cortex Control did not become the frontmost application.") {
+            self.isFrontmost ? true : nil
+        }
+    }
+
+    func assertFrontmost(_ action: String) throws {
+        let front = NSWorkspace.shared.frontmostApplication
+        guard front?.processIdentifier == app.processIdentifier else {
+            let owner = front?.localizedName ?? "no application"
+            throw DriverError("Cortex Control lost focus to \(owner) before \(action).")
+        }
+    }
+
+    func wait<T>(
+        _ message: String,
+        seconds: Double = 4,
+        _ condition: () async throws -> T?
+    ) async throws -> T {
+        let deadline = Date().addingTimeInterval(seconds)
+        repeat {
+            if let result = try await condition() { return result }
+            try await pause(0.16)
+        } while Date() < deadline
+        throw DriverError(message)
+    }
+
+    func pause(_ seconds: Double = 0.13) async throws {
+        try await Task.sleep(for: .seconds(seconds))
+    }
+
+    func key(_ code: CGKeyCode, flags: CGEventFlags = []) async throws {
+        try assertFrontmost("sending key \(code)")
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
+                throw DriverError("Could not create a keyboard event.")
+            }
+            event.flags = flags
+            event.postToPid(app.processIdentifier)
+        }
+        try await pause()
+    }
+
+    func type(_ text: String) async throws {
+        try assertFrontmost("entering the preset name")
+        let utf16 = Array(text.utf16)
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else {
+                throw DriverError("Could not create a text entry event.")
+            }
+            event.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
+            event.postToPid(app.processIdentifier)
+        }
+        try await pause()
+    }
+
+    func assertTarget(_ point: CGPoint) throws {
+        guard try windowFrame().contains(point) else {
+            throw DriverError("The target is outside Cortex Control.")
+        }
+        let system = AXUIElementCreateSystemWide()
+        var element: AXUIElement?
+        var owner: pid_t = 0
+        let hit = AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &element)
+        guard hit == .success, let element, AXUIElementGetPid(element, &owner) == .success,
+              owner == app.processIdentifier else {
+            throw DriverError("Another window obscures Cortex Control at \(Int(point.x)), \(Int(point.y)).")
+        }
+    }
+
+    func click(_ point: CGPoint, count: Int = 1) async throws {
+        try assertFrontmost("clicking at \(Int(point.x)), \(Int(point.y))")
+        try assertTarget(point)
+        let source = CGEventSource(stateID: .privateState)
+        guard CGWarpMouseCursorPosition(point) == .success else {
+            throw DriverError("The pointer could not reach Cortex Control.")
+        }
+        for index in 1...count {
+            mouseEventNumber += 1
+            for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+                if kind != .leftMouseUp {
+                    try assertFrontmost("clicking at \(Int(point.x)), \(Int(point.y))")
+                }
+                guard let event = CGEvent(
+                    mouseEventSource: source, mouseType: kind,
+                    mouseCursorPosition: point, mouseButton: .left
+                ) else { throw DriverError("Could not create a Cortex Control mouse event.") }
+                event.setIntegerValueField(.mouseEventClickState, value: kind == .mouseMoved ? 0 : Int64(index))
+                event.setIntegerValueField(.mouseEventNumber, value: mouseEventNumber)
+                event.setDoubleValueField(.mouseEventPressure, value: kind == .leftMouseDown ? 1 : 0)
+                event.post(tap: .cghidEventTap)
+                if kind != .leftMouseUp { try await pause(0.10) }
+            }
+        }
+        try await pause()
+    }
+
+    func drag(from start: CGPoint, to end: CGPoint) async throws {
+        try assertFrontmost("dragging a stock block")
+        try assertTarget(start)
+        try assertTarget(end)
+        guard CGWarpMouseCursorPosition(start) == .success else {
+            throw DriverError("The pointer could not reach the model list.")
+        }
+        let source = CGEventSource(stateID: .privateState)
+        mouseEventNumber += 1
+        func post(_ kind: CGEventType, at point: CGPoint, toAppOnly: Bool = false) throws {
+            guard let event = CGEvent(
+                mouseEventSource: source, mouseType: kind,
+                mouseCursorPosition: point, mouseButton: .left
+            ) else { throw DriverError("Could not create a Cortex Control drag event.") }
+            event.setIntegerValueField(.mouseEventClickState, value: kind == .mouseMoved ? 0 : 1)
+            event.setIntegerValueField(.mouseEventNumber, value: mouseEventNumber)
+            event.setDoubleValueField(
+                .mouseEventPressure, value: kind == .leftMouseDown || kind == .leftMouseDragged ? 1 : 0
+            )
+            if toAppOnly {
+                event.postToPid(app.processIdentifier)
+            } else {
+                event.post(tap: .cghidEventTap)
+            }
+        }
+        try post(.mouseMoved, at: start)
+        try await pause(0.10)
+        try assertFrontmost("starting a stock block drag")
+        try post(.leftMouseDown, at: start)
+        do {
+            try await pause(0.12)
+            for fraction in [0.05, 0.15, 0.35, 0.60, 0.85, 1.0] {
+                try assertFrontmost("placing the selected stock block")
+                let pointer = CGPoint(
+                    x: start.x + (end.x - start.x) * fraction,
+                    y: start.y + (end.y - start.y) * fraction
+                )
+                try post(.leftMouseDragged, at: pointer)
+                try await pause(0.055)
+            }
+            try assertFrontmost("dropping the selected stock block")
+            try assertTarget(end)
+            try post(.leftMouseUp, at: end)
+        } catch {
+            try? post(.leftMouseUp, at: start, toAppOnly: true)
+            throw error
+        }
+        try await pause()
+    }
+
+    func click(_ element: AXUIElement, count: Int = 1) async throws {
+        guard let frame = element.frame else {
+            throw DriverError("A Cortex Control UI element has no frame.")
+        }
+        try await click(frame.center, count: count)
+    }
+
+    func screenshot() async throws -> (CGImage, CGRect) {
+        Self.initializeWindowServer()
+        let frame = try windowFrame()
+        if capture == nil || capturingFrame != frame {
+            let content = try await SCShareableContent.excludingDesktopWindows(
+                true, onScreenWindowsOnly: true
+            )
+            guard let window = content.windows.first(where: {
+                $0.owningApplication?.processID == app.processIdentifier
+                    && abs($0.frame.width - frame.width) < 2
+                    && abs($0.frame.height - frame.height) < 2
+                    && abs($0.frame.minX - frame.minX) < 2
+                    && abs($0.frame.minY - frame.minY) < 2
+            }) else {
+                throw DriverError("Screen Recording could not locate the Cortex Control window.")
+            }
+            capture = SCContentFilter(desktopIndependentWindow: window)
+            capturingFrame = frame
+        }
+        guard let capture else { throw DriverError("Screen capture is unavailable.") }
+        let configuration = SCStreamConfiguration()
+        configuration.width = Int(frame.width * CGFloat(capture.pointPixelScale))
+        configuration.height = Int(frame.height * CGFloat(capture.pointPixelScale))
+        configuration.ignoreShadowsSingleWindow = true
+        configuration.showsCursor = false
+        let image = try await SCScreenshotManager.captureImage(
+            contentFilter: capture, configuration: configuration
+        )
+        return (image, frame)
+    }
+
+    func lines(in region: CGRect? = nil) async throws -> [RecognizedLine] {
+        let (image, frame) = try await screenshot()
+        let region = region ?? frame
+        let clipped = frame.intersection(region)
+        guard !clipped.isNull else { return [] }
+        let scaleX = CGFloat(image.width) / frame.width
+        let scaleY = CGFloat(image.height) / frame.height
+        let pixelRect = CGRect(
+            x: (clipped.minX - frame.minX) * scaleX, y: (clipped.minY - frame.minY) * scaleY,
+            width: clipped.width * scaleX, height: clipped.height * scaleY
+        )
+        guard let cropped = image.cropping(to: pixelRect.integral) else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["en-US"]
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: cropped).perform([request])
+        return (request.results ?? []).compactMap { observation in
+            guard let candidate = observation.topCandidates(1).first else { return nil }
+            let bounds = observation.boundingBox
+            let rect = CGRect(
+                x: clipped.minX + bounds.minX * clipped.width,
+                y: clipped.minY + (1 - bounds.maxY) * clipped.height,
+                width: bounds.width * clipped.width,
+                height: bounds.height * clipped.height
+            )
+            return RecognizedLine(text: candidate.string, frame: rect)
+        }
+    }
+}
+
+struct RecipeReport: Decodable {
+    let channel: String
+    let assets: [Recipe]
+}
+
+struct Recipe: Decodable {
+    let name: String
+    let blocks: [RecipeBlock]
+    let settings_scale: String
+}
+
+struct RecipeBlock: Decodable {
+    let name: String
+    let cortex_control_name: String?
+    let settings: [String: Double]
+
+    var category: String? {
+        switch name {
+        case "Green 808": return "OVERDRIVE"
+        case "US DLX 65 Reissue", "Brit 2203", "CA Duo Ch3 Vintage", "CA Duo Ch3 Modern":
+            return "AMP"
+        case "112 US DLX Black C12K 00s", "212 Zila Fatboy V30 '02", "212 CA Recto V30 ’98":
+            return "CAB"
+        case "Digital Delay": return "DELAY"
+        case "Room", "Hall": return "REVERB"
+        default: return nil
+        }
+    }
+
+    var label: String { cortex_control_name ?? name }
+}
+
+struct AppliedBlock: Codable {
+    let name: String
+    let settings: [String: Double]
+    let displayed_settings: [String: String]
+}
+
+struct AppliedPreset: Encodable {
+    let requested_name: String
+    let name: String
+    let slot: String
+    let setlist = "My Presets"
+    let input = "In 1"
+    let output = "Multi Out"
+    var blocks: [AppliedBlock]
+    var verified = false
+}
+
+struct DriverResult: Encodable {
+    var status = "failed"
+    var stage = "preflight"
+    var presets: [AppliedPreset] = []
+    var pending_preset: AppliedPreset?
+    var error: String?
+    var cortex_control_version: String?
+}
+
+struct PresetHeader: Equatable {
+    let slot: String
+    let name: String
+    let dirty: Bool
+
+    var isEmpty: Bool { ["unsaved", "empty"].contains(name.lowercased()) }
+}
+
+func normalized(_ name: String) -> String {
+    name.precomposedStringWithCompatibilityMapping.lowercased().filter { $0.isLetter || $0.isNumber }
+}
+
+func numericValue(_ text: String) -> Double? {
+    guard let range = text.range(
+        of: #"^[-+−]?\d+(?:\.\d+)?$"#, options: .regularExpression
+    ) else { return nil }
+    return Double(text[range].replacingOccurrences(of: "−", with: "-"))
+}
+
+func knobWireValue(_ value: Double) -> String {
+    String(format: "%.1f", value)
+}
+
+func devicePresetName(_ name: String) -> String {
+    let latin = (name.applyingTransform(.toLatin, reverse: false) ?? name)
+        .folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+    let cleaned = latin.replacingOccurrences(
+        of: #"[^A-Za-z0-9 ._-]"#, with: " ", options: .regularExpression
+    ).split(separator: " ").joined(separator: " ")
+    let reserved = ["", "unsaved", "empty"]
+    let base = reserved.contains(cleaned.lowercased()) ? "TD Tone" : cleaned
+    return String(base.prefix(24)).trimmingCharacters(in: .whitespaces)
+}
+
+extension CortexControl {
+    func connectionVersion() throws -> String? {
+        let tree = try elements()
+        let hasStockName = tree.contains {
+            $0.role == "AXTextArea" && $0.valueText == "Neural DSP Quad Cortex"
+        }
+        if !hasStockName {
+            let endpoints = (0..<MIDIGetNumberOfDestinations()).filter { index in
+                var label: Unmanaged<CFString>?
+                let status = MIDIObjectGetStringProperty(
+                    MIDIGetDestination(index), kMIDIPropertyDisplayName, &label
+                )
+                return status == noErr && label?.takeRetainedValue() as String? == "Quad Cortex"
+            }
+            guard endpoints.count == 1 else { return nil }
+        }
+        return tree.first { $0.valueText.hasPrefix("Cortex Control v") }?.valueText
+    }
+
+    func requireConnection() throws -> String {
+        guard let version = try connectionVersion() else {
+            throw DriverError("Connect a Quad Cortex and wait for Cortex Control to finish syncing.")
+        }
+        return version
+    }
+
+    func isGrid() throws -> Bool {
+        try elements().contains { $0.role == "AXRadioButton" && $0.title == "GRID" && $0.valueText == "1" }
+    }
+
+    func gridTab() throws -> CGRect {
+        guard let frame = try elements().first(where: {
+            $0.role == "AXRadioButton" && $0.title == "GRID"
+        })?.frame else {
+            throw DriverError("The Cortex Control Grid tab is unavailable.")
+        }
+        return frame
+    }
+
+    func presetHeader() async throws -> PresetHeader? {
+        guard try isGrid() else { return nil }
+        let window = try windowFrame()
+        let tab = try gridTab()
+        let region = CGRect(
+            x: window.minX + window.width * 0.31, y: tab.maxY,
+            width: window.width * 0.31, height: tab.height * 0.70
+        )
+        let title = try await lines(in: region).sorted { $0.frame.minX < $1.frame.minX }
+            .map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return Self.parseHeader(title)
+    }
+
+    static func parseHeader(_ title: String) -> PresetHeader? {
+        guard let match = title.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H](?=\s)"#, options: .regularExpression) else {
+            return nil
+        }
+        let slot = String(title[match])
+        let name = title[match.upperBound...]
+        let dirty = name.contains("*") || name.contains("∗")
+        let clean = name.trimmingCharacters(in: CharacterSet(charactersIn: "*∗ "))
+        guard !clean.isEmpty else { return nil }
+        return PresetHeader(slot: slot, name: clean, dirty: dirty)
+    }
+
+    func showGrid() async throws {
+        if try isGrid() { return }
+        try await key(18, flags: .maskCommand)
+        _ = try await wait("Cortex Control Grid could not be opened.") {
+            try self.isGrid() ? true : nil
+        }
+    }
+
+    func requireCalibratedCapture() async throws {
+        let tab = try gridTab()
+        let labels = try await lines(in: tab)
+        guard labels.contains(where: { normalized($0.text) == "grid" }) else {
+            throw DriverError("Screen capture does not match Cortex Control's displayed coordinates.")
+        }
+    }
+
+    func gridCells() throws -> [[CGRect]] {
+        let tab = try gridTab()
+        let tree = try elements()
+        let candidates = tree.compactMap { element -> CGRect? in
+            guard element.role == "AXGroup", let frame = element.frame,
+                  frame.minY > tab.maxY, frame.minY < tab.maxY + tab.height * 9,
+                  frame.width > tab.height * 1.52, frame.width < tab.height * 2.04,
+                  abs(frame.width - frame.height) < 3
+            else { return nil }
+            return frame
+        }
+        let byRow = Dictionary(grouping: candidates, by: { Int($0.minY.rounded()) })
+        let rows = byRow.sorted { $0.key < $1.key }.compactMap { _, row -> [CGRect]? in
+            let unique = row.reduce(into: [CGRect]()) { result, frame in
+                if !result.contains(frame) { result.append(frame) }
+            }.sorted { $0.minX < $1.minX }
+            guard unique.count == 8 else { return nil }
+            return unique
+        }
+        guard rows.count >= 4 else {
+            throw DriverError("The Quad Cortex Grid did not expose four rows of eight slots.")
+        }
+        // Eight 109-point grid cells have matching inner groups. Use the larger row for each.
+        var result: [[CGRect]] = []
+        for row in rows where result.last.map({
+            row[0].minY - $0[0].minY > tab.height
+        }) ?? true {
+            result.append(row)
+        }
+        guard result.count == 4 else {
+            throw DriverError("Could not identify all four Quad Cortex Grid rows.")
+        }
+        return result
+    }
+
+    func requireRoute(_ rows: [[CGRect]]) throws {
+        let first = rows[0]
+        let text = try elements().filter {
+            guard let frame = $0.frame else { return false }
+            return $0.role == "AXStaticText" &&
+                (first[0].minY...first[0].maxY).contains(frame.midY)
+        }
+        func labels(_ test: (CGRect) -> Bool) -> [String] {
+            text.compactMap { element -> (CGRect, String)? in
+                guard let frame = element.frame, test(frame) else { return nil }
+                return (frame, element.valueText)
+            }.sorted { $0.0.minY < $1.0.minY }.map(\.1)
+        }
+        guard labels({ (first[0].minX - 40..<first[0].minX).contains($0.maxX) }) == ["In", "1"],
+              labels({ (first[7].maxX..<first[7].maxX + 40).contains($0.minX) }) == ["Multi", "Out"] else {
+            throw DriverError("The new Grid is not routed from In 1 to Multi Out.")
+        }
+    }
+
+    func category(_ category: String) throws -> AXUIElement? {
+        try elements().first { $0.role == "AXStaticText" && $0.valueText == category }
+    }
+
+    func ensureCategories() async throws {
+        if try category("AMP") != nil && category("CAB") != nil { return }
+        try await key(47, flags: .maskCommand)
+        _ = try await wait("The Cortex Control device category list could not be opened.") {
+            try self.category("AMP") != nil && self.category("CAB") != nil ? true : nil
+        }
+    }
+
+    func scroll(at point: CGPoint, pixels: Int32) async throws {
+        try assertFrontmost("scrolling the model list")
+        try assertTarget(point)
+        guard CGWarpMouseCursorPosition(point) == .success,
+              let event = CGEvent(
+                scrollWheelEvent2Source: CGEventSource(stateID: .privateState),
+                units: .pixel, wheelCount: 1, wheel1: pixels,
+                wheel2: 0, wheel3: 0
+              ) else { throw DriverError("Could not scroll the Cortex Control model list.") }
+        event.location = point
+        event.post(tap: .cghidEventTap)
+        try await pause(0.24)
+    }
+
+    func selectModel(_ block: RecipeBlock, at cell: CGRect) async throws {
+        guard let categoryName = block.category else {
+            throw DriverError("Unsupported Cortex Control model \(block.name).")
+        }
+        try await click(cell.center)
+        try await ensureCategories()
+        let category = try await wait("The \(categoryName) category was not available.") {
+            try self.category(categoryName)
+        }
+        guard let categoryFrame = category.frame else {
+            throw DriverError("The \(categoryName) category has no visible position.")
+        }
+        let win = try windowFrame()
+        let tab = try gridTab()
+        let categoryPaneWidth = win.width * 0.245
+        let chevron = CGPoint(
+            x: win.minX + categoryPaneWidth - tab.height * 0.31, y: categoryFrame.midY
+        )
+        try await click(chevron)
+        _ = try await wait("The \(categoryName) model list did not open.") {
+            guard let header = try self.category(categoryName)?.frame,
+                  header.height < tab.height * 0.72,
+                  header.midY < tab.maxY + tab.height
+            else { return nil as Bool? }
+            return true
+        }
+
+        let region = CGRect(
+            x: win.minX + tab.height * 0.95, y: tab.maxY + tab.height * 1.25,
+            width: categoryPaneWidth - tab.height, height: win.maxY - tab.maxY - tab.height * 2.0
+        )
+        let expected = normalized(block.label)
+        var seen = Set<[String]>()
+        for _ in 0..<30 {
+            let lines = try await self.lines(in: region)
+            let matches = lines.filter { normalized($0.text) == expected }
+            if matches.count == 1, let line = matches.first {
+                try await drag(from: line.frame.center, to: cell.center)
+                return
+            }
+            guard matches.isEmpty else {
+                throw DriverError("Multiple visible models match \(block.label).")
+            }
+            let state = lines.map(\.text)
+            guard !state.isEmpty else {
+                throw DriverError("The \(categoryName) model names could not be read.")
+            }
+            if !seen.insert(state).inserted { break }
+            try await scroll(at: region.center, pixels: -480)
+        }
+        throw DriverError("The exact stock model \(block.label) was not found in \(categoryName).")
+    }
+}
+
+extension CortexControl {
+    func focusedNameField() -> AXUIElement? {
+        let focused = ax.element(kAXFocusedUIElementAttribute)
+        return focused?.role == "AXTextArea" ? focused : nil
+    }
+
+    func saveNameField() throws -> AXUIElement? {
+        let tree = try elements()
+        guard let cancel = tree.first(where: { $0.role == "AXButton" && $0.title == "Cancel" }),
+              let position = cancel.frame else { return nil }
+        let fields = tree.filter {
+            guard $0.role == "AXTextArea", let frame = $0.frame else { return false }
+            return frame.width > position.width * 4 && abs(frame.maxY - position.maxY) < 3
+        }
+        return fields.count == 1 ? fields.first : nil
+    }
+
+    // Row identity comes from a separate first accessibility column, never OCR proximity.
+    func rowTextColumns(_ row: AXUIElement) -> [String]? {
+        let children = row.children
+        let columns = children.compactMap { child -> String? in
+            if child.role == "AXStaticText" { return child.valueText }
+            if child.role == "AXCell", child.children.count == 1,
+               let text = child.children.first, text.role == "AXStaticText" {
+                return text.valueText
+            }
+            return nil
+        }
+        return columns.count == children.count ? columns : nil
+    }
+
+    func saveDialogOutline() throws -> CGRect {
+        let outlines = try elements().filter { $0.role == "AXOutline" }.compactMap(\.frame)
+        guard outlines.count == 1, let outline = outlines.first else {
+            throw DriverError("The Save As setlist panel could not be identified.")
+        }
+        return outline
+    }
+
+    func saveSlotRows(outline: CGRect) throws -> [SaveSlotEvidence] {
+        let frame = try windowFrame()
+        let viewport = CGRect(
+            x: outline.maxX, y: outline.minY, width: frame.maxX - outline.maxX,
+            height: outline.height
+        )
+        return try elements().compactMap { row in
+            guard row.role == "AXRow" else { return nil }
+            guard let frame = row.frame else {
+                throw DriverError("Cannot identify a Save As accessibility row.")
+            }
+            guard viewport.contains(frame.center) else { return nil }
+            guard let columns = rowTextColumns(row), columns.count >= 2,
+                  qc_slot_index(columns[0]) >= 0 else {
+                throw DriverError("Cannot identify a standard Save As slot row.")
+            }
+            return SaveSlotEvidence(
+                accessibleColumns: columns, frame: frame,
+                selected: row.attribute(kAXSelectedAttribute) as? Bool
+            )
+        }
+    }
+
+    func saveSetlistRows(outline: CGRect) throws -> [SaveSetlistEvidence] {
+        try elements().compactMap { row in
+            guard row.role == "AXRow" else { return nil }
+            guard let frame = row.frame else {
+                throw DriverError("Cannot identify a Save As accessibility row.")
+            }
+            guard outline.contains(frame.center) else { return nil }
+            guard let columns = rowTextColumns(row), columns.count == 1 else {
+                throw DriverError("Cannot identify a Save As setlist row.")
+            }
+            return SaveSetlistEvidence(
+                name: columns[0], frame: frame, selected: row.attribute(kAXSelectedAttribute) as? Bool
+            )
+        }
+    }
+
+    func matchingPixels(
+        in region: CGRect, screenshot: (CGImage, CGRect),
+        matching: (NSColor) -> Bool
+    ) -> Int {
+        let (image, frame) = screenshot
+        let clipped = frame.intersection(region)
+        if clipped.isNull { return 0 }
+        let scaleX = CGFloat(image.width) / frame.width
+        let scaleY = CGFloat(image.height) / frame.height
+        let pixelRect = CGRect(
+            x: (clipped.minX - frame.minX) * scaleX, y: (clipped.minY - frame.minY) * scaleY,
+            width: clipped.width * scaleX, height: clipped.height * scaleY
+        )
+        guard let crop = image.cropping(to: pixelRect.integral) else { return 0 }
+        let bitmap = NSBitmapImageRep(cgImage: crop)
+        var count = 0
+        for x in stride(from: 0, to: crop.width, by: 2) {
+            for y in stride(from: 0, to: crop.height, by: 2) {
+                guard let rgb = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else {
+                    continue
+                }
+                if matching(rgb) { count += 1 }
+            }
+        }
+        return count
+    }
+
+    func verifyBlockCount(_ expected: Int, rows: [[CGRect]]) async throws {
+        let image = try await screenshot()
+        for (row, cells) in rows.enumerated() {
+            for (column, cell) in cells.enumerated() {
+                let area = cell.insetBy(dx: cell.width * 0.08, dy: cell.height * 0.08)
+                let colored = matchingPixels(in: area, screenshot: image) { rgb in
+                    let light = max(rgb.redComponent, rgb.greenComponent, rgb.blueComponent)
+                    let dark = min(rgb.redComponent, rgb.greenComponent, rgb.blueComponent)
+                    return light > 0.25 && light - dark > 0.14
+                }
+                guard (colored >= 10) == (row == 0 && column < expected) else {
+                    throw DriverError("Unexpected grid contents at row \(row + 1), slot \(column + 1).")
+                }
+            }
+        }
+    }
+
+    func openSaveDialog() async throws {
+        guard try saveNameField() == nil else {
+            throw DriverError("Close the existing Save As dialog before proceeding.")
+        }
+        try await key(1, flags: [.maskCommand, .maskShift])
+        _ = try await wait("The Cortex Control Save As dialog did not open.") {
+            try self.saveNameField()
+        }
+    }
+
+    func closeSaveDialog() async throws {
+        guard try saveNameField() != nil else {
+            throw DriverError("The Save As dialog changed unexpectedly.")
+        }
+        try await key(53)
+        _ = try await wait("The Save As dialog did not close.") {
+            try self.saveNameField() == nil ? true : nil
+        }
+    }
+
+    func requireStandardBank() async throws {
+        try await openSaveDialog()
+        let rows = try saveSlotRows(outline: saveDialogOutline())
+        try await closeSaveDialog()
+        guard standardBank(rows) else {
+            throw DriverError("Cannot prove the standard eight-slot bank display; no MIDI sent.")
+        }
+    }
+
+    func selectEmptySaveDestination(targetSlot: String) async throws {
+        let outline = try saveDialogOutline()
+        let setlists = try saveSetlistRows(outline: outline)
+        let choices = setlists.filter { $0.name == "My Presets" }
+        guard choices.count == 1, let setlist = choices.first else {
+            throw DriverError("My Presets could not be identified in the Save As dialog.")
+        }
+        if !selectedMyPresets(setlists) {
+            try await click(setlist.frame.center)
+        }
+        guard try selectedMyPresets(saveSetlistRows(outline: outline)) else {
+            throw DriverError("My Presets has no independent selected-row confirmation.")
+        }
+        var rows = try saveSlotRows(outline: outline)
+        guard standardBank(rows) else {
+            throw DriverError("Cannot prove the standard eight-slot bank display.")
+        }
+        if !rows.contains(where: { $0.slot == targetSlot }) {
+            let frame = try windowFrame()
+            let bankRegion = CGRect(
+                x: outline.maxX, y: outline.minY,
+                width: frame.width * 0.15, height: outline.height
+            )
+            let banks = try elements().filter {
+                guard $0.role == "AXButton", $0.title == String(targetSlot.dropLast()),
+                      let button = $0.frame else { return false }
+                return bankRegion.contains(button.center)
+            }
+            guard banks.count == 1, let bank = banks.first else {
+                throw DriverError("The requested save bank could not be identified.")
+            }
+            try await click(bank)
+            rows = try saveSlotRows(outline: outline)
+        }
+        guard let target = exactVacantSlot(rows, slot: targetSlot) else {
+            throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
+        }
+        try await click(target.frame.center)
+    }
+
+    func selectedSaveDestination(_ slot: String) throws -> Bool {
+        let outline = try saveDialogOutline()
+        return try selectedSaveSlot(
+            saveSlotRows(outline: outline), setlists: saveSetlistRows(outline: outline), slot: slot
+        )
+    }
+
+    func requireEmptyDestinationBeforeEdit(_ slot: String) async throws {
+        try await openSaveDialog()
+        try await selectEmptySaveDestination(targetSlot: slot)
+        guard try selectedSaveDestination(slot) else {
+            throw DriverError("Could not confirm the requested empty destination.")
+        }
+        try await closeSaveDialog()
+    }
+
+    func recall(_ slot: String, allowReference: Bool) async throws -> PresetHeader {
+        guard let previous = try await presetHeader(), !previous.dirty else {
+            throw DriverError("Save or discard the current preset edits before recall.")
+        }
+        try await requireStandardBank()
+        guard try await presetHeader() == previous else {
+            throw DriverError("The active preset changed during bank scheme verification.")
+        }
+        try assertFrontmost("recalling the explicit slot")
+        guard qc_recall(qc_slot_index(slot), -1, allowReference) == 0 else {
+            throw DriverError("Could not recall the explicitly requested slot.")
+        }
+        return try await wait("Cortex Control did not recall \(slot).", seconds: 7) {
+            guard let header = try await self.presetHeader(), header.slot == slot,
+                  !header.dirty else { return nil as PresetHeader? }
+            return header
+        }
+    }
+
+    func editorHeader(in rows: [[CGRect]]) throws -> CGRect {
+        let win = try windowFrame()
+        let tab = try gridTab()
+        return CGRect(
+            x: rows[0][0].minX - tab.height,
+            y: rows[3][0].maxY + tab.height * 0.22,
+            width: win.maxX - rows[0][0].minX + tab.height * 0.7,
+            height: tab.height * 1.5
+        )
+    }
+
+    func editorName(_ block: RecipeBlock, rows: [[CGRect]]) async throws -> String? {
+        let region = try editorHeader(in: rows)
+        let expected = normalized(block.label)
+        if let name = try elements().first(where: {
+            guard let frame = $0.frame, region.contains(frame.center) else { return false }
+            return normalized($0.valueText) == expected || normalized($0.title) == expected
+        }) {
+            return name.title.isEmpty ? name.valueText : name.title
+        }
+        let headings = [
+            "Guitar Amplifier ", "Guitar Cabinet ", "Guitar Cab ", "Cabinet ", "Cab ",
+            "Overdrive ", "Reverb ", "Delay ",
+        ]
+        for line in try await lines(in: region) {
+            if normalized(line.text) == expected { return line.text }
+            for prefix in headings where line.text.hasPrefix(prefix) {
+                let label = String(line.text.dropFirst(prefix.count))
+                if normalized(label) == expected { return label }
+            }
+        }
+        return nil
+    }
+
+    func sliders(in rows: [[CGRect]]) throws -> [String: AXUIElement] {
+        let tree = try elements()
+        let win = try windowFrame()
+        let tab = try gridTab()
+        let editor = CGRect(
+            x: rows[0][0].minX - tab.height, y: rows[3][0].maxY,
+            width: win.maxX - rows[0][0].minX + tab.height,
+            height: win.maxY - rows[3][0].maxY - tab.height * 0.67
+        )
+        let labels = tree.filter {
+            guard let frame = $0.frame, editor.contains(frame.center) else { return false }
+            return $0.role == "AXStaticText" && !$0.valueText.isEmpty
+        }
+        var values: [String: AXUIElement] = [:]
+        for slider in tree where slider.role == "AXSlider" {
+            guard let frame = slider.frame, editor.contains(frame.center) else { continue }
+            var names = [slider.title, slider.descriptionText].filter { !$0.isEmpty }
+            if names.isEmpty {
+                let closest = labels.compactMap { label -> (CGFloat, String)? in
+                    guard let candidate = label.frame,
+                          (candidate.minX - 2...candidate.maxX + 2).contains(frame.midX),
+                          candidate.midY < frame.midY, frame.midY - candidate.midY < tab.height * 2.1
+                    else { return nil }
+                    return (abs(candidate.midY - frame.midY), label.valueText)
+                }.sorted { $0.0 < $1.0 }
+                if let nearest = closest.first { names = [nearest.1] }
+            }
+            for name in names where values[normalized(name)] == nil {
+                values[normalized(name)] = slider
+            }
+        }
+        return values
+    }
+
+    func inspectBlock(
+        _ block: RecipeBlock, at index: Int, rows: [[CGRect]], apply: Bool
+    ) async throws -> AppliedBlock {
+        try await click(rows[0][index].center)
+        let name = try await wait("The exact model \(block.label) could not be verified in slot \(index + 1).") {
+            try await self.editorName(block, rows: rows)
+        }
+        let sliders = try sliders(in: rows)
+        var readBack: [String: Double] = [:]
+        for (label, expected) in block.settings.sorted(by: { $0.key < $1.key }) {
+            guard let slider = sliders[normalized(label)] else {
+                throw DriverError("\(name) did not expose the \(label) knob.")
+            }
+            if apply {
+                try assertFrontmost("setting \(name) \(label)")
+                try slider.set(kAXValueAttribute, knobWireValue(expected) as CFString)
+            }
+            let raw = try await wait("\(name) \(label) did not read back as \(expected).") {
+                guard let value = numericValue(slider.valueText), abs(value - expected) < 0.049
+                else { return nil as Double? }
+                return value
+            }
+            readBack[label] = raw
+        }
+        let displayed = sliders.mapValues(\.valueText)
+        return AppliedBlock(name: name, settings: readBack, displayed_settings: displayed)
+    }
+
+    func reload(_ preset: AppliedPreset, via slot: String, allowReference: Bool) async throws {
+        _ = try await recall(slot, allowReference: allowReference)
+        let current = try await recall(preset.slot, allowReference: allowReference)
+        guard current.name == preset.name else {
+            throw DriverError("Cortex Control did not reopen the requested preset.")
+        }
+    }
+
+}
+
+struct ApplyTarget {
+    let slots: [String]
+    let verifyVia: String
+    let allowReference: Bool
+
+    init(_ arguments: [String]) throws {
+        var slots: [String] = []
+        var verifyVia: String?
+        var allowReference = false
+        var safetyProtocol = false
+        var index = 0
+        while index + 1 < arguments.count {
+            let value = arguments[index + 1]
+            switch arguments[index] {
+            case "--slot": slots.append(value)
+            case "--verify-via" where verifyVia == nil: verifyVia = value
+            case "--safety-protocol" where !safetyProtocol && value == "vacancy-v1":
+                safetyProtocol = true
+            case "--allow-reference" where !allowReference && value == "7A":
+                allowReference = true
+            default: throw DriverError("Invalid apply options. See --help.")
+            }
+            index += 2
+        }
+        guard safetyProtocol else {
+            throw DriverError("Require --safety-protocol vacancy-v1; rebuild the helper if needed.")
+        }
+        guard index == arguments.count, !slots.isEmpty,
+              Set(slots).count == slots.count, let verifyVia, !slots.contains(verifyVia),
+              (slots + [verifyVia]).allSatisfy({
+                  qc_slot_index($0) >= 0 && (!qc_reference_index(qc_slot_index($0)) || allowReference)
+              }) else {
+            throw DriverError("Explicit distinct slots and verification slot are required; 4A and 7A require --allow-reference 7A.")
+        }
+        self.slots = slots
+        self.verifyVia = verifyVia
+        self.allowReference = allowReference
+    }
+}
+
+func validatedReport(_ path: String, target: ApplyTarget, forApply: Bool = false) throws -> RecipeReport {
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    let report = try JSONDecoder().decode(RecipeReport.self, from: data)
+    if forApply {
+        guard let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw DriverError("Existing or uncertain saves must be reconciled before another apply.")
+        }
+        if let verified = raw["hardware_verified"] {
+            guard CFGetTypeID(verified as CFTypeRef) == CFBooleanGetTypeID(),
+                  verified as? Bool == false else {
+                throw DriverError("hardware_verified must be a JSON false before apply.")
+            }
+        }
+        if let previous = raw["native_qc"] {
+            guard let prior = previous as? [String: Any], prior["status"] as? String == "failed",
+                  let presets = prior["presets"] as? [Any], presets.isEmpty,
+                  prior["pending_preset"] == nil || prior["pending_preset"] is NSNull else {
+                throw DriverError("Existing or uncertain saves must be reconciled before another apply.")
+            }
+        }
+    }
+    guard report.channel == "QC", report.assets.count == target.slots.count,
+          Set(report.assets.map(\.name)).count == report.assets.count,
+          report.assets.allSatisfy({ recipe in
+              !recipe.name.isEmpty && devicePresetName(recipe.name).count >= 4 &&
+                  recipe.settings_scale == "knob_position_0_to_10" &&
+                  (2...8).contains(recipe.blocks.count) && recipe.blocks.allSatisfy {
+                      $0.category != nil && $0.settings.values.allSatisfy { value in
+                          guard (0...10).contains(value),
+                                let sent = numericValue(knobWireValue(value)) else { return false }
+                          return abs(sent - value) < 0.049
+                      }
+                  }
+          }) else {
+        throw DriverError("The report does not contain supported Quad Cortex recipes for the requested slots.")
+    }
+    return report
+}
+
+@MainActor
+func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
+    var result = DriverResult()
+    do {
+        let report = try validatedReport(path, target: target, forApply: true)
+
+        let lockPath = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "music-lab-cortex-driver.lock"
+        ).path
+        let descriptor = open(lockPath, O_CREAT | O_RDWR | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+        guard descriptor >= 0 else { throw DriverError("Could not open the Cortex Control lock.") }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            throw DriverError("Another Music Lab instance is writing to Cortex Control.")
+        }
+        guard AXIsProcessTrusted(), CGPreflightScreenCaptureAccess(), CGPreflightPostEventAccess()
+        else {
+            throw DriverError("Grant Accessibility and Screen Recording access for Cortex Control input.")
+        }
+        CortexControl.initializeWindowServer()
+        let cortex = try await CortexControl.open()
+        try await cortex.activate()
+        result.cortex_control_version = try await cortex.wait(
+            "Connect the Quad Cortex and wait for Cortex Control to sync.", seconds: 12
+        ) {
+            try? cortex.connectionVersion()
+        }
+        try await cortex.showGrid()
+        _ = try cortex.requireConnection()
+        try await cortex.requireCalibratedCapture()
+        try await cortex.activate()
+        _ = try await cortex.wait("Cortex Control's current preset could not be read.") {
+            try await cortex.presetHeader()
+        }
+
+        for (recipe, slot) in zip(report.assets, target.slots) {
+            result.stage = "build"
+            guard let current = try await cortex.presetHeader(), !current.dirty else {
+                throw DriverError("Save or discard current preset edits before checking the destination.")
+            }
+            try await cortex.requireEmptyDestinationBeforeEdit(slot)
+            _ = try await cortex.recall(target.verifyVia, allowReference: target.allowReference)
+            let blank = try await cortex.recall(slot, allowReference: target.allowReference)
+            guard blank.isEmpty else {
+                throw DriverError("The explicitly requested slot is not empty.")
+            }
+            try await cortex.requireEmptyDestinationBeforeEdit(slot)
+            try await cortex.ensureCategories()
+            let rows = try cortex.gridCells()
+            try cortex.requireRoute(rows)
+            try await cortex.verifyBlockCount(0, rows: rows)
+            var blocks: [AppliedBlock] = []
+            for (index, block) in recipe.blocks.enumerated() {
+                guard let current = try await cortex.presetHeader(), current.isEmpty,
+                      current.slot == blank.slot else {
+                    throw DriverError("The active preset changed while placing blocks.")
+                }
+                try await cortex.selectModel(block, at: rows[0][index])
+                blocks.append(try await cortex.inspectBlock(
+                    block, at: index, rows: rows, apply: true
+                ))
+            }
+            try await cortex.verifyBlockCount(recipe.blocks.count, rows: rows)
+
+            result.stage = "save"
+            let name = devicePresetName(recipe.name)
+            guard let current = try await cortex.presetHeader(), current.isEmpty,
+                  current.slot == blank.slot else {
+                throw DriverError("The active preset changed before Save As.")
+            }
+            try await cortex.openSaveDialog()
+            try await cortex.selectEmptySaveDestination(targetSlot: slot)
+            let preset = AppliedPreset(
+                requested_name: recipe.name, name: name, slot: slot, blocks: blocks
+            )
+            guard let nameField = try cortex.saveNameField(), nameField.valueText.isEmpty else {
+                throw DriverError("Cortex Control did not provide an empty preset name field.")
+            }
+            // The Save As name field overlaps its buttons at the bottom, outside this point.
+            guard let nameFrame = nameField.frame else {
+                throw DriverError("The Save As name field has no position.")
+            }
+            try await cortex.click(CGPoint(x: nameFrame.midX, y: nameFrame.minY + nameFrame.height * 0.27))
+            guard let focused = cortex.focusedNameField(), focused.frame == nameFrame,
+                  focused.valueText.isEmpty else {
+                throw DriverError("The empty preset name field was not focused.")
+            }
+            try await cortex.type(name)
+            guard cortex.focusedNameField()?.valueText == name,
+                  try cortex.selectedSaveDestination(slot) else {
+                throw DriverError("Could not confirm the exact name and empty Save As destination.")
+            }
+            result.pending_preset = preset
+            try await cortex.key(36)
+            _ = try await cortex.wait("The save result could not be confirmed in My Presets.", seconds: 7) {
+                guard let header = try await cortex.presetHeader(), header.slot == preset.slot,
+                      header.name == name, !header.dirty else { return nil as PresetHeader? }
+                return header
+            }
+            result.pending_preset = nil
+            result.presets.append(preset)
+
+            result.stage = "verify"
+            try await cortex.key(53)
+            try await cortex.showGrid()
+            try await cortex.reload(preset, via: target.verifyVia, allowReference: target.allowReference)
+            _ = try cortex.requireConnection()
+            let loadedRows = try cortex.gridCells()
+            try cortex.requireRoute(loadedRows)
+            try await cortex.verifyBlockCount(recipe.blocks.count, rows: loadedRows)
+            var recalledBlocks: [AppliedBlock] = []
+            for (index, block) in recipe.blocks.enumerated() {
+                let recalled = try await cortex.inspectBlock(block, at: index, rows: loadedRows, apply: false)
+                guard recalled.displayed_settings == blocks[index].displayed_settings else {
+                    throw DriverError("The displayed \(block.label) settings changed after recall.")
+                }
+                recalledBlocks.append(recalled)
+            }
+            result.presets[result.presets.count - 1].blocks = recalledBlocks
+            result.presets[result.presets.count - 1].verified = true
+        }
+        result.status = "verified"
+    } catch {
+        if result.pending_preset != nil {
+            result.status = "save_unconfirmed"
+        } else if !result.presets.isEmpty {
+            result.status = result.presets.allSatisfy(\.verified) ? "partial" : "saved_unverified"
+        }
+        result.error = error.localizedDescription
+    }
+    return result
+}
+
+@main
+struct CortexDriver {
+    @MainActor
+    static func main() async {
+        do {
+            let arguments = Array(CommandLine.arguments.dropFirst())
+            let usage = "Use --report FILE or --validate FILE with --safety-protocol vacancy-v1, --slot SLOT (repeat per recipe), --verify-via SLOT, and optional --allow-reference 7A; or --permissions, --request-permissions, --snapshot, --ocr, --preflight."
+            if arguments == ["--help"] {
+                print(usage)
+                return
+            }
+            if arguments.count >= 2, ["--report", "--validate"].contains(arguments[0]) {
+                let target = try ApplyTarget(Array(arguments.dropFirst(2)))
+                if arguments[0] == "--validate" {
+                    _ = try validatedReport(arguments[1], target: target, forApply: true)
+                    print("Report and explicit slots validated.")
+                    return
+                }
+                let result = await applyReport(arguments[1], target: target)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                FileHandle.standardOutput.write(try encoder.encode(result))
+                FileHandle.standardOutput.write(Data("\n".utf8))
+                if result.status != "verified" { exit(EXIT_FAILURE) }
+                return
+            }
+            if arguments == ["--permissions"] {
+                print("Accessibility: \(AXIsProcessTrusted())")
+                print("Screen Recording: \(CGPreflightScreenCaptureAccess())")
+                print("Input Posting: \(CGPreflightPostEventAccess())")
+                return
+            }
+            if arguments == ["--request-permissions"] {
+                let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+                print("Accessibility: \(AXIsProcessTrustedWithOptions(options))")
+                print("Screen Recording: \(CGRequestScreenCaptureAccess())")
+                print("Input Posting: \(CGPreflightPostEventAccess())")
+                return
+            }
+            if arguments == ["--snapshot"] || arguments == ["--ocr"] ||
+                arguments == ["--preflight"] {
+                guard AXIsProcessTrusted() else {
+                    throw DriverError("Grant Accessibility access before using the Cortex driver.")
+                }
+                let cortex = try CortexControl.running()
+                if arguments == ["--preflight"] {
+                    guard CGPreflightScreenCaptureAccess() else {
+                        throw DriverError("Grant Screen Recording access for Cortex Control model labels.")
+                    }
+                    guard CGPreflightPostEventAccess() else {
+                        throw DriverError("Grant Accessibility permission for Cortex Control input.")
+                    }
+                    _ = try cortex.requireConnection()
+                    try await cortex.requireCalibratedCapture()
+                    print("Cortex Control is accessible and window text is readable.")
+                } else if arguments == ["--ocr"] {
+                    for line in try await cortex.lines() {
+                        print("\(line.frame) \(line.text)")
+                    }
+                } else {
+                    for element in try cortex.elements() {
+                        print([
+                            element.role, element.title, element.descriptionText, element.valueText,
+                            element.frame.map { String(describing: $0) } ?? ""
+                        ].joined(separator: "\t"))
+                    }
+                }
+                return
+            }
+            throw DriverError(usage)
+        } catch {
+            FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+            exit(EXIT_FAILURE)
+        }
+    }
+}

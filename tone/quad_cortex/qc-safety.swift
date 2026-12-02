@@ -15,8 +15,7 @@ struct SaveSlotEvidence {
     }
 
     init(accessibleColumns: [String], frame: CGRect, selected: Bool?) {
-        // The archived accessibility evidence exposes names, not vacancy metadata.
-        // No independent occupancy indicator has been verified.
+        // Names alone do not constitute independent vacancy evidence.
         self.init(slot: accessibleColumns[0], frame: frame, selected: selected, vacant: nil)
     }
 }
@@ -52,4 +51,205 @@ func selectedSaveSlot(
     guard selectedMyPresets(setlists), exactVacantSlot(rows, slot: slot) != nil,
           rows.allSatisfy({ $0.selected != nil }) else { return false }
     return rows.filter { $0.selected == true }.map(\.slot) == [slot]
+}
+
+
+// Cortex Control 4.1.0, 1308 x 960 window points, supervised capture 2026-12-02.
+struct SaveTextEvidence: Equatable {
+    let text: String
+    let frame: CGRect
+}
+
+let saveSetlistFrame = CGRect(x: 140, y: 477, width: 180, height: 40)
+
+func saveRowFrame(_ label: CGRect, name: CGRect) -> CGRect {
+    // AX name extends 10 points beyond the visible right border.
+    CGRect(x: label.minX, y: label.minY,
+           width: name.maxX - label.minX - 10, height: label.height)
+}
+
+func standardBankButtons(_ titles: [String]) -> Bool {
+    titles.count == 32 && Set(titles) == Set((1...32).map(String.init))
+}
+
+struct SaveDialogImage {
+    let width: Int
+    let height: Int
+    let bytes: [UInt8]
+
+    init?(_ image: CGImage, frame: CGRect) {
+        guard abs(frame.width - 1308) <= 1, abs(frame.height - 960) <= 1,
+              image.width == 1308 * (image.height / 960),
+              [960, 1920].contains(image.height),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        width = image.width
+        height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let ok = bytes.withUnsafeMutableBytes { storage -> Bool in
+            guard let context = CGContext(
+                data: storage.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                    CGBitmapInfo.byteOrder32Big.rawValue
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        guard ok else { return nil }
+        self.bytes = bytes
+    }
+
+    private func pixels(in frame: CGRect, _ visit: (Int, Int, Int) -> Void) -> Bool {
+        guard !frame.isEmpty, CGRect(x: 0, y: 0, width: 1308, height: 960).contains(frame)
+        else { return false }
+        let scale = CGFloat(height) / 960
+        let rect = CGRect(x: frame.minX * scale, y: frame.minY * scale,
+                          width: frame.width * scale, height: frame.height * scale).integral
+        for y in Int(rect.minY)..<Int(rect.maxY) {
+            for x in Int(rect.minX)..<Int(rect.maxX) {
+                let i = (y * width + x) * 4
+                guard bytes[i + 3] == 255 else { return false }
+                visit(Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
+            }
+        }
+        return true
+    }
+
+    func samePixels(in frame: CGRect, as other: SaveDialogImage) -> Bool {
+        guard width == other.width, height == other.height,
+              !frame.isEmpty, CGRect(x: 0, y: 0, width: 1308, height: 960).contains(frame)
+        else { return false }
+        let scale = CGFloat(height) / 960
+        let rect = CGRect(x: frame.minX * scale, y: frame.minY * scale,
+                          width: frame.width * scale, height: frame.height * scale).integral
+        for y in Int(rect.minY)..<Int(rect.maxY) {
+            let begin = (y * width + Int(rect.minX)) * 4
+            let end = (y * width + Int(rect.maxX)) * 4
+            if !bytes[begin..<end].elementsEqual(other.bytes[begin..<end]) { return false }
+        }
+        return true
+    }
+
+    func labelGray(in frame: CGRect) -> Int? {
+        var peak = 0
+        var grayPixels = 0
+        let valid = pixels(in: frame) { r, g, b in
+            let light = max(r, g, b)
+            peak = max(peak, light)
+            if (146...152).contains(light), light - min(r, g, b) <= 2 { grayPixels += 1 }
+        }
+        // Inspect every pixel, including any saved-name brightness (205).
+        return valid && (146...152).contains(peak) && grayPixels >= 3 ? peak : nil
+    }
+
+    func greenCount(in frame: CGRect) -> Int? {
+        var count = 0
+        let valid = pixels(in: frame) { r, g, b in
+            if g >= 140, g - r >= 65, g - b >= 65 { count += 1 }
+        }
+        return valid ? count : nil
+    }
+
+    func border(in row: CGRect) -> Bool {
+        // Check every point on each straight edge, inside the row. Rounded corners
+        // are excluded; a partial edge or an adjacent row's border cannot pass.
+        let horizontal = [row.minY, row.maxY - 3]
+        let vertical = [row.minX, row.maxX - 3]
+        return horizontal.allSatisfy { y in
+            stride(from: row.minX + 10, to: row.maxX - 10, by: 1).allSatisfy { x in
+                (greenCount(in: CGRect(x: x, y: y, width: 1, height: 3)) ?? 0) >= 1
+            }
+        } && vertical.allSatisfy { x in
+            stride(from: row.minY + 8, to: row.maxY - 8, by: 1).allSatisfy { y in
+                (greenCount(in: CGRect(x: x, y: y, width: 3, height: 1)) ?? 0) >= 1
+            }
+        }
+    }
+}
+
+func saveRows(
+    _ texts: [SaveTextEvidence], buttons: [String], image: SaveDialogImage
+) -> [SaveSlotEvidence]? {
+    guard standardBankButtons(buttons) else { return nil }
+    var rows: [SaveSlotEvidence] = []
+    for index in 0..<8 {
+        let expectedY = 484 + CGFloat(index) * 41.8
+        let candidates = texts.enumerated().filter { _, text in
+            abs(text.frame.minY - expectedY) <= 2 &&
+                abs(text.frame.minX - 528) <= 1 &&
+                text.text.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
+                                options: .regularExpression) != nil
+        }
+        guard candidates.count == 1, let (offset, label) = candidates.first,
+              offset + 1 < texts.count else { return nil }
+        let name = texts[offset + 1]
+        // The measured AX label and name overlap and span the full row height.
+        guard !name.text.isEmpty, abs(label.frame.width - 50) <= 1,
+              (40...41).contains(label.frame.height),
+              abs(name.frame.minX - 567) <= 1, abs(name.frame.width - 621) <= 1,
+              name.frame.minY == label.frame.minY, name.frame.height == label.frame.height
+        else { return nil }
+        let row = saveRowFrame(label.frame, name: name.frame)
+        guard rows.last.map({ $0.frame.maxY <= row.minY }) ?? true,
+              let green = image.greenCount(in: row) else { return nil }
+        // Text occupies the central band; exclude the independently observed border,
+        // the overlapping AX columns, and the name frame's right-hand overhang.
+        let labelText = CGRect(x: label.frame.minX + 8, y: label.frame.minY + 4,
+                               width: name.frame.minX - label.frame.minX - 8,
+                               height: label.frame.height - 8)
+        let nameText = CGRect(x: name.frame.minX, y: name.frame.minY + 4,
+                              width: row.maxX - name.frame.minX - 3,
+                              height: name.frame.height - 8)
+        let labelPeak = image.labelGray(in: labelText)
+        let namePeak = image.labelGray(in: nameText)
+        let nameStart = max(label.frame.maxX, nameText.minX)
+        // The observed "Unsaved" glyphs stop around x=635. Require pixels in their
+        // independent region, not a label overlap or unrelated trailing row icon.
+        let nameOnly = CGRect(x: nameStart, y: nameText.minY,
+                              width: min(nameText.maxX, name.frame.minX + 74) - nameStart,
+                              height: nameText.height)
+        // The overlapping label can never supply the independent name glyph pixels.
+        let glyphPeak = image.labelGray(in: nameOnly)
+        let vacant = name.text == "Unsaved" && labelPeak != nil && namePeak != nil &&
+            glyphPeak != nil && abs((labelPeak ?? 0) - (namePeak ?? 0)) <= 2 &&
+            abs((labelPeak ?? 0) - (glyphPeak ?? 0)) <= 2
+        // Any green outside a complete single-row border is ambiguous, not unselected.
+        let selected: Bool? = green == 0 ? false : (image.border(in: row) ? true : nil)
+        rows.append(SaveSlotEvidence(slot: label.text, frame: row,
+                                     selected: selected, vacant: vacant))
+    }
+    return standardBank(rows) ? rows : nil
+}
+
+
+// The age includes capture latency and every check after capture, up to event posting.
+let saveInputMaxAge: UInt64 = 200_000_000
+
+func checkedSaveInput(
+    capturedAt: UInt64? = nil,
+    now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+    valid: () throws -> Bool,
+    post: () throws -> Void
+) rethrows -> Bool {
+    guard try valid() else { return false }
+    if let capturedAt {
+        let current = now()
+        guard current >= capturedAt, current - capturedAt <= saveInputMaxAge else { return false }
+    }
+    try post()
+    return true
+}
+
+
+func checkedSaveReturn(
+    texts: [SaveTextEvidence], buttons: [String], setlists: [SaveSetlistEvidence], slot: String,
+    previous: SaveDialogImage, fresh: SaveDialogImage, capturedAt: UInt64,
+    now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+    valid: () -> Bool, post: () -> Void
+) -> Bool {
+    // The last OCR result is only usable if the entire setlist and slot panel is unchanged.
+    guard fresh.samePixels(in: CGRect(x: 118, y: 436, width: 1072, height: 397), as: previous),
+          let rows = saveRows(texts, buttons: buttons, image: fresh),
+          selectedSaveSlot(rows, setlists: setlists, slot: slot) else { return false }
+    return checkedSaveInput(capturedAt: capturedAt, now: now, valid: valid, post: post)
 }

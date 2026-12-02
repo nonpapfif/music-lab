@@ -16,10 +16,6 @@ from typing import Any
 from .tone_common import normalized
 
 
-def _require_native_apply_ready() -> None:
-    raise ValueError("Native apply is disabled until independent slot vacancy is established.")
-
-
 def read_qc_driver_result(
     process: subprocess.CompletedProcess[str],
     assets: list[dict[str, Any]],
@@ -120,9 +116,11 @@ def read_qc_driver_result(
 
 
 def validate_targets(
-    slots: list[str], verify_via: str, allow_reference: str | None
+    slots: list[str], verify_via: str, allow_reference: str | None,
+    allow_banks: list[int] | None = None, midi_uid: int | None = None,
 ) -> None:
     all_slots = [*slots, verify_via]
+    banks = allow_banks or []
     if (
         not slots
         or len(set(all_slots)) != len(all_slots)
@@ -134,6 +132,16 @@ def validate_targets(
             "Explicit distinct slots and verification slot are required; "
             "4A and 7A require --allow-reference 7A."
         )
+    if (
+        any(type(bank) is not int or not 1 <= bank <= 6 for bank in banks)
+        or len(set(banks)) != len(banks)
+        or any(int(slot[:-1]) <= 6 and int(slot[:-1]) not in banks for slot in all_slots)
+    ):
+        raise ValueError("Banks 1-6 require an explicit --allow-bank N for each bank.")
+    if midi_uid is not None and (
+        type(midi_uid) is not int or midi_uid == 0 or not -(2**31) <= midi_uid < 2**31
+    ):
+        raise ValueError("Invalid MIDI UID.")
 
 
 def apply_native_qc(
@@ -143,9 +151,11 @@ def apply_native_qc(
     slots: list[str],
     verify_via: str,
     allow_reference: str | None = None,
+    allow_banks: list[int] | None = None,
+    midi_uid: int | None = None,
 ) -> None:
     """Apply the published guitar recipe and record the driver's observation."""
-    validate_targets(slots, verify_via, allow_reference)
+    validate_targets(slots, verify_via, allow_reference, allow_banks, midi_uid)
     report_path = output.resolve() / "Generation.json"
     # Keep the lock inode stable across atomic replacement of Generation.json.
     lock_path = report_path.with_name(".Generation.json.qc.lock")
@@ -157,7 +167,10 @@ def apply_native_qc(
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise ValueError("Another apply is in progress for this generation report.") from error
-        _apply_locked(report_path, driver, slots, verify_via, allow_reference)
+        _apply_locked(
+            report_path, driver, slots, verify_via, allow_reference, allow_banks,
+            midi_uid, descriptor,
+        )
     finally:
         os.close(descriptor)
 
@@ -168,6 +181,9 @@ def _apply_locked(
     slots: list[str],
     verify_via: str,
     allow_reference: str | None,
+    allow_banks: list[int] | None,
+    midi_uid: int | None,
+    descriptor: int,
 ) -> None:
     if report_path.is_symlink():
         raise ValueError("The generation report must not be a symbolic link.")
@@ -189,13 +205,19 @@ def _apply_locked(
         {asset["name"] for asset in report["assets"]}
     ) != len(slots):
         raise ValueError("Specify one target slot per uniquely named recipe in report order.")
-    command = [str(driver), "--report", str(report_path), "--safety-protocol", "vacancy-v1"]
+    command = [
+        str(driver), "--report", str(report_path), "--safety-protocol", "vacancy-v1",
+        "--report-lock-fd", str(descriptor),
+    ]
     for slot in slots:
         command.extend(["--slot", slot])
     command.extend(["--verify-via", verify_via])
     if allow_reference:
         command.extend(["--allow-reference", allow_reference])
-    _require_native_apply_ready()
+    for bank in allow_banks or []:
+        command.extend(["--allow-bank", str(bank)])
+    if midi_uid is not None:
+        command.extend(["--midi-uid", str(midi_uid)])
     native: dict[str, Any]
     try:
         process = subprocess.run(
@@ -205,6 +227,7 @@ def _apply_locked(
             encoding="utf-8",
             errors="replace",
             timeout=900,
+            pass_fds=(descriptor,),
         )
     except OSError as error:
         native = {"status": "failed", "stage": "launch", "presets": [], "error": str(error)}
@@ -249,6 +272,8 @@ def main() -> None:
     apply.add_argument("--slot", action="append", required=True)
     apply.add_argument("--verify-via", action="append", required=True)
     apply.add_argument("--allow-reference", action="append", choices=("7A",))
+    apply.add_argument("--allow-bank", action="append", choices=tuple("123456"))
+    apply.add_argument("--midi-uid", action="append")
     args = parser.parse_args()
     if args.command == "plan":
         from .qc_catalog import describe_chain
@@ -278,12 +303,23 @@ def main() -> None:
     else:
         if len(args.driver) != 1 or len(args.verify_via) != 1 or (
             args.allow_reference and len(args.allow_reference) != 1
-        ):
-            apply.error("--driver, --verify-via and --allow-reference must not be repeated.")
+        ) or (args.midi_uid and len(args.midi_uid) != 1):
+            apply.error("--driver, --verify-via, --allow-reference and --midi-uid are single-use.")
+        if args.allow_bank and len(set(args.allow_bank)) != len(args.allow_bank):
+            apply.error("--allow-bank cannot repeat the same bank.")
+        uid = None
+        if args.midi_uid:
+            value = args.midi_uid[0]
+            if not re.fullmatch(r"-?[1-9][0-9]{0,9}", value):
+                apply.error("Invalid MIDI UID.")
+            uid = int(value)
+            if not -(2**31) <= uid < 2**31:
+                apply.error("Invalid MIDI UID.")
         apply_native_qc(
             args.output, args.driver[0].resolve(), slots=args.slot,
             verify_via=args.verify_via[0],
             allow_reference=args.allow_reference[0] if args.allow_reference else None,
+            allow_banks=[int(bank) for bank in args.allow_bank or []], midi_uid=uid,
         )
         if not json.loads((args.output / "Generation.json").read_text())["hardware_verified"]:
             raise SystemExit(1)

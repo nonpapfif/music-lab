@@ -8,13 +8,437 @@ func require(_ condition: Bool, line: UInt = #line) {
     }
 }
 
+func screenshotRows(bank: Int = 7) -> [SaveTextEvidence] {
+    Array("ABCDEFGH").enumerated().flatMap { index, letter in
+        let y = [484, 525, 567, 609, 651, 693, 734, 776][index]
+        let height = [40, 41, 41, 40, 40, 40, 41, 41][index]
+        return [
+            SaveTextEvidence(text: "\(bank)\(letter)",
+                             frame: CGRect(x: 528, y: y, width: 50, height: height)),
+            SaveTextEvidence(text: index == 7 ? "Unsaved" : "Saved",
+                             frame: CGRect(x: 567, y: y, width: 621, height: height))
+        ]
+    }
+}
+
+func syntheticImage(
+    selected: [Int], saved: Set<Int> = [], missingBottom: Bool = false,
+    lightPixel: Bool = false, overlapOnly: Bool = false, missingEdge: String? = nil,
+    partialNeighbor: Bool = false, changedSetlist: Bool = false, bank: Int = 7,
+    overlapBright: Bool = false
+) -> SaveDialogImage {
+    let width = 1308, height = 960
+    var pixels = [UInt8](repeating: 30, count: width * height * 4)
+    for i in stride(from: 3, to: pixels.count, by: 4) { pixels[i] = 255 }
+    func paint(_ frame: CGRect, color: [UInt8]) {
+        let rect = frame.integral
+        for y in Int(rect.minY)..<Int(rect.maxY) {
+            for x in Int(rect.minX)..<Int(rect.maxX) {
+                let offset = (y * width + x) * 4
+                pixels.replaceSubrange(offset..<offset + 4, with: color)
+            }
+        }
+    }
+    for index in 0..<8 {
+        let y = 499 + CGFloat(index) * 41.8
+        // Two-digit labels extend into the shared AX columns.
+        paint(CGRect(x: 543, y: y, width: bank >= 10 ? 35 : 15, height: 8),
+              color: [149, 149, 149, 255])
+        let level: UInt8 = index == 7 && !saved.contains(index) ? 149 : 205
+        if !(index == 7 && overlapOnly) {
+            paint(CGRect(x: 577, y: y, width: 60, height: 8), color: [level, level, level, 255])
+        }
+    }
+    if overlapBright {
+        paint(CGRect(x: 570, y: 798, width: 1, height: 1), color: [205, 205, 205, 255])
+    }
+    if lightPixel {
+        paint(CGRect(x: 581, y: 798, width: 1, height: 1), color: [205, 205, 205, 255])
+    }
+    for index in selected {
+        let texts = screenshotRows(bank: bank)
+        let row = saveRowFrame(texts[index * 2].frame, name: texts[index * 2 + 1].frame)
+        let green: [UInt8] = [50, 255, 88, 255]
+        if missingEdge != "top" {
+            paint(CGRect(x: row.minX + 1, y: row.minY + 1, width: row.width - 2, height: 1),
+                  color: green)
+        }
+        if !missingBottom && missingEdge != "bottom" {
+            paint(CGRect(x: row.minX + 1, y: row.maxY - 2, width: row.width - 2, height: 1),
+                  color: green)
+        }
+        for (edge, x) in [("left", row.minX + 1), ("right", row.maxX - 2)] {
+            if missingEdge != edge {
+                paint(CGRect(x: x, y: row.minY + 1, width: 1, height: row.height - 2), color: green)
+            }
+        }
+    }
+    if changedSetlist {
+        paint(CGRect(x: 170, y: 535, width: 30, height: 5), color: [50, 255, 88, 255])
+    }
+    if partialNeighbor {
+        paint(CGRect(x: 600, y: 735, width: 20, height: 1), color: [50, 255, 88, 255])
+    }
+    let data = Data(pixels)
+    let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                        provider: CGDataProvider(data: data as CFData)!, decode: nil,
+                        shouldInterpolate: false, intent: .defaultIntent)!
+    return SaveDialogImage(image, frame: CGRect(x: 0, y: 0, width: width, height: height))!
+}
+
+struct FakeSaveDialog: SaveInputDialog {
+    let frame = CGRect(x: 0, y: 0, width: 1308, height: 960)
+    let field = "field"
+    let fieldFrame = CGRect(x: 118, y: 214, width: 1072, height: 100)
+    var identity = "Save As"
+}
+
+@MainActor
+final class FakeSaveInput: SaveInputBackend {
+    enum ClickFault { case none, moved, closed, browser, row, hit, lateFocus, focusAtHit, slowDialog, slowHit }
+    enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
+    let dialog = FakeSaveDialog()
+    // The archived browser (screen5.png) puts 8C at the former Save As 7H point.
+    let browser8CFrame = CGRect(x: 528, y: 787, width: 650, height: 40)
+    let texts = screenshotRows()
+    let buttons = (1...32).map(String.init)
+    let setlists = [SaveSetlistEvidence(name: "My Presets", frame: .zero, selected: true)]
+    let selectedImage = syntheticImage(selected: [7])
+    let unselectedImage = syntheticImage(selected: [])
+    let changedImage = syntheticImage(selected: [6])
+    var open = true
+    var frontmost = true
+    var selected = false
+    var browserClicks = 0
+    var focused: String?
+    var fieldValue = ""
+    var rowLabel = "7H"
+    var clock: UInt64 = 100
+    var moves = 0
+    var clicks = 0
+    var releases = 0
+    var returns = 0
+    var captures = 0
+    var pending = 0
+    var trace: [String] = []
+    var clickFault: ClickFault = .none
+    var returnFault: ReturnFault = .none
+
+    var isFrontmost: Bool {
+        trace.append("frontmost")
+        return frontmost
+    }
+
+    func now() -> UInt64 {
+        trace.append("clock")
+        return clock
+    }
+
+    func saveDialogIdentity() throws -> FakeSaveDialog? {
+        trace.append("dialog")
+        guard open else { return nil }
+        var current = dialog
+        if moves > 0 && clickFault == .moved { current.identity = "moved" }
+        return current
+    }
+
+    func sameSaveDialog(_ dialog: FakeSaveDialog) -> Bool {
+        trace.append("dialog AX reads")
+        let same = open && dialog == self.dialog
+        // Reproduce focus lost during a dialog read that itself still returns true.
+        if moves > 0 && clickFault == .lateFocus { frontmost = false }
+        if moves > 0 && clickFault == .slowDialog { clock += 391_000_000 }
+        return same
+    }
+
+    func elementState(_ element: String) -> SaveElementState {
+        trace.append("element AX")
+        switch element {
+        case "field":
+            return SaveElementState(frame: dialog.fieldFrame, role: "AXTextArea",
+                                    title: "", value: fieldValue)
+        case "label":
+            return SaveElementState(frame: texts[14].frame, role: "AXStaticText",
+                                    title: "", value: rowLabel)
+        default:
+            return SaveElementState(frame: texts[15].frame, role: "AXStaticText",
+                                    title: "", value: "Unsaved")
+        }
+    }
+
+    func elementChildren(_ element: String) -> [String] { [] }
+    func sameElement(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+
+    func saveBankButton(_ title: String, in region: CGRect) throws -> String? { nil }
+
+    func assertTarget(_ point: CGPoint) throws -> String {
+        trace.append("hit")
+        if !open && rowLabel == "8C" {
+            return browser8CFrame.contains(point) ? "browser-row-8C" : "browser-other"
+        }
+        if moves > 0 && clickFault == .hit { return "Save button" }
+        if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
+        if moves > 0 && clickFault == .focusAtHit { frontmost = false }
+        return dialog.fieldFrame.contains(point) ? "field" : "name"
+    }
+
+    func saveSlotRows() async throws -> SaveObservation<FakeSaveDialog> {
+        trace.append("AX and OCR")
+        guard open else { throw DriverError("Fake Save As dialog is closed.") }
+        let image = selected ? selectedImage : unselectedImage
+        return SaveObservation(dialog: dialog,
+                               rows: saveRows(texts, buttons: buttons, image: image)!,
+                               setlists: setlists, texts: texts, titles: buttons, image: image)
+    }
+
+    func saveRowElements(_ row: SaveSlotEvidence) throws -> (String, String)? {
+        trace.append("row AX")
+        return row.slot == rowLabel ? ("label", "name") : nil
+    }
+
+    func focusedNameField() -> String? { focused }
+
+    func captureSaveImage() async throws -> (SaveDialogImage, CGRect) {
+        trace.append("fresh capture")
+        captures += 1
+        switch returnFault {
+        case .selection:
+            return (changedImage, dialog.frame)
+        case .vacancy:
+            return (syntheticImage(selected: [7], saved: [7]), dialog.frame)
+        case .focus:
+            frontmost = false
+            focused = nil
+        case .slowCapture:
+            clock += saveInputMaxAge + 1
+        case .none:
+            break
+        }
+        return (selectedImage, dialog.frame)
+    }
+
+    func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions {
+        SaveMouseActions(move: { self.moves += 1 }, down: {
+            self.trace.append("down")
+            self.clicks += 1
+            if !self.open && self.rowLabel == "8C" && self.browser8CFrame.contains(point) {
+                self.browserClicks += 1
+            }
+            if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
+            else { self.selected = true }
+        }, up: { self.releases += 1 })
+    }
+
+    func prepareSaveReturn() throws -> () -> Void {
+        { self.returns += 1 }
+    }
+
+    func pause(_ seconds: Double) async throws {
+        if seconds == 0.10 {
+            if clickFault == .closed { open = false }
+            if clickFault == .browser { open = false; rowLabel = "8C" }
+            if clickFault == .row { rowLabel = "8C" }
+        }
+    }
+
+    func openSaveDialog() async throws { open = true }
+
+    // Simulates the ordinary production click's PID/frontmost-only checks.
+    // The browser is still the same application, so an unsafe row call can reach 8C.
+    func click(_ point: CGPoint, count: Int) async throws {
+        guard isFrontmost else { throw DriverError("Fake app lost focus.") }
+        _ = try assertTarget(point)
+        let actions = try prepareSaveMouse(point)
+        for _ in 1...count {
+            actions.move()
+            try await pause(0.10)
+            guard isFrontmost else { throw DriverError("Fake app lost focus.") }
+            actions.down()
+            try await pause(0.10)
+            actions.up()
+        }
+        try await pause(0.13)
+    }
+
+    func type(_ text: String) async throws { fieldValue = text }
+}
+
+@MainActor
+func testRealRowSelectionRejectsBrowser() async throws {
+    let fake = FakeSaveInput()
+    fake.clickFault = .browser
+    let row = exactVacantSlot(try await fake.saveSlotRows().rows, slot: "7H")!
+    // Start in Save As; after mouseMoved the browser replaces its 7H row with 8C.
+    require(fake.browser8CFrame.contains(row.frame.center))
+    require(try fake.assertTarget(row.frame.center) == "name")
+    do {
+        try await fake.selectEmptySaveDestination(targetSlot: "7H")
+        require(false)
+    } catch {
+        require(error is DriverError)
+    }
+    require(fake.moves == 1 && !fake.open && fake.rowLabel == "8C")
+    require(try fake.assertTarget(row.frame.center) == "browser-row-8C")
+    if fake.browserClicks != 0 { print("Unexpected fake mouseDown on browser 8C.") }
+    require(fake.clicks == 0 && fake.releases == 0 && fake.browserClicks == 0)
+    require(fake.returns == 0 && fake.pending == 0)
+}
+
+@MainActor
+func testRealSaveInput() async throws {
+    for fault: FakeSaveInput.ClickFault in [
+        .moved, .closed, .row, .hit, .lateFocus, .focusAtHit, .slowDialog, .slowHit,
+    ] {
+        let fake = FakeSaveInput()
+        fake.clickFault = fault
+        do {
+            try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.moves == 1)
+        require(fake.clicks == 0 && fake.releases == 0 && fake.returns == 0 && fake.pending == 0)
+    }
+    for fault: FakeSaveInput.ReturnFault in [.selection, .vacancy, .focus, .slowCapture] {
+        let fake = FakeSaveInput()
+        fake.returnFault = fault
+        do {
+            try await fake.savePreset(slot: "7H", name: "Crunch") { fake.pending += 1 }
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.clicks == 2 && fake.releases == 2)
+        require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
+    }
+    let good = FakeSaveInput()
+    try await good.savePreset(slot: "7H", name: "Crunch") { good.pending += 1 }
+    require(good.clicks == 2 && good.releases == 2 && good.returns == 1 && good.pending == 1)
+    for (index, event) in good.trace.enumerated() where event == "down" {
+        require(Array(good.trace[(index - 3)..<index]) == ["hit", "frontmost", "clock"])
+    }
+}
+
+func testPreflightArguments() throws {
+    require(try preflightMIDIUID(["--preflight"]) == 0)
+    require(try preflightMIDIUID(["--preflight", "--midi-uid", "12345"]) == 12345)
+    require(try preflightMIDIUID(["--preflight", "--midi-uid", "-2147483648"]) == Int32.min)
+    require(try preflightMIDIUID(["--snapshot"]) == nil)
+    for flags in [
+        ["--midi-uid"], ["--midi", "12345"], ["--midi-uid", "0"],
+        ["--midi-uid", "01"], ["--midi-uid", "+1"], ["--midi-uid", "2147483648"],
+        ["--midi-uid", "1", "--midi-uid", "2"], ["--slot", "7H"],
+    ] {
+        do {
+            _ = try preflightMIDIUID(["--preflight"] + flags)
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+    }
+}
+
 @main
 struct QCSafetyTests {
-    static func main() {
+    @MainActor
+    static func main() async throws {
+        try await testRealRowSelectionRejectsBrowser()
+        try await testRealSaveInput()
+        try testPreflightArguments()
         let setlists = [
             SaveSetlistEvidence(name: "My Presets", frame: .zero, selected: true),
             SaveSetlistEvidence(name: "Factory Presets", frame: .zero, selected: false)
         ]
+        let buttons = (1...32).map(String.init)
+        let texts = screenshotRows()
+        func observed(_ image: SaveDialogImage, texts: [SaveTextEvidence] = screenshotRows(),
+                      titles: [String] = (1...32).map(String.init)) -> [SaveSlotEvidence] {
+            saveRows(texts, buttons: titles, image: image) ?? []
+        }
+        let vacant = observed(syntheticImage(selected: [7]))
+        require(standardBankButtons(buttons))
+        require(!standardBankButtons((1...64).map(String.init)))
+        require(!standardBankButtons(Array(buttons.dropLast()) + ["31"]))
+        require(exactVacantSlot(vacant, slot: "7H") != nil)
+        require(selectedSaveSlot(vacant, setlists: setlists, slot: "7H"))
+        require(exactVacantSlot(vacant, slot: "7G") == nil)
+        require(exactVacantSlot(observed(syntheticImage(selected: [7], saved: [7])),
+                                slot: "7H") == nil)
+        require(exactVacantSlot(observed(syntheticImage(selected: [7], lightPixel: true)),
+                                slot: "7H") == nil)
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [6])),
+                                  setlists: setlists, slot: "7H"))
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [6, 7])),
+                                  setlists: setlists, slot: "7H"))
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [7], missingBottom: true)),
+                                  setlists: setlists, slot: "7H"))
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [])),
+                                  setlists: setlists, slot: "7H"))
+        require(observed(syntheticImage(selected: [7]), titles: (1...64).map(String.init)).isEmpty)
+        require(observed(syntheticImage(selected: [7]), texts: Array(texts.dropLast())).isEmpty)
+        let doubleDigit = screenshotRows(bank: 17)
+        require(selectedSaveSlot(observed(syntheticImage(selected: [7], bank: 17), texts: doubleDigit),
+                                 setlists: setlists, slot: "17H"))
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [7], overlapOnly: true, bank: 17),
+                                           texts: doubleDigit),
+                                  setlists: setlists, slot: "17H"))
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [7], bank: 17,
+                                                         overlapBright: true), texts: doubleDigit),
+                                  setlists: setlists, slot: "17H"))
+        for edge in ["top", "bottom", "left", "right"] {
+            let rows = observed(syntheticImage(selected: [7], missingEdge: edge))
+            require(!selectedSaveSlot(rows, setlists: setlists, slot: "7H"))
+        }
+        require(!selectedSaveSlot(observed(syntheticImage(selected: [7], partialNeighbor: true)),
+                                  setlists: setlists, slot: "7H"))
+        // The actual posting gate executes the action only after the latest identity check.
+        var clicks = 0
+        let expected = ["window-x=2035", "Save As", "7H", "AX name element"]
+        for changed in [
+            ["window-x=1949", "Save As", "7H", "AX name element"],
+            ["window-x=2035", "browser", "8C", "AX browser row"],
+            ["window-x=2035", "Save As", "8C", "AX name element"],
+            ["window-x=2035", "Save As", "7H", "AX Save button"],
+        ] {
+            // State changes after mouse move, immediately before down.
+            require(!checkedSaveInput(valid: { changed == expected }, post: { clicks += 1 }))
+        }
+        require(clicks == 0)
+        require(checkedSaveInput(valid: { true }, post: { clicks += 1 }))
+        require(clicks == 1)
+
+        let previous = syntheticImage(selected: [7])
+        var returns = 0
+        func submit(_ fresh: SaveDialogImage, age: UInt64 = 0, valid: Bool = true) -> Bool {
+            checkedSaveReturn(texts: texts, buttons: buttons, setlists: setlists, slot: "7H",
+                              previous: previous, fresh: fresh, capturedAt: 100,
+                              now: { 100 + age }, valid: { valid }, post: { returns += 1 })
+        }
+        require(!submit(syntheticImage(selected: [6])))
+        require(!submit(syntheticImage(selected: [7], saved: [7])))
+        require(!submit(syntheticImage(selected: [7], partialNeighbor: true)))
+        require(!submit(syntheticImage(selected: [7], changedSetlist: true)))
+        let wrong = syntheticImage(selected: [6])
+        require(!checkedSaveReturn(texts: texts, buttons: buttons, setlists: setlists,
+                                   slot: "7H", previous: wrong, fresh: wrong, capturedAt: 100,
+                                   now: { 100 }, valid: { true }, post: { returns += 1 }))
+        require(!submit(previous, age: saveInputMaxAge + 1))
+        require(!submit(previous, valid: false))
+        require(returns == 0)
+        require(submit(previous, age: saveInputMaxAge))
+        require(returns == 1)
+
+        var renamed = texts
+        renamed[15] = SaveTextEvidence(text: "Saved", frame: renamed[15].frame)
+        require(exactVacantSlot(observed(syntheticImage(selected: [7]), texts: renamed),
+                                slot: "7H") == nil)
+        var moved = texts
+        moved[15] = SaveTextEvidence(text: "Unsaved", frame: moved[15].frame.offsetBy(dx: 0, dy: 5))
+        require(observed(syntheticImage(selected: [7]), texts: moved).isEmpty)
+
         let slots = Array("ABCDEFGH").enumerated().map { index, letter in
             SaveSlotEvidence(
                 slot: "7\(letter)",

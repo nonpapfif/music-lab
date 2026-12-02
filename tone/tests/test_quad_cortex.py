@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import subprocess
@@ -58,10 +59,10 @@ class QuadCortexTests(unittest.TestCase):
     def test_apply_refuses_implicit_and_protected_slots_before_subprocess(self) -> None:
         with patch("quad_cortex.qc_control.subprocess.run") as launch:
             for slots, via, allow in [
-                ([], "2F", None), (["7A"], "2F", None), (["2F"], "7A", None),
-                (["4A"], "2F", None), (["2F"], "4A", None),
-                (["7A"], "2F", "7B"), (["2F"], "2F", None),
-                (["2F", "2F"], "2G", None), (["07A"], "2F", "7A"),
+                ([], "8F", None), (["7A"], "8F", None), (["8F"], "7A", None),
+                (["4A"], "8F", None), (["8F"], "4A", None),
+                (["7A"], "8F", "7B"), (["8F"], "8F", None),
+                (["8F", "8F"], "8G", None), (["07A"], "8F", "7A"),
             ]:
                 with self.subTest(slots=slots, via=via, allow=allow):
                     with self.assertRaises(ValueError):
@@ -71,22 +72,23 @@ class QuadCortexTests(unittest.TestCase):
 
     def test_apply_explicit_slot_preserves_report_and_rejects_wrong_result(self) -> None:
         for slot, returned, allow, verified in [
-            ("2F", "2F", None, True), ("7A", "7A", "7A", True),
-            ("2F", "7A", None, False),
+            ("8F", "8F", None, True), ("7A", "7A", "7A", True),
+            ("8F", "7A", None, False),
         ]:
             with self.subTest(slot=slot, returned=returned), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "Generation.json"
                 path.write_text(json.dumps(report()))
                 response = subprocess.CompletedProcess([], 0, json.dumps(result(returned)), "")
                 with (
-                    patch("quad_cortex.qc_control._require_native_apply_ready", create=True),
                     patch("quad_cortex.qc_control.subprocess.run", return_value=response) as run,
                 ):
                     apply_native_qc(path.parent, Path("fake-driver"), slots=[slot],
-                                    verify_via="2G", allow_reference=allow)
+                                    verify_via="8G", allow_reference=allow)
+                (descriptor,) = run.call_args.kwargs["pass_fds"]
                 command = ["fake-driver", "--report", str(path.resolve()),
                            "--safety-protocol", "vacancy-v1",
-                           "--slot", slot, "--verify-via", "2G"]
+                           "--report-lock-fd", str(descriptor),
+                           "--slot", slot, "--verify-via", "8G"]
                 if allow:
                     command.extend(["--allow-reference", allow])
                 self.assertEqual(run.call_args.args[0], command)
@@ -98,11 +100,11 @@ class QuadCortexTests(unittest.TestCase):
                 )
 
     def test_result_validation_rejects_incorrect_knob(self) -> None:
-        response = result("2F")
+        response = result("8F")
         response["presets"][0]["blocks"][0]["settings"]["Gain"] = 7
         with self.assertRaisesRegex(ValueError, "knob value"):
             read_qc_driver_result(
-                subprocess.CompletedProcess([], 0, json.dumps(response)), assets(), ["2F"]
+                subprocess.CompletedProcess([], 0, json.dumps(response)), assets(), ["8F"]
             )
 
     def test_apply_cli_requires_literal_single_use_options(self) -> None:
@@ -112,10 +114,17 @@ class QuadCortexTests(unittest.TestCase):
             common = ["qc_control", "apply", str(output), "--slot", "7A", "--driver", "fake"]
             response = subprocess.CompletedProcess([], 0, json.dumps(result("7A")), "")
             for flags in [
-                ["--verify-via", "2G", "--a", "7A"],
-                ["--verify-via", "bogus", "--verify-via", "2G", "--allow-reference", "7A"],
-                ["--verify-via", "2G", "--allow-reference", "7A", "--allow-reference", "7A"],
-                ["--verify-via", "2G", "--allow-reference", "7A", "--driver", "other"],
+                ["--verify-via", "8G", "--a", "7A"],
+                ["--verify-via", "bogus", "--verify-via", "8G", "--allow-reference", "7A"],
+                ["--verify-via", "8G", "--allow-reference", "7A", "--allow-reference", "7A"],
+                ["--verify-via", "8G", "--allow-reference", "7A", "--driver", "other"],
+                ["--verify-via", "8G", "--allow-reference", "7A", "--midi", "1234"],
+                ["--verify-via", "8G", "--allow-reference", "7A", "--midi-uid", "01"],
+                ["--verify-via", "8G", "--allow-reference", "7A", "--midi-uid", "2147483648"],
+                ["--verify-via", "8G", "--allow-reference", "7A",
+                 "--midi-uid", "1234", "--midi-uid", "4321"],
+                ["--verify-via", "8G", "--allow-reference", "7A",
+                 "--allow-bank", "3", "--allow-bank", "3"],
             ]:
                 with self.subTest(flags=flags), patch("sys.argv", common + flags):
                     with patch(
@@ -125,36 +134,80 @@ class QuadCortexTests(unittest.TestCase):
                             main()
                         self.assertEqual(error.exception.code, 2)
                         launch.assert_not_called()
-            with patch("sys.argv", common + ["--verify-via", "2G", "--allow-reference", "7A"]):
+            with patch("sys.argv", common + [
+                "--verify-via", "8G", "--allow-reference", "7A", "--midi-uid", "12345",
+            ]):
                 with (
-                    patch("quad_cortex.qc_control._require_native_apply_ready", create=True),
                     patch("quad_cortex.qc_control.subprocess.run", return_value=response) as launch,
                 ):
                     main()
-                    self.assertEqual(launch.call_args.args[0][-2:], ["--allow-reference", "7A"])
+                    self.assertEqual(
+                        launch.call_args.args[0][-4:],
+                        ["--allow-reference", "7A", "--midi-uid", "12345"],
+                    )
 
-    def test_apply_stops_before_any_helper_until_vacancy_is_implemented(self) -> None:
+    def test_protected_banks_and_midi_uid_forwarding(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "Generation.json"
             path.write_text(json.dumps(report()))
-            before = path.read_bytes()
-            response = subprocess.CompletedProcess([], 0, json.dumps(result("2F")), "")
-            with patch("quad_cortex.qc_control.subprocess.run", return_value=response) as launch:
-                with self.assertRaisesRegex(ValueError, "disabled until independent slot vacancy"):
-                    apply_native_qc(path.parent, Path("old-helper"), slots=["2F"], verify_via="2G")
+            failure = subprocess.CompletedProcess(
+                [], 1, json.dumps({"status": "failed", "presets": []}), ""
+            )
+            with patch("quad_cortex.qc_control.subprocess.run", return_value=failure) as launch:
+                for slots, via, banks in [
+                    (["3A"], "7G", None), (["7H"], "6H", None),
+                    (["3A"], "6H", [3]), (["3A"], "7G", [4]),
+                    (["7H"], "7G", [7]), (["7H"], "7G", [3, 3]),
+                ]:
+                    with self.subTest(slots=slots, via=via, banks=banks):
+                        with self.assertRaisesRegex(ValueError, "allow-bank"):
+                            apply_native_qc(
+                                path.parent, Path("fake-driver"), slots=slots,
+                                verify_via=via, allow_banks=banks,
+                            )
+                for uid in [0, 2**31, -(2**31) - 1]:
+                    with self.assertRaisesRegex(ValueError, "MIDI UID"):
+                        apply_native_qc(
+                            path.parent, Path("fake-driver"), slots=["7H"],
+                            verify_via="7G", midi_uid=uid,
+                        )
                 launch.assert_not_called()
-            self.assertEqual(path.read_bytes(), before)
+                apply_native_qc(
+                    path.parent, Path("fake-driver"), slots=["3A"], verify_via="6H",
+                    allow_banks=[3, 6], midi_uid=12345,
+                )
+                self.assertEqual(
+                    launch.call_args.args[0][-6:],
+                    ["--allow-bank", "3", "--allow-bank", "6", "--midi-uid", "12345"],
+                )
+
+    def test_apply_records_driver_refusal_without_marking_hardware_verified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Generation.json"
+            path.write_text(json.dumps(report()))
+            failure = {"status": "failed", "presets": [], "error": "Vacancy unavailable."}
+            response = subprocess.CompletedProcess([], 1, json.dumps(failure), "")
+            with patch("quad_cortex.qc_control.subprocess.run", return_value=response) as launch:
+                apply_native_qc(path.parent, Path("fake-driver"), slots=["7H"], verify_via="7G")
+                launch.assert_called_once()
+            saved = json.loads(path.read_text())
+            self.assertFalse(saved["hardware_verified"])
+            self.assertEqual(saved["native_qc"], failure)
+            self.assertEqual(saved["assets"], json.loads(json.dumps(assets())))
 
     def test_overlapping_apply_cannot_replace_first_receipt(self) -> None:
         first_entered, second_arrived = Event(), Event()
         release_first, release_second = Event(), Event()
 
         def fake_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            (descriptor,) = kwargs["pass_fds"]
+            self.assertEqual(os.fstat(descriptor).st_ino, lock.stat().st_ino)
+            self.assertIn(str(descriptor), args[0])
             if not first_entered.is_set():
                 first_entered.set()
                 if not release_first.wait(5):
                     raise AssertionError("First fake subprocess was not released.")
-                return subprocess.CompletedProcess([], 0, json.dumps(result("2F")), "")
+                return subprocess.CompletedProcess([], 0, json.dumps(result("8F")), "")
             second_arrived.set()
             if not release_second.wait(5):
                 raise AssertionError("Second fake subprocess was not released.")
@@ -167,18 +220,17 @@ class QuadCortexTests(unittest.TestCase):
             path.write_text(json.dumps(report()))
             lock = path.with_name(".Generation.json.qc.lock")
             with (
-                patch("quad_cortex.qc_control._require_native_apply_ready", create=True),
                 patch("quad_cortex.qc_control.subprocess.run", side_effect=fake_run) as launch,
                 ThreadPoolExecutor(max_workers=2) as pool,
             ):
                 first = pool.submit(
-                    apply_native_qc, path.parent, Path("fake"), slots=["2F"], verify_via="2G"
+                    apply_native_qc, path.parent, Path("fake"), slots=["8F"], verify_via="8G"
                 )
                 try:
                     self.assertTrue(first_entered.wait(5))
                     inode = lock.stat().st_ino if lock.exists() else None
                     second = pool.submit(
-                        apply_native_qc, path.parent, Path("fake"), slots=["2F"], verify_via="2G"
+                        apply_native_qc, path.parent, Path("fake"), slots=["8F"], verify_via="8G"
                     )
                     second.add_done_callback(lambda _: second_arrived.set())
                     self.assertTrue(second_arrived.wait(5))
@@ -194,7 +246,7 @@ class QuadCortexTests(unittest.TestCase):
                     self.assertEqual(lock.stat().st_ino, inode)
                     self.assertTrue(json.loads(saved)["hardware_verified"])
                     with self.assertRaisesRegex(ValueError, "reconciled"):
-                        apply_native_qc(path.parent, Path("fake"), slots=["2F"], verify_via="2G")
+                        apply_native_qc(path.parent, Path("fake"), slots=["8F"], verify_via="8G")
                     self.assertEqual(launch.call_count, 1)
                 finally:
                     release_first.set()
@@ -202,8 +254,8 @@ class QuadCortexTests(unittest.TestCase):
 
     def test_retry_preserves_existing_and_uncertain_saves(self) -> None:
         for prior in [
-            {"status": "partial", "presets": result("2F")["presets"]},
-            {"status": "save_unconfirmed", "presets": [], "pending_preset": result("2F")},
+            {"status": "partial", "presets": result("8F")["presets"]},
+            {"status": "save_unconfirmed", "presets": [], "pending_preset": result("8F")},
             {"status": "unknown", "presets": []},
         ]:
             with self.subTest(prior=prior), tempfile.TemporaryDirectory() as tmp:
@@ -215,7 +267,7 @@ class QuadCortexTests(unittest.TestCase):
                 )
                 with patch("quad_cortex.qc_control.subprocess.run", return_value=failure) as run:
                     with self.assertRaisesRegex(ValueError, "reconciled"):
-                        apply_native_qc(path.parent, Path("fake"), slots=["2F"], verify_via="2G")
+                        apply_native_qc(path.parent, Path("fake"), slots=["8F"], verify_via="8G")
                     run.assert_not_called()
                 self.assertEqual(path.read_bytes(), before)
 
@@ -224,7 +276,7 @@ class QuadCortexTests(unittest.TestCase):
             path = Path(tmp)
             generation, receipt = path / "Generation.json", path / "result.json"
             generation.write_text(json.dumps(report()))
-            receipt.write_text(json.dumps(result("2F")))
+            receipt.write_text(json.dumps(result("8F")))
             environment = {**os.environ, "QC_SETUP": str(path / "missing.json")}
             for args in [["--help"], ["validate-result", str(generation), str(receipt)]]:
                 with self.subTest(args=args):
@@ -254,17 +306,17 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
     def test_driver_offline_validation(self) -> None:
         driver = str(self.helpers / "cortex-driver")
         for flags, expected in [
-            ([], 1), (["--slot", "2F"], 1),
-            (["--slot", "7A", "--verify-via", "2G"], 1),
-            (["--slot", "2F", "--verify-via", "7A"], 1),
-            (["--slot", "4A", "--verify-via", "2G"], 1),
-            (["--slot", "2F", "--verify-via", "4A"], 1),
-            (["--slot", "7A", "--verify-via", "2G", "--allow-reference", "7B"], 1),
-            (["--slot", "7A", "--verify-via", "2G", "--allow-reference", "7A"], 0),
-            (["--slot", "2F", "--verify-via", "7A", "--allow-reference", "7A"], 0),
-            (["--slot", "2F", "--verify-via", "2G"], 0),
-            (["--slot", "2F", "--slot", "2H", "--verify-via", "2G"], 1),
-            (["--slot", "2F", "--verify-via", "2F"], 1),
+            ([], 1), (["--slot", "8F"], 1),
+            (["--slot", "7A", "--verify-via", "8G"], 1),
+            (["--slot", "8F", "--verify-via", "7A"], 1),
+            (["--slot", "4A", "--verify-via", "8G"], 1),
+            (["--slot", "8F", "--verify-via", "4A"], 1),
+            (["--slot", "7A", "--verify-via", "8G", "--allow-reference", "7B"], 1),
+            (["--slot", "7A", "--verify-via", "8G", "--allow-reference", "7A"], 0),
+            (["--slot", "8F", "--verify-via", "7A", "--allow-reference", "7A"], 0),
+            (["--slot", "8F", "--verify-via", "8G"], 0),
+            (["--slot", "8F", "--slot", "8H", "--verify-via", "8G"], 1),
+            (["--slot", "8F", "--verify-via", "8F"], 1),
         ]:
             with self.subTest(flags=flags):
                 run = subprocess.run([driver, "--validate", str(self.report),
@@ -272,17 +324,58 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                                      capture_output=True, text=True)
                 self.assertEqual(run.returncode, expected, run.stderr)
         # A nonexistent report prevents app access even if argument validation regresses.
-        for flags in [[], ["--slot", "7A", "--verify-via", "2G"],
-                      ["--slot", "2F", "--verify-via", "7A"]]:
+        for flags in [[], ["--slot", "7A", "--verify-via", "8G"],
+                      ["--slot", "8F", "--verify-via", "7A"]]:
             run = subprocess.run([driver, "--report", str(self.helpers / "missing.json"),
                                   "--safety-protocol", "vacancy-v1", *flags],
                                  capture_output=True, text=True)
             self.assertEqual(run.returncode, 1)
             self.assertIn("Explicit distinct slots", run.stderr)
 
+    def test_direct_report_obeys_shared_report_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Generation.json"
+            path.write_text("invalid JSON")  # Cannot reach app or device in any case.
+            lock = path.with_name(".Generation.json.qc.lock")
+            descriptor = os.open(lock, os.O_CREAT | os.O_RDWR, 0o600)
+            command = [
+                str(self.helpers / "cortex-driver"), "--report", str(path),
+                "--safety-protocol", "vacancy-v1", "--slot", "7H", "--verify-via", "7G",
+            ]
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                run = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("report", json.loads(run.stdout)["error"].lower())
+                self.assertIn("lock", json.loads(run.stdout)["error"].lower())
+                inherited = subprocess.run(
+                    [*command, "--report-lock-fd", str(descriptor)], pass_fds=(descriptor,),
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(inherited.returncode, 1)
+                self.assertNotIn("lock", json.loads(inherited.stdout)["error"].lower())
+                competitor = os.open(lock, os.O_RDWR)
+                try:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(competitor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                finally:
+                    os.close(competitor)
+                other = os.open(path, os.O_RDONLY)
+                try:
+                    mismatched = subprocess.run(
+                        [*command, "--report-lock-fd", str(other)], pass_fds=(other,),
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(mismatched.returncode, 1)
+                    self.assertIn("lock", json.loads(mismatched.stdout)["error"].lower())
+                finally:
+                    os.close(other)
+            finally:
+                os.close(descriptor)
+
     def test_driver_requires_exact_safety_protocol(self) -> None:
         command = [str(self.helpers / "cortex-driver"), "--validate", str(self.report),
-                   "--slot", "2F", "--verify-via", "2G"]
+                   "--slot", "8F", "--verify-via", "8G"]
         for flags, expected in [
             ([], 1),
             (["--safety-protocol", "unknown"], 1),
@@ -293,6 +386,54 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                 run = subprocess.run(command + flags, capture_output=True, text=True)
                 self.assertEqual(run.returncode, expected, run.stderr)
 
+    def test_bank_and_midi_uid_options_offline(self) -> None:
+        driver = str(self.helpers / "cortex-driver")
+        recall = str(self.helpers / "qc-recall")
+        for slot, via, flags, expected in [
+            ("3A", "7G", [], 1),
+            ("7H", "6H", [], 1),
+            ("3A", "6H", ["--allow-bank", "3"], 1),
+            ("3A", "6H", ["--allow-bank", "3", "--allow-bank", "6"], 0),
+            ("4A", "7G", ["--allow-bank", "4"], 1),
+            ("4A", "7G", ["--allow-reference", "7A"], 1),
+            ("4A", "7G", ["--allow-bank", "4", "--allow-reference", "7A"], 0),
+            ("7H", "7G", ["--midi-uid", "12345"], 0),
+            ("7H", "7G", ["--midi-uid", "-12345"], 0),
+            ("7H", "7G", ["--midi-uid", "0"], 1),
+            ("7H", "7G", ["--midi-uid", "01"], 1),
+            ("7H", "7G", ["--midi-uid", "2147483648"], 1),
+            ("7H", "7G", ["--midi-uid", "1", "--midi-uid", "2"], 1),
+            ("7H", "7G", ["--allow-bank", "7"], 1),
+            ("7H", "7G", ["--allow-bank", "3", "--allow-bank", "3"], 1),
+        ]:
+            with self.subTest(slot=slot, via=via, flags=flags):
+                run = subprocess.run(
+                    [driver, "--validate", str(self.report), "--safety-protocol", "vacancy-v1",
+                     "--slot", slot, "--verify-via", via, *flags], capture_output=True, text=True,
+                )
+                self.assertEqual(run.returncode, expected, run.stderr)
+        for slot, flags, expected in [
+            ("3A", [], 2),
+            ("3A", ["--allow-bank", "4"], 2),
+            ("3A", ["--allow-bank", "3"], 0),
+            ("4A", ["--allow-reference", "7A"], 2),
+            ("4A", ["--allow-bank", "4", "--allow-reference", "7A"], 0),
+            ("7H", ["--midi-uid", "12345"], 0),
+            ("7H", ["--midi-uid", "-12345"], 0),
+            ("7H", ["--midi-uid", "0"], 2),
+            ("7H", ["--midi-uid", "01"], 2),
+            ("7H", ["--midi-uid", "2147483648"], 2),
+            ("7H", ["--midi-uid", "1", "--midi-uid", "2"], 2),
+            ("7H", ["--allow-bank", "7"], 2),
+            ("7H", ["--allow-bank", "3", "--allow-bank", "3"], 2),
+        ]:
+            with self.subTest(slot=slot, flags=flags):
+                run = subprocess.run(
+                    [recall, slot, "--bank-scheme", "standard-8", "--validate", *flags],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(run.returncode, expected, run.stderr)
+
     def test_hardware_verified_requires_json_false(self) -> None:
         for value, expected in [(False, 0), (0, 1), (0.0, 1), (True, 1), (None, 1), ("false", 1)]:
             with self.subTest(value=value):
@@ -300,7 +441,7 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                 path.write_text(json.dumps({**report(), "hardware_verified": value}))
                 command = [
                     str(self.helpers / "cortex-driver"), "--validate", str(path),
-                    "--safety-protocol", "vacancy-v1", "--slot", "2F", "--verify-via", "2G",
+                    "--safety-protocol", "vacancy-v1", "--slot", "8F", "--verify-via", "8G",
                 ]
                 run = subprocess.run(command, capture_output=True, text=True)
                 self.assertEqual(run.returncode, expected, run.stderr)
@@ -310,10 +451,10 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         for flags, expected, output in [
             ([], 2, ""), (["7A"], 2, ""), (["7A", "--allow-reference", "7B"], 2, ""),
             (["7A", "--allow-reference", "7A"], 0, "msb=0 lsb=1 program=48 scene=-1"),
-            (["2F"], 0, "msb=0 lsb=1 program=13 scene=-1"),
+            (["8F"], 0, "msb=0 lsb=1 program=61 scene=-1"),
             (["17A", "--scene", "C"], 0, "msb=1 lsb=1 program=0 scene=2"),
             (["32H"], 0, "msb=1 lsb=1 program=127 scene=-1"),
-            (["07A"], 2, ""), (["33A"], 2, ""), (["2F", "--scene", "I"], 2, ""),
+            (["07A"], 2, ""), (["33A"], 2, ""), (["8F", "--scene", "I"], 2, ""),
         ]:
             with self.subTest(flags=flags):
                 run = subprocess.run([recall, *flags, "--bank-scheme", "standard-8", "--validate"],
@@ -325,11 +466,12 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         recall = str(self.helpers / "qc-recall")
         for flags, expected, output in [
             (["4A"], 2, ""),
-            (["2F"], 2, ""),
+            (["8F"], 2, ""),
             (["7A", "--bank-scheme", "hybrid-4"], 2, ""),
-            (["4A", "--bank-scheme", "standard-8"], 2, ""),
-            (["4A", "--bank-scheme", "standard-8", "--allow-reference", "7A"], 0, "program=24"),
-            (["2F", "--bank-scheme", "standard-8"], 0, "program=13"),
+            (["4A", "--bank-scheme", "standard-8", "--allow-bank", "4"], 2, ""),
+            (["4A", "--bank-scheme", "standard-8", "--allow-reference", "7A",
+              "--allow-bank", "4"], 0, "program=24"),
+            (["8F", "--bank-scheme", "standard-8"], 0, "program=61"),
         ]:
             with self.subTest(flags=flags):
                 run = subprocess.run([recall, *flags, "--validate"], capture_output=True, text=True)
@@ -347,7 +489,7 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
                 path.write_text(json.dumps(document))
                 run = subprocess.run(
                     [driver, "--validate", str(path), "--safety-protocol", "vacancy-v1",
-                     "--slot", "2F", "--verify-via", "2G"],
+                     "--slot", "8F", "--verify-via", "8G"],
                     capture_output=True, text=True,
                 )
                 self.assertEqual(run.returncode, expected, run.stderr)
@@ -355,21 +497,37 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
     def test_validate_refuses_report_with_saved_records(self) -> None:
         path = self.helpers / "prior.json"
         path.write_text(json.dumps({
-            **report(), "native_qc": {"status": "partial", "presets": result("2F")["presets"]}
+            **report(), "native_qc": {"status": "partial", "presets": result("8F")["presets"]}
         }))
         run = subprocess.run(
             [str(self.helpers / "cortex-driver"), "--validate", str(path),
-             "--safety-protocol", "vacancy-v1", "--slot", "2F", "--verify-via", "2G"],
+             "--safety-protocol", "vacancy-v1", "--slot", "8F", "--verify-via", "8G"],
             capture_output=True, text=True,
         )
         self.assertEqual(run.returncode, 1)
         self.assertIn("reconciled", run.stderr)
 
+    def test_preflight_rejects_malformed_uid_before_permissions(self) -> None:
+        driver = str(self.helpers / "cortex-driver")
+        for flags in [
+            ["--midi-uid"], ["--midi", "12345"], ["--midi-uid", "0"],
+            ["--midi-uid", "01"], ["--midi-uid", "2147483648"],
+            ["--midi-uid", "1", "--midi-uid", "2"],
+        ]:
+            with self.subTest(flags=flags):
+                run = subprocess.run(
+                    [driver, "--preflight", *flags], capture_output=True, text=True
+                )
+                self.assertEqual(run.returncode, 1)
+                self.assertRegex(run.stderr, "Invalid MIDI UID|Use --preflight")
+
     def test_synthetic_save_rows_and_bank_display(self) -> None:
         executable = self.helpers / "qc-safety-tests"
         subprocess.run(
-            ["xcrun", "swiftc", "-parse-as-library", str(ROOT / "quad_cortex/qc-safety.swift"),
-             str(ROOT / "tests/qc_safety_tests.swift"), "-o", str(executable)],
+            ["xcrun", "swiftc", "-parse-as-library", "-import-objc-header",
+             str(ROOT / "quad_cortex/qc-midi.h"), str(ROOT / "quad_cortex/cortex-driver.swift"),
+             str(ROOT / "quad_cortex/qc-safety.swift"), str(ROOT / "tests/qc_safety_tests.swift"),
+             "-o", str(executable)],
             check=True, capture_output=True, text=True,
         )
         subprocess.run([str(executable)], check=True, capture_output=True, text=True)

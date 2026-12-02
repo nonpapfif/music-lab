@@ -16,7 +16,74 @@ struct DriverError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+private func panelAttributeValue(_ value: CFTypeRef) throws -> CFTypeRef? {
+    if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
+    if CFGetTypeID(value) == AXValueGetTypeID(),
+       AXValueGetType(value as! AXValue) == .axError {
+        var error = AXError.success
+        guard AXValueGetValue(value as! AXValue, .axError, &error),
+              error == .attributeUnsupported || error == .noValue else {
+            throw DriverError("A preset panel AX attribute could not be read.")
+        }
+        return nil
+    }
+    return value
+}
+
+private func panelText(_ value: CFTypeRef?) throws -> String? {
+    guard let value else { return nil }
+    guard CFGetTypeID(value) == CFStringGetTypeID(), let text = value as? String else {
+        throw DriverError("Invalid preset panel AX text.")
+    }
+    return text
+}
+
+private func panelFrame(_ position: CFTypeRef?, _ size: CFTypeRef?) throws -> CGRect? {
+    if position == nil && size == nil { return nil }
+    guard let position, let size, CFGetTypeID(position) == AXValueGetTypeID(),
+          CFGetTypeID(size) == AXValueGetTypeID() else {
+        throw DriverError("Incomplete preset panel AX frame.")
+    }
+    var origin = CGPoint.zero
+    var dimensions = CGSize.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+          AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
+          origin.x.isFinite, origin.y.isFinite,
+          dimensions.width.isFinite, dimensions.height.isFinite else {
+        throw DriverError("Invalid preset panel AX frame.")
+    }
+    return CGRect(origin: origin, size: dimensions)
+}
+
+private func panelElements(_ value: CFTypeRef?) throws -> [AXUIElement] {
+    guard let value else { return [] }
+    guard let elements = value as? [AXUIElement] else {
+        throw DriverError("Invalid preset panel AX children.")
+    }
+    return elements
+}
+
 extension AXUIElement {
+    // The ordinary UI helpers are unsuitable for safety decisions: an AX error
+    // must never be treated as the absence of an attribute.
+    fileprivate func panelAttribute(_ key: String) throws -> CFTypeRef? {
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(self, key as CFString, &value)
+        if error == .attributeUnsupported || error == .noValue { return nil }
+        guard error == .success, let value else {
+            throw DriverError("Preset panel AX attribute \(key) could not be read (\(error.rawValue)).")
+        }
+        return try panelAttributeValue(value)
+    }
+
+    fileprivate func panelElement(_ key: String) throws -> AXUIElement? {
+        guard let value = try panelAttribute(key) else { return nil }
+        guard CFGetTypeID(value) == AXUIElementGetTypeID() else {
+            throw DriverError("Invalid preset panel AX element.")
+        }
+        return (value as! AXUIElement)
+    }
+
     func attribute(_ key: String) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(self, key as CFString, &value) == .success else {
@@ -122,7 +189,8 @@ final class CortexControl {
     }
 
     func windowFrame() throws -> CGRect {
-        guard let frame = window?.frame else {
+        guard let window = try panelWindow(), let frame = try elementFrame(window),
+              !frame.isEmpty else {
             throw DriverError("Cortex Control has no available window.")
         }
         return frame
@@ -322,8 +390,8 @@ final class CortexControl {
     private func requireCaptureWindow(
         _ intended: AXUIElement, binding: CaptureWindowBinding
     ) throws {
-        guard let current = window, CFEqual(current, intended),
-              current.frame == binding.frame, windowID(current) == binding.id,
+        guard let current = try panelWindow(), CFEqual(current, intended),
+              try elementFrame(current) == binding.frame, windowID(current) == binding.id,
               let info = CGWindowListCopyWindowInfo(
                   [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
               ) as? [[String: Any]] else {
@@ -388,7 +456,8 @@ final class CortexControl {
     }
 
     func screenshot() async throws -> (CGImage, CGRect) {
-        guard let intended = window, let frame = intended.frame, let id = windowID(intended) else {
+        guard let intended = try panelWindow(), let frame = try elementFrame(intended),
+              !frame.isEmpty, let id = windowID(intended) else {
             throw DriverError("The Cortex Control capture window has no readable identity.")
         }
         let (image, capturedFrame, _) = try await screenshot(
@@ -812,11 +881,77 @@ protocol SaveInputDialog: Equatable {
     var cancelFrame: CGRect { get }
 }
 
+enum PanelAXValue: Equatable {
+    case absent, text(String), number(NSNumber)
+
+    var text: String {
+        switch self {
+        case .absent: return ""
+        case .text(let text): return text
+        case .number(let number): return number.stringValue
+        }
+    }
+
+    init(_ value: CFTypeRef?, role: String) throws {
+        guard let value else { self = .absent; return }
+        if CFGetTypeID(value) == CFStringGetTypeID(), let text = value as? String {
+            self = .text(text)
+        } else if role != "AXStaticText", role != "AXTextArea",
+                  CFGetTypeID(value) == CFNumberGetTypeID() ||
+                    CFGetTypeID(value) == CFBooleanGetTypeID(),
+                  let number = value as? NSNumber, number.doubleValue.isFinite {
+            self = .number(number)
+        } else {
+            throw DriverError("Invalid preset panel AX value.")
+        }
+    }
+}
+
 struct SaveElementState: Equatable {
     let frame: CGRect?
     let role: String
     let title: String
-    let value: String
+    let axValue: PanelAXValue
+    var value: String { axValue.text }
+
+    init(frame: CGRect?, role: String, title: String, value: String) {
+        self.init(frame: frame, role: role, title: title, axValue: .text(value))
+    }
+
+    init(frame: CGRect?, role: String, title: String, axValue: PanelAXValue) {
+        self.frame = frame
+        self.role = role
+        self.title = title
+        self.axValue = axValue
+    }
+}
+
+private struct PanelAXNode {
+    let element: AXUIElement
+    let state: SaveElementState
+    let children: [AXUIElement]
+
+    init(_ element: AXUIElement) throws {
+        let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
+                    kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
+        var result: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(
+            element, keys as CFArray, [], &result
+        ) == .success, let values = result as? [Any], values.count == keys.count else {
+            throw DriverError("Could not read the complete preset panel AX node.")
+        }
+        let attributes = try values.map { try panelAttributeValue($0 as CFTypeRef) }
+        guard let role = try panelText(attributes[0]), !role.isEmpty else {
+            throw DriverError("Incomplete preset panel AX node.")
+        }
+        self.element = element
+        state = SaveElementState(
+            frame: try panelFrame(attributes[3], attributes[4]), role: role,
+            title: try panelText(attributes[1]) ?? "",
+            axValue: try PanelAXValue(attributes[2], role: role)
+        )
+        children = try panelElements(attributes[5])
+    }
 }
 
 struct SaveMouseActions {
@@ -832,24 +967,24 @@ protocol SaveInputBackend {
     var isFrontmost: Bool { get }
     func windowID(_ element: Dialog.Element) -> CGWindowID?
     func saveDialogIdentity() throws -> Dialog?
-    func sameSaveDialog(_ dialog: Dialog) -> Bool
-    func focusedSaveWindow() -> Dialog.Element?
+    func sameSaveDialog(_ dialog: Dialog) throws -> Bool
+    func focusedSaveWindow() throws -> Dialog.Element?
     func readPresetBrowserTree(in window: Dialog.Element) throws -> [SaveElementState]
     func capturePresetBrowserSidebar(
         in window: Dialog.Element, frame: CGRect, windowID: CGWindowID
     ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String])
-    func elementState(_ element: Dialog.Element) -> SaveElementState
-    func elementFrame(_ element: Dialog.Element) -> CGRect?
-    func elementValue(_ element: Dialog.Element) -> String
-    func readableElementValue(_ element: Dialog.Element) -> String?
-    func elementRole(_ element: Dialog.Element) -> String
-    func elementChildren(_ element: Dialog.Element) -> [Dialog.Element]
+    func elementState(_ element: Dialog.Element) throws -> SaveElementState
+    func elementFrame(_ element: Dialog.Element) throws -> CGRect?
+    func elementValue(_ element: Dialog.Element) throws -> String
+    func readableElementValue(_ element: Dialog.Element) throws -> String?
+    func elementRole(_ element: Dialog.Element) throws -> String
+    func elementChildren(_ element: Dialog.Element) throws -> [Dialog.Element]
     func sameElement(_ lhs: Dialog.Element, _ rhs: Dialog.Element) -> Bool
     func assertTarget(_ point: CGPoint) throws -> Dialog.Element
     func saveSlotRows() async throws -> SaveObservation<Dialog>
     func saveRowElements(_ row: SaveSlotEvidence) throws -> (Dialog.Element, Dialog.Element)?
     func saveBankButton(_ title: String, in region: CGRect) throws -> Dialog.Element?
-    func focusedNameField() -> Dialog.Element?
+    func focusedNameField() throws -> Dialog.Element?
     func captureSaveImage(
         in window: Dialog.Element, frame: CGRect, windowID: CGWindowID
     ) async throws -> (SaveDialogImage, CGRect, CGWindowID)
@@ -868,15 +1003,21 @@ protocol SaveInputBackend {
 extension SaveInputBackend {
     func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
 
-    func elementFrame(_ element: Dialog.Element) -> CGRect? { elementState(element).frame }
-    func elementValue(_ element: Dialog.Element) -> String { elementState(element).value }
-    func elementRole(_ element: Dialog.Element) -> String { elementState(element).role }
+    func elementFrame(_ element: Dialog.Element) throws -> CGRect? {
+        try elementState(element).frame
+    }
+    func elementValue(_ element: Dialog.Element) throws -> String {
+        try elementState(element).value
+    }
+    func elementRole(_ element: Dialog.Element) throws -> String {
+        try elementState(element).role
+    }
 
     func click(_ point: CGPoint) async throws { try await click(point, count: 1) }
 
-    func sameSaveWindow(_ window: Dialog.Element, frame: CGRect) -> Bool {
-        guard let focused = focusedSaveWindow(), sameElement(focused, window),
-              elementFrame(focused) == frame else { return false }
+    func sameSaveWindow(_ window: Dialog.Element, frame: CGRect) throws -> Bool {
+        guard let focused = try focusedSaveWindow(), sameElement(focused, window),
+              try elementFrame(focused) == frame else { return false }
         return true
     }
 
@@ -884,7 +1025,7 @@ extension SaveInputBackend {
         in window: Dialog.Element, frame: CGRect, checks: SaveChecks
     ) throws -> Bool {
         guard checks.check("browser.frontmost", isFrontmost),
-              checks.check("browser.focusedWindow", sameSaveWindow(window, frame: frame))
+              try checks.check("browser.focusedWindow", sameSaveWindow(window, frame: frame))
         else { return false }
         return presetBrowserLayout(try readPresetBrowserTree(in: window), window: frame,
                                    checks: checks)
@@ -894,7 +1035,7 @@ extension SaveInputBackend {
         _ element: Dialog.Element, at point: CGPoint, in dialog: Dialog,
         valid: @escaping () throws -> Bool = { true }
     ) async throws {
-        let expected = elementState(element)
+        let expected = try elementState(element)
         let checks = SaveChecks()
         guard checks.check("click.initialFrontmost", isFrontmost),
               try checks.check("click.initialDialogIdentity", saveDialogIdentity() == dialog),
@@ -909,9 +1050,9 @@ extension SaveInputBackend {
             // All AX dialog and row reads must finish before the final hit and focus proof.
             guard checks.check("click.frontmostAfterMove", self.isFrontmost),
                   try checks.check("click.dialogIdentityAfterMove", self.saveDialogIdentity() == dialog),
-                  checks.check("click.elementStateAfterMove", self.elementState(element) == expected),
+                  try checks.check("click.elementStateAfterMove", self.elementState(element) == expected),
                   try checks.check("click.targetEvidence", valid()),
-                  checks.check("click.finalDialogIdentity", self.sameSaveDialog(dialog)),
+                  try checks.check("click.finalDialogIdentity", self.sameSaveDialog(dialog)),
                   try checks.check("click.finalHit", self.sameElement(self.assertTarget(point), element)),
                   checks.check("click.finalFrontmost", self.isFrontmost)
             else { return false }
@@ -927,7 +1068,7 @@ extension SaveInputBackend {
     }
 
     func closeSaveDialog() async throws {
-        guard let dialog = try saveDialogIdentity(), sameSaveDialog(dialog),
+        guard let dialog = try saveDialogIdentity(), try sameSaveDialog(dialog),
               try saveDialogIdentity() == dialog else {
             throw DriverError("The Save As dialog changed unexpectedly.")
         }
@@ -969,7 +1110,7 @@ extension SaveInputBackend {
             throw checks.error
         }
         // Cancel leaves the preset browser open. Never click a slot in that browser.
-        guard sameSaveWindow(dialog.window, frame: dialog.frame) else {
+        guard try sameSaveWindow(dialog.window, frame: dialog.frame) else {
             throw DriverError("The window changed after Cancel.")
         }
         try await dismissPresetBrowser(in: dialog.window, frame: dialog.frame, foreground: true)
@@ -1024,7 +1165,7 @@ extension SaveInputBackend {
                 .offsetBy(dx: evidence.dialog.frame.minX, dy: evidence.dialog.frame.minY)
             let bankTitle = String(targetSlot.dropLast())
             guard let bank = try saveBankButton(bankTitle, in: bankRegion),
-                  let frame = elementFrame(bank) else {
+                  let frame = try elementFrame(bank) else {
                 throw DriverError("The requested save bank could not be identified.")
             }
             try await clickSaveElement(bank, at: frame.center, in: evidence.dialog) {
@@ -1049,23 +1190,23 @@ extension SaveInputBackend {
             let point = target.frame.center
             let hit = try assertTarget(point)
             // Only the precise name or its own measured AX row group is permitted.
-            func ownsRow(_ rowLabel: Dialog.Element, _ rowName: Dialog.Element) -> Bool {
+            func ownsRow(_ rowLabel: Dialog.Element, _ rowName: Dialog.Element) throws -> Bool {
                 if sameElement(hit, rowName) { return true }
-                guard elementRole(hit) == "AXGroup", let frame = elementFrame(hit),
+                guard try elementRole(hit) == "AXGroup", let frame = try elementFrame(hit),
                       target.frame.insetBy(dx: -8, dy: -2).contains(frame),
                       frame.contains(target.frame) else { return false }
-                let children = elementChildren(hit)
+                let children = try elementChildren(hit)
                 return children.contains { sameElement($0, rowName) } &&
                     children.contains { sameElement($0, rowLabel) }
             }
-            guard ownsRow(label, name) else {
+            guard try ownsRow(label, name) else {
                 throw DriverError("The exact Save As row could not be hit-tested.")
             }
             try await clickSaveElement(hit, at: point, in: evidence.dialog) { [evidence] in
                 guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
                     return false
                 }
-                return self.sameElement(currentLabel, label) &&
+                return try self.sameElement(currentLabel, label) &&
                     self.sameElement(currentName, name) && ownsRow(currentLabel, currentName) &&
                     self.windowID(evidence.dialog.window) == evidence.windowID &&
                     self.readableElementValue(evidence.dialog.field) == evidence.fieldValue
@@ -1109,16 +1250,16 @@ extension SaveInputBackend {
         guard let (label, nameElement) = try saveRowElements(row) else {
             throw DriverError("Save evidence check failed: return.rowElements.")
         }
-        guard let labelFrame = elementFrame(label), let nameFrame = elementFrame(nameElement) else {
+        guard let labelFrame = try elementFrame(label), let nameFrame = try elementFrame(nameElement) else {
             throw DriverError("Save evidence check failed: return.rowFrames.")
         }
         guard try checks.check("return.dialogIdentityBeforeCapture", saveDialogIdentity() == dialog)
         else { throw checks.error }
-        guard let focus = focusedNameField() else {
+        guard let focus = try focusedNameField() else {
             throw DriverError("Save evidence check failed: return.focusedNameFieldBeforeCapture.")
         }
         guard checks.check("return.focusIdentityBeforeCapture", sameElement(focus, dialog.field)),
-              checks.check("return.nameBeforeCapture", elementValue(focus) == name)
+              try checks.check("return.nameBeforeCapture", elementValue(focus) == name)
         else { throw checks.error }
         // Slow OCR and AX walks are done. Capture and direct checks share the 200 ms budget.
         let capturedAt = now()
@@ -1129,17 +1270,17 @@ extension SaveInputBackend {
               checks.check("return.captureWindowID", id == evidence.windowID)
         else { throw checks.error }
         let postReturn = try prepareSaveReturn()
-        guard checkedSaveReturn(
+        guard try checkedSaveReturn(
             texts: evidence.texts, buttons: evidence.titles, setlists: evidence.setlists,
             slot: slot, previous: evidence.image, fresh: image, capturedAt: capturedAt,
             now: now, checks: checks, valid: {
-                checks.check("return.finalDialogIdentity", self.sameSaveDialog(dialog)) &&
+                try checks.check("return.finalDialogIdentity", self.sameSaveDialog(dialog)) &&
                     checks.check("return.labelFrame", self.elementFrame(label) == labelFrame) &&
                     checks.check("return.labelValue", self.elementValue(label) == slot) &&
                     checks.check("return.nameFrame", self.elementFrame(nameElement) == nameFrame) &&
                     checks.check("return.nameVacant", self.elementValue(nameElement) == "Unsaved") &&
                     checks.check("return.focusedNameField", self.focusedNameField().map {
-                        checks.check("return.focusIdentity", self.sameElement($0, dialog.field)) &&
+                        try checks.check("return.focusIdentity", self.sameElement($0, dialog.field)) &&
                             checks.check("return.focusValue", self.elementValue($0) == name)
                     } == true) &&
                     checks.check("return.finalWindowID", self.windowID(dialog.window) == id) &&
@@ -1156,14 +1297,14 @@ extension SaveInputBackend {
     func savePreset(slot: String, name: String, markPending: () -> Void) async throws {
         try await openSaveDialog()
         try await selectEmptySaveDestination(targetSlot: slot)
-        guard let dialog = try saveDialogIdentity(), elementState(dialog.field).value.isEmpty else {
+        guard let dialog = try saveDialogIdentity(), try readableElementValue(dialog.field) == "" else {
             throw DriverError("Cortex Control did not provide an empty preset name field.")
         }
         let nameFrame = dialog.fieldFrame
         let point = CGPoint(x: nameFrame.midX, y: nameFrame.minY + nameFrame.height * 0.27)
         try await clickSaveElement(dialog.field, at: point, in: dialog)
-        guard let focused = focusedNameField(), sameElement(focused, dialog.field),
-              elementState(focused).value.isEmpty, sameSaveDialog(dialog) else {
+        guard let focused = try focusedNameField(), sameElement(focused, dialog.field),
+              try readableElementValue(focused) == "", try sameSaveDialog(dialog) else {
             throw DriverError("The empty preset name field was not focused.")
         }
         try await type(name)
@@ -1172,27 +1313,26 @@ extension SaveInputBackend {
 }
 
 extension CortexControl: SaveInputBackend {
-    func elementState(_ element: AXUIElement) -> SaveElementState {
-        SaveElementState(frame: element.frame, role: element.role,
-                         title: element.title, value: element.valueText)
+    func elementState(_ element: AXUIElement) throws -> SaveElementState {
+        try PanelAXNode(element).state
     }
 
-    func elementFrame(_ element: AXUIElement) -> CGRect? { element.frame }
-    func elementValue(_ element: AXUIElement) -> String { element.valueText }
-    func readableElementValue(_ element: AXUIElement) -> String? {
-        element.string(kAXValueAttribute)
+    func readableElementValue(_ element: AXUIElement) throws -> String? {
+        try panelText(element.panelAttribute(kAXValueAttribute))
     }
-    func elementRole(_ element: AXUIElement) -> String { element.role }
-    func elementChildren(_ element: AXUIElement) -> [AXUIElement] { element.children }
+    func elementChildren(_ element: AXUIElement) throws -> [AXUIElement] {
+        try panelElements(element.panelAttribute(kAXChildrenAttribute))
+    }
     func sameElement(_ lhs: AXUIElement, _ rhs: AXUIElement) -> Bool { CFEqual(lhs, rhs) }
 
     func saveBankButton(_ title: String, in region: CGRect) throws -> AXUIElement? {
-        let frame = try windowFrame()
-        guard let layout = SaveLayout(window: frame),
+        guard let window = try panelWindow(), let frame = try elementFrame(window),
+              let layout = SaveLayout(window: frame),
               layout.bankRegion.offsetBy(dx: frame.minX, dy: frame.minY) == region else {
             return nil
         }
-        let evidence = try verifiedSaveBanks(elements(), window: frame, checks: SaveChecks())
+        let evidence = try verifiedSaveBanks(readPanelTree(in: window), window: frame,
+                                             checks: SaveChecks())
         guard let index = evidence.titles.firstIndex(of: title) else { return nil }
         return evidence.banks[index]
     }
@@ -1263,26 +1403,35 @@ extension CortexControl: SaveInputBackend {
 }
 
 extension CortexControl {
-    func focusedNameField() -> AXUIElement? {
-        let focused = ax.element(kAXFocusedUIElementAttribute)
-        return focused?.role == "AXTextArea" ? focused : nil
+    fileprivate func panelWindow() throws -> AXUIElement? {
+        if let focused = try ax.panelElement(kAXFocusedWindowAttribute) { return focused }
+        if let main = try ax.panelElement(kAXMainWindowAttribute) { return main }
+        return try panelElements(ax.panelAttribute(kAXWindowsAttribute)).first
+    }
+
+    func focusedNameField() throws -> AXUIElement? {
+        guard let focused = try ax.panelElement(kAXFocusedUIElementAttribute),
+              try elementRole(focused) == "AXTextArea" else { return nil }
+        return focused
     }
 
     func saveDialogIdentity() throws -> SaveDialogIdentity? {
-        readSaveDialogIdentity(requireSave: true)
+        try readSaveDialogIdentity(requireSave: true)
     }
 
-    private func readSaveDialogIdentity(requireSave: Bool) -> SaveDialogIdentity? {
-        guard let window, let frame = window.frame else { return nil }
-        let tree = window.descendants()
-        let buttons = tree.filter { $0.role == "AXButton" && $0.title == "Cancel" }
+    private func readSaveDialogIdentity(requireSave: Bool) throws -> SaveDialogIdentity? {
+        guard let window = try panelWindow() else { return nil }
+        let tree = try readPanelTree(in: window)
+        guard let frame = tree.first?.state.frame, !frame.isEmpty else { return nil }
+        let buttons = tree.filter { $0.state.role == "AXButton" && $0.state.title == "Cancel" }
         guard buttons.count == 1, let cancel = buttons.first,
-              let position = cancel.frame else { return nil }
+              let position = cancel.state.frame, !position.isEmpty else { return nil }
         let fields = tree.filter {
-            guard $0.role == "AXTextArea", let frame = $0.frame else { return false }
+            guard $0.state.role == "AXTextArea", let frame = $0.state.frame,
+                  !frame.isEmpty else { return false }
             return saveNameFieldMatches(frame, cancel: position)
         }
-        guard fields.count == 1, let field = fields.first, let fieldFrame = field.frame
+        guard fields.count == 1, let field = fields.first, let fieldFrame = field.state.frame
         else { return nil }
         var save: AXUIElement?
         var saveFrame: CGRect?
@@ -1290,96 +1439,56 @@ extension CortexControl {
             guard let layout = SaveLayout(window: frame) else { return nil }
             let expected = layout.saveButton.offsetBy(dx: frame.minX, dy: frame.minY)
             let saveButtons = tree.filter {
-                $0.role == "AXButton" && $0.title.isEmpty && $0.frame == expected
+                $0.state.role == "AXButton" && $0.state.title.isEmpty && $0.state.frame == expected
             }
             guard saveButtons.count == 1, let button = saveButtons.first else { return nil }
-            save = button
+            save = button.element
             saveFrame = expected
         }
-        return SaveDialogIdentity(window: window, frame: frame, field: field,
-                                  fieldFrame: fieldFrame, cancel: cancel, cancelFrame: position,
-                                  save: save, saveFrame: saveFrame)
+        return SaveDialogIdentity(window: window, frame: frame, field: field.element,
+                                  fieldFrame: fieldFrame, cancel: cancel.element,
+                                  cancelFrame: position, save: save, saveFrame: saveFrame)
     }
 
     func saveNameField() throws -> AXUIElement? {
         try saveDialogIdentity()?.field
     }
 
-    func sameSaveDialog(_ dialog: SaveDialogIdentity) -> Bool {
-        guard isFrontmost, let window, CFEqual(window, dialog.window),
-              window.frame == dialog.frame,
-              dialog.field.role == "AXTextArea", dialog.field.frame == dialog.fieldFrame,
-              dialog.cancel.role == "AXButton", dialog.cancel.title == "Cancel",
-              dialog.cancel.frame == dialog.cancelFrame,
-              let save = dialog.save, let saveFrame = dialog.saveFrame,
-              save.role == "AXButton", save.title.isEmpty,
-              save.frame == saveFrame else { return false }
-        return true
+    func sameSaveDialog(_ dialog: SaveDialogIdentity) throws -> Bool {
+        guard isFrontmost, let window = try panelWindow(), CFEqual(window, dialog.window),
+              try elementFrame(window) == dialog.frame,
+              let save = dialog.save, let saveFrame = dialog.saveFrame else { return false }
+        let field = try elementState(dialog.field)
+        let cancel = try elementState(dialog.cancel)
+        let button = try elementState(save)
+        return field.role == "AXTextArea" && field.frame == dialog.fieldFrame &&
+            cancel.role == "AXButton" && cancel.title == "Cancel" &&
+            cancel.frame == dialog.cancelFrame && button.role == "AXButton" &&
+            button.title.isEmpty && button.frame == saveFrame
     }
 
-    func focusedSaveWindow() -> AXUIElement? { ax.element(kAXFocusedWindowAttribute) }
+    func focusedSaveWindow() throws -> AXUIElement? {
+        try ax.panelElement(kAXFocusedWindowAttribute)
+    }
+
+    private func readPanelTree(in window: AXUIElement) throws -> [PanelAXNode] {
+        var pending = [window]
+        var nodes: [PanelAXNode] = []
+        while let element = pending.popLast() {
+            let node = try PanelAXNode(element)
+            nodes.append(node)
+            pending.append(contentsOf: node.children.reversed())
+        }
+        return nodes
+    }
 
     func readPresetBrowserTree(in window: AXUIElement) throws -> [SaveElementState] {
-        let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
-                    kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
-        var pending = [window]
-        var states: [SaveElementState] = []
-        while let element = pending.popLast() {
-            var result: CFArray?
-            guard AXUIElementCopyMultipleAttributeValues(
-                element, keys as CFArray, [], &result
-            ) == .success, let values = result as? [Any], values.count == keys.count else {
-                throw DriverError("Could not read the complete preset browser AX tree.")
-            }
-            let attributes = try values.map { raw -> CFTypeRef? in
-                let value = raw as CFTypeRef
-                if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
-                if CFGetTypeID(value) == AXValueGetTypeID(),
-                   AXValueGetType(value as! AXValue) == .axError {
-                    var error = AXError.success
-                    guard AXValueGetValue(value as! AXValue, .axError, &error),
-                          error == .attributeUnsupported || error == .noValue else {
-                        throw DriverError("A preset browser AX attribute could not be read.")
-                    }
-                    return nil
-                }
-                return value
-            }
-            guard let role = attributes[0] as? String, !role.isEmpty,
-                  attributes[1] == nil || attributes[1] is String,
-                  attributes[5] == nil || attributes[5] is [AXUIElement] else {
-                throw DriverError("Incomplete preset browser AX node.")
-            }
-            var frame: CGRect?
-            if attributes[3] != nil || attributes[4] != nil {
-                guard let position = attributes[3], let size = attributes[4],
-                      CFGetTypeID(position) == AXValueGetTypeID(),
-                      CFGetTypeID(size) == AXValueGetTypeID() else {
-                    throw DriverError("Incomplete preset browser AX frame.")
-                }
-                var origin = CGPoint.zero
-                var dimensions = CGSize.zero
-                guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
-                      AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
-                      origin.x.isFinite, origin.y.isFinite,
-                      dimensions.width.isFinite, dimensions.height.isFinite else {
-                    throw DriverError("Invalid preset browser AX frame.")
-                }
-                frame = CGRect(origin: origin, size: dimensions)
-            }
-            if ["AXButton", "AXRadioButton", "AXStaticText", "AXTextArea"].contains(role),
-               frame == nil {
-                throw DriverError("A preset browser AX control has no frame.")
-            }
-            if role == "AXStaticText" || role == "AXTextArea" {
-                guard attributes[2] == nil || attributes[2] is String else {
-                    throw DriverError("Invalid preset browser AX text.")
-                }
-            }
-            states.append(SaveElementState(frame: frame, role: role,
-                                          title: attributes[1] as? String ?? "",
-                                          value: attributes[2] as? String ?? ""))
-            pending.append(contentsOf: (attributes[5] as? [AXUIElement] ?? []).reversed())
+        let states = try readPanelTree(in: window).map(\.state)
+        guard states.allSatisfy({
+            !["AXButton", "AXRadioButton", "AXStaticText", "AXTextArea"].contains($0.role)
+                || $0.frame != nil
+        }) else {
+            throw DriverError("A preset browser AX control has no frame.")
         }
         return states
     }
@@ -1399,34 +1508,35 @@ extension CortexControl {
         return (image, capturedFrame, capturedID, labels)
     }
 
-    func saveTexts(_ tree: [AXUIElement], window: CGRect) -> [SaveTextEvidence] {
-        tree.compactMap { element in
-            guard element.role == "AXStaticText", let frame = element.frame else { return nil }
-            return saveTextEvidence(element.valueText, frame: frame, window: window)
+    private func saveTexts(_ tree: [PanelAXNode], window: CGRect) -> [SaveTextEvidence] {
+        tree.compactMap { node in
+            let state = node.state
+            guard state.role == "AXStaticText", let frame = state.frame, !frame.isEmpty else {
+                return nil
+            }
+            return saveTextEvidence(state.value, frame: frame, window: window)
         }
     }
 
-    func verifiedSaveBanks(
-        _ tree: [AXUIElement], window: CGRect, checks: SaveChecks
+    private func verifiedSaveBanks(
+        _ tree: [PanelAXNode], window: CGRect, checks: SaveChecks
     ) throws -> (banks: [AXUIElement], titles: [String], frames: [CGRect?]) {
-        let numeric = tree.indices.filter {
-            tree[$0].role == "AXButton" && Int(tree[$0].title) != nil
+        let states = tree.map(\.state)
+        let numeric = states.indices.filter {
+            states[$0].role == "AXButton" && Int(states[$0].title) != nil
         }
-        let indices = savePanelBanks(numeric, window: window, frameAt: { tree[$0].frame })
-        let banks = indices.map { tree[$0] }
-        let titles = banks.map(\.title)
-        let outlines = tree.filter { $0.role == "AXOutline" }.compactMap(\.frame)
+        let indices = savePanelBanks(numeric, window: window, frameAt: { states[$0].frame })
+        let banks = indices.map { tree[$0].element }
+        let titles = indices.map { states[$0].title }
+        let outlines = states.filter { $0.role == "AXOutline" }.compactMap(\.frame)
         var bankFrames: [CGRect?] = []
-        var states: [Int: SaveElementState] = [:]
         guard savePanelLayout(outlines: outlines, titles: titles, frameAt: {
-            let state = elementState(banks[$0])
-            states[indices[$0]] = state
-            bankFrames.append(state.frame)
-            return state.frame
+            let frame = states[indices[$0]].frame
+            bankFrames.append(frame)
+            return frame
         }, window: window, checks: checks),
         checks.check("save.panelBankOrder", panelBankOrder(
-            indices, count: tree.count, window: window,
-            stateAt: { states[$0] ?? elementState(tree[$0]) }
+            indices, count: states.count, window: window, stateAt: { states[$0] }
         )) else { throw checks.error }
         return (banks, titles, bankFrames)
     }
@@ -1443,14 +1553,14 @@ extension CortexControl {
             throw DriverError("Save evidence check failed: save.windowID.")
         }
         let window = dialog.frame
-        guard let fieldValue = dialog.field.string(kAXValueAttribute) else {
+        guard let fieldValue = try readableElementValue(dialog.field) else {
             throw DriverError("Save evidence check failed: save.nameFieldValue.")
         }
         guard let save = dialog.save else {
             throw DriverError("Save evidence check failed: save.saveIdentity.")
         }
-        let saveState = elementState(save)
-        let tree = try elements()
+        let saveState = try elementState(save)
+        let tree = try readPanelTree(in: dialog.window)
         let texts = saveTexts(tree, window: window)
         let checks = SaveChecks()
         let (_, titles, bankFrames) = try verifiedSaveBanks(tree, window: window, checks: checks)
@@ -1459,13 +1569,13 @@ extension CortexControl {
         )
         let shot = (pixels, capturedFrame)
         try assertFrontmost("checking Save As")
-        let current = try elements()
+        let current = try readPanelTree(in: dialog.window)
         guard checks.check("save.captureFrame", shot.1 == window),
               checks.check("save.captureWindowID", capturedID == id),
               try checks.check("save.dialogIdentityAfterCapture", saveDialogIdentity() == dialog),
-              checks.check("save.nameFieldValueAfterCapture",
-                           dialog.field.string(kAXValueAttribute) == fieldValue),
-              checks.check("save.saveControlAfterCapture", elementState(save) == saveState),
+              try checks.check("save.nameFieldValueAfterCapture",
+                           readableElementValue(dialog.field) == fieldValue),
+              try checks.check("save.saveControlAfterCapture", elementState(save) == saveState),
               try checks.check("save.connectionVersionAfterCapture",
                                requireConnection() == "Cortex Control v4.1.0"),
               checks.check("save.textsAfterCapture", saveTexts(current, window: window) == texts)
@@ -1481,12 +1591,12 @@ extension CortexControl {
         else { throw checks.error }
         try assertFrontmost("finishing Save As evidence")
         guard try checks.check("save.dialogIdentityAfterOCR", saveDialogIdentity() == dialog),
-              checks.check("save.nameFieldValueAfterOCR",
-                           dialog.field.string(kAXValueAttribute) == fieldValue),
-              checks.check("save.saveControlAfterOCR", elementState(save) == saveState),
+              try checks.check("save.nameFieldValueAfterOCR",
+                           readableElementValue(dialog.field) == fieldValue),
+              try checks.check("save.saveControlAfterOCR", elementState(save) == saveState),
               checks.check("save.windowIDAfterOCR", windowID(dialog.window) == id)
         else { throw checks.error }
-        let final = try elements()
+        let final = try readPanelTree(in: dialog.window)
         guard checks.check("save.textsAfterOCR", saveTexts(final, window: window) == texts)
         else { throw checks.error }
         let finalBanks = try verifiedSaveBanks(final, window: window, checks: checks)
@@ -1502,19 +1612,20 @@ extension CortexControl {
 
     func calibrateSaveDialog(output: URL) async throws {
         try assertFrontmost("capturing Save As calibration")
-        guard let dialog = readSaveDialogIdentity(requireSave: false), let id = windowID(dialog.window) else {
+        guard let dialog = try readSaveDialogIdentity(requireSave: false), let id = windowID(dialog.window) else {
             throw DriverError("Open the Save As dialog manually before calibration.")
         }
         let window = dialog.frame
         func coordinates(_ frame: CGRect) -> [CGFloat] {
             [frame.minX, frame.minY, frame.width, frame.height]
         }
-        let frames: [[String: Any]] = try elements().map { element in
+        let frames: [[String: Any]] = try readPanelTree(in: dialog.window).map { node in
+            let state = node.state
             var entry: [String: Any] = [
-                "role": element.role, "title": element.title, "value": element.valueText,
-                "description": element.descriptionText,
+                "role": state.role, "title": state.title, "value": state.value,
+                "description": try panelText(node.element.panelAttribute(kAXDescriptionAttribute)) ?? "",
             ]
-            if let frame = element.frame {
+            if let frame = state.frame, !frame.isEmpty {
                 entry["frame"] = coordinates(frame.offsetBy(dx: -window.minX, dy: -window.minY))
             }
             return entry
@@ -1523,7 +1634,7 @@ extension CortexControl {
             in: dialog.window, frame: window, windowID: id
         )
         try assertFrontmost("finishing Save As calibration")
-        guard frame == window, capturedID == id, readSaveDialogIdentity(requireSave: false) == dialog,
+        guard frame == window, capturedID == id, try readSaveDialogIdentity(requireSave: false) == dialog,
               windowID(dialog.window) == id,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { throw DriverError("The calibration dialog changed during capture.") }
@@ -1584,10 +1695,11 @@ extension CortexControl {
     }
 
     func openSaveDialog() async throws {
-        guard SaveLayout(window: try windowFrame()) != nil else {
+        guard let window = try panelWindow(), let frame = try elementFrame(window),
+              SaveLayout(window: frame) != nil else {
             throw DriverError("Save evidence check failed: save.windowSize.")
         }
-        guard readSaveDialogIdentity(requireSave: false) == nil else {
+        guard try readSaveDialogIdentity(requireSave: false) == nil else {
             throw DriverError("Close the existing Save As dialog before proceeding.")
         }
         try await key(1, flags: [.maskCommand, .maskShift], foreground: true)
@@ -1606,19 +1718,22 @@ extension CortexControl {
     }
 
     func saveRowElements(_ row: SaveSlotEvidence) throws -> (AXUIElement, AXUIElement)? {
-        let texts = try elements().filter { $0.role == "AXStaticText" && $0.frame != nil }
-        let labels = texts.enumerated().filter { _, element in
-            element.valueText == row.slot && element.frame?.minX == row.frame.minX &&
-                element.frame?.minY == row.frame.minY
+        guard let window = try panelWindow() else { return nil }
+        let texts = try readPanelTree(in: window).filter {
+            $0.state.role == "AXStaticText" && $0.state.frame.map { !$0.isEmpty } == true
+        }
+        let labels = texts.enumerated().filter { _, node in
+            node.state.value == row.slot && node.state.frame?.minX == row.frame.minX &&
+                node.state.frame?.minY == row.frame.minY
         }
         guard labels.count == 1, let (index, label) = labels.first,
-              index + 1 < texts.count, let labelFrame = label.frame else { return nil }
+              index + 1 < texts.count, let labelFrame = label.state.frame else { return nil }
         let name = texts[index + 1]
-        guard name.valueText == "Unsaved", let nameFrame = name.frame,
+        guard name.state.value == "Unsaved", let nameFrame = name.state.frame,
               saveRowFrame(labelFrame, name: nameFrame) == row.frame,
               labelFrame.minY == nameFrame.minY, labelFrame.height == nameFrame.height
         else { return nil }
-        return (label, name)
+        return (label.element, name.element)
     }
 
     func requireEmptyDestinationBeforeEdit(_ slot: String) async throws {
@@ -1978,7 +2093,8 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
             let preset = AppliedPreset(
                 requested_name: recipe.name, name: name, slot: slot, blocks: blocks
             )
-            guard let saveWindow = cortex.window, let saveFrame = saveWindow.frame else {
+            guard let saveWindow = try cortex.panelWindow(),
+                  let saveFrame = try cortex.elementFrame(saveWindow), !saveFrame.isEmpty else {
                 throw DriverError("The Save As window could not be identified.")
             }
             try await cortex.savePreset(slot: slot, name: name) {

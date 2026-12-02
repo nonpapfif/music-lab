@@ -862,6 +862,30 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         )
         subprocess.run([str(executable)], check=True, capture_output=True, text=True)
 
+    def test_live_panel_ax_decode_fails_closed(self) -> None:
+        source = (ROOT / "quad_cortex/cortex-driver.swift").read_text()
+        for function in ("AXUIElementCopyAttributeValue", "AXUIElementCopyMultipleAttributeValues"):
+            self.assertIn(function + "(", source)
+            replacement = ("fakeAXCopyAttributeValue" if function == "AXUIElementCopyAttributeValue"
+                           else "fakeAXCopyMultipleAttributeValues")
+            source = source.replace(function + "(", replacement + "(")
+        driver = self.helpers / "fake-ax-driver.swift"
+        driver.write_text(source)
+        executable = self.helpers / "qc-ax-decode-tests"
+        subprocess.run(
+            ["xcrun", "swiftc", "-parse-as-library", "-import-objc-header",
+             str(ROOT / "quad_cortex/qc-midi.h"), str(driver),
+             str(ROOT / "quad_cortex/qc-safety.swift"),
+             str(ROOT / "tests/qc_ax_decode_tests.swift"),
+             "-o", str(executable)],
+            check=True, capture_output=True, text=True,
+        )
+        result = subprocess.run(
+            [str(executable), str(ROOT / "tests/fixtures/qc-save-stage-20261202")],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_fake_sender_captures_the_actual_midi_packet(self) -> None:
         executable = self.helpers / "qc-midi-tests"
         subprocess.run(

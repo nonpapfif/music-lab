@@ -171,6 +171,9 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
     if not key:
         key = (Path.home() / ".config/secrets/GEMINI_API_KEY").read_text().strip()
 
+    if any(char in key for char in "\r\n"):
+        raise ValueError("GEMINI_API_KEY must not contain a newline.")
+
     audio = path.read_bytes()
     digest = hashlib.sha256(audio).hexdigest()
     prompt = (
@@ -230,10 +233,26 @@ def analyze(args: argparse.Namespace, receipt: Path) -> str:
         raise ValueError(f"Gemini request failed ({transport_type(exc)}).") from None
     try:
         with response:
-            raw = response.read().decode()
+            body_bytes = response.read()
     except (OSError, HTTPException, ValueError) as exc:
         raise ValueError(
             f"Error reading Gemini response ({transport_type(exc)})."
+        ) from None
+    try:
+        raw = body_bytes.decode("utf-8")
+        if not isinstance(json.loads(raw), dict):
+            raise TypeError("Expected a JSON object.")
+    except (TypeError, ValueError, RecursionError):
+        metadata["raw_base64"] = base64.b64encode(body_bytes).decode("ascii")
+        try:
+            atomic_write(receipt, json.dumps(metadata))
+        except OSError:
+            detail = "could not save the raw response"
+        else:
+            detail = "raw response saved as raw_base64"
+        raise ValueError(
+            f"Unexpected Gemini response ({detail}). "
+            f"Inspect the pending receipt at {receipt} before another call."
         ) from None
     metadata["raw"] = raw
     atomic_write(receipt, json.dumps(metadata))

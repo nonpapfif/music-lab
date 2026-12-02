@@ -100,8 +100,9 @@ leaving the CLI and shared backend checks. Saved sessions were preserved.
 Git tracks no files in `projects/`.
 
 The native Quad Cortex helpers, recipes, and catalog were restored after compaction.
-The archived artist preset study and ToneDesk remain retired. Native apply stops before
-MIDI or saving until independent vacancy evidence is established in Cortex Control.
+The archived artist preset study and ToneDesk remain retired. Native save uses vacancy and
+selection evidence measured in Cortex Control 4.1.0 on 2026-12-02 and still needs a supervised
+first save on the device.
 
 The local asset consolidation moved the Studio model runtimes, vendor code and tools into
 the Git-ignored [default Studio directories](../studio/docs/music-copy.md#runtime-and-assets).

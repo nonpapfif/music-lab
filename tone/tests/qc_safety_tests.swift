@@ -1004,10 +1004,59 @@ func testPreflightArguments() throws {
     }
 }
 
+func testEditorModelName() throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-block-model-20261202/after-apply.png")
+    let image = NSBitmapImageRep(data: try Data(contentsOf: fixture))!.cgImage!
+    let frame = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+    require(frame.size == CGSize(width: 1305, height: 958))
+    let list = try recognizedLines(
+        in: CGRect(x: 68, y: 855, width: 240, height: 58), screenshot: (image, frame)
+    )
+    let header = try recognizedLines(
+        in: CGRect(x: 332, y: 600, width: 970, height: 70), screenshot: (image, frame)
+    )
+    let cab = RecipeBlock(name: "212 Zila Fatboy V30 '02",
+                          cortex_control_name: "212 Zila Fatboy V30 02 (M)", settings: [:])
+    let stereo = RecipeBlock(name: cab.name, cortex_control_name: "212 Zila Fatboy V30 02 (S)",
+                             settings: [:])
+    require(list.map(\.text) == [cab.label])
+    require(header.map(\.text).contains("G Cab (M) 212 Zila Fatboy V30 02"))
+    require(header.compactMap { editorLineName($0.text, block: cab) } == [cab.label])
+    require(header.compactMap { editorLineName($0.text, block: stereo) }.isEmpty)
+    require(editorLineName("G Cab (S) 212 Zila Fatboy V30 02", block: stereo) == stereo.label)
+    for wrong in [
+        "G Cab (S) 212 Zila Fatboy V30 02", "G Cab (M) 212 Zila Fatboy V30 01",
+        "G Cab (M) 212 Zila Fatboy V30 02 Extra", "G Cab (M) 212 Zila Fatboy V30",
+        "G Cab 212 Zila Fatboy V30 02", "G Cab M 212 Zila Fatboy V30 02",
+        "G Cab (M) 212 Zila Fatboy V3002", "Delay (M) 212 Zila Fatboy V30 02",
+    ] {
+        require(editorLineName(wrong, block: cab) == nil)
+    }
+    require(editorLineName(cab.label, block: cab) == cab.label)
+    require(editorLineName("Guitar Cab " + cab.label, block: cab) == cab.label)
+    for (name, type) in [
+        ("US DLX 65 Reissue", "Guitar Amplifier"), ("Brit 2203", "Guitar Amplifier"),
+        ("CA Duo Ch3 Vintage", "Guitar Amplifier"), ("CA Duo Ch3 Modern", "Guitar Amplifier"),
+        ("Green 808", "Overdrive"), ("Digital Delay", "Delay"),
+        ("Room", "Reverb"), ("Hall", "Reverb"),
+    ] {
+        let block = RecipeBlock(name: name, cortex_control_name: nil, settings: [:])
+        require(editorLineName(name, block: block) == name)
+        require(editorLineName(type + " " + name, block: block) == name)
+        require(editorLineName(type + " (M) " + name, block: block) == nil)
+        require(editorLineName(type + " " + name + " Extra", block: block) == nil)
+        let marked = RecipeBlock(name: name, cortex_control_name: name + " (M)", settings: [:])
+        require(editorLineName(type + " (M) " + name, block: marked) == nil)
+        require(editorLineName("G Cab (M) " + name, block: marked) == nil)
+    }
+}
+
 @main
 struct QCSafetyTests {
     @MainActor
     static func main() async throws {
+        try testEditorModelName()
         testBrowserBankGeometry()
         testLazySavePanelFrames()
         try testRealVolatileSaveTexts()

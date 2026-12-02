@@ -735,18 +735,21 @@ protocol SaveInputBackend {
     func elementState(_ element: Dialog.Element) -> SaveElementState
     func elementFrame(_ element: Dialog.Element) -> CGRect?
     func elementValue(_ element: Dialog.Element) -> String
+    func elementRole(_ element: Dialog.Element) -> String
+    func elementChildren(_ element: Dialog.Element) -> [Dialog.Element]
     func sameElement(_ lhs: Dialog.Element, _ rhs: Dialog.Element) -> Bool
     func assertTarget(_ point: CGPoint) throws -> Dialog.Element
     func saveSlotRows() async throws -> SaveObservation<Dialog>
     func saveRowElements(_ row: SaveSlotEvidence) throws -> (Dialog.Element, Dialog.Element)?
+    func saveBankButton(_ title: String, in region: CGRect) throws -> Dialog.Element?
     func focusedNameField() -> Dialog.Element?
     func captureSaveImage() async throws -> (SaveDialogImage, CGRect)
     func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions
+    func click(_ point: CGPoint, count: Int) async throws
     func prepareSaveReturn() throws -> () -> Void
     func pause(_ seconds: Double) async throws
     func now() -> UInt64
     func openSaveDialog() async throws
-    func selectEmptySaveDestination(targetSlot: String) async throws
     func type(_ text: String) async throws
 }
 
@@ -755,6 +758,9 @@ extension SaveInputBackend {
 
     func elementFrame(_ element: Dialog.Element) -> CGRect? { elementState(element).frame }
     func elementValue(_ element: Dialog.Element) -> String { elementState(element).value }
+    func elementRole(_ element: Dialog.Element) -> String { elementState(element).role }
+
+    func click(_ point: CGPoint) async throws { try await click(point, count: 1) }
 
     func clickSaveElement(
         _ element: Dialog.Element, at point: CGPoint, in dialog: Dialog,
@@ -783,6 +789,48 @@ extension SaveInputBackend {
             actions.up()
         }) else { throw DriverError("The Save As click target or freshness changed before mouse down.") }
         try await pause(0.13)
+    }
+
+    func selectEmptySaveDestination(targetSlot: String) async throws {
+        var evidence = try await saveSlotRows()
+        if !evidence.rows.contains(where: { $0.slot == targetSlot }) {
+            let bankRegion = CGRect(x: 333, y: 440, width: 187, height: 374)
+                .offsetBy(dx: evidence.dialog.frame.minX, dy: evidence.dialog.frame.minY)
+            guard let bank = try saveBankButton(String(targetSlot.dropLast()), in: bankRegion),
+                  let frame = elementFrame(bank) else {
+                throw DriverError("The requested save bank could not be identified.")
+            }
+            try await clickSaveElement(bank, at: frame.center, in: evidence.dialog)
+            evidence = try await saveSlotRows()
+        }
+        guard let target = exactVacantSlot(evidence.rows, slot: targetSlot),
+              let (label, name) = try saveRowElements(target) else {
+            throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
+        }
+        let point = target.frame.center
+        let hit = try assertTarget(point)
+        // Only the precise name or its own measured AX row group is permitted.
+        let ownGroup = elementRole(hit) == "AXGroup" && elementFrame(hit).map {
+            target.frame.insetBy(dx: -8, dy: -2).contains($0) && $0.contains(target.frame)
+        } == true && elementChildren(hit).contains { sameElement($0, name) } &&
+            elementChildren(hit).contains { sameElement($0, label) }
+        guard sameElement(hit, name) || ownGroup else {
+            throw DriverError("The exact Save As row could not be hit-tested.")
+        }
+        try await clickSaveElement(hit, at: point, in: evidence.dialog) {
+            guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
+                return false
+            }
+            return self.sameElement(currentLabel, label) && self.sameElement(currentName, name)
+        }
+        guard try await selectedSaveDestination(targetSlot) else {
+            throw DriverError("The exact empty destination is not independently selected.")
+        }
+    }
+
+    func selectedSaveDestination(_ slot: String) async throws -> Bool {
+        let evidence = try await saveSlotRows()
+        return selectedSaveSlot(evidence.rows, setlists: evidence.setlists, slot: slot)
     }
 
     func commitSave(
@@ -848,7 +896,17 @@ extension CortexControl: SaveInputBackend {
 
     func elementFrame(_ element: AXUIElement) -> CGRect? { element.frame }
     func elementValue(_ element: AXUIElement) -> String { element.valueText }
+    func elementRole(_ element: AXUIElement) -> String { element.role }
+    func elementChildren(_ element: AXUIElement) -> [AXUIElement] { element.children }
     func sameElement(_ lhs: AXUIElement, _ rhs: AXUIElement) -> Bool { CFEqual(lhs, rhs) }
+
+    func saveBankButton(_ title: String, in region: CGRect) throws -> AXUIElement? {
+        let banks = try saveBanks(elements()).filter {
+            guard $0.title == title, let button = $0.frame else { return false }
+            return region.contains(button.center)
+        }
+        return banks.count == 1 ? banks.first : nil
+    }
 
     func captureSaveImage() async throws -> (SaveDialogImage, CGRect) {
         let (shot, frame) = try await screenshot()
@@ -1136,52 +1194,6 @@ extension CortexControl {
               labelFrame.minY == nameFrame.minY, labelFrame.height == nameFrame.height
         else { return nil }
         return (label, name)
-    }
-
-    func selectEmptySaveDestination(targetSlot: String) async throws {
-        var evidence = try await saveSlotRows()
-        if !evidence.rows.contains(where: { $0.slot == targetSlot }) {
-            let bankRegion = CGRect(x: 333, y: 440, width: 187, height: 374)
-                .offsetBy(dx: evidence.dialog.frame.minX, dy: evidence.dialog.frame.minY)
-            let banks = try saveBanks(elements()).filter {
-                guard $0.title == String(targetSlot.dropLast()), let button = $0.frame
-                else { return false }
-                return bankRegion.contains(button.center)
-            }
-            guard banks.count == 1, let bank = banks.first, let frame = bank.frame else {
-                throw DriverError("The requested save bank could not be identified.")
-            }
-            try await clickSaveElement(bank, at: frame.center, in: evidence.dialog)
-            evidence = try await saveSlotRows()
-        }
-        guard let target = exactVacantSlot(evidence.rows, slot: targetSlot),
-              let (label, name) = try saveRowElements(target) else {
-            throw DriverError("Independent vacancy evidence is unavailable for the requested slot.")
-        }
-        let point = target.frame.center
-        let hit = try assertTarget(point)
-        // Only the precise name or its own measured AX row group is permitted.
-        let ownGroup = hit.role == "AXGroup" && hit.frame.map {
-            target.frame.insetBy(dx: -8, dy: -2).contains($0) && $0.contains(target.frame)
-        } == true && hit.children.contains { CFEqual($0, name) } &&
-            hit.children.contains { CFEqual($0, label) }
-        guard CFEqual(hit, name) || ownGroup else {
-            throw DriverError("The exact Save As row could not be hit-tested.")
-        }
-        try await clickSaveElement(hit, at: point, in: evidence.dialog) {
-            guard let (currentLabel, currentName) = try self.saveRowElements(target) else {
-                return false
-            }
-            return CFEqual(currentLabel, label) && CFEqual(currentName, name)
-        }
-        guard try await selectedSaveDestination(targetSlot) else {
-            throw DriverError("The exact empty destination is not independently selected.")
-        }
-    }
-
-    func selectedSaveDestination(_ slot: String) async throws -> Bool {
-        let evidence = try await saveSlotRows()
-        return selectedSaveSlot(evidence.rows, setlists: evidence.setlists, slot: slot)
     }
 
     func requireEmptyDestinationBeforeEdit(_ slot: String) async throws {

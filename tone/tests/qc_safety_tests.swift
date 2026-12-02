@@ -97,9 +97,11 @@ struct FakeSaveDialog: SaveInputDialog {
 
 @MainActor
 final class FakeSaveInput: SaveInputBackend {
-    enum ClickFault { case none, moved, closed, row, hit, lateFocus, focusAtHit, slowDialog, slowHit }
+    enum ClickFault { case none, moved, closed, browser, row, hit, lateFocus, focusAtHit, slowDialog, slowHit }
     enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
     let dialog = FakeSaveDialog()
+    // The archived browser (screen5.png) puts 8C at the former Save As 7H point.
+    let browser8CFrame = CGRect(x: 528, y: 787, width: 650, height: 40)
     let texts = screenshotRows()
     let buttons = (1...32).map(String.init)
     let setlists = [SaveSetlistEvidence(name: "My Presets", frame: .zero, selected: true)]
@@ -109,6 +111,7 @@ final class FakeSaveInput: SaveInputBackend {
     var open = true
     var frontmost = true
     var selected = false
+    var browserClicks = 0
     var focused: String?
     var fieldValue = ""
     var rowLabel = "7H"
@@ -165,10 +168,16 @@ final class FakeSaveInput: SaveInputBackend {
         }
     }
 
+    func elementChildren(_ element: String) -> [String] { [] }
     func sameElement(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+
+    func saveBankButton(_ title: String, in region: CGRect) throws -> String? { nil }
 
     func assertTarget(_ point: CGPoint) throws -> String {
         trace.append("hit")
+        if !open && rowLabel == "8C" {
+            return browser8CFrame.contains(point) ? "browser-row-8C" : "browser-other"
+        }
         if moves > 0 && clickFault == .hit { return "Save button" }
         if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
         if moves > 0 && clickFault == .focusAtHit { frontmost = false }
@@ -177,6 +186,7 @@ final class FakeSaveInput: SaveInputBackend {
 
     func saveSlotRows() async throws -> SaveObservation<FakeSaveDialog> {
         trace.append("AX and OCR")
+        guard open else { throw DriverError("Fake Save As dialog is closed.") }
         let image = selected ? selectedImage : unselectedImage
         return SaveObservation(dialog: dialog,
                                rows: saveRows(texts, buttons: buttons, image: image)!,
@@ -213,6 +223,9 @@ final class FakeSaveInput: SaveInputBackend {
         SaveMouseActions(move: { self.moves += 1 }, down: {
             self.trace.append("down")
             self.clicks += 1
+            if !self.open && self.rowLabel == "8C" && self.browser8CFrame.contains(point) {
+                self.browserClicks += 1
+            }
             if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
             else { self.selected = true }
         }, up: { self.releases += 1 })
@@ -225,23 +238,52 @@ final class FakeSaveInput: SaveInputBackend {
     func pause(_ seconds: Double) async throws {
         if seconds == 0.10 {
             if clickFault == .closed { open = false }
+            if clickFault == .browser { open = false; rowLabel = "8C" }
             if clickFault == .row { rowLabel = "8C" }
         }
     }
 
     func openSaveDialog() async throws { open = true }
 
-    func selectEmptySaveDestination(targetSlot: String) async throws {
-        let rows = try await saveSlotRows().rows
-        guard let row = exactVacantSlot(rows, slot: targetSlot) else {
-            throw DriverError("Fake fixture has no vacant row.")
+    // Simulates the ordinary production click's PID/frontmost-only checks.
+    // The browser is still the same application, so an unsafe row call can reach 8C.
+    func click(_ point: CGPoint, count: Int) async throws {
+        guard isFrontmost else { throw DriverError("Fake app lost focus.") }
+        _ = try assertTarget(point)
+        let actions = try prepareSaveMouse(point)
+        for _ in 1...count {
+            actions.move()
+            try await pause(0.10)
+            guard isFrontmost else { throw DriverError("Fake app lost focus.") }
+            actions.down()
+            try await pause(0.10)
+            actions.up()
         }
-        try await clickSaveElement("name", at: row.frame.center, in: dialog) {
-            try self.saveRowElements(row) != nil
-        }
+        try await pause(0.13)
     }
 
     func type(_ text: String) async throws { fieldValue = text }
+}
+
+@MainActor
+func testRealRowSelectionRejectsBrowser() async throws {
+    let fake = FakeSaveInput()
+    fake.clickFault = .browser
+    let row = exactVacantSlot(try await fake.saveSlotRows().rows, slot: "7H")!
+    // Start in Save As; after mouseMoved the browser replaces its 7H row with 8C.
+    require(fake.browser8CFrame.contains(row.frame.center))
+    require(try fake.assertTarget(row.frame.center) == "name")
+    do {
+        try await fake.selectEmptySaveDestination(targetSlot: "7H")
+        require(false)
+    } catch {
+        require(error is DriverError)
+    }
+    require(fake.moves == 1 && !fake.open && fake.rowLabel == "8C")
+    require(try fake.assertTarget(row.frame.center) == "browser-row-8C")
+    if fake.browserClicks != 0 { print("Unexpected fake mouseDown on browser 8C.") }
+    require(fake.clicks == 0 && fake.releases == 0 && fake.browserClicks == 0)
+    require(fake.returns == 0 && fake.pending == 0)
 }
 
 @MainActor
@@ -303,6 +345,7 @@ func testPreflightArguments() throws {
 struct QCSafetyTests {
     @MainActor
     static func main() async throws {
+        try await testRealRowSelectionRejectsBrowser()
         try await testRealSaveInput()
         try testPreflightArguments()
         let setlists = [

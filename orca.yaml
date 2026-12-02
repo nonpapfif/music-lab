@@ -1,0 +1,4 @@
+scripts:
+  setup: |
+    (cd studio && uv sync --locked --offline --python 3.12 --extra pdf)
+    (cd tone && uv sync --locked --offline --python 3.12)

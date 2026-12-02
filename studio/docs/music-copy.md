@@ -73,7 +73,6 @@ that location. A resume can update the run state and delivery. The package move 
 score revision, so the next resume may publish scores under a new revision. Earlier scores
 remain in place. Verified source, stems, and note candidates are reused.
 
-Use the browser upload form to open the same prepared mix and stems.
 The stems must match the exact prepared interval, including any start or end trim. Supply each
 aligned stem as a separate `--stem NAME=PATH` option.
 

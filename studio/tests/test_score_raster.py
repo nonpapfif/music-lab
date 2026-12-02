@@ -129,6 +129,7 @@ def test_parallel_sessions_and_changed_revision_have_complete_artifacts(
         with monkeypatch.context() as patch:
             patch.setattr(PdfEngraver, "_page_svg", synchronize)
             first_job = service.render(first, ArrangementRequest(1, profile, []))
+            assert service.detail(first)["status"] == "rendering"
             with pytest.raises(RuntimeError, match="Session changed"):
                 service.render(first, ArrangementRequest(1, profile, []))
             second_job = service.render(second, ArrangementRequest(1, profile, []))

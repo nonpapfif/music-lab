@@ -89,16 +89,76 @@ func syntheticImage(
 }
 
 struct FakeSaveDialog: SaveInputDialog {
+    let window = "window"
     let frame = CGRect(x: 0, y: 0, width: 1308, height: 960)
     let field = "field"
     let fieldFrame = CGRect(x: 118, y: 214, width: 1072, height: 100)
+    let cancel = "cancel"
+    let cancelFrame = CGRect(x: 970, y: 280, width: 120, height: 34)
     var identity = "Save As"
+}
+
+func browserTree() -> [SaveElementState] {
+    var tree = [SaveElementState(frame: CGRect(x: 443, y: 28, width: 159, height: 60),
+                                 role: "AXRadioButton", title: "GRID", value: "1")]
+    for index in 0..<32 {
+        let frame = CGRect(x: 334 + (index % 4) * 46, y: 284 + (index / 4) * 47,
+                           width: 44, height: 42)
+        tree.append(SaveElementState(frame: frame, role: "AXButton",
+                                     title: String(index + 1), value: ""))
+    }
+    tree += screenshotRows().map {
+        SaveElementState(frame: $0.frame.offsetBy(dx: 0, dy: -158),
+                         role: "AXStaticText", title: "", value: $0.text)
+    }
+    return tree
+}
+
+func badBankGeometry(_ frame: CGRect) -> [SaveElementState] {
+    browserTree().map { element in
+        guard element.role == "AXButton", Int(element.title) != nil else { return element }
+        return SaveElementState(frame: frame, role: element.role,
+                                title: element.title, value: element.value)
+    }
+}
+
+func testBrowserBankGeometry() {
+    let window = CGRect(x: 0, y: 0, width: 1308, height: 960)
+    require(presetBrowserLayout(browserTree(), window: window))
+    require(!presetBrowserLayout(badBankGeometry(CGRect(x: 334, y: 284, width: 0, height: 0)),
+                                 window: window))
+    require(!presetBrowserLayout(badBankGeometry(CGRect(x: 334, y: 284, width: 44, height: 42)),
+                                 window: window))
+    var tree = browserTree()
+    // Even two individually plausible non-empty frames must not overlap.
+    tree[1] = SaveElementState(frame: CGRect(x: 336, y: 284, width: 46, height: 42),
+                               role: "AXButton", title: "1", value: "")
+    require(!presetBrowserLayout(tree, window: window))
+}
+
+func testWindowCaptureBinding() {
+    let frame = CGRect(x: 2035, y: 214, width: 1308, height: 960)
+    let a = CaptureWindowBinding(id: 11, pid: 7, frame: frame)
+    let b = CaptureWindowBinding(id: 22, pid: 7, frame: frame)
+    let otherPID = CaptureWindowBinding(id: 33, pid: 8, frame: frame)
+    require(b.uniquelyMatches([b, otherPID]))
+    require(!b.uniquelyMatches([a]))
+    require(!b.uniquelyMatches([a, b]))
+    require(!b.uniquelyMatches([b, a]))
+    require(b.canReuse(b, sameAXWindow: true))
+    require(!b.canReuse(a, sameAXWindow: true))
+    require(!b.canReuse(b, sameAXWindow: false))
+    require(!b.canReuse(nil, sameAXWindow: true))
 }
 
 @MainActor
 final class FakeSaveInput: SaveInputBackend {
-    enum ClickFault { case none, moved, closed, browser, row, hit, lateFocus, focusAtHit, slowDialog, slowHit }
+    enum ClickFault {
+        case none, moved, closed, browser, row, hit, initialHit, otherHit
+        case lateFocus, focusAtHit, slowDialog, slowHit
+    }
     enum ReturnFault { case none, selection, vacancy, focus, slowCapture }
+    enum EscapeFault { case none, window, swapped, reopened, partial, lateFocus, slow }
     let dialog = FakeSaveDialog()
     // The archived browser (screen5.png) puts 8C at the former Save As 7H point.
     let browser8CFrame = CGRect(x: 528, y: 787, width: 650, height: 40)
@@ -119,12 +179,27 @@ final class FakeSaveInput: SaveInputBackend {
     var moves = 0
     var clicks = 0
     var releases = 0
+    var clickedPoint: CGPoint?
+    var cancelSticks = false
+    var closeChecks = 0
+    var escapes: [Bool] = []
     var returns = 0
     var captures = 0
     var pending = 0
     var trace: [String] = []
     var clickFault: ClickFault = .none
     var returnFault: ReturnFault = .none
+    var escapeFault: EscapeFault = .none
+    var escapePrepared = false
+    var focusedWindowID = "window"
+    var browserEvidence: [SaveElementState]? = browserTree()
+    var browserLabels = ["Search", "Recent", "Favorites", "PRESETS", "My Presets"]
+    var escapeAge: UInt64 = 0
+    var changedBrowserImage = false
+    var intendedWindowID: CGWindowID = 22
+    var previousCaptureID: CGWindowID?
+    var freshCaptureID: CGWindowID?
+    var changedWindowID = false
 
     var isFrontmost: Bool {
         trace.append("frontmost")
@@ -153,9 +228,60 @@ final class FakeSaveInput: SaveInputBackend {
         return same
     }
 
+    func focusedSaveWindow() -> String? {
+        trace.append("window AX")
+        if escapePrepared {
+            if escapeFault == .window { return "other window" }
+            if escapeFault == .lateFocus { frontmost = false }
+        }
+        return focusedWindowID
+    }
+
+    func windowID(_ element: String) -> CGWindowID? {
+        intendedWindowID
+    }
+
+    func readPresetBrowserTree(in window: String) throws -> [SaveElementState] {
+        trace.append("closed AX")
+        closeChecks += 1
+        if escapePrepared && escapeFault == .reopened { open = true }
+        guard let evidence = browserEvidence else {
+            throw DriverError("Fake AX read failed.")
+        }
+        if escapePrepared {
+            if escapeFault == .swapped { focusedWindowID = "other window" }
+            if changedWindowID { intendedWindowID = 11 }
+            clock += escapeAge
+            if escapeFault == .slow { clock += 200_000_001 }
+            if escapeFault == .partial { return Array(evidence.prefix(1)) }
+        }
+        if open {
+            // A still-open Save As with an unreadable Cancel title and otherwise
+            // plausible GRID/button/row evidence. The button frame remains visible.
+            return evidence + [SaveElementState(frame: dialog.cancelFrame, role: "AXButton",
+                                                title: "", value: "")]
+        }
+        return evidence
+    }
+
+    func capturePresetBrowserSidebar(
+        in window: String, frame: CGRect, windowID: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String]) {
+        require(window == dialog.window && frame == dialog.frame && windowID == intendedWindowID)
+        return (selectedImage, frame, previousCaptureID ?? windowID, browserLabels)
+    }
+
+    func elementFrame(_ element: String) -> CGRect? {
+        if element == "window" || element == "other window" { return dialog.frame }
+        return elementState(element).frame
+    }
+
     func elementState(_ element: String) -> SaveElementState {
         trace.append("element AX")
         switch element {
+        case "cancel":
+            return SaveElementState(frame: dialog.cancelFrame, role: "AXButton",
+                                    title: "Cancel", value: "")
         case "field":
             return SaveElementState(frame: dialog.fieldFrame, role: "AXTextArea",
                                     title: "", value: fieldValue)
@@ -179,8 +305,11 @@ final class FakeSaveInput: SaveInputBackend {
             return browser8CFrame.contains(point) ? "browser-row-8C" : "browser-other"
         }
         if moves > 0 && clickFault == .hit { return "Save button" }
+        if moves > 0 && clickFault == .otherHit { return "other Cancel button" }
+        if clickFault == .initialHit { return "Save button" }
         if moves > 0 && clickFault == .slowHit { clock += 391_000_000 }
         if moves > 0 && clickFault == .focusAtHit { frontmost = false }
+        if dialog.cancelFrame.contains(point) { return "cancel" }
         return dialog.fieldFrame.contains(point) ? "field" : "name"
     }
 
@@ -188,7 +317,7 @@ final class FakeSaveInput: SaveInputBackend {
         trace.append("AX and OCR")
         guard open else { throw DriverError("Fake Save As dialog is closed.") }
         let image = selected ? selectedImage : unselectedImage
-        return SaveObservation(dialog: dialog,
+        return SaveObservation(dialog: dialog, windowID: intendedWindowID,
                                rows: saveRows(texts, buttons: buttons, image: image)!,
                                setlists: setlists, texts: texts, titles: buttons, image: image)
     }
@@ -200,14 +329,21 @@ final class FakeSaveInput: SaveInputBackend {
 
     func focusedNameField() -> String? { focused }
 
-    func captureSaveImage() async throws -> (SaveDialogImage, CGRect) {
+    func captureSaveImage(
+        in window: String, frame: CGRect, windowID: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID) {
+        require(window == dialog.window && frame == dialog.frame && windowID == intendedWindowID)
         trace.append("fresh capture")
         captures += 1
+        let id = freshCaptureID ?? windowID
+        if escapePrepared && changedBrowserImage {
+            return (syntheticImage(selected: [7], changedSetlist: true), frame, id)
+        }
         switch returnFault {
         case .selection:
-            return (changedImage, dialog.frame)
+            return (changedImage, frame, id)
         case .vacancy:
-            return (syntheticImage(selected: [7], saved: [7]), dialog.frame)
+            return (syntheticImage(selected: [7], saved: [7]), frame, id)
         case .focus:
             frontmost = false
             focused = nil
@@ -216,23 +352,43 @@ final class FakeSaveInput: SaveInputBackend {
         case .none:
             break
         }
-        return (selectedImage, dialog.frame)
+        return (selectedImage, frame, id)
     }
 
     func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions {
         SaveMouseActions(move: { self.moves += 1 }, down: {
             self.trace.append("down")
             self.clicks += 1
+            self.clickedPoint = point
             if !self.open && self.rowLabel == "8C" && self.browser8CFrame.contains(point) {
                 self.browserClicks += 1
             }
-            if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
+            if self.dialog.cancelFrame.contains(point) {
+                if !self.cancelSticks { self.open = false }
+            } else if self.dialog.fieldFrame.contains(point) { self.focused = "field" }
             else { self.selected = true }
         }, up: { self.releases += 1 })
     }
 
     func prepareSaveReturn() throws -> () -> Void {
         { self.returns += 1 }
+    }
+
+    func prepareSaveEscape(foreground: Bool) throws -> () -> Void {
+        escapePrepared = true
+        return {
+            self.trace.append("escape")
+            self.escapes.append(foreground)
+        }
+    }
+
+    func wait<T>(_ message: String, seconds: Double,
+                 _ condition: () async throws -> T?) async throws -> T {
+        for _ in 0..<3 {
+            if let result = try await condition() { return result }
+            try await pause(0.16)
+        }
+        throw DriverError(message)
     }
 
     func pause(_ seconds: Double) async throws {
@@ -263,6 +419,163 @@ final class FakeSaveInput: SaveInputBackend {
     }
 
     func type(_ text: String) async throws { fieldValue = text }
+}
+
+@MainActor
+func testRealCancelInput() async throws {
+    for fault: FakeSaveInput.ClickFault in [
+        .moved, .closed, .browser, .initialHit, .hit, .otherHit,
+        .lateFocus, .focusAtHit, .slowDialog, .slowHit,
+    ] {
+        let fake = FakeSaveInput()
+        fake.clickFault = fault
+        do {
+            try await fake.closeSaveDialog()
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.moves == (fault == .initialHit ? 0 : 1))
+        require(fake.clicks == 0 && fake.releases == 0 && fake.escapes.isEmpty)
+        require(fake.returns == 0 && fake.pending == 0)
+    }
+    let stuck = FakeSaveInput()
+    stuck.cancelSticks = true
+    do {
+        try await stuck.closeSaveDialog()
+        require(false)
+    } catch {
+        require(error.localizedDescription == "The Save As dialog did not close.")
+    }
+    require(stuck.open && stuck.closeChecks == 3)
+    require(stuck.clicks == 1 && stuck.releases == 1 && stuck.escapes.isEmpty)
+
+    let good = FakeSaveInput()
+    try await good.closeSaveDialog()
+    require(!good.open && good.clicks == 1 && good.releases == 1)
+    require(good.clickedPoint == good.dialog.cancelFrame.center && good.escapes == [true])
+    let down = good.trace.firstIndex(of: "down")!
+    require(Array(good.trace[(down - 3)..<down]) == ["hit", "frontmost", "clock"])
+    require(good.returns == 0 && good.pending == 0)
+
+    // The same guard handles the Escape after a successful save, with the original PID route.
+    for fault: FakeSaveInput.EscapeFault in [
+        .window, .swapped, .reopened, .partial, .lateFocus, .slow,
+    ] {
+        let fake = FakeSaveInput()
+        fake.open = false
+        fake.escapeFault = fault
+        do {
+            try await fake.dismissPresetBrowser(in: fake.dialog.window, frame: fake.dialog.frame,
+                                                foreground: false)
+            require(false)
+        } catch {
+            require(error is DriverError)
+        }
+        require(fake.escapes.isEmpty && fake.clicks == 0 && fake.returns == 0)
+    }
+    let saved = FakeSaveInput()
+    saved.open = false
+    saved.browserLabels = ["Q Search", "Recent", "Favorites", "• PRESETS", "My Presets"]
+    try await saved.dismissPresetBrowser(in: saved.dialog.window, frame: saved.dialog.frame,
+                                         foreground: false)
+    require(saved.escapes == [false] && saved.clicks == 0 && saved.returns == 0)
+    let escape = good.trace.firstIndex(of: "escape")!
+    require(Array(good.trace[(escape - 3)..<escape]) == ["window AX", "frontmost", "clock"])
+
+    // Exercise real predicate with partial AX evidence on either route, without
+    // substituting a Boolean for closure. A differently identified window can
+    // occupy precisely the same frame.
+    let grid = Array(browserTree().prefix(1))
+    let incomplete = browserTree() + [
+        SaveElementState(frame: nil, role: "AXButton", title: "", value: ""),
+    ]
+    for foreground in [true, false] {
+        for (previousID, freshID, changed): (CGWindowID?, CGWindowID?, Bool) in [
+            (11, 11, false), (11, nil, false), (nil, 11, false), (nil, nil, true),
+        ] {
+            let fake = FakeSaveInput()
+            fake.open = false
+            fake.previousCaptureID = previousID
+            fake.freshCaptureID = freshID
+            fake.changedWindowID = changed
+            do {
+                try await fake.dismissPresetBrowser(
+                    in: fake.dialog.window, frame: fake.dialog.frame, foreground: foreground
+                )
+                require(false)
+            } catch { require(error is DriverError) }
+            require(fake.escapes.isEmpty)
+        }
+        for frame in [CGRect(x: 334, y: 284, width: 0, height: 0),
+                      CGRect(x: 334, y: 284, width: 44, height: 42)] {
+            let fake = FakeSaveInput()
+            fake.open = false
+            fake.browserEvidence = badBankGeometry(frame)
+            do {
+                try await fake.dismissPresetBrowser(
+                    in: fake.dialog.window, frame: fake.dialog.frame, foreground: foreground
+                )
+                require(false)
+            } catch { require(error is DriverError) }
+            require(fake.escapes.isEmpty)
+        }
+        for tree: [SaveElementState]? in [nil, grid, Array(browserTree().dropLast()), incomplete] {
+            let fake = FakeSaveInput()
+            fake.open = false
+            fake.browserEvidence = tree
+            do {
+                try await fake.dismissPresetBrowser(in: fake.dialog.window,
+                                                    frame: fake.dialog.frame, foreground: foreground)
+                require(false)
+            } catch { require(error is DriverError) }
+            require(fake.escapes.isEmpty)
+        }
+        let swapped = FakeSaveInput()
+        swapped.open = false
+        swapped.focusedWindowID = "other window"
+        do {
+            try await swapped.dismissPresetBrowser(in: swapped.dialog.window,
+                                                   frame: swapped.dialog.frame,
+                                                   foreground: foreground)
+            require(false)
+        } catch { require(error is DriverError) }
+        require(swapped.escapes.isEmpty)
+
+        let missingSidebar = FakeSaveInput()
+        missingSidebar.open = false
+        missingSidebar.browserLabels.removeLast()
+        do {
+            try await missingSidebar.dismissPresetBrowser(in: missingSidebar.dialog.window,
+                                                          frame: missingSidebar.dialog.frame,
+                                                          foreground: foreground)
+            require(false)
+        } catch { require(error is DriverError) }
+        require(missingSidebar.escapes.isEmpty)
+        let changedSidebar = FakeSaveInput()
+        changedSidebar.open = false
+        changedSidebar.changedBrowserImage = true
+        do {
+            try await changedSidebar.dismissPresetBrowser(in: changedSidebar.dialog.window,
+                                                          frame: changedSidebar.dialog.frame,
+                                                          foreground: foreground)
+            require(false)
+        } catch { require(error is DriverError) }
+        require(changedSidebar.escapes.isEmpty)
+
+        for (age, accepted): (UInt64, Bool) in [(199_999_999, true), (200_000_000, true),
+                                               (200_000_001, false), (299_999_999, false)] {
+            let fake = FakeSaveInput()
+            fake.open = false
+            fake.escapeAge = age
+            do {
+                try await fake.dismissPresetBrowser(in: fake.dialog.window,
+                                                    frame: fake.dialog.frame, foreground: foreground)
+                require(accepted)
+            } catch { require(!accepted && error is DriverError) }
+            require(fake.escapes == (accepted ? [foreground] : []))
+        }
+    }
 }
 
 @MainActor
@@ -314,6 +627,15 @@ func testRealSaveInput() async throws {
         require(fake.clicks == 2 && fake.releases == 2)
         require(fake.captures == 1 && fake.returns == 0 && fake.pending == 0)
     }
+    let wrongCapture = FakeSaveInput()
+    wrongCapture.freshCaptureID = 11
+    do {
+        try await wrongCapture.savePreset(slot: "7H", name: "Crunch") {
+            wrongCapture.pending += 1
+        }
+        require(false)
+    } catch { require(error is DriverError) }
+    require(wrongCapture.captures == 1 && wrongCapture.returns == 0 && wrongCapture.pending == 0)
     let good = FakeSaveInput()
     try await good.savePreset(slot: "7H", name: "Crunch") { good.pending += 1 }
     require(good.clicks == 2 && good.releases == 2 && good.returns == 1 && good.pending == 1)
@@ -345,6 +667,9 @@ func testPreflightArguments() throws {
 struct QCSafetyTests {
     @MainActor
     static func main() async throws {
+        testBrowserBankGeometry()
+        testWindowCaptureBinding()
+        try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()
         try await testRealSaveInput()
         try testPreflightArguments()

@@ -5,6 +5,11 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
+// Accessibility has no public AX-window to CGWindowID conversion. The system
+// framework exports this conversion; a failed or zero result is never usable.
+@_silgen_name("_AXUIElementGetWindow")
+private func axWindowID(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
+
 struct DriverError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
@@ -78,7 +83,8 @@ final class CortexControl {
     let ax: AXUIElement
     var midiUID: Int32 = 0
     private var capture: SCContentFilter?
-    private var capturingFrame: CGRect?
+    private var captureBinding: CaptureWindowBinding?
+    private var captureAXWindow: AXUIElement?
     private static var screenInitialized = false
     private var mouseEventNumber: Int64 = 1_000
 
@@ -308,26 +314,67 @@ final class CortexControl {
         try await click(frame.center, count: count)
     }
 
-    func screenshot() async throws -> (CGImage, CGRect) {
+    func windowID(_ element: AXUIElement) -> CGWindowID? {
+        var id: CGWindowID = 0
+        return axWindowID(element, &id) == .success && id != 0 ? id : nil
+    }
+
+    private func requireCaptureWindow(
+        _ intended: AXUIElement, binding: CaptureWindowBinding
+    ) throws {
+        guard let current = window, CFEqual(current, intended),
+              current.frame == binding.frame, windowID(current) == binding.id,
+              let info = CGWindowListCopyWindowInfo(
+                  [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+              ) as? [[String: Any]] else {
+            throw DriverError("The intended Cortex Control capture window changed.")
+        }
+        var candidates: [CaptureWindowBinding] = []
+        for entry in info {
+            guard let pid = entry[kCGWindowOwnerPID as String] as? pid_t,
+                  pid == binding.pid else { continue }
+            guard let id = entry[kCGWindowNumber as String] as? CGWindowID,
+                  let bounds = entry[kCGWindowBounds as String] as? [String: Any],
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else {
+                throw DriverError("Incomplete Cortex Control window identity.")
+            }
+            candidates.append(CaptureWindowBinding(id: id, pid: pid, frame: frame))
+        }
+        guard binding.uniquelyMatches(candidates) else {
+            throw DriverError("The Cortex Control capture window is missing or ambiguous.")
+        }
+    }
+
+    func screenshot(
+        in intended: AXUIElement, frame: CGRect, windowID id: CGWindowID
+    ) async throws -> (CGImage, CGRect, CGWindowID) {
         Self.initializeWindowServer()
-        let frame = try windowFrame()
-        if capture == nil || capturingFrame != frame {
+        let binding = CaptureWindowBinding(id: id, pid: app.processIdentifier, frame: frame)
+        try requireCaptureWindow(intended, binding: binding)
+        if capture == nil || !binding.canReuse(
+            captureBinding, sameAXWindow: captureAXWindow.map { CFEqual($0, intended) } == true
+        ) {
             let content = try await SCShareableContent.excludingDesktopWindows(
                 true, onScreenWindowsOnly: true
             )
-            guard let window = content.windows.first(where: {
-                $0.owningApplication?.processID == app.processIdentifier
-                    && abs($0.frame.width - frame.width) < 2
-                    && abs($0.frame.height - frame.height) < 2
-                    && abs($0.frame.minX - frame.minX) < 2
-                    && abs($0.frame.minY - frame.minY) < 2
-            }) else {
-                throw DriverError("Screen Recording could not locate the Cortex Control window.")
+            let candidates = content.windows.compactMap { candidate -> CaptureWindowBinding? in
+                guard let pid = candidate.owningApplication?.processID else { return nil }
+                return CaptureWindowBinding(
+                    id: candidate.windowID, pid: pid, frame: candidate.frame
+                )
             }
+            guard binding.uniquelyMatches(candidates),
+                  let window = content.windows.first(where: { $0.windowID == binding.id }) else {
+                throw DriverError("Screen Recording could not uniquely identify the window.")
+            }
+            try requireCaptureWindow(intended, binding: binding)
             capture = SCContentFilter(desktopIndependentWindow: window)
-            capturingFrame = frame
+            captureBinding = binding
+            captureAXWindow = intended
         }
-        guard let capture else { throw DriverError("Screen capture is unavailable.") }
+        guard let capture, let captureBinding, captureBinding == binding else {
+            throw DriverError("Screen capture is unavailable.")
+        }
         let configuration = SCStreamConfiguration()
         configuration.width = Int(frame.width * CGFloat(capture.pointPixelScale))
         configuration.height = Int(frame.height * CGFloat(capture.pointPixelScale))
@@ -336,7 +383,18 @@ final class CortexControl {
         let image = try await SCScreenshotManager.captureImage(
             contentFilter: capture, configuration: configuration
         )
-        return (image, frame)
+        try requireCaptureWindow(intended, binding: binding)
+        return (image, frame, captureBinding.id)
+    }
+
+    func screenshot() async throws -> (CGImage, CGRect) {
+        guard let intended = window, let frame = intended.frame, let id = windowID(intended) else {
+            throw DriverError("The Cortex Control capture window has no readable identity.")
+        }
+        let (image, capturedFrame, _) = try await screenshot(
+            in: intended, frame: frame, windowID: id
+        )
+        return (image, capturedFrame)
     }
 
     func lines(in region: CGRect? = nil) async throws -> [RecognizedLine] {
@@ -698,6 +756,7 @@ struct SaveDialogIdentity: SaveInputDialog {
 
 struct SaveObservation<Dialog: SaveInputDialog> {
     let dialog: Dialog
+    let windowID: CGWindowID
     let rows: [SaveSlotEvidence]
     let setlists: [SaveSetlistEvidence]
     let texts: [SaveTextEvidence]
@@ -707,9 +766,12 @@ struct SaveObservation<Dialog: SaveInputDialog> {
 
 protocol SaveInputDialog: Equatable {
     associatedtype Element
+    var window: Element { get }
     var frame: CGRect { get }
     var field: Element { get }
     var fieldFrame: CGRect { get }
+    var cancel: Element { get }
+    var cancelFrame: CGRect { get }
 }
 
 struct SaveElementState: Equatable {
@@ -730,8 +792,14 @@ struct SaveMouseActions {
 protocol SaveInputBackend {
     associatedtype Dialog: SaveInputDialog
     var isFrontmost: Bool { get }
+    func windowID(_ element: Dialog.Element) -> CGWindowID?
     func saveDialogIdentity() throws -> Dialog?
     func sameSaveDialog(_ dialog: Dialog) -> Bool
+    func focusedSaveWindow() -> Dialog.Element?
+    func readPresetBrowserTree(in window: Dialog.Element) throws -> [SaveElementState]
+    func capturePresetBrowserSidebar(
+        in window: Dialog.Element, frame: CGRect, windowID: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String])
     func elementState(_ element: Dialog.Element) -> SaveElementState
     func elementFrame(_ element: Dialog.Element) -> CGRect?
     func elementValue(_ element: Dialog.Element) -> String
@@ -743,10 +811,15 @@ protocol SaveInputBackend {
     func saveRowElements(_ row: SaveSlotEvidence) throws -> (Dialog.Element, Dialog.Element)?
     func saveBankButton(_ title: String, in region: CGRect) throws -> Dialog.Element?
     func focusedNameField() -> Dialog.Element?
-    func captureSaveImage() async throws -> (SaveDialogImage, CGRect)
+    func captureSaveImage(
+        in window: Dialog.Element, frame: CGRect, windowID: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID)
     func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions
     func click(_ point: CGPoint, count: Int) async throws
     func prepareSaveReturn() throws -> () -> Void
+    func prepareSaveEscape(foreground: Bool) throws -> () -> Void
+    func wait<T>(_ message: String, seconds: Double,
+                 _ condition: () async throws -> T?) async throws -> T
     func pause(_ seconds: Double) async throws
     func now() -> UInt64
     func openSaveDialog() async throws
@@ -761,6 +834,17 @@ extension SaveInputBackend {
     func elementRole(_ element: Dialog.Element) -> String { elementState(element).role }
 
     func click(_ point: CGPoint) async throws { try await click(point, count: 1) }
+
+    func sameSaveWindow(_ window: Dialog.Element, frame: CGRect) -> Bool {
+        guard let focused = focusedSaveWindow(), sameElement(focused, window),
+              elementFrame(focused) == frame else { return false }
+        return true
+    }
+
+    func presetBrowserVisible(in window: Dialog.Element, frame: CGRect) throws -> Bool {
+        guard isFrontmost, sameSaveWindow(window, frame: frame) else { return false }
+        return presetBrowserLayout(try readPresetBrowserTree(in: window), window: frame)
+    }
 
     func clickSaveElement(
         _ element: Dialog.Element, at point: CGPoint, in dialog: Dialog,
@@ -788,6 +872,53 @@ extension SaveInputBackend {
             actions.down()
             actions.up()
         }) else { throw DriverError("The Save As click target or freshness changed before mouse down.") }
+        try await pause(0.13)
+    }
+
+    func closeSaveDialog() async throws {
+        guard let dialog = try saveDialogIdentity(), sameSaveDialog(dialog),
+              try saveDialogIdentity() == dialog else {
+            throw DriverError("The Save As dialog changed unexpectedly.")
+        }
+        try await clickSaveElement(dialog.cancel, at: dialog.cancelFrame.center, in: dialog)
+        _ = try await wait("The Save As dialog did not close.", seconds: 4) {
+            try self.presetBrowserVisible(in: dialog.window, frame: dialog.frame) ? true : nil
+        }
+        // Cancel leaves the preset browser open. Never click a slot in that browser.
+        guard sameSaveWindow(dialog.window, frame: dialog.frame) else {
+            throw DriverError("The window changed after Cancel.")
+        }
+        try await dismissPresetBrowser(in: dialog.window, frame: dialog.frame, foreground: true)
+    }
+
+    func dismissPresetBrowser(
+        in window: Dialog.Element, frame: CGRect, foreground: Bool
+    ) async throws {
+        guard let id = windowID(window), id != 0,
+              try presetBrowserVisible(in: window, frame: frame) else {
+            throw DriverError("The preset browser is not positively identified.")
+        }
+        let (previous, previousFrame, previousID, labels) = try await capturePresetBrowserSidebar(
+            in: window, frame: frame, windowID: id
+        )
+        guard previousFrame == frame, previousID == id, presetBrowserSidebarLabels(labels) else {
+            throw DriverError("The preset browser sidebar is not positively identified.")
+        }
+        let postEscape = try prepareSaveEscape(foreground: foreground)
+        let checksStarted = now()
+        let (fresh, freshFrame, freshID) = try await captureSaveImage(
+            in: window, frame: frame, windowID: id
+        )
+        // Escape intentionally closes the identified preset browser, not Save As.
+        guard freshFrame == frame, freshID == id,
+              fresh.samePixels(in: presetBrowserSidebar, as: previous),
+              try checkedSaveInput(capturedAt: checksStarted, now: now, valid: {
+            try self.presetBrowserVisible(in: window, frame: frame) &&
+                self.sameSaveWindow(window, frame: frame) &&
+                self.windowID(window) == id && self.isFrontmost
+        }, post: postEscape) else {
+            throw DriverError("The preset browser dismissal target or freshness changed.")
+        }
         try await pause(0.13)
     }
 
@@ -848,8 +979,12 @@ extension SaveInputBackend {
         }
         // Slow OCR and AX walks are done. Capture and direct checks share the 200 ms budget.
         let capturedAt = now()
-        let (image, frame) = try await captureSaveImage()
-        guard frame == dialog.frame else { throw DriverError("Save As image changed before Return.") }
+        let (image, frame, id) = try await captureSaveImage(
+            in: dialog.window, frame: dialog.frame, windowID: evidence.windowID
+        )
+        guard frame == dialog.frame, id == evidence.windowID else {
+            throw DriverError("Save As image changed before Return.")
+        }
         let postReturn = try prepareSaveReturn()
         guard checkedSaveReturn(
             texts: evidence.texts, buttons: evidence.titles, setlists: evidence.setlists,
@@ -860,7 +995,7 @@ extension SaveInputBackend {
                     self.elementValue(nameElement) == "Unsaved" &&
                     self.focusedNameField().map {
                         self.sameElement($0, dialog.field) && self.elementValue($0) == name
-                    } == true && self.isFrontmost
+                    } == true && self.windowID(dialog.window) == id && self.isFrontmost
             },
             post: {
                 markPending()
@@ -908,12 +1043,16 @@ extension CortexControl: SaveInputBackend {
         return banks.count == 1 ? banks.first : nil
     }
 
-    func captureSaveImage() async throws -> (SaveDialogImage, CGRect) {
-        let (shot, frame) = try await screenshot()
-        guard let image = SaveDialogImage(shot, frame: frame) else {
+    func captureSaveImage(
+        in window: AXUIElement, frame: CGRect, windowID id: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID) {
+        let (shot, capturedFrame, capturedID) = try await screenshot(
+            in: window, frame: frame, windowID: id
+        )
+        guard let image = SaveDialogImage(shot, frame: capturedFrame) else {
             throw DriverError("Save As image is unavailable.")
         }
-        return (image, frame)
+        return (image, capturedFrame, capturedID)
     }
 
     func prepareSaveMouse(_ point: CGPoint) throws -> SaveMouseActions {
@@ -947,6 +1086,24 @@ extension CortexControl: SaveInputBackend {
         return {
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
+        }
+    }
+
+    func prepareSaveEscape(foreground: Bool) throws -> () -> Void {
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: false) else {
+            throw DriverError("Could not create the preset browser Escape event.")
+        }
+        down.flags = []
+        up.flags = []
+        return {
+            for event in [down, up] {
+                if foreground {
+                    event.post(tap: .cghidEventTap)
+                } else {
+                    event.postToPid(self.app.processIdentifier)
+                }
+            }
         }
     }
 }
@@ -986,6 +1143,87 @@ extension CortexControl {
         return true
     }
 
+    func focusedSaveWindow() -> AXUIElement? { ax.element(kAXFocusedWindowAttribute) }
+
+    func readPresetBrowserTree(in window: AXUIElement) throws -> [SaveElementState] {
+        let keys = [kAXRoleAttribute, kAXTitleAttribute, kAXValueAttribute,
+                    kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
+        var pending = [window]
+        var states: [SaveElementState] = []
+        while let element = pending.popLast() {
+            var result: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(
+                element, keys as CFArray, [], &result
+            ) == .success, let values = result as? [Any], values.count == keys.count else {
+                throw DriverError("Could not read the complete preset browser AX tree.")
+            }
+            let attributes = try values.map { raw -> CFTypeRef? in
+                let value = raw as CFTypeRef
+                if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
+                if CFGetTypeID(value) == AXValueGetTypeID(),
+                   AXValueGetType(value as! AXValue) == .axError {
+                    var error = AXError.success
+                    guard AXValueGetValue(value as! AXValue, .axError, &error),
+                          error == .attributeUnsupported || error == .noValue else {
+                        throw DriverError("A preset browser AX attribute could not be read.")
+                    }
+                    return nil
+                }
+                return value
+            }
+            guard let role = attributes[0] as? String, !role.isEmpty,
+                  attributes[1] == nil || attributes[1] is String,
+                  attributes[5] == nil || attributes[5] is [AXUIElement] else {
+                throw DriverError("Incomplete preset browser AX node.")
+            }
+            var frame: CGRect?
+            if attributes[3] != nil || attributes[4] != nil {
+                guard let position = attributes[3], let size = attributes[4],
+                      CFGetTypeID(position) == AXValueGetTypeID(),
+                      CFGetTypeID(size) == AXValueGetTypeID() else {
+                    throw DriverError("Incomplete preset browser AX frame.")
+                }
+                var origin = CGPoint.zero
+                var dimensions = CGSize.zero
+                guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+                      AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
+                      origin.x.isFinite, origin.y.isFinite,
+                      dimensions.width.isFinite, dimensions.height.isFinite else {
+                    throw DriverError("Invalid preset browser AX frame.")
+                }
+                frame = CGRect(origin: origin, size: dimensions)
+            }
+            if ["AXButton", "AXRadioButton", "AXStaticText", "AXTextArea"].contains(role),
+               frame == nil {
+                throw DriverError("A preset browser AX control has no frame.")
+            }
+            if role == "AXStaticText" || role == "AXTextArea" {
+                guard attributes[2] == nil || attributes[2] is String else {
+                    throw DriverError("Invalid preset browser AX text.")
+                }
+            }
+            states.append(SaveElementState(frame: frame, role: role,
+                                          title: attributes[1] as? String ?? "",
+                                          value: attributes[2] as? String ?? ""))
+            pending.append(contentsOf: (attributes[5] as? [AXUIElement] ?? []).reversed())
+        }
+        return states
+    }
+
+    func capturePresetBrowserSidebar(
+        in window: AXUIElement, frame: CGRect, windowID id: CGWindowID
+    ) async throws -> (SaveDialogImage, CGRect, CGWindowID, [String]) {
+        let (shot, capturedFrame, capturedID) = try await screenshot(
+            in: window, frame: frame, windowID: id
+        )
+        guard let image = SaveDialogImage(shot, frame: capturedFrame) else {
+            throw DriverError("Preset browser image is unavailable.")
+        }
+        let region = presetBrowserSidebar.offsetBy(dx: capturedFrame.minX, dy: capturedFrame.minY)
+        let labels = try recognizedLines(in: region, screenshot: (shot, capturedFrame)).map(\.text)
+        return (image, capturedFrame, capturedID, labels)
+    }
+
     func saveTexts(_ tree: [AXUIElement], window: CGRect) -> [SaveTextEvidence] {
         tree.compactMap { element in
             guard element.role == "AXStaticText", let frame = element.frame else { return nil }
@@ -1003,7 +1241,7 @@ extension CortexControl {
     func saveSlotRows() async throws -> SaveObservation<SaveDialogIdentity> {
         try assertFrontmost("reading Save As")
         guard try requireConnection() == "Cortex Control v4.1.0",
-              let dialog = try saveDialogIdentity() else {
+              let dialog = try saveDialogIdentity(), let id = windowID(dialog.window) else {
             throw DriverError("The calibrated Cortex Control 4.1.0 Save As dialog is unavailable.")
         }
         let window = dialog.frame
@@ -1023,10 +1261,13 @@ extension CortexControl {
               }) else {
             throw DriverError("Cannot establish the standard bank display and setlist panel.")
         }
-        let shot = try await screenshot()
+        let (pixels, capturedFrame, capturedID) = try await screenshot(
+            in: dialog.window, frame: window, windowID: id
+        )
+        let shot = (pixels, capturedFrame)
         try assertFrontmost("checking Save As")
         let current = try elements()
-        guard shot.1 == window, try saveDialogIdentity() == dialog,
+        guard shot.1 == window, capturedID == id, try saveDialogIdentity() == dialog,
               try requireConnection() == "Cortex Control v4.1.0",
               saveTexts(current, window: window) == texts, saveBanks(current).map(\.title) == titles,
               let image = SaveDialogImage(shot.0, frame: shot.1),
@@ -1052,11 +1293,11 @@ extension CortexControl {
             throw DriverError("My Presets is not independently confirmed as selected.")
         }
         try assertFrontmost("finishing Save As evidence")
-        guard try saveDialogIdentity() == dialog,
+        guard try saveDialogIdentity() == dialog, windowID(dialog.window) == id,
               try saveTexts(elements(), window: window) == texts else {
             throw DriverError("The Save As dialog changed while checking the image.")
         }
-        return SaveObservation(dialog: dialog, rows: rows.map { row in
+        return SaveObservation(dialog: dialog, windowID: id, rows: rows.map { row in
             SaveSlotEvidence(slot: row.slot,
                              frame: row.frame.offsetBy(dx: window.minX, dy: window.minY),
                              selected: row.selected, vacant: row.vacant)
@@ -1065,10 +1306,10 @@ extension CortexControl {
 
     func calibrateSaveDialog(output: URL) async throws {
         try assertFrontmost("capturing Save As calibration")
-        guard try saveNameField() != nil else {
+        guard let dialog = try saveDialogIdentity(), let id = windowID(dialog.window) else {
             throw DriverError("Open the Save As dialog manually before calibration.")
         }
-        let window = try windowFrame()
+        let window = dialog.frame
         func coordinates(_ frame: CGRect) -> [CGFloat] {
             [frame.minX, frame.minY, frame.width, frame.height]
         }
@@ -1082,9 +1323,12 @@ extension CortexControl {
             }
             return entry
         }
-        let (image, frame) = try await screenshot()
+        let (image, frame, capturedID) = try await screenshot(
+            in: dialog.window, frame: window, windowID: id
+        )
         try assertFrontmost("finishing Save As calibration")
-        guard frame == window, try windowFrame() == window, try saveNameField() != nil,
+        guard frame == window, capturedID == id, try saveDialogIdentity() == dialog,
+              windowID(dialog.window) == id,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { throw DriverError("The calibration dialog changed during capture.") }
         guard !FileManager.default.fileExists(atPath: output.path) else {
@@ -1151,24 +1395,6 @@ extension CortexControl {
         _ = try await wait("The Cortex Control Save As dialog did not open.") {
             try self.saveNameField()
         }
-    }
-
-    func closeSaveDialog() async throws {
-        guard let dialog = try saveDialogIdentity(), sameSaveDialog(dialog),
-              try saveDialogIdentity() == dialog else {
-            throw DriverError("The Save As dialog changed unexpectedly.")
-        }
-        // Press the exact AX button, never a coordinate which may now be Save.
-        guard AXUIElementPerformAction(dialog.cancel, kAXPressAction as CFString) == .success
-        else { throw DriverError("Cortex Control refused the exact Cancel button.") }
-        _ = try await wait("The Save As dialog did not close.") {
-            try self.saveNameField() == nil ? true : nil
-        }
-        // Cancel leaves the preset browser open. Never click a slot in that browser.
-        guard let window, CFEqual(window, dialog.window), window.frame == dialog.frame else {
-            throw DriverError("The window changed after Cancel.")
-        }
-        try await key(53, foreground: true)
     }
 
     func requireStandardBank() async throws {
@@ -1561,6 +1787,9 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
             let preset = AppliedPreset(
                 requested_name: recipe.name, name: name, slot: slot, blocks: blocks
             )
+            guard let saveWindow = cortex.window, let saveFrame = saveWindow.frame else {
+                throw DriverError("The Save As window could not be identified.")
+            }
             try await cortex.savePreset(slot: slot, name: name) {
                 result.pending_preset = preset
             }
@@ -1573,7 +1802,9 @@ func applyReport(_ path: String, target: ApplyTarget) async -> DriverResult {
             result.presets.append(preset)
 
             result.stage = "verify"
-            try await cortex.key(53)
+            try await cortex.dismissPresetBrowser(
+                in: saveWindow, frame: saveFrame, foreground: false
+            )
             try await cortex.showGrid()
             try await cortex.reload(preset, via: target.verifyVia, target: target)
             _ = try cortex.requireConnection()

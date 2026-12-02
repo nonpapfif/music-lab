@@ -249,3 +249,32 @@ def test_retry_inherits_saved_bass_source(tmp_path: Path, recording: Path, worke
         assert state["document"]["tracks"][0]["transcription_backend"] == "tsumugi_and_spectrum"
     finally:
         service.jobs.close()
+
+
+@pytest.mark.parametrize(
+    ("asset", "error"),
+    [
+        ("fake-python", "Music Copy interpreter"),
+        ("assets/models/transcription/bass_v2.pth", "Tsumugi bass checkpoint"),
+        ("assets/vendor/tsumugi", "Tsumugi vendor code"),
+    ],
+)
+def test_missing_assets_fail_before_separation(
+    tmp_path: Path, recording: Path, worker: Path, asset: str, error: str
+) -> None:
+    from acoustic.analyzer import AudioAnalyzer
+
+    missing = tmp_path / asset
+    if missing.is_dir():
+        missing.rmdir()
+    else:
+        missing.unlink()
+    separator = Mock()
+    separator.extract.side_effect = RuntimeError("separator called")
+    analyzer = AudioAnalyzer(separator=separator)
+    with pytest.raises(FileNotFoundError, match=error):
+        analyzer.analyze(recording, tmp_path / "opted-in", backend="demucs", tsumugi_bass=True)
+    separator.extract.assert_not_called()
+    with pytest.raises(RuntimeError, match="separator called"):
+        analyzer.analyze(recording, tmp_path / "default", backend="demucs")
+    separator.extract.assert_called_once()

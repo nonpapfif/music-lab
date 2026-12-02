@@ -12,7 +12,7 @@ from stem_separation.runtime import ROOT, assets_root
 from .note_model import NoteSpan
 
 
-def transcribe_bass(source: Path, output: Path, duration: float) -> list[NoteSpan]:
+def validate_bass_assets() -> tuple[Path, Path]:
     python = legacy_python()
     if not python.is_file():
         raise FileNotFoundError("Tsumugi requires the Music Copy interpreter; set MCOPY_PYTHON")
@@ -21,6 +21,11 @@ def transcribe_bass(source: Path, output: Path, duration: float) -> list[NoteSpa
         raise FileNotFoundError("Tsumugi bass checkpoint is missing under MCOPY_ASSETS_ROOT")
     if not (assets / "vendor/tsumugi").is_dir():
         raise FileNotFoundError("Tsumugi vendor code is missing under MCOPY_ASSETS_ROOT")
+    return python, assets
+
+
+def transcribe_bass(source: Path, output: Path, duration: float) -> list[NoteSpan]:
+    python, assets = validate_bass_assets()
     env = {**os.environ, "MCOPY_ASSETS_ROOT": str(assets)}
     for key in ("OPENAI_API_KEY", "GEMINI_API_KEY", "MVSEP_API_TOKEN"):
         env.pop(key, None)

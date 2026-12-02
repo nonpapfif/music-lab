@@ -20,7 +20,7 @@ from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
 from .structure import rank_phrases, section_candidates
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
-from .tsumugi import transcribe_bass
+from .tsumugi import transcribe_bass, validate_bass_assets
 
 
 class AudioAnalyzer:
@@ -54,6 +54,8 @@ class AudioAnalyzer:
             raise ValueError("beats_per_bar must be in 1..16")
         if type(steps_per_beat) is not int or steps_per_beat not in {1, 2, 4}:
             raise ValueError("steps_per_beat must be 1, 2 or 4")
+        if tsumugi_bass:
+            validate_bass_assets()
         output.mkdir(parents=True, exist_ok=True)
         folder = output / "audio"
         folder.mkdir(exist_ok=True)

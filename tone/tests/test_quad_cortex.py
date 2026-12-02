@@ -1,6 +1,7 @@
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -313,6 +314,41 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         )
         cls.report = cls.helpers / "Generation.json"
         cls.report.write_text(json.dumps(report()))
+
+    def test_real_calibration_replay(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        command = [str(self.helpers / "cortex-driver"), "--replay-calibration", str(fixture)]
+        replay = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(replay.returncode, 0, replay.stdout + replay.stderr)
+        for evidence in (
+            "PASS save.standardBank",
+            "PASS save.selectedMyPresets",
+            "PASS save.noGreenBelowSetlist",
+            "PASS browser.bank.32.nonOverlapping",
+            "PASS browser.standardBank",
+            "PASS browser.sidebar.My Presets",
+            "EVIDENCE 7H: vacant=Optional(true), selected=Optional(false)",
+            "First failing check: none",
+        ):
+            self.assertIn(evidence, replay.stdout)
+
+    def test_calibration_replay_reports_duplicate_browser_bank(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            dump = copied / "browser-axdump.txt"
+            data = dump.read_text()
+            self.assertEqual(data.count("AXButton [32]"), 1)
+            dump.write_text(data.replace("AXButton [32]", "AXButton [31]"))
+            result = subprocess.run(
+                [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("PASS save.standardBank", result.stdout)
+        self.assertIn("First failing check: browser.bankTitles", result.stdout)
+        self.assertIn("Save evidence check failed: browser.bankTitles.", result.stderr)
 
     def test_driver_offline_validation(self) -> None:
         driver = str(self.helpers / "cortex-driver")

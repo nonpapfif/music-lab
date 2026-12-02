@@ -9,7 +9,7 @@ from pathlib import Path
 
 from musiccopy.runtime import COMMANDS, launch
 from rearrange_studio.audit import safe_message
-from rearrange_studio.store import ROOT, read
+from rearrange_studio.store import read
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,10 +23,6 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    server = sub.add_parser("serve", help="Launch the loopback studio")
-    server.add_argument("--host", default="127.0.0.1", choices=("127.0.0.1", "0.0.0.0"))
-    server.add_argument("--port", type=int, default=8765)
-    server.add_argument("--data", type=Path, default=ROOT / "runs")
     pipeline = sub.add_parser("run", help="Analyze a recording and render the first lineup")
     pipeline.add_argument("audio", type=Path, help="Audio file or a recording-timeline manifest")
     pipeline.add_argument("output", type=Path, help="Session library directory")
@@ -42,13 +38,6 @@ def main(argv: list[str] | None = None) -> int:
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
-    if args.command == "serve":
-        import uvicorn
-
-        from rearrange_studio.server import create_app
-
-        uvicorn.run(create_app(args.data), host=args.host, port=args.port)
-        return 0
     from rearrange_studio.service import (
         AnalysisOptions,
         ArrangementRequest,

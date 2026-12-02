@@ -1,1 +1,1 @@
-"""Local studio application and presentation adapters."""
+"""Local studio application and command-line entry points."""

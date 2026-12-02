@@ -77,7 +77,95 @@ func selectedSaveSlot(
 }
 
 
-// Cortex Control 4.1.0, 1308 x 960 window points, supervised capture 2026-12-02.
+// Exact window sizes from the two supervised Cortex Control 4.1.0 captures.
+enum SaveLayout: Equatable {
+    case large, compact
+
+    init?(window: CGRect) {
+        switch (window.width, window.height) {
+        case (1308, 960): self = .large
+        case (1305, 958): self = .compact
+        default: return nil
+        }
+    }
+
+    var bounds: CGRect {
+        self == .large ? CGRect(x: 0, y: 0, width: 1308, height: 960)
+            : CGRect(x: 0, y: 0, width: 1305, height: 958)
+    }
+    var titleFrame: CGRect {
+        CGRect(x: self == .large ? 604 : 603, y: 5, width: 99, height: 16)
+    }
+    var saveButton: CGRect {
+        self == .large ? CGRect(x: 1086, y: 273, width: 85, height: 41)
+            : CGRect(x: 1084, y: 273, width: 84, height: 40)
+    }
+    var outline: CGRect {
+        self == .large ? CGRect(x: 118, y: 436, width: 216, height: 397)
+            : CGRect(x: 117, y: 435, width: 216, height: 396)
+    }
+    var bankRegion: CGRect {
+        self == .large ? CGRect(x: 333, y: 440, width: 187, height: 374)
+            : CGRect(x: 333, y: 440, width: 185, height: 372)
+    }
+    var slotPanel: CGRect {
+        self == .large ? CGRect(x: 118, y: 436, width: 1072, height: 397)
+            : CGRect(x: 117, y: 435, width: 1071, height: 396)
+    }
+    var nameRegion: CGRect {
+        self == .large ? CGRect(x: 164, y: 477, width: 150, height: 353)
+            : CGRect(x: 163, y: 474, width: 150, height: 353)
+    }
+    var myPresetsFrame: CGRect {
+        self == .large ? CGRect(x: 140, y: 477, width: 180, height: 40)
+            : CGRect(x: 139, y: 474, width: 180, height: 42)
+    }
+    var aboveSetlist: CGRect {
+        CGRect(x: outline.minX, y: outline.minY, width: outline.width,
+               height: myPresetsFrame.minY - outline.minY)
+    }
+    var belowSetlist: CGRect {
+        CGRect(x: outline.minX, y: myPresetsFrame.maxY, width: outline.width,
+               height: outline.maxY - myPresetsFrame.maxY)
+    }
+    var browserSidebar: CGRect {
+        self == .large ? CGRect(x: 118, y: 274, width: 216, height: 414)
+            : CGRect(x: 117, y: 274, width: 216, height: 414)
+    }
+    var browserPanel: CGRect {
+        self == .large ? CGRect(x: 118, y: 156, width: 1072, height: 676)
+            : CGRect(x: 117, y: 155, width: 1071, height: 676)
+    }
+    var browserSaveControls: CGRect {
+        self == .large ? CGRect(x: 1000, y: 270, width: 177, height: 47)
+            : CGRect(x: 997, y: 270, width: 177, height: 47)
+    }
+    var browserBanks: CGRect {
+        self == .large ? CGRect(x: 332, y: 282, width: 190, height: 376)
+            : CGRect(x: 331, y: 282, width: 189, height: 375)
+    }
+    var labelX: CGFloat { self == .large ? 528 : 527 }
+    var nameX: CGFloat { self == .large ? 567 : 566 }
+    var nameWidth: CGFloat { self == .large ? 621 : 619 }
+
+    func rowY(_ index: Int, browser: Bool) -> CGFloat {
+        if self == .large { return (browser ? 326 : 484) + CGFloat(index) * 41.8 }
+        let measured = browser ? [326, 367, 409, 451, 493, 534, 576, 618]
+            : [483, 524, 566, 608, 649, 691, 733, 775]
+        return CGFloat(measured[index])
+    }
+
+    func browserBankOrigin(_ index: Int) -> CGPoint {
+        if self == .large {
+            return CGPoint(x: 334 + CGFloat(index % 4) * 46.5,
+                           y: 284 + CGFloat(index / 4) * 46.8)
+        }
+        return CGPoint(x: [333, 380, 426, 473][index % 4],
+                       y: [283, 329, 376, 423, 469, 516, 562, 609][index / 4])
+    }
+}
+
+// Window-relative AX evidence from supervised 2026-12-02 captures.
 struct SaveTextEvidence: Equatable {
     let text: String
     let frame: CGRect
@@ -87,13 +175,11 @@ func saveTextEvidence(_ text: String, frame: CGRect, window: CGRect) -> SaveText
     let local = frame.offsetBy(dx: -window.minX, dy: -window.minY)
     // The title-bar AXStaticText intermittently disappears during Save As.
     // Match its exact calibrated text and frame, never a preset name.
-    if text == "Cortex Control", local == CGRect(x: 604, y: 5, width: 99, height: 16) {
+    if text == "Cortex Control", local == SaveLayout(window: window)?.titleFrame {
         return nil
     }
     return SaveTextEvidence(text: text, frame: local)
 }
-
-let saveSetlistFrame = CGRect(x: 140, y: 477, width: 180, height: 40)
 
 func saveRowFrame(_ label: CGRect, name: CGRect) -> CGRect {
     // AX name extends 10 points beyond the visible right border.
@@ -109,10 +195,10 @@ func savePanelLayout(
     outlines: [CGRect], titles: [String], frameAt: (Int) -> CGRect?,
     window: CGRect, checks: SaveChecks
 ) -> Bool {
-    let outline = CGRect(x: 118, y: 436, width: 216, height: 397)
-        .offsetBy(dx: window.minX, dy: window.minY)
-    let bankRegion = CGRect(x: 333, y: 440, width: 187, height: 374)
-        .offsetBy(dx: window.minX, dy: window.minY)
+    guard checks.check("save.windowSize", SaveLayout(window: window) != nil),
+          let layout = SaveLayout(window: window) else { return false }
+    let outline = layout.outline.offsetBy(dx: window.minX, dy: window.minY)
+    let bankRegion = layout.bankRegion.offsetBy(dx: window.minX, dy: window.minY)
     return checks.check("save.setlistOutline", outlines.count == 1 && outlines[0] == outline) &&
         checks.check("save.panelBankTitles", standardBankButtons(titles)) &&
         checks.check("save.panelBankFrames", titles.indices.allSatisfy {
@@ -129,7 +215,8 @@ func saveSetlistEvidence(
     image: SaveDialogImage, screenshot: (CGImage, CGRect), checks: SaveChecks
 ) throws -> [SaveSetlistEvidence]? {
     let window = screenshot.1
-    let nameRegion = CGRect(x: 164, y: 477, width: 150, height: 353)
+    let layout = image.layout
+    let nameRegion = layout.nameRegion
     let lines = try recognizedLines(
         in: nameRegion.offsetBy(dx: window.minX, dy: window.minY), screenshot: screenshot
     )
@@ -140,11 +227,11 @@ func saveSetlistEvidence(
     }
     guard checks.check("save.selectedMyPresets", selectedMyPresets(setlists)),
           let preset = setlists.first(where: { $0.name == "My Presets" }),
-          checks.check("save.myPresetsFrame", saveSetlistFrame.contains(preset.frame)),
+          checks.check("save.myPresetsFrame", layout.myPresetsFrame.contains(preset.frame)),
           checks.check("save.noGreenAboveSetlist",
-                       image.greenCount(in: CGRect(x: 118, y: 436, width: 216, height: 41)) == 0),
+                       image.greenCount(in: layout.aboveSetlist) == 0),
           checks.check("save.noGreenBelowSetlist",
-                       image.greenCount(in: CGRect(x: 118, y: 517, width: 216, height: 316)) == 0)
+                       image.greenCount(in: layout.belowSetlist) == 0)
     else { return nil }
     return setlists
 }
@@ -169,8 +256,6 @@ struct CaptureWindowBinding: Equatable {
 }
 
 // Observed browser after Cancel (screen5.png), not the Save As layout.
-let presetBrowserSidebar = CGRect(x: 118, y: 274, width: 216, height: 414)
-
 func presetBrowserSidebarLabels(_ labels: [String], checks: SaveChecks = SaveChecks()) -> Bool {
     // Vision includes the search icon and disclosure mark in screen5.png.
     let observed = labels.map { label in
@@ -186,8 +271,8 @@ func presetBrowserSidebarLabels(_ labels: [String], checks: SaveChecks = SaveChe
 func presetBrowserLayout(
     _ tree: [SaveElementState], window: CGRect, checks: SaveChecks = SaveChecks()
 ) -> Bool {
-    guard checks.check("browser.windowSize",
-                       abs(window.width - 1308) <= 1 && abs(window.height - 960) <= 1),
+    guard checks.check("browser.windowSize", SaveLayout(window: window) != nil),
+          let layout = SaveLayout(window: window),
           checks.check("browser.gridTab",
                        tree.filter({ $0.role == "AXRadioButton" && $0.title == "GRID" }).count == 1),
           checks.check("browser.completeControls", tree.allSatisfy({ state in
@@ -199,8 +284,8 @@ func presetBrowserLayout(
     func local(_ state: SaveElementState) -> CGRect? {
         state.frame?.offsetBy(dx: -window.minX, dy: -window.minY)
     }
-    let saveControls = CGRect(x: 1000, y: 270, width: 177, height: 47)
-    let panel = CGRect(x: 118, y: 156, width: 1072, height: 676)
+    let saveControls = layout.browserSaveControls
+    let panel = layout.browserPanel
     let buttons = tree.filter { $0.role == "AXButton" }
     guard checks.check("browser.noSaveButtons", buttons.allSatisfy({ button in
         guard let frame = local(button) else { return false }
@@ -213,7 +298,7 @@ func presetBrowserLayout(
             $0.width > 1000 && abs($0.minY - 214) < 3
         } == true
     })) else { return false }
-    let bankArea = CGRect(x: 332, y: 282, width: 190, height: 376)
+    let bankArea = layout.browserBanks
     let banks = buttons.filter { Int($0.title) != nil }
     guard checks.check("browser.bankTitles", standardBankButtons(banks.map(\.title)))
     else { return false }
@@ -224,8 +309,8 @@ func presetBrowserLayout(
               checks.check("browser.bank.\(number).geometry",
                            !f.isEmpty && bankArea.contains(f) &&
                            (40...46).contains(f.width) && (40...46).contains(f.height) &&
-                           abs(f.minX - (334 + CGFloat((number - 1) % 4) * 46.5)) <= 3 &&
-                           abs(f.minY - (284 + CGFloat((number - 1) / 4) * 46.8)) <= 3),
+                           abs(f.minX - layout.browserBankOrigin(number - 1).x) <= 3 &&
+                           abs(f.minY - layout.browserBankOrigin(number - 1).y) <= 3),
               checks.check("browser.bank.\(number).nonOverlapping",
                            bankFrames.allSatisfy({ $0.intersection(f).isEmpty }))
         else { return false }
@@ -236,10 +321,10 @@ func presetBrowserLayout(
     // above the Save As rows. Verify the two columns, not just eight slot strings.
     var rows: [SaveSlotEvidence] = []
     for index in 0..<8 {
-        let expectedY = 326 + CGFloat(index) * 41.8
+        let expectedY = layout.rowY(index, browser: true)
         let matches = texts.enumerated().filter { _, text in
             guard let f = local(text) else { return false }
-            return abs(f.minX - 528) <= 2 && abs(f.minY - expectedY) <= 3 &&
+            return abs(f.minX - layout.labelX) <= 2 && abs(f.minY - expectedY) <= 3 &&
                 text.value.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
                                  options: .regularExpression) != nil
         }
@@ -253,7 +338,7 @@ func presetBrowserLayout(
               checks.check("\(prefix).nameFrame", local(texts[offset + 1]) != nil),
               let name = local(texts[offset + 1]),
               checks.check("\(prefix).nameGeometry",
-                           !texts[offset + 1].value.isEmpty && abs(name.minX - 567) <= 2 &&
+                           !texts[offset + 1].value.isEmpty && abs(name.minX - layout.nameX) <= 2 &&
                            name.width >= 100 && name.minY == f.minY && name.height == f.height)
         else { return false }
         rows.append(SaveSlotEvidence(slot: label.value, frame: f, selected: nil, vacant: nil))
@@ -265,12 +350,15 @@ struct SaveDialogImage {
     let width: Int
     let height: Int
     let bytes: [UInt8]
+    let layout: SaveLayout
 
     init?(_ image: CGImage, frame: CGRect) {
-        guard abs(frame.width - 1308) <= 1, abs(frame.height - 960) <= 1,
-              image.width == 1308 * (image.height / 960),
-              [960, 1920].contains(image.height),
+        guard let layout = SaveLayout(window: frame),
+              [1, 2].contains(image.height / Int(frame.height)),
+              image.height == Int(frame.height) * (image.height / Int(frame.height)),
+              image.width == Int(frame.width) * (image.height / Int(frame.height)),
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        self.layout = layout
         width = image.width
         height = image.height
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
@@ -289,9 +377,9 @@ struct SaveDialogImage {
     }
 
     private func pixels(in frame: CGRect, _ visit: (Int, Int, Int) -> Void) -> Bool {
-        guard !frame.isEmpty, CGRect(x: 0, y: 0, width: 1308, height: 960).contains(frame)
+        guard !frame.isEmpty, layout.bounds.contains(frame)
         else { return false }
-        let scale = CGFloat(height) / 960
+        let scale = CGFloat(height) / layout.bounds.height
         let rect = CGRect(x: frame.minX * scale, y: frame.minY * scale,
                           width: frame.width * scale, height: frame.height * scale).integral
         for y in Int(rect.minY)..<Int(rect.maxY) {
@@ -305,10 +393,10 @@ struct SaveDialogImage {
     }
 
     func samePixels(in frame: CGRect, as other: SaveDialogImage) -> Bool {
-        guard width == other.width, height == other.height,
-              !frame.isEmpty, CGRect(x: 0, y: 0, width: 1308, height: 960).contains(frame)
+        guard layout == other.layout, width == other.width, height == other.height,
+              !frame.isEmpty, layout.bounds.contains(frame)
         else { return false }
-        let scale = CGFloat(height) / 960
+        let scale = CGFloat(height) / layout.bounds.height
         let rect = CGRect(x: frame.minX * scale, y: frame.minY * scale,
                           width: frame.width * scale, height: frame.height * scale).integral
         for y in Int(rect.minY)..<Int(rect.maxY) {
@@ -361,12 +449,13 @@ func saveRows(
     checks: SaveChecks = SaveChecks()
 ) -> [SaveSlotEvidence]? {
     guard checks.check("save.bankTitles", standardBankButtons(buttons)) else { return nil }
+    let layout = image.layout
     var rows: [SaveSlotEvidence] = []
     for index in 0..<8 {
-        let expectedY = 484 + CGFloat(index) * 41.8
+        let expectedY = layout.rowY(index, browser: false)
         let candidates = texts.enumerated().filter { _, text in
             abs(text.frame.minY - expectedY) <= 2 &&
-                abs(text.frame.minX - 528) <= 1 &&
+                abs(text.frame.minX - layout.labelX) <= 1 &&
                 text.text.range(of: #"^(?:[1-9]|[12][0-9]|3[0-2])[A-H]$"#,
                                 options: .regularExpression) != nil
         }
@@ -379,7 +468,8 @@ func saveRows(
         guard checks.check("\(prefix).geometry",
                            !name.text.isEmpty && abs(label.frame.width - 50) <= 1 &&
                            (40...41).contains(label.frame.height) &&
-                           abs(name.frame.minX - 567) <= 1 && abs(name.frame.width - 621) <= 1 &&
+                           abs(name.frame.minX - layout.nameX) <= 1 &&
+                           abs(name.frame.width - layout.nameWidth) <= 1 &&
                            name.frame.minY == label.frame.minY &&
                            name.frame.height == label.frame.height)
         else { return nil }
@@ -446,7 +536,7 @@ func checkedSaveReturn(
 ) -> Bool {
     // The last OCR result is only usable if the entire setlist and slot panel is unchanged.
     guard checks.check("return.panelPixelsUnchanged",
-                       fresh.samePixels(in: CGRect(x: 118, y: 436, width: 1072, height: 397),
+                       fresh.samePixels(in: fresh.layout.slotPanel,
                                         as: previous)),
           let rows = saveRows(texts, buttons: buttons, image: fresh, checks: checks),
           selectedSaveSlot(rows, setlists: setlists, slot: slot, checks: checks)
@@ -470,9 +560,9 @@ func calibrationFrame(_ coordinates: [CGFloat]) throws -> CGRect? {
                   width: coordinates[2], height: coordinates[3])
 }
 
-func calibrationTree(_ file: URL) throws -> [SaveElementState] {
+func calibrationTree(_ file: URL, browser: Bool = false) throws -> [SaveElementState] {
     let dump = try String(contentsOf: file, encoding: .utf8)
-    let pattern = #"^\s*(\w+|\?) \[(.*?)\] \[(.*?)\] (-?[0-9.]+) (-?[0-9.]+) ([0-9.]+) ([0-9.]+)(?: selected=\d+)?$"#
+    let pattern = #"^\s*(\w+|\?) \[(.*?)\] \[(.*?)\] (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)(?: selected=\d+)?$"#
     let regex = try NSRegularExpression(pattern: pattern)
     var lines = dump.split(separator: "\n", omittingEmptySubsequences: false)
     if lines.last == "" { lines.removeLast() }
@@ -485,7 +575,10 @@ func calibrationTree(_ file: URL) throws -> [SaveElementState] {
         func field(_ index: Int) -> String { string.substring(with: match.range(at: index)) }
         let values = (4...7).compactMap { Double(field($0)).map(CGFloat.init) }
         guard values.count == 4, values.allSatisfy(\.isFinite) else { throw error }
-        return SaveElementState(frame: try calibrationFrame(values), role: field(1),
-                                title: field(2), value: field(3))
+        let frame = browser
+            ? CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
+            : try calibrationFrame(values)
+        let role = field(1) == "?" ? "" : field(1)
+        return SaveElementState(frame: frame, role: role, title: field(2), value: field(3))
     }
 }

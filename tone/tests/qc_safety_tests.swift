@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -206,6 +207,39 @@ func testRealVolatileSaveTexts() throws {
         title: title.title, value: title.value
     )
     require(texts(first) != texts(movedTitle))
+}
+
+func testCompactSelectedReceipt() throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("fixtures/qc-calibration-20261202d-1305x958")
+    let tree = try calibrationTree(fixture.appendingPathComponent("dialog-7h-axdump.txt"))
+    let window = tree.first!.frame!
+    let bitmap = NSBitmapImageRep(data: try Data(contentsOf:
+        fixture.appendingPathComponent("dialog-7h-selected.png")))!
+    guard let image = SaveDialogImage(bitmap.cgImage!, frame: window) else {
+        require(false)
+        return
+    }
+    let texts = tree.compactMap { state -> SaveTextEvidence? in
+        guard state.role == "AXStaticText", let frame = state.frame else { return nil }
+        return saveTextEvidence(state.value, frame: frame, window: window)
+    }
+    let titles = tree.filter { $0.role == "AXButton" && Int($0.title) != nil }.map(\.title)
+    let rows = saveRows(texts, buttons: titles, image: image)!
+    let setlists = try saveSetlistEvidence(image: image, screenshot: (bitmap.cgImage!, window),
+                                          checks: SaveChecks())!
+    require(selectedSaveSlot(rows, setlists: setlists, slot: "7H"))
+    require(!selectedSaveSlot(rows, setlists: setlists, slot: "7G"))
+    for frame in [
+        CGRect(x: 0, y: 0, width: 1309, height: 960),
+        CGRect(x: 0, y: 0, width: 1307, height: 960),
+        CGRect(x: 0, y: 0, width: 1306, height: 958),
+        CGRect(x: 0, y: 0, width: 1305, height: 959),
+    ] {
+        require(SaveLayout(window: frame) == nil)
+        require(SaveDialogImage(bitmap.cgImage!, frame: frame) == nil)
+        require(!presetBrowserLayout(browserTree(), window: frame))
+    }
 }
 
 func testWindowCaptureBinding() {
@@ -755,6 +789,7 @@ struct QCSafetyTests {
         testBrowserBankGeometry()
         testLazySavePanelFrames()
         try testRealVolatileSaveTexts()
+        try testCompactSelectedReceipt()
         testWindowCaptureBinding()
         try await testRealCancelInput()
         try await testRealRowSelectionRejectsBrowser()

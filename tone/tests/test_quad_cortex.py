@@ -421,6 +421,88 @@ class QuadCortexNativeArgumentTests(unittest.TestCase):
         self.assertIn(f"Calibration AX parse check failed: dialog-axdump.txt, line {line}.",
                       result.stderr)
 
+    def test_compact_real_calibration_replay(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202d-1305x958"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            for dump in ("dialog-axdump.txt", "dialog-axdump-2.txt"):
+                with self.subTest(dump=dump):
+                    shutil.copyfile(fixture / dump, copied / "dialog-axdump.txt")
+                    result = subprocess.run(
+                        [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("PASS browser.standardBank", result.stdout)
+                    self.assertIn("EVIDENCE 7H: vacant=Optional(true)", result.stdout)
+
+    def test_replay_rejects_neighboring_window_size(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            frames = copied / "frames.json"
+            data = json.loads(frames.read_text())
+            data["window"][2] = 1309
+            data["elements"][0]["frame"][2] = 1309
+            frames.write_text(json.dumps(data))
+            for file in ("dialog-axdump.txt", "browser-axdump.txt"):
+                dump = copied / file
+                lines = dump.read_text().splitlines()
+                self.assertIn("1308.0 960.0", lines[0])
+                lines[0] = lines[0].replace("1308.0 960.0", "1309.0 960.0")
+                dump.write_text("\n".join(lines) + "\n")
+            result = subprocess.run(
+                [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("First failing check: save.windowSize", result.stdout)
+
+    def test_replay_save_control_and_name_value(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        for old, new, failure in (
+            ("AXButton [] [] 3121.0 487.0 85.0 41.0", "AXGroup [] [] 3121.0 487.0 85.0 41.0",
+             "receipt.dialogDump.saveIdentity"),
+            ("[lion-on-the-shore-2] 2153.0 428.0", "[Changed name] 2153.0 428.0",
+             "receipt.nameFieldValueMatch"),
+        ):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
+                copied = Path(directory) / "calibration"
+                shutil.copytree(fixture, copied)
+                dump = copied / "dialog-axdump.txt"
+                data = dump.read_text()
+                self.assertEqual(data.count(old), 1)
+                title = "AXStaticText [] [Cortex Control]"
+                self.assertEqual(data.count(title), 1)
+                dump.write_text(data.replace(old, new).replace(title, "? [] []"))
+                result = subprocess.run(
+                    [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"First failing check: {failure}", result.stdout)
+
+    def test_replay_browser_decoder_matches_live_reader(self) -> None:
+        fixture = ROOT / "tests/fixtures/qc-calibration-20261202b"
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "calibration"
+            shutil.copytree(fixture, copied)
+            dump = copied / "browser-axdump.txt"
+            data = dump.read_text()
+            dump.write_text(data + " ? [] [] 0.0 0.0 0.0 0.0\n")
+            command = [str(self.helpers / "cortex-driver"), "--replay-calibration", str(copied)]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("First failing check: browser.completeControls", result.stdout)
+            old = "AXRadioButton [GRID] [1] 2478.0 242.0 159.0 60.0"
+            self.assertEqual(data.count(old), 1)
+            dump.write_text(data.replace(old, "AXRadioButton [GRID] [1] 2478.0 242.0 0.0 60.0"))
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS browser.completeControls", result.stdout)
+
     def test_driver_offline_validation(self) -> None:
         driver = str(self.helpers / "cortex-driver")
         for flags, expected in [

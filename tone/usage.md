@@ -238,14 +238,16 @@ buttons and eight distinct A–H slot identifiers from a single fully displayed 
 each PC. It requires independent vacancy evidence before recall and editing, then requires
 the exact selected vacant slot, My Presets and the focused new name immediately before Return.
 
-The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 used a
-1308 × 960 point window. The archived evidence is at
+The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 calibrated
+exactly two window sizes: 1308 × 960 and 1305 × 958 points. The latter is the
+monitor-off layout. Other window sizes stop native apply; read-only calibration
+remains available. The archived evidence is at
 `~/Music/repository-backups/qc-save-as-20261202/` (`findings.md`,
 `ax-frames-open.txt`, `ax-frames-7h-selected.txt`, and `frames-*.png`).
 The Save As dialog has plain AX text pairs, not selected AX rows. Its header slot is the
 current preset, not the chosen save destination. The driver checks live AX text frame
-geometry against these measured frames, including the overlapping 50-point label and
-621-point name frames. The visible row starts at the label's left edge and ends 10 points
+geometry against the measured layout, including the overlapping 50-point label and
+621-point (1308 × 960) or 619-point (1305 × 958) name frames. The visible row starts at the label's left edge and ends 10 points
 before the name frame's right edge. It checks the unobscured central text region inside
 each relevant frame, excluding the border and overlapping columns.
 
@@ -276,7 +278,8 @@ Before Return, after OCR and AX
 checks, the driver captures a fresh image, requires the whole setlist/slot panel to
 match, and checks vacancy, border, neighbors and current AX focus again. Capture
 latency and all post-capture checks must fit within 200 ms on a monotonic clock.
-Any unexpected version, window size, frame, color, selection, or unreadable evidence
+The Save button identity and frame and the name-field value are checked across
+capture and OCR. Any unexpected version, window size, frame, color, selection, or unreadable evidence
 stops before Return. A failed check can leave the Save As dialog open; close it manually.
 
 For a read-only calibration receipt, open Save As manually in the foreground and run

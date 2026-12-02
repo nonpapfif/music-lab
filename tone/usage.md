@@ -152,9 +152,9 @@ python3.12 -m quad_cortex.qc_control --help
 python3.12 -m quad_cortex.qc_control plan outputs/qc-crunch --name Crunch --gain medium
 ./quad_cortex/.build/cortex-driver --help
 ./quad_cortex/.build/cortex-driver --validate outputs/qc-crunch/Generation.json \
-  --safety-protocol vacancy-v1 --slot 2F --verify-via 2G
+  --safety-protocol vacancy-v1 --slot 7H --verify-via 7G
 ./quad_cortex/.build/qc-recall --help
-./quad_cortex/.build/qc-recall 2F --bank-scheme standard-8 --validate
+./quad_cortex/.build/qc-recall 7H --bank-scheme standard-8 --validate
 ```
 
 Use a fresh output directory when planning. The planner writes `Generation.json` and
@@ -202,39 +202,68 @@ is PC 48 (zero-based); in four-slot top-row PRESET Hybrid it is displayed as 13A
 Hybrid 7A instead identifies PC 24 (standard 4A). Both physical addresses are protected
 conservatively: standard 4A and 7A require the literal `--allow-reference 7A` flag,
 whether a destination or verification slot. The flag does not choose a slot by itself
-or bypass the empty-slot requirement. Hybrid, unknown and ambiguous bank layouts are
-unsupported. See the [Cortex Control 1.2 manual, pp. 29–31](https://downloads.neuraldsp.com/file/cortex-control-installers/v_1.2.0/Cortex%20Control%20v1.2.0.pdf).
+or bypass the empty-slot requirement. Banks 1–6 are refused unless each affected bank is
+explicitly permitted with
+`--allow-bank N` (repeat for distinct protected banks). This includes the verification slot.
+Standard 4A requires both `--allow-bank 4` and `--allow-reference 7A`.
+Hybrid, unknown and ambiguous bank layouts are unsupported. See the [Cortex Control 1.2 manual, pp. 29–31](https://downloads.neuraldsp.com/file/cortex-control-installers/v_1.2.0/Cortex%20Control%20v1.2.0.pdf).
 The driver and recall helper share an exclusive lock; do not operate another device tool
 or change the app while a command is running.
 
 The native apply path requires the connected USB Quad Cortex, Cortex Control, Accessibility,
 Screen Recording, and input-posting permission on macOS. It targets My Presets with MIDI
-channel 1 and expects a blank preset with In 1 to Multi Out. Connect exactly one Quad Cortex
-MIDI destination. Disable Ignore duplicate PC in the device MIDI settings to permit verified
+channel 1 and expects a blank preset with In 1 to Multi Out. Connect exactly one online
+Quad Cortex MIDI destination. After a USB reconnect, two
+online destinations with the same name were observed. The helpers refuse ambiguity by default
+and report candidates by name and UID if the destination cannot be identified. Only use
+`--midi-uid UID` after independently identifying the correct online endpoint. Disable Ignore duplicate PC in the device MIDI settings to permit
+verified
 recall across banks. Use `--permissions` to inspect permissions, `--request-permissions`
 to request them, and `--preflight` to check the connected app. `--snapshot` prints the
 accessibility tree and `--ocr` prints recognized window text; neither saves a preset.
 
 ```sh
 python3.12 -m quad_cortex.qc_control apply OUTPUT \
-  --driver quad_cortex/.build/cortex-driver --slot 2F --verify-via 2G
+  --driver quad_cortex/.build/cortex-driver --slot 7H --verify-via 7G
 ```
 
 Repeat `--slot` once per report asset, in report order. All slots must be distinct. The
 verification slot must be different from every destination and should be a known saved preset.
-The single-use flags `--driver`, `--verify-via`, and `--allow-reference` cannot be
-repeated or abbreviated. The driver requires eight distinct A–H slot identifiers
-from a single displayed bank before each PC, and requires the exact selected slot and
-My Presets setlist from independent accessibility row state immediately before Return.
-It never uses color proximity to prove selection, or the editable name and empty grid
-to prove vacancy.
+The single-use flags `--driver`, `--verify-via`, `--allow-reference`, and
+`--midi-uid` cannot be repeated or abbreviated. The driver requires exactly the 32 bank
+buttons and eight distinct A–H slot identifiers from a single fully displayed bank before
+each PC. It requires independent vacancy evidence before recall and editing, then requires
+the exact selected vacant slot, My Presets and the focused new name immediately before Return.
 
-**Native apply is currently blocked by design.** The archived app evidence does not
-establish an independent, non-editable vacancy indicator. The Python wrapper refuses
-before launching any subprocess. The driver also stops before recall, grid editing
-or saving when this evidence is missing. Read-only inspection on
-the intended app version must establish the actual vacancy marker before enabling
-the save path. A failed check can leave the Save As dialog open; close it manually.
+The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 used a
+1308 × 960 point window. The archived evidence is at
+`~/Music/repository-backups/qc-save-as-20261202/` (`findings.md`,
+`ax-frames-open.txt`, `ax-frames-7h-selected.txt`, and `frames-*.png`).
+The Save As dialog has plain AX text pairs, not selected AX rows. Its header slot is the
+current preset, not the chosen save destination. The driver checks live AX text frame
+geometry against these measured frames, including the overlapping 50-point label and
+621-point name frames. The visible row starts at the label's left edge and ends 10 points
+before the name frame's right edge. It checks the unobscured central text region inside
+each relevant frame, excluding the border and overlapping columns.
+
+Vacancy requires the exact label `Unsaved` and independent pixel evidence: the peak
+8-bit sRGB brightness of both the label and name must be 146–152 (observed 149) and
+within two levels of each other, with at least three near-neutral peak-range pixels
+in each. Every pixel is checked; any brighter pixel, including saved-name brightness
+(observed 205), fails. A saved preset literally named `Unsaved` was not tested on
+hardware. Selection requires a continuous green border along all four straight edges
+inside the target row only. Green means G ≥ 140, G − R ≥ 65, G − B ≥ 65; the lower
+green threshold includes the antialiased right edge observed at G=141.
+No green is allowed in another displayed row. My Presets requires its exact OCR name
+with green text in the measured setlist row and no other selected setlist.
+Any unexpected version, window size, frame, color, selection, or unreadable evidence
+stops before Return. A failed check can leave the Save As dialog open; close it manually.
+
+For a read-only calibration receipt, open Save As manually in the foreground and run
+`cortex-driver --calibrate NEW_DIRECTORY`. It reads the AX elements and writes
+`frames.json` (window-relative AX frames) and `dialog.png` without input, recall or saving.
+The output directory must not exist. Native save/reload has not yet been tested; perform
+the first save only under supervision into a confirmed empty slot in bank 7 or later.
 The wrapper records the driver's result in `Generation.json` and sets `hardware_verified`
 only for a matching verified result. Reports with prior saved, pending or uncertain
 results cannot be reapplied; reconcile them without erasing the earlier receipts.
@@ -252,12 +281,14 @@ scheme and state it explicitly as `--bank-scheme standard-8`. Never use this ass
 in PRESET Hybrid or when the mode is unknown. For example:
 
 ```sh
-./quad_cortex/.build/qc-recall 2F --bank-scheme standard-8
-./quad_cortex/.build/qc-recall 2F --bank-scheme standard-8 --scene C
+./quad_cortex/.build/qc-recall 7H --bank-scheme standard-8
+./quad_cortex/.build/qc-recall 7H --bank-scheme standard-8 --scene C
 ```
 
 The MIDI helper sends bank select, program change, and optional scene CC 43 in order
 ([Neural DSP MIDI reference](https://neuraldsp.com/manual/quad-cortex)).
-It cannot confirm the device readback. Scene timing, selection of empty slots, save
-destination selection and reload need real-device validation. Check the selected preset,
+It cannot confirm the device readback. In the supervised 2026-12-02 test, a one-off
+sender loaded 7C with PC 50, and selected scene H in 7B with PC 49 and CC43=7 in the same
+packet. The updated helper's live endpoint choice, empty-slot selection, save, and reload
+still need real-device validation. Check the selected preset,
 scene and output level manually. Do not use the protected reference for an initial test.

@@ -66,11 +66,14 @@ func selectedMyPresets(_ rows: [SaveSetlistEvidence]) -> Bool {
 }
 
 func selectedSaveSlot(
-    _ rows: [SaveSlotEvidence], setlists: [SaveSetlistEvidence], slot: String
+    _ rows: [SaveSlotEvidence], setlists: [SaveSetlistEvidence], slot: String,
+    checks: SaveChecks = SaveChecks()
 ) -> Bool {
-    guard selectedMyPresets(setlists), exactVacantSlot(rows, slot: slot) != nil,
-          rows.allSatisfy({ $0.selected != nil }) else { return false }
-    return rows.filter { $0.selected == true }.map(\.slot) == [slot]
+    guard checks.check("save.selectedSetlist", selectedMyPresets(setlists)),
+          checks.check("save.vacantSlot", exactVacantSlot(rows, slot: slot) != nil),
+          checks.check("save.selectionReadable", rows.allSatisfy({ $0.selected != nil }))
+    else { return false }
+    return checks.check("save.selectedSlot", rows.filter { $0.selected == true }.map(\.slot) == [slot])
 }
 
 
@@ -93,7 +96,7 @@ func standardBankButtons(_ titles: [String]) -> Bool {
 }
 
 func savePanelLayout(
-    outlines: [CGRect], titles: [String], frames: [CGRect?],
+    outlines: [CGRect], titles: [String], frameAt: (Int) -> CGRect?,
     window: CGRect, checks: SaveChecks
 ) -> Bool {
     let outline = CGRect(x: 118, y: 436, width: 216, height: 397)
@@ -102,8 +105,8 @@ func savePanelLayout(
         .offsetBy(dx: window.minX, dy: window.minY)
     return checks.check("save.setlistOutline", outlines.count == 1 && outlines[0] == outline) &&
         checks.check("save.panelBankTitles", standardBankButtons(titles)) &&
-        checks.check("save.panelBankFrames", frames.count == titles.count && frames.allSatisfy {
-            guard let frame = $0 else { return false }
+        checks.check("save.panelBankFrames", titles.indices.allSatisfy {
+            guard let frame = frameAt($0) else { return false }
             return bankRegion.contains(frame)
         })
 }
@@ -429,11 +432,50 @@ func checkedSaveReturn(
     texts: [SaveTextEvidence], buttons: [String], setlists: [SaveSetlistEvidence], slot: String,
     previous: SaveDialogImage, fresh: SaveDialogImage, capturedAt: UInt64,
     now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
-    valid: () -> Bool, post: () -> Void
+    checks: SaveChecks = SaveChecks(), valid: () -> Bool, post: () -> Void
 ) -> Bool {
     // The last OCR result is only usable if the entire setlist and slot panel is unchanged.
-    guard fresh.samePixels(in: CGRect(x: 118, y: 436, width: 1072, height: 397), as: previous),
-          let rows = saveRows(texts, buttons: buttons, image: fresh),
-          selectedSaveSlot(rows, setlists: setlists, slot: slot) else { return false }
-    return checkedSaveInput(capturedAt: capturedAt, now: now, valid: valid, post: post)
+    guard checks.check("return.panelPixelsUnchanged",
+                       fresh.samePixels(in: CGRect(x: 118, y: 436, width: 1072, height: 397),
+                                        as: previous)),
+          let rows = saveRows(texts, buttons: buttons, image: fresh, checks: checks),
+          selectedSaveSlot(rows, setlists: setlists, slot: slot, checks: checks)
+    else { return false }
+    let posted = checkedSaveInput(capturedAt: capturedAt, now: now, valid: {
+        checks.check("return.targetIdentity", valid())
+    }, post: post)
+    if !posted && checks.firstFailure == nil {
+        _ = checks.check("return.captureFreshness", false)
+    }
+    return posted
+}
+
+func calibrationFrame(_ coordinates: [CGFloat]) throws -> CGRect? {
+    guard coordinates.count == 4, coordinates.allSatisfy(\.isFinite) else {
+        throw DriverError("Invalid calibration frame.")
+    }
+    // Match AXUIElement.frame: a nonpositive size is not a readable frame.
+    guard coordinates[2] > 0, coordinates[3] > 0 else { return nil }
+    return CGRect(x: coordinates[0], y: coordinates[1],
+                  width: coordinates[2], height: coordinates[3])
+}
+
+func calibrationTree(_ file: URL) throws -> [SaveElementState] {
+    let dump = try String(contentsOf: file, encoding: .utf8)
+    let pattern = #"^\s*(\w+|\?) \[(.*?)\] \[(.*?)\] (-?[0-9.]+) (-?[0-9.]+) ([0-9.]+) ([0-9.]+)(?: selected=\d+)?$"#
+    let regex = try NSRegularExpression(pattern: pattern)
+    var lines = dump.split(separator: "\n", omittingEmptySubsequences: false)
+    if lines.last == "" { lines.removeLast() }
+    return try lines.enumerated().map { index, line in
+        let string = String(line) as NSString
+        let error = DriverError("Calibration AX parse check failed: \(file.lastPathComponent), line \(index + 1).")
+        guard let match = regex.firstMatch(in: string as String,
+                                           range: NSRange(location: 0, length: string.length))
+        else { throw error }
+        func field(_ index: Int) -> String { string.substring(with: match.range(at: index)) }
+        let values = (4...7).compactMap { Double(field($0)).map(CGFloat.init) }
+        guard values.count == 4, values.allSatisfy(\.isFinite) else { throw error }
+        return SaveElementState(frame: try calibrationFrame(values), role: field(1),
+                                title: field(2), value: field(3))
+    }
 }

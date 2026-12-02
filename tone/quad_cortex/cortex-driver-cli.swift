@@ -107,39 +107,16 @@ private struct CalibrationReceipt: Decodable {
     let elements: [Element]
 }
 
-private func calibrationFrame(_ coordinates: [CGFloat]) throws -> CGRect {
-    guard coordinates.count == 4, coordinates.allSatisfy(\.isFinite),
-          coordinates[2] >= 0, coordinates[3] >= 0 else {
-        throw DriverError("Invalid calibration frame.")
-    }
-    return CGRect(x: coordinates[0], y: coordinates[1],
-                  width: coordinates[2], height: coordinates[3])
-}
-
-private func calibrationTree(_ file: URL) throws -> [SaveElementState] {
-    let dump = try String(contentsOf: file, encoding: .utf8)
-    let pattern = #"^\s*(\w+) \[(.*?)\] \[(.*?)\] (-?[0-9.]+) (-?[0-9.]+) ([0-9.]+) ([0-9.]+)(?: selected=\d+)?$"#
-    let regex = try NSRegularExpression(pattern: pattern)
-    return try dump.split(separator: "\n").map { line in
-        let string = String(line) as NSString
-        guard let match = regex.firstMatch(in: string as String,
-                                           range: NSRange(location: 0, length: string.length))
-        else { throw DriverError("Unrecognized calibration AX line: \(line)") }
-        func field(_ index: Int) -> String { string.substring(with: match.range(at: index)) }
-        let values = (4...7).compactMap { Double(field($0)).map(CGFloat.init) }
-        return SaveElementState(frame: try calibrationFrame(values), role: field(1),
-                                title: field(2), value: field(3))
-    }
-}
-
 private func replayCalibration(_ directory: URL) throws {
     let receipt = try JSONDecoder().decode(
         CalibrationReceipt.self, from: Data(contentsOf: directory.appendingPathComponent("frames.json"))
     )
-    let window = try calibrationFrame(receipt.window)
+    guard let window = try calibrationFrame(receipt.window) else {
+        throw DriverError("Unreadable calibration window frame.")
+    }
     let tree = try receipt.elements.map { element in
-        SaveElementState(frame: try element.frame.map {
-            try calibrationFrame($0).offsetBy(dx: window.minX, dy: window.minY)
+        SaveElementState(frame: try element.frame.flatMap {
+            try calibrationFrame($0)?.offsetBy(dx: window.minX, dy: window.minY)
         }, role: element.role, title: element.title, value: element.value)
     }
     let dialogDump = try calibrationTree(directory.appendingPathComponent("dialog-axdump.txt"))
@@ -168,20 +145,29 @@ private func replayCalibration(_ directory: URL) throws {
     let afterCancel = try shot("after-cancel.png")
     let bankStates = banks(tree)
     let decoded = SaveDialogImage(dialog, frame: window)
-    let cancel = tree.filter { $0.role == "AXButton" && $0.title == "Cancel" }
-    let fields = tree.filter { state in
-        guard state.role == "AXTextArea", let frame = state.frame,
-              let cancelFrame = cancel.first?.frame else { return false }
-        return saveNameFieldMatches(frame, cancel: cancelFrame)
+    func dialogControls(_ states: [SaveElementState], prefix: String) -> (CGRect, CGRect)? {
+        let cancel = states.filter { $0.role == "AXButton" && $0.title == "Cancel" }
+        guard checks.check("\(prefix).cancelIdentity", cancel.count == 1 &&
+                           cancel.first?.frame != nil), let cancelFrame = cancel.first?.frame
+        else { return nil }
+        let fields = states.filter { state in
+            guard state.role == "AXTextArea", let frame = state.frame else { return false }
+            return saveNameFieldMatches(frame, cancel: cancelFrame)
+        }
+        guard checks.check("\(prefix).nameFieldIdentity", fields.count == 1),
+              let fieldFrame = fields.first?.frame else { return nil }
+        return (cancelFrame, fieldFrame)
     }
     guard checks.check("receipt.dialogWindow", dialogDump.first?.frame == window),
           checks.check("receipt.browserWindow", browser.first?.frame == window),
           checks.check("receipt.dialogTextsMatch", texts(tree) == texts(dialogDump)),
           checks.check("receipt.dialogBanksMatch", bankStates == banks(dialogDump)),
-          checks.check("save.cancelIdentity", cancel.count == 1 && cancel.first?.frame != nil),
-          checks.check("save.nameFieldIdentity", fields.count == 1),
+          let controls = dialogControls(tree, prefix: "save"),
+          let dumpControls = dialogControls(dialogDump, prefix: "receipt.dialogDump"),
+          checks.check("receipt.cancelFrameMatch", controls.0 == dumpControls.0),
+          checks.check("receipt.nameFieldFrameMatch", controls.1 == dumpControls.1),
           savePanelLayout(outlines: tree.filter { $0.role == "AXOutline" }.compactMap(\.frame),
-                          titles: bankStates.map(\.title), frames: bankStates.map(\.frame),
+                          titles: bankStates.map(\.title), frameAt: { bankStates[$0].frame },
                           window: window, checks: checks),
           checks.check("save.imageFormat", decoded != nil), let image = decoded,
           let rows = saveRows(texts(tree), buttons: bankStates.map(\.title), image: image,

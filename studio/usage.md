@@ -10,7 +10,9 @@ MIDI, rehearsal cues and phrase-by-phrase decisions.
 Use Python 3.11 or 3.12, uv, and FFmpeg on your PATH for compressed formats.
 Studio includes the [stem bundle and separation commands](docs/stem-bundles.md).
 
-The local worker environments and model assets now use the default layout under `studio/`.
+The local worker environments and model assets use the default layout under the main
+checkout's `~/Music/music-lab/studio/`. In that checkout no assets override is needed. From
+another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`.
 Studio's own `.venv` is separate from `environments/musiccopy` and `environments/msst`.
 See the [asset layout](docs/music-copy.md#runtime-and-assets) for external model links and
 optional overrides.
@@ -132,8 +134,9 @@ Add `--tsumugi-bass` to use Music Copy's local Tsumugi bass candidates instead o
 Studio's normal bass note source. The option requires an aligned bass stem (supplied
 or separated by the selected backend), the Music Copy interpreter at
 `environments/musiccopy/bin/python` and `vendor/tsumugi` plus
-`models/transcription/bass_v2.pth` under the default Studio assets root. Use
-`MCOPY_PYTHON` or `MCOPY_ASSETS_ROOT` only to select a different installation.
+`models/transcription/bass_v2.pth` under the Studio assets root. When running from another
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` to select the
+main checkout's assets. Use `MCOPY_PYTHON` only to select a different interpreter.
 
 ```sh
 uv run --locked python -m studio run reference.flac runs --backend auto \

@@ -22,18 +22,21 @@ references inside archived records may still name their original paths.
 ## Local workers
 
 Run from `studio/`. Tsumugi uses the existing `environments/musiccopy/bin/python` and the
-default [Studio assets root](music-copy.md#runtime-and-assets). No path override is needed.
+[Studio assets root](music-copy.md#runtime-and-assets). No path override is needed in the
+main checkout. From another worktree or checkout, run
+`export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`.
 The TabCNN pilot used a separate `environments/muscriptor` environment that is not installed
 on this Mac. Run its example only after restoring that optional runtime as described in
 [the pilot notes](tabcnn-pilot.md).
 
 ```sh
-environments/musiccopy/bin/python -m musiccopy.transcription.audio_worker \
+"${MCOPY_ASSETS_ROOT:-$PWD}/environments/musiccopy/bin/python" \
+  -m musiccopy.transcription.audio_worker \
   transcribe --input /path/to/guitar.flac --part guitar --output runs/tsumugi/notes.json
 
 environments/muscriptor/bin/python -m musiccopy.transcription.transcribe_tabcnn \
   --input /path/to/guitar.flac \
-  --model models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx \
+  --model "${MCOPY_ASSETS_ROOT:-$PWD}/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx" \
   --start 32 --duration 10 --output runs/tabcnn-example
 ```
 

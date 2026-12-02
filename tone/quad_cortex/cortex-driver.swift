@@ -313,10 +313,17 @@ final class CortexControl {
         try await click(point, count: count, expected: nil)
     }
 
-    private func click(_ point: CGPoint, count: Int, expected: AXUIElement?) async throws {
+    private func click(
+        _ point: CGPoint, count: Int, expected: AXUIElement?, rowGroupFrame: CGRect? = nil
+    ) async throws {
+        func matchesExpected(_ hit: AXUIElement, _ expected: AXUIElement) -> Bool {
+            if CFEqual(hit, expected) { return true }
+            guard let rowGroupFrame else { return false }
+            return hit.role == "AXGroup" && hit.frame == rowGroupFrame
+        }
         try assertFrontmost("clicking at \(Int(point.x)), \(Int(point.y))")
         let initialHit = try assertTarget(point)
-        if let expected, !CFEqual(initialHit, expected) {
+        if let expected, !matchesExpected(initialHit, expected) {
             throw DriverError("The click did not hit the intended AX element.")
         }
         let source = CGEventSource(stateID: .privateState)
@@ -330,7 +337,7 @@ final class CortexControl {
                     try assertFrontmost("clicking at \(Int(point.x)), \(Int(point.y))")
                 }
                 if kind == .leftMouseDown, let expected {
-                    guard CFEqual(try assertTarget(point), expected) else {
+                    guard matchesExpected(try assertTarget(point), expected) else {
                         throw DriverError("The click target changed after moving the pointer.")
                     }
                     try assertFrontmost("clicking the intended AX element")
@@ -780,7 +787,15 @@ extension CortexControl {
     }
 
     func category(_ category: String) throws -> AXUIElement? {
-        try elements().first { $0.role == "AXStaticText" && $0.valueText == category }
+        try categoryRow(category)?.text
+    }
+
+    private func categoryRow(_ category: String) throws -> (text: AXUIElement, preceding: AXUIElement?)? {
+        let tree = try elements()
+        guard let index = tree.firstIndex(where: {
+            $0.role == "AXStaticText" && $0.valueText == category
+        }) else { return nil }
+        return (tree[index], index > 0 ? tree[index - 1] : nil)
     }
 
     func ensureCategories() async throws {
@@ -812,7 +827,7 @@ extension CortexControl {
         try await click(cell.center)
         try await ensureCategories()
         var row = try await wait("The \(categoryName) category was not available.") {
-            try self.category(categoryName)
+            try self.categoryRow(categoryName)
         }
         let win = try windowFrame()
         let tab = try gridTab()
@@ -823,18 +838,28 @@ extension CortexControl {
         }
         for attempt in 1...2 {
             if attempt == 2 {
-                guard let current = try category(categoryName) else {
+                guard let current = try categoryRow(categoryName) else {
                     throw DriverError("The \(categoryName) category row disappeared before retry.")
                 }
                 row = current
             }
-            guard let frame = row.frame, frame.midX.isFinite, frame.midY.isFinite else {
+            guard let frame = row.text.frame, frame.midX.isFinite, frame.midY.isFinite else {
                 throw DriverError("The \(categoryName) category row has no visible position for click \(attempt).")
             }
             // Do not click a list header if the first click opened the list late.
             if isListHeader(frame) { break }
+            // Cortex Control exposes the category icon and text as a flat pair.
+            // Hit testing at the text center returns the preceding row group.
+            let rowGroupFrame: CGRect?
+            if let group = row.preceding, group.role == "AXGroup",
+               let groupFrame = group.frame, groupFrame.contains(frame) {
+                rowGroupFrame = groupFrame
+            } else {
+                rowGroupFrame = nil
+            }
             do {
-                try await click(frame.center, count: 1, expected: row)
+                try await click(frame.center, count: 1, expected: row.text,
+                                rowGroupFrame: rowGroupFrame)
             } catch {
                 throw DriverError("The \(categoryName) category row click \(attempt) failed: " +
                                   error.localizedDescription)

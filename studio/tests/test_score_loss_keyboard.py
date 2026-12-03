@@ -171,9 +171,9 @@ def test_open_major_seventh_uses_the_playable_octave_duplicate(
         if p.findtext("part-name") == row["player"]
     )
     lengths: dict[int, float] = {}
-    for measure in score.findall(f"./part[@id='{part}']/measure"):
-        divisions = int(measure.findtext("attributes/divisions", "1"))
-        for note in measure.findall("note"):
+    for bar_xml in score.findall(f"./part[@id='{part}']/measure"):
+        divisions = int(bar_xml.findtext("attributes/divisions", "1"))
+        for note in bar_xml.findall("note"):
             pitch = note.find("pitch")
             if pitch is None:
                 continue

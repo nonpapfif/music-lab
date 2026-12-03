@@ -237,7 +237,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/alias-equivalence-final.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/alias-equivalence/result.json",
+        "sha256": "2f90f8e1bc8a065138ed3f5391a77fd0c2a7a9745ab2b7b28788450977070138"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/alias-equivalence/inventory.json",
       "noise": {
         "guitar/bleed": 1e-09,
         "guitar/decisions": 1e-09,
@@ -348,7 +353,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90/arrangement-cover.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/arrangement-cover/result.json",
+        "sha256": "498690f30cc39d98ba972d18b56be7f78b99dc161385c274547ed162960e3bae"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/arrangement-cover/inventory.json",
       "noise": {
         "band-live/core/50ms_matches": 1e-09,
         "band-live/core/exact_f1": 1e-09,
@@ -401,19 +411,19 @@
             },
             "slakh-auto4/majmin": {
               "n": 3,
-              "value": 0.7778101570597803
+              "value": 0.795314181797777
             },
             "slakh-auto4/root": {
               "n": 3,
-              "value": 0.7585394803222214
+              "value": 0.7887118432414855
             },
             "slakh-auto4/seg": {
               "n": 3,
-              "value": 0.556591680237677
+              "value": 0.5476847990951638
             },
             "slakh-auto4/sevenths": {
               "n": 3,
-              "value": 0.6689544750783339
+              "value": 0.6761144006035806
             },
             "slakh-dsp2/majmin": {
               "n": 3,
@@ -582,19 +592,19 @@
             },
             "slakh-auto4/majmin": {
               "n": 24,
-              "value": 0.7712915097660862
+              "value": 0.7516606303857464
             },
             "slakh-auto4/root": {
               "n": 24,
-              "value": 0.734309071205817
+              "value": 0.7137003452848396
             },
             "slakh-auto4/seg": {
               "n": 24,
-              "value": 0.5033441501377608
+              "value": 0.4965911300818681
             },
             "slakh-auto4/sevenths": {
               "n": 24,
-              "value": 0.6928986232468817
+              "value": 0.6764935885573505
             },
             "slakh-dsp2/majmin": {
               "n": 24,
@@ -631,7 +641,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/chords.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/chords/result.json",
+        "sha256": "90dc20ce45031bcafb271de03e68cf60392c36eacf485c30ddeabfe690ad3e40"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/chords/inventory.json",
       "noise": {
         "guitar-auto4/majmin": 1e-09,
         "guitar-auto4/root": 1e-09,
@@ -794,6 +809,26 @@
               "n": 12,
               "value": 0.6
             },
+            "au/joint/delay_feedback": {
+              "n": 7,
+              "value": 0.7142857142857143
+            },
+            "au/joint/delay_mix": {
+              "n": 7,
+              "value": 0.42857142857142855
+            },
+            "au/joint/delay_ms": {
+              "n": 7,
+              "value": 0.0
+            },
+            "au/joint/mod_rate_hz": {
+              "n": 1,
+              "value": 0.0
+            },
+            "au/joint/reverb_decay_s": {
+              "n": 3,
+              "value": 0.6666666666666666
+            },
             "au/macro_balanced": {
               "n": 5,
               "value": 0.695595238095238
@@ -826,6 +861,26 @@
               "n": 8,
               "value": 0.625
             },
+            "au/negative_mae/delay_feedback": {
+              "n": 7,
+              "value": -0.08224702544447812
+            },
+            "au/negative_mae/delay_mix": {
+              "n": 7,
+              "value": -0.14784880631307737
+            },
+            "au/negative_mae/delay_ms": {
+              "n": 7,
+              "value": -97.4581253523538
+            },
+            "au/negative_mae/mod_rate_hz": {
+              "n": 1,
+              "value": -0.3041093321178101
+            },
+            "au/negative_mae/reverb_decay_s": {
+              "n": 3,
+              "value": 0.0
+            },
             "au/positive/presence_compression": {
               "n": 7,
               "value": 0.42857142857142855
@@ -845,6 +900,26 @@
             "au/positive/presence_reverb": {
               "n": 4,
               "value": 0.75
+            },
+            "au/predicted/delay_feedback": {
+              "n": 7,
+              "value": 1.0
+            },
+            "au/predicted/delay_mix": {
+              "n": 7,
+              "value": 1.0
+            },
+            "au/predicted/delay_ms": {
+              "n": 7,
+              "value": 1.0
+            },
+            "au/predicted/mod_rate_hz": {
+              "n": 1,
+              "value": 1.0
+            },
+            "au/predicted/reverb_decay_s": {
+              "n": 3,
+              "value": 1.0
             },
             "au/within/delay_feedback": {
               "n": 7,
@@ -1026,6 +1101,42 @@
               "n": 12,
               "value": 0.6
             },
+            "separated/joint/comp_ratio": {
+              "n": 1,
+              "value": 0.0
+            },
+            "separated/joint/delay_feedback": {
+              "n": 6,
+              "value": 0.6666666666666666
+            },
+            "separated/joint/delay_mix": {
+              "n": 6,
+              "value": 0.3333333333333333
+            },
+            "separated/joint/delay_ms": {
+              "n": 6,
+              "value": 0.16666666666666666
+            },
+            "separated/joint/eq_tilt_db": {
+              "n": 4,
+              "value": 0.25
+            },
+            "separated/joint/high_cut_hz": {
+              "n": 4,
+              "value": 0.25
+            },
+            "separated/joint/low_cut_hz": {
+              "n": 4,
+              "value": 0.5
+            },
+            "separated/joint/mod_rate_hz": {
+              "n": 4,
+              "value": 0.0
+            },
+            "separated/joint/reverb_decay_s": {
+              "n": 4,
+              "value": 0.5
+            },
             "separated/macro_balanced": {
               "n": 5,
               "value": 0.6945238095238095
@@ -1058,6 +1169,42 @@
               "n": 7,
               "value": 0.7142857142857143
             },
+            "separated/negative_mae/comp_ratio": {
+              "n": 0,
+              "value": null
+            },
+            "separated/negative_mae/delay_feedback": {
+              "n": 5,
+              "value": -0.06559346408768083
+            },
+            "separated/negative_mae/delay_mix": {
+              "n": 5,
+              "value": -0.12677668958018332
+            },
+            "separated/negative_mae/delay_ms": {
+              "n": 5,
+              "value": -91.74178317956549
+            },
+            "separated/negative_mae/eq_tilt_db": {
+              "n": 3,
+              "value": -2.7460829907218534
+            },
+            "separated/negative_mae/high_cut_hz": {
+              "n": 3,
+              "value": -1539.481581200137
+            },
+            "separated/negative_mae/low_cut_hz": {
+              "n": 3,
+              "value": -8.4004628439817
+            },
+            "separated/negative_mae/mod_rate_hz": {
+              "n": 3,
+              "value": -0.9289722372720283
+            },
+            "separated/negative_mae/reverb_decay_s": {
+              "n": 3,
+              "value": 0.0
+            },
             "separated/positive/presence_compression": {
               "n": 5,
               "value": 0.6
@@ -1077,6 +1224,42 @@
             "separated/positive/presence_reverb": {
               "n": 5,
               "value": 0.6
+            },
+            "separated/predicted/comp_ratio": {
+              "n": 1,
+              "value": 0.0
+            },
+            "separated/predicted/delay_feedback": {
+              "n": 6,
+              "value": 0.8333333333333334
+            },
+            "separated/predicted/delay_mix": {
+              "n": 6,
+              "value": 0.8333333333333334
+            },
+            "separated/predicted/delay_ms": {
+              "n": 6,
+              "value": 0.8333333333333334
+            },
+            "separated/predicted/eq_tilt_db": {
+              "n": 4,
+              "value": 0.75
+            },
+            "separated/predicted/high_cut_hz": {
+              "n": 4,
+              "value": 0.75
+            },
+            "separated/predicted/low_cut_hz": {
+              "n": 4,
+              "value": 0.75
+            },
+            "separated/predicted/mod_rate_hz": {
+              "n": 4,
+              "value": 0.75
+            },
+            "separated/predicted/reverb_decay_s": {
+              "n": 4,
+              "value": 0.75
             },
             "separated/within/comp_ratio": {
               "n": 1,
@@ -1290,6 +1473,42 @@
               "n": 12,
               "value": 0.5454545454545454
             },
+            "synthetic/joint/comp_ratio": {
+              "n": 2,
+              "value": 0.0
+            },
+            "synthetic/joint/delay_feedback": {
+              "n": 4,
+              "value": 0.25
+            },
+            "synthetic/joint/delay_mix": {
+              "n": 4,
+              "value": 1.0
+            },
+            "synthetic/joint/delay_ms": {
+              "n": 4,
+              "value": 0.0
+            },
+            "synthetic/joint/eq_tilt_db": {
+              "n": 12,
+              "value": 0.5
+            },
+            "synthetic/joint/high_cut_hz": {
+              "n": 12,
+              "value": 0.25
+            },
+            "synthetic/joint/low_cut_hz": {
+              "n": 12,
+              "value": 0.4166666666666667
+            },
+            "synthetic/joint/mod_rate_hz": {
+              "n": 6,
+              "value": 0.16666666666666666
+            },
+            "synthetic/joint/reverb_decay_s": {
+              "n": 3,
+              "value": 0.0
+            },
             "synthetic/macro_balanced": {
               "n": 5,
               "value": 0.7936111111111112
@@ -1322,6 +1541,42 @@
               "n": 9,
               "value": 0.4444444444444444
             },
+            "synthetic/negative_mae/comp_ratio": {
+              "n": 2,
+              "value": -1.2955060905259796
+            },
+            "synthetic/negative_mae/delay_feedback": {
+              "n": 4,
+              "value": -0.15142114186388095
+            },
+            "synthetic/negative_mae/delay_mix": {
+              "n": 4,
+              "value": -0.016406488338276293
+            },
+            "synthetic/negative_mae/delay_ms": {
+              "n": 4,
+              "value": -137.27296803480212
+            },
+            "synthetic/negative_mae/eq_tilt_db": {
+              "n": 12,
+              "value": -2.9191957576375915
+            },
+            "synthetic/negative_mae/high_cut_hz": {
+              "n": 12,
+              "value": -1995.7557720359725
+            },
+            "synthetic/negative_mae/low_cut_hz": {
+              "n": 12,
+              "value": -12.675673864154065
+            },
+            "synthetic/negative_mae/mod_rate_hz": {
+              "n": 6,
+              "value": -2.268530239160525
+            },
+            "synthetic/negative_mae/reverb_decay_s": {
+              "n": 3,
+              "value": -0.70321742599486
+            },
             "synthetic/positive/presence_compression": {
               "n": 2,
               "value": 0.5
@@ -1339,6 +1594,42 @@
               "value": 0.8333333333333334
             },
             "synthetic/positive/presence_reverb": {
+              "n": 3,
+              "value": 1.0
+            },
+            "synthetic/predicted/comp_ratio": {
+              "n": 2,
+              "value": 1.0
+            },
+            "synthetic/predicted/delay_feedback": {
+              "n": 4,
+              "value": 1.0
+            },
+            "synthetic/predicted/delay_mix": {
+              "n": 4,
+              "value": 1.0
+            },
+            "synthetic/predicted/delay_ms": {
+              "n": 4,
+              "value": 1.0
+            },
+            "synthetic/predicted/eq_tilt_db": {
+              "n": 12,
+              "value": 1.0
+            },
+            "synthetic/predicted/high_cut_hz": {
+              "n": 12,
+              "value": 1.0
+            },
+            "synthetic/predicted/low_cut_hz": {
+              "n": 12,
+              "value": 1.0
+            },
+            "synthetic/predicted/mod_rate_hz": {
+              "n": 6,
+              "value": 1.0
+            },
+            "synthetic/predicted/reverb_decay_s": {
               "n": 3,
               "value": 1.0
             },
@@ -1491,6 +1782,26 @@
               "n": 240,
               "value": 0.8262548262548263
             },
+            "au/joint/delay_feedback": {
+              "n": 120,
+              "value": 0.6083333333333333
+            },
+            "au/joint/delay_mix": {
+              "n": 120,
+              "value": 0.31666666666666665
+            },
+            "au/joint/delay_ms": {
+              "n": 120,
+              "value": 0.075
+            },
+            "au/joint/mod_rate_hz": {
+              "n": 40,
+              "value": 0.05
+            },
+            "au/joint/reverb_decay_s": {
+              "n": 40,
+              "value": 0.775
+            },
             "au/macro_balanced": {
               "n": 5,
               "value": 0.7254166666666667
@@ -1523,6 +1834,26 @@
               "n": 120,
               "value": 0.7333333333333333
             },
+            "au/negative_mae/delay_feedback": {
+              "n": 120,
+              "value": -0.08215890358724362
+            },
+            "au/negative_mae/delay_mix": {
+              "n": 120,
+              "value": -0.1350001529300732
+            },
+            "au/negative_mae/delay_ms": {
+              "n": 120,
+              "value": -98.84982048079203
+            },
+            "au/negative_mae/mod_rate_hz": {
+              "n": 40,
+              "value": -1.2156598521515594
+            },
+            "au/negative_mae/reverb_decay_s": {
+              "n": 40,
+              "value": 0.0
+            },
             "au/positive/presence_compression": {
               "n": 120,
               "value": 0.38333333333333336
@@ -1542,6 +1873,26 @@
             "au/positive/presence_reverb": {
               "n": 120,
               "value": 0.8916666666666667
+            },
+            "au/predicted/delay_feedback": {
+              "n": 120,
+              "value": 1.0
+            },
+            "au/predicted/delay_mix": {
+              "n": 120,
+              "value": 1.0
+            },
+            "au/predicted/delay_ms": {
+              "n": 120,
+              "value": 1.0
+            },
+            "au/predicted/mod_rate_hz": {
+              "n": 40,
+              "value": 1.0
+            },
+            "au/predicted/reverb_decay_s": {
+              "n": 40,
+              "value": 1.0
             },
             "au/within/delay_feedback": {
               "n": 120,
@@ -1775,6 +2126,50 @@
               "n": 120,
               "value": 0.6292134831460675
             },
+            "separated/joint/comp_ratio": {
+              "n": 10,
+              "value": 0.2
+            },
+            "separated/joint/delay_feedback": {
+              "n": 42,
+              "value": 0.5
+            },
+            "separated/joint/delay_mix": {
+              "n": 42,
+              "value": 0.2619047619047619
+            },
+            "separated/joint/delay_ms": {
+              "n": 42,
+              "value": 0.09523809523809523
+            },
+            "separated/joint/eq_tilt_db": {
+              "n": 60,
+              "value": 0.38333333333333336
+            },
+            "separated/joint/high_cut_hz": {
+              "n": 60,
+              "value": 0.15
+            },
+            "separated/joint/low_cut_hz": {
+              "n": 60,
+              "value": 0.4666666666666667
+            },
+            "separated/joint/mod_rate_hz": {
+              "n": 37,
+              "value": 0.08108108108108109
+            },
+            "separated/joint/pitch_semitones": {
+              "n": 3,
+              "value": 0.6666666666666666
+            },
+            "separated/joint/reverb_decay_s": {
+              "n": 24,
+              "value": 0.2916666666666667
+            },
+            "separated/joint/wah_rate_hz": {
+              "n": 3,
+              "value": 0.6666666666666666
+            },
             "separated/macro_balanced": {
               "n": 5,
               "value": 0.7003835836586983
@@ -1807,6 +2202,50 @@
               "n": 77,
               "value": 0.7662337662337663
             },
+            "separated/negative_mae/comp_ratio": {
+              "n": 8,
+              "value": -1.4522741507475911
+            },
+            "separated/negative_mae/delay_feedback": {
+              "n": 39,
+              "value": -0.1104305326423785
+            },
+            "separated/negative_mae/delay_mix": {
+              "n": 39,
+              "value": -0.13085296464165916
+            },
+            "separated/negative_mae/delay_ms": {
+              "n": 39,
+              "value": -107.49897143097819
+            },
+            "separated/negative_mae/eq_tilt_db": {
+              "n": 58,
+              "value": -3.7754778274751124
+            },
+            "separated/negative_mae/high_cut_hz": {
+              "n": 58,
+              "value": -2094.7772502676535
+            },
+            "separated/negative_mae/low_cut_hz": {
+              "n": 58,
+              "value": -23.754111501336848
+            },
+            "separated/negative_mae/mod_rate_hz": {
+              "n": 35,
+              "value": -1.4074918592967764
+            },
+            "separated/negative_mae/pitch_semitones": {
+              "n": 3,
+              "value": -8.0
+            },
+            "separated/negative_mae/reverb_decay_s": {
+              "n": 23,
+              "value": -0.37955723657935614
+            },
+            "separated/negative_mae/wah_rate_hz": {
+              "n": 3,
+              "value": -0.3144711910327753
+            },
             "separated/positive/presence_compression": {
               "n": 40,
               "value": 0.45
@@ -1826,6 +2265,50 @@
             "separated/positive/presence_reverb": {
               "n": 43,
               "value": 0.6511627906976745
+            },
+            "separated/predicted/comp_ratio": {
+              "n": 10,
+              "value": 0.8
+            },
+            "separated/predicted/delay_feedback": {
+              "n": 42,
+              "value": 0.9285714285714286
+            },
+            "separated/predicted/delay_mix": {
+              "n": 42,
+              "value": 0.9285714285714286
+            },
+            "separated/predicted/delay_ms": {
+              "n": 42,
+              "value": 0.9285714285714286
+            },
+            "separated/predicted/eq_tilt_db": {
+              "n": 60,
+              "value": 0.9666666666666667
+            },
+            "separated/predicted/high_cut_hz": {
+              "n": 60,
+              "value": 0.9666666666666667
+            },
+            "separated/predicted/low_cut_hz": {
+              "n": 60,
+              "value": 0.9666666666666667
+            },
+            "separated/predicted/mod_rate_hz": {
+              "n": 37,
+              "value": 0.9459459459459459
+            },
+            "separated/predicted/pitch_semitones": {
+              "n": 3,
+              "value": 1.0
+            },
+            "separated/predicted/reverb_decay_s": {
+              "n": 24,
+              "value": 0.9583333333333334
+            },
+            "separated/predicted/wah_rate_hz": {
+              "n": 3,
+              "value": 1.0
             },
             "separated/within/comp_ratio": {
               "n": 10,
@@ -2083,6 +2566,50 @@
               "n": 560,
               "value": 0.44108761329305135
             },
+            "synthetic/joint/comp_ratio": {
+              "n": 87,
+              "value": 0.25287356321839083
+            },
+            "synthetic/joint/delay_feedback": {
+              "n": 132,
+              "value": 0.5227272727272727
+            },
+            "synthetic/joint/delay_mix": {
+              "n": 132,
+              "value": 0.6136363636363636
+            },
+            "synthetic/joint/delay_ms": {
+              "n": 132,
+              "value": 0.1590909090909091
+            },
+            "synthetic/joint/eq_tilt_db": {
+              "n": 560,
+              "value": 0.35
+            },
+            "synthetic/joint/high_cut_hz": {
+              "n": 560,
+              "value": 0.1732142857142857
+            },
+            "synthetic/joint/low_cut_hz": {
+              "n": 560,
+              "value": 0.38571428571428573
+            },
+            "synthetic/joint/mod_rate_hz": {
+              "n": 219,
+              "value": 0.0776255707762557
+            },
+            "synthetic/joint/pitch_semitones": {
+              "n": 40,
+              "value": 0.8
+            },
+            "synthetic/joint/reverb_decay_s": {
+              "n": 121,
+              "value": 0.05785123966942149
+            },
+            "synthetic/joint/wah_rate_hz": {
+              "n": 20,
+              "value": 0.85
+            },
             "synthetic/macro_balanced": {
               "n": 5,
               "value": 0.7253282317962881
@@ -2115,6 +2642,50 @@
               "n": 439,
               "value": 0.6879271070615034
             },
+            "synthetic/negative_mae/comp_ratio": {
+              "n": 87,
+              "value": -1.5071784193806173
+            },
+            "synthetic/negative_mae/delay_feedback": {
+              "n": 132,
+              "value": -0.11267187676195138
+            },
+            "synthetic/negative_mae/delay_mix": {
+              "n": 132,
+              "value": -0.09129779206891525
+            },
+            "synthetic/negative_mae/delay_ms": {
+              "n": 132,
+              "value": -104.50979064300428
+            },
+            "synthetic/negative_mae/eq_tilt_db": {
+              "n": 560,
+              "value": -3.6568349146895214
+            },
+            "synthetic/negative_mae/high_cut_hz": {
+              "n": 560,
+              "value": -1961.0818359927262
+            },
+            "synthetic/negative_mae/low_cut_hz": {
+              "n": 560,
+              "value": -22.037499321330735
+            },
+            "synthetic/negative_mae/mod_rate_hz": {
+              "n": 219,
+              "value": -1.7436075748115485
+            },
+            "synthetic/negative_mae/pitch_semitones": {
+              "n": 40,
+              "value": -3.6
+            },
+            "synthetic/negative_mae/reverb_decay_s": {
+              "n": 121,
+              "value": -0.7537726142354759
+            },
+            "synthetic/negative_mae/wah_rate_hz": {
+              "n": 20,
+              "value": -0.25733508490103324
+            },
             "synthetic/positive/presence_compression": {
               "n": 87,
               "value": 0.4942528735632184
@@ -2134,6 +2705,50 @@
             "synthetic/positive/presence_reverb": {
               "n": 121,
               "value": 0.6033057851239669
+            },
+            "synthetic/predicted/comp_ratio": {
+              "n": 87,
+              "value": 1.0
+            },
+            "synthetic/predicted/delay_feedback": {
+              "n": 132,
+              "value": 1.0
+            },
+            "synthetic/predicted/delay_mix": {
+              "n": 132,
+              "value": 1.0
+            },
+            "synthetic/predicted/delay_ms": {
+              "n": 132,
+              "value": 1.0
+            },
+            "synthetic/predicted/eq_tilt_db": {
+              "n": 560,
+              "value": 1.0
+            },
+            "synthetic/predicted/high_cut_hz": {
+              "n": 560,
+              "value": 1.0
+            },
+            "synthetic/predicted/low_cut_hz": {
+              "n": 560,
+              "value": 1.0
+            },
+            "synthetic/predicted/mod_rate_hz": {
+              "n": 219,
+              "value": 1.0
+            },
+            "synthetic/predicted/pitch_semitones": {
+              "n": 40,
+              "value": 1.0
+            },
+            "synthetic/predicted/reverb_decay_s": {
+              "n": 121,
+              "value": 1.0
+            },
+            "synthetic/predicted/wah_rate_hz": {
+              "n": 20,
+              "value": 1.0
             },
             "synthetic/within/comp_ratio": {
               "n": 87,
@@ -2182,7 +2797,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90/guitar-fx.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/guitar-fx/result.json",
+        "sha256": "2c04737f74423e430973a24d1446421a21c7df8d18859b057b910dc97b33a0d4"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/guitar-fx/inventory.json",
       "noise": {
         "au/balanced/presence_compression": 1e-09,
         "au/balanced/presence_delay": 1e-09,
@@ -2211,6 +2831,11 @@
         "au/f1/presence_drive": 1e-09,
         "au/f1/presence_modulation": 1e-09,
         "au/f1/presence_reverb": 1e-09,
+        "au/joint/delay_feedback": 1e-09,
+        "au/joint/delay_mix": 1e-09,
+        "au/joint/delay_ms": 1e-09,
+        "au/joint/mod_rate_hz": 1e-09,
+        "au/joint/reverb_decay_s": 1e-09,
         "au/macro_balanced": 1e-09,
         "au/macro_class": 1e-09,
         "au/macro_f1": 1e-09,
@@ -2219,11 +2844,21 @@
         "au/negative/presence_drive": 1e-09,
         "au/negative/presence_modulation": 1e-09,
         "au/negative/presence_reverb": 1e-09,
+        "au/negative_mae/delay_feedback": 1e-09,
+        "au/negative_mae/delay_mix": 1e-09,
+        "au/negative_mae/delay_ms": 1e-09,
+        "au/negative_mae/mod_rate_hz": 1e-09,
+        "au/negative_mae/reverb_decay_s": 1e-09,
         "au/positive/presence_compression": 1e-09,
         "au/positive/presence_delay": 1e-09,
         "au/positive/presence_drive": 1e-09,
         "au/positive/presence_modulation": 1e-09,
         "au/positive/presence_reverb": 1e-09,
+        "au/predicted/delay_feedback": 1e-09,
+        "au/predicted/delay_mix": 1e-09,
+        "au/predicted/delay_ms": 1e-09,
+        "au/predicted/mod_rate_hz": 1e-09,
+        "au/predicted/reverb_decay_s": 1e-09,
         "au/within/delay_feedback": 1e-09,
         "au/within/delay_mix": 1e-09,
         "au/within/delay_ms": 1e-09,
@@ -2282,6 +2917,17 @@
         "separated/f1/presence_drive": 1e-09,
         "separated/f1/presence_modulation": 1e-09,
         "separated/f1/presence_reverb": 1e-09,
+        "separated/joint/comp_ratio": 1e-09,
+        "separated/joint/delay_feedback": 1e-09,
+        "separated/joint/delay_mix": 1e-09,
+        "separated/joint/delay_ms": 1e-09,
+        "separated/joint/eq_tilt_db": 1e-09,
+        "separated/joint/high_cut_hz": 1e-09,
+        "separated/joint/low_cut_hz": 1e-09,
+        "separated/joint/mod_rate_hz": 1e-09,
+        "separated/joint/pitch_semitones": 1e-09,
+        "separated/joint/reverb_decay_s": 1e-09,
+        "separated/joint/wah_rate_hz": 1e-09,
         "separated/macro_balanced": 1e-09,
         "separated/macro_class": 1e-09,
         "separated/macro_f1": 1e-09,
@@ -2290,11 +2936,33 @@
         "separated/negative/presence_drive": 1e-09,
         "separated/negative/presence_modulation": 1e-09,
         "separated/negative/presence_reverb": 1e-09,
+        "separated/negative_mae/comp_ratio": 1e-09,
+        "separated/negative_mae/delay_feedback": 1e-09,
+        "separated/negative_mae/delay_mix": 1e-09,
+        "separated/negative_mae/delay_ms": 1e-09,
+        "separated/negative_mae/eq_tilt_db": 1e-09,
+        "separated/negative_mae/high_cut_hz": 1e-09,
+        "separated/negative_mae/low_cut_hz": 1e-09,
+        "separated/negative_mae/mod_rate_hz": 1e-09,
+        "separated/negative_mae/pitch_semitones": 1e-09,
+        "separated/negative_mae/reverb_decay_s": 1e-09,
+        "separated/negative_mae/wah_rate_hz": 1e-09,
         "separated/positive/presence_compression": 1e-09,
         "separated/positive/presence_delay": 1e-09,
         "separated/positive/presence_drive": 1e-09,
         "separated/positive/presence_modulation": 1e-09,
         "separated/positive/presence_reverb": 1e-09,
+        "separated/predicted/comp_ratio": 1e-09,
+        "separated/predicted/delay_feedback": 1e-09,
+        "separated/predicted/delay_mix": 1e-09,
+        "separated/predicted/delay_ms": 1e-09,
+        "separated/predicted/eq_tilt_db": 1e-09,
+        "separated/predicted/high_cut_hz": 1e-09,
+        "separated/predicted/low_cut_hz": 1e-09,
+        "separated/predicted/mod_rate_hz": 1e-09,
+        "separated/predicted/pitch_semitones": 1e-09,
+        "separated/predicted/reverb_decay_s": 1e-09,
+        "separated/predicted/wah_rate_hz": 1e-09,
         "separated/within/comp_ratio": 1e-09,
         "separated/within/delay_feedback": 1e-09,
         "separated/within/delay_mix": 1e-09,
@@ -2359,6 +3027,17 @@
         "synthetic/f1/presence_drive": 1e-09,
         "synthetic/f1/presence_modulation": 1e-09,
         "synthetic/f1/presence_reverb": 1e-09,
+        "synthetic/joint/comp_ratio": 1e-09,
+        "synthetic/joint/delay_feedback": 1e-09,
+        "synthetic/joint/delay_mix": 1e-09,
+        "synthetic/joint/delay_ms": 1e-09,
+        "synthetic/joint/eq_tilt_db": 1e-09,
+        "synthetic/joint/high_cut_hz": 1e-09,
+        "synthetic/joint/low_cut_hz": 1e-09,
+        "synthetic/joint/mod_rate_hz": 1e-09,
+        "synthetic/joint/pitch_semitones": 1e-09,
+        "synthetic/joint/reverb_decay_s": 1e-09,
+        "synthetic/joint/wah_rate_hz": 1e-09,
         "synthetic/macro_balanced": 1e-09,
         "synthetic/macro_class": 1e-09,
         "synthetic/macro_f1": 1e-09,
@@ -2367,11 +3046,33 @@
         "synthetic/negative/presence_drive": 1e-09,
         "synthetic/negative/presence_modulation": 1e-09,
         "synthetic/negative/presence_reverb": 1e-09,
+        "synthetic/negative_mae/comp_ratio": 1e-09,
+        "synthetic/negative_mae/delay_feedback": 1e-09,
+        "synthetic/negative_mae/delay_mix": 1e-09,
+        "synthetic/negative_mae/delay_ms": 1e-09,
+        "synthetic/negative_mae/eq_tilt_db": 1e-09,
+        "synthetic/negative_mae/high_cut_hz": 1e-09,
+        "synthetic/negative_mae/low_cut_hz": 1e-09,
+        "synthetic/negative_mae/mod_rate_hz": 1e-09,
+        "synthetic/negative_mae/pitch_semitones": 1e-09,
+        "synthetic/negative_mae/reverb_decay_s": 1e-09,
+        "synthetic/negative_mae/wah_rate_hz": 1e-09,
         "synthetic/positive/presence_compression": 1e-09,
         "synthetic/positive/presence_delay": 1e-09,
         "synthetic/positive/presence_drive": 1e-09,
         "synthetic/positive/presence_modulation": 1e-09,
         "synthetic/positive/presence_reverb": 1e-09,
+        "synthetic/predicted/comp_ratio": 1e-09,
+        "synthetic/predicted/delay_feedback": 1e-09,
+        "synthetic/predicted/delay_mix": 1e-09,
+        "synthetic/predicted/delay_ms": 1e-09,
+        "synthetic/predicted/eq_tilt_db": 1e-09,
+        "synthetic/predicted/high_cut_hz": 1e-09,
+        "synthetic/predicted/low_cut_hz": 1e-09,
+        "synthetic/predicted/mod_rate_hz": 1e-09,
+        "synthetic/predicted/pitch_semitones": 1e-09,
+        "synthetic/predicted/reverb_decay_s": 1e-09,
+        "synthetic/predicted/wah_rate_hz": 1e-09,
         "synthetic/within/comp_ratio": 1e-09,
         "synthetic/within/delay_feedback": 1e-09,
         "synthetic/within/delay_mix": 1e-09,
@@ -2385,7 +3086,7 @@
         "synthetic/within/wah_rate_hz": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "3da89cce95a0adb8ec0c99483dfcba3da5894f944cc0c02c0235c01ba14d7e43"
+      "sha256": "588de4992a98b58accc7704868bad30b6198cb37867c7e43c397885250cb6078"
     },
     "minifreak-match": {
       "baseline": {
@@ -2464,7 +3165,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/minifreak-match.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/minifreak-match/result.json",
+        "sha256": "2c94074ff2805d17cd4106bf3a2cbf090702b038378e79f4357a7add8e729db1"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/minifreak-match/inventory.json",
       "noise": {
         "real-reload-partitions/eligible": 1e-09,
         "real-reload-partitions/negative_false_failure": 1e-09,
@@ -3067,7 +3773,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/score-loss.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/score-loss/result.json",
+        "sha256": "508ac41c306b57e76c1590bc68abd0e43a401ac2be385b6d7609c28dd442e0cb"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/score-loss/inventory.json",
       "noise": {
         "bass/band-live/attack_group_onset": 1e-09,
         "bass/band-live/chord_jaccard": 1e-09,
@@ -3148,22 +3859,22 @@
     "song-agent": {
       "baseline": {
         "fast": {
-          "cases": 12,
+          "cases": 13,
           "metrics": {
             "arrangement/core/f1": {
-              "n": 1,
-              "value": 0.3173913043478261
+              "n": 2,
+              "value": 0.39415664508171444
             },
             "arrangement/nonband/f1": {
-              "n": 1,
-              "value": 0.03636363636363636
+              "n": 2,
+              "value": 0.24462466993587323
             },
             "arrangement/parity": {
-              "n": 1,
+              "n": 2,
               "value": 1.0
             },
             "arrangement/physical_violations": {
-              "n": 1,
+              "n": 2,
               "value": 0
             },
             "key/accuracy": {
@@ -3329,7 +4040,7 @@
             },
             "arrangement/nonband/f1": {
               "n": 2,
-              "value": 0.17072419106317413
+              "value": 0.24462466993587323
             },
             "arrangement/parity": {
               "n": 2,
@@ -3523,388 +4234,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "78cdb90",
-        "path": "accuracy-suite/runs/20261203T102911552828Z/song-agent/result.json",
-        "reason": "Later merged PRs #46 and #47 deliberately changed arrangement and synth duration; all 19 integration comparisons retain exact parity. Preserve the observed core-first trade-off separately from replay noise.",
-        "sha256": "802061f37b32c9bacee6e9c301e8d320a21e7ff15cbfc71483d962f844abbf2e"
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/song-agent/result.json",
+        "sha256": "82f803c75e021692cef9d5cd1e4af7b2db8d85c780e51d9e2259631520d1912b"
       },
-      "historical_baseline": {
-        "fast": {
-          "cases": 12,
-          "metrics": {
-            "arrangement/core/f1": {
-              "n": 1,
-              "value": 0.2964824120603015
-            },
-            "arrangement/nonband/f1": {
-              "n": 1,
-              "value": 0.036585365853658534
-            },
-            "arrangement/parity": {
-              "n": 1,
-              "value": 1.0
-            },
-            "arrangement/physical_violations": {
-              "n": 1,
-              "value": 0
-            },
-            "key/accuracy": {
-              "n": 3,
-              "value": 1.0
-            },
-            "key/parity": {
-              "n": 3,
-              "value": 1.0
-            },
-            "notes/onset": {
-              "n": 5,
-              "value": 0.6135657551375154
-            },
-            "notes/onset_offset": {
-              "n": 5,
-              "value": 0.29210037594891797
-            },
-            "notes/parity": {
-              "n": 5,
-              "value": 1.0
-            },
-            "vocal_fx/accuracy": {
-              "n": 3,
-              "value": 0.8888888888888888
-            },
-            "vocal_fx/balanced/chorus": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/comp": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/delay": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/doubler": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/eq": {
-              "n": 3,
-              "value": 0.3333333333333333
-            },
-            "vocal_fx/balanced/harmony": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/reverb": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/sat": {
-              "n": 3,
-              "value": 0.5
-            },
-            "vocal_fx/balanced/tune": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/f1/chorus": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/comp": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/delay": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/doubler": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/eq": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/harmony": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/f1/reverb": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/sat": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/f1/tune": {
-              "n": 3,
-              "value": 0.0
-            },
-            "vocal_fx/macro_balanced": {
-              "n": 9,
-              "value": 0.8703703703703703
-            },
-            "vocal_fx/macro_f1": {
-              "n": 9,
-              "value": 0.1111111111111111
-            },
-            "vocal_fx/negative/chorus": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/negative/comp": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/negative/delay": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/negative/doubler": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/negative/eq": {
-              "n": 3,
-              "value": 0.3333333333333333
-            },
-            "vocal_fx/negative/harmony": {
-              "n": 2,
-              "value": 1.0
-            },
-            "vocal_fx/negative/reverb": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/negative/sat": {
-              "n": 2,
-              "value": 1.0
-            },
-            "vocal_fx/negative/tune": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/parity": {
-              "n": 3,
-              "value": 1.0
-            },
-            "vocal_fx/positive/harmony": {
-              "n": 1,
-              "value": 1.0
-            },
-            "vocal_fx/positive/sat": {
-              "n": 1,
-              "value": 0.0
-            }
-          }
-        },
-        "full": {
-          "cases": 19,
-          "metrics": {
-            "arrangement/core/f1": {
-              "n": 2,
-              "value": 0.35508412982486304
-            },
-            "arrangement/nonband/f1": {
-              "n": 2,
-              "value": 0.1708812387851399
-            },
-            "arrangement/parity": {
-              "n": 2,
-              "value": 1.0
-            },
-            "arrangement/physical_violations": {
-              "n": 2,
-              "value": 0
-            },
-            "key/accuracy": {
-              "n": 4,
-              "value": 0.75
-            },
-            "key/parity": {
-              "n": 4,
-              "value": 1.0
-            },
-            "notes/onset": {
-              "n": 5,
-              "value": 0.6135657551375154
-            },
-            "notes/onset_offset": {
-              "n": 5,
-              "value": 0.29210037594891797
-            },
-            "notes/parity": {
-              "n": 5,
-              "value": 1.0
-            },
-            "vocal_fx/accuracy": {
-              "n": 8,
-              "value": 0.861111111111111
-            },
-            "vocal_fx/balanced/chorus": {
-              "n": 8,
-              "value": 0.5
-            },
-            "vocal_fx/balanced/comp": {
-              "n": 8,
-              "value": 0.5
-            },
-            "vocal_fx/balanced/delay": {
-              "n": 8,
-              "value": 0.75
-            },
-            "vocal_fx/balanced/doubler": {
-              "n": 8,
-              "value": 0.5
-            },
-            "vocal_fx/balanced/eq": {
-              "n": 8,
-              "value": 0.2857142857142857
-            },
-            "vocal_fx/balanced/harmony": {
-              "n": 8,
-              "value": 1.0
-            },
-            "vocal_fx/balanced/reverb": {
-              "n": 8,
-              "value": 0.9166666666666667
-            },
-            "vocal_fx/balanced/sat": {
-              "n": 8,
-              "value": 0.5
-            },
-            "vocal_fx/balanced/tune": {
-              "n": 8,
-              "value": 1.0
-            },
-            "vocal_fx/f1/chorus": {
-              "n": 8,
-              "value": 0.0
-            },
-            "vocal_fx/f1/comp": {
-              "n": 8,
-              "value": 0.0
-            },
-            "vocal_fx/f1/delay": {
-              "n": 8,
-              "value": 0.6666666666666666
-            },
-            "vocal_fx/f1/doubler": {
-              "n": 8,
-              "value": 0.0
-            },
-            "vocal_fx/f1/eq": {
-              "n": 8,
-              "value": 0.0
-            },
-            "vocal_fx/f1/harmony": {
-              "n": 8,
-              "value": 1.0
-            },
-            "vocal_fx/f1/reverb": {
-              "n": 8,
-              "value": 0.8
-            },
-            "vocal_fx/f1/sat": {
-              "n": 8,
-              "value": 0.0
-            },
-            "vocal_fx/f1/tune": {
-              "n": 8,
-              "value": 1.0
-            },
-            "vocal_fx/macro_balanced": {
-              "n": 9,
-              "value": 0.6613756613756614
-            },
-            "vocal_fx/macro_f1": {
-              "n": 9,
-              "value": 0.3851851851851852
-            },
-            "vocal_fx/negative/chorus": {
-              "n": 7,
-              "value": 1.0
-            },
-            "vocal_fx/negative/comp": {
-              "n": 7,
-              "value": 1.0
-            },
-            "vocal_fx/negative/delay": {
-              "n": 6,
-              "value": 1.0
-            },
-            "vocal_fx/negative/doubler": {
-              "n": 7,
-              "value": 1.0
-            },
-            "vocal_fx/negative/eq": {
-              "n": 7,
-              "value": 0.5714285714285714
-            },
-            "vocal_fx/negative/harmony": {
-              "n": 7,
-              "value": 1.0
-            },
-            "vocal_fx/negative/reverb": {
-              "n": 6,
-              "value": 0.8333333333333334
-            },
-            "vocal_fx/negative/sat": {
-              "n": 7,
-              "value": 1.0
-            },
-            "vocal_fx/negative/tune": {
-              "n": 7,
-              "value": 1.0
-            },
-            "vocal_fx/parity": {
-              "n": 8,
-              "value": 1.0
-            },
-            "vocal_fx/positive/chorus": {
-              "n": 1,
-              "value": 0.0
-            },
-            "vocal_fx/positive/comp": {
-              "n": 1,
-              "value": 0.0
-            },
-            "vocal_fx/positive/delay": {
-              "n": 2,
-              "value": 0.5
-            },
-            "vocal_fx/positive/doubler": {
-              "n": 1,
-              "value": 0.0
-            },
-            "vocal_fx/positive/eq": {
-              "n": 1,
-              "value": 0.0
-            },
-            "vocal_fx/positive/harmony": {
-              "n": 1,
-              "value": 1.0
-            },
-            "vocal_fx/positive/reverb": {
-              "n": 2,
-              "value": 1.0
-            },
-            "vocal_fx/positive/sat": {
-              "n": 1,
-              "value": 0.0
-            },
-            "vocal_fx/positive/tune": {
-              "n": 1,
-              "value": 1.0
-            }
-          }
-        }
-      },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/song-agent-fast-v3.json",
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/song-agent/inventory.json",
       "noise": {
         "arrangement/core/f1": 1e-09,
         "arrangement/nonband/f1": 1e-09,
@@ -3957,7 +4291,7 @@
         "vocal_fx/positive/tune": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "f0a20cf8b0a735d2951f481349d7dbdf233e4882956c28c00ecca155cb363a03"
+      "sha256": "b34bc6227d5c8e89e1620c7596998f4746647e26a56f5fc4cc39e69a9742d788"
     },
     "synth-duration": {
       "baseline": {
@@ -4228,7 +4562,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90/synth-duration.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/synth-duration/result.json",
+        "sha256": "3538fd7b7ca6aedfbb3024720bd9e800e52aaea30423145b1c1cfe91c9b28f8a"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/synth-duration/inventory.json",
       "noise": {
         "lead/band-live/guide_midi/duration_mae": 1e-09,
         "lead/band-live/guide_midi/offset_f1": 1e-09,
@@ -4967,7 +5306,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/synth-tone-refinement.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/synth-tone/result.json",
+        "sha256": "49fe4b463a7f5a5b49fb0144780c4b235c3039ad54d76eda55d66736ce4c8532"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/synth-tone/inventory.json",
       "noise": {
         "fresh/baseline/clean_mfcc_l1": 1e-09,
         "fresh/baseline/clean_spectral_distance": 1e-09,
@@ -5094,7 +5438,7 @@
     "tab-strings": {
       "baseline": {
         "fast": {
-          "cases": 14,
+          "cases": 17,
           "metrics": {
             "eg-grid2/egset12/band-live/conditional_exact": {
               "n": 3,
@@ -5288,6 +5632,54 @@
               "n": 3,
               "value": 0
             },
+            "micamp-grid4/techs-micamp/band-live/conditional_exact": {
+              "n": 3,
+              "value": 0.35658409387222945
+            },
+            "micamp-grid4/techs-micamp/band-live/negative_fret_mae": {
+              "n": 3,
+              "value": -3.8338177241778935
+            },
+            "micamp-grid4/techs-micamp/band-live/pitch_f1": {
+              "n": 3,
+              "value": 0.31883658233684964
+            },
+            "micamp-grid4/techs-micamp/band-live/tab_f1": {
+              "n": 3,
+              "value": 0.11675217592166443
+            },
+            "micamp-grid4/techs-micamp/band-live/tab_interval_f1": {
+              "n": 3,
+              "value": 0.05416220841278763
+            },
+            "micamp-grid4/techs-micamp/band-live/violations": {
+              "n": 3,
+              "value": 0
+            },
+            "micamp-grid4/techs-micamp/six-piece/conditional_exact": {
+              "n": 3,
+              "value": 0.3642483340576561
+            },
+            "micamp-grid4/techs-micamp/six-piece/negative_fret_mae": {
+              "n": 3,
+              "value": -3.769013472403303
+            },
+            "micamp-grid4/techs-micamp/six-piece/pitch_f1": {
+              "n": 3,
+              "value": 0.31883658233684964
+            },
+            "micamp-grid4/techs-micamp/six-piece/tab_f1": {
+              "n": 3,
+              "value": 0.11929319022528789
+            },
+            "micamp-grid4/techs-micamp/six-piece/tab_interval_f1": {
+              "n": 3,
+              "value": 0.05237009371744713
+            },
+            "micamp-grid4/techs-micamp/six-piece/violations": {
+              "n": 3,
+              "value": 0
+            },
             "raw/techs-mirror/band-live/conditional_exact": {
               "n": 1,
               "value": 0.4
@@ -5387,7 +5779,7 @@
           }
         },
         "full": {
-          "cases": 66,
+          "cases": 78,
           "metrics": {
             "eg-grid2/egset12/band-live/conditional_exact": {
               "n": 12,
@@ -5581,6 +5973,54 @@
               "n": 12,
               "value": 0
             },
+            "micamp-grid4/techs-micamp/band-live/conditional_exact": {
+              "n": 12,
+              "value": 0.5372807613833652
+            },
+            "micamp-grid4/techs-micamp/band-live/negative_fret_mae": {
+              "n": 12,
+              "value": -2.5004444715348777
+            },
+            "micamp-grid4/techs-micamp/band-live/pitch_f1": {
+              "n": 12,
+              "value": 0.4145642548518699
+            },
+            "micamp-grid4/techs-micamp/band-live/tab_f1": {
+              "n": 12,
+              "value": 0.2292928174853011
+            },
+            "micamp-grid4/techs-micamp/band-live/tab_interval_f1": {
+              "n": 12,
+              "value": 0.10832196286719749
+            },
+            "micamp-grid4/techs-micamp/band-live/violations": {
+              "n": 12,
+              "value": 0
+            },
+            "micamp-grid4/techs-micamp/six-piece/conditional_exact": {
+              "n": 12,
+              "value": 0.5283681133326182
+            },
+            "micamp-grid4/techs-micamp/six-piece/negative_fret_mae": {
+              "n": 12,
+              "value": -2.58993257913784
+            },
+            "micamp-grid4/techs-micamp/six-piece/pitch_f1": {
+              "n": 12,
+              "value": 0.41445943514177125
+            },
+            "micamp-grid4/techs-micamp/six-piece/tab_f1": {
+              "n": 12,
+              "value": 0.22588805876609622
+            },
+            "micamp-grid4/techs-micamp/six-piece/tab_interval_f1": {
+              "n": 12,
+              "value": 0.1029052334940566
+            },
+            "micamp-grid4/techs-micamp/six-piece/violations": {
+              "n": 12,
+              "value": 0
+            },
             "raw/techs-mirror/band-live/conditional_exact": {
               "n": 1,
               "value": 0.4
@@ -5680,7 +6120,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/tab-strings-probes.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/tab-strings/result.json",
+        "sha256": "35341fcd3eaa07512bb1de42e45a85beec69fc4b5f56f0d4d2a6b42de586cbaf"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/tab-strings/inventory.json",
       "noise": {
         "eg-grid2/egset12/band-live/conditional_exact": 1e-09,
         "eg-grid2/egset12/band-live/negative_fret_mae": 1e-09,
@@ -5730,6 +6175,18 @@
         "grid4/techs-music/six-piece/tab_f1": 1e-09,
         "grid4/techs-music/six-piece/tab_interval_f1": 1e-09,
         "grid4/techs-music/six-piece/violations": 1e-09,
+        "micamp-grid4/techs-micamp/band-live/conditional_exact": 1e-09,
+        "micamp-grid4/techs-micamp/band-live/negative_fret_mae": 1e-09,
+        "micamp-grid4/techs-micamp/band-live/pitch_f1": 1e-09,
+        "micamp-grid4/techs-micamp/band-live/tab_f1": 1e-09,
+        "micamp-grid4/techs-micamp/band-live/tab_interval_f1": 1e-09,
+        "micamp-grid4/techs-micamp/band-live/violations": 1e-09,
+        "micamp-grid4/techs-micamp/six-piece/conditional_exact": 1e-09,
+        "micamp-grid4/techs-micamp/six-piece/negative_fret_mae": 1e-09,
+        "micamp-grid4/techs-micamp/six-piece/pitch_f1": 1e-09,
+        "micamp-grid4/techs-micamp/six-piece/tab_f1": 1e-09,
+        "micamp-grid4/techs-micamp/six-piece/tab_interval_f1": 1e-09,
+        "micamp-grid4/techs-micamp/six-piece/violations": 1e-09,
         "raw/techs-mirror/band-live/conditional_exact": 1e-09,
         "raw/techs-mirror/band-live/negative_fret_mae": 1e-09,
         "raw/techs-mirror/band-live/pitch_f1": 1e-09,
@@ -5756,7 +6213,7 @@
         "raw/techs-music/six-piece/violations": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "aea1129e91113026d5ebd4b4339b612b178c148e7279033bf2bc5137c503f1b7"
+      "sha256": "ed8d0630bb3a7a8c95eaf490958d95697308102d916e2517ddf32a7045df30ed"
     },
     "tempo-key": {
       "baseline": {
@@ -5875,7 +6332,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90-v2/tempo-key.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/tempo-key/result.json",
+        "sha256": "ac3361ee23e0b780a6c0e21b99e6408238b051149c3bc86d9073cff682868c8f"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/tempo-key/inventory.json",
       "noise": {
         "giantsteps/exact": 1e-09,
         "giantsteps/weighted": 1e-09,
@@ -6106,7 +6568,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90/transcription-gt.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/transcription-gt/result.json",
+        "sha256": "8568b0037aced6ae9b3fd1769cf925a1a58f638e6cf6252ba3a8ea1cfe7b69c1"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/transcription-gt/inventory.json",
       "noise": {
         "guitarset/guitar/offset_f1": 1e-09,
         "guitarset/guitar/offset_precision": 1e-09,
@@ -8165,7 +8632,12 @@
           }
         }
       },
-      "inventory": "accuracy-suite/frozen-78cdb90/vocal-fx.json",
+      "current_receipt": {
+        "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+        "path": "accuracy-suite/runs/20261203T125525855523Z/vocal-fx/result.json",
+        "sha256": "d23f75dbd40b79b6051d02f5dc9eda7fc5914716ef0e6c8d8c84d796a429c57b"
+      },
+      "inventory": "accuracy-suite/runs/20261203T125525855523Z/vocal-fx/inventory.json",
       "noise": {
         "fresh-full/joint_harmony": 1e-09,
         "fresh-separated/joint_harmony": 1e-09,
@@ -8439,7 +8911,8 @@
     }
   },
   "assets": "/Users/elsholtzia/Music/music-lab/studio",
-  "baseline_commit": "78cdb90",
+  "baseline_commit": "9434f5276af37e9a3ebf95936484e815e4b94075",
+  "baseline_source_commit": "de3a4e299f8fc3154faa21e39b9c7afdce810c79",
   "data": "/Volumes/external/music/experiments/accuracy-20261203",
   "model_sha256": {
     "/Users/elsholtzia/Music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",

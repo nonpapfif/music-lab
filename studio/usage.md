@@ -140,10 +140,12 @@ uv run --locked python -m studio run guitar.wav runs --backend auto \
 
 The strict default requires raw/grid agreement within 10 ms and the measured
 attack/grid agreement within 20 ms; its fresh AG-PT 50 ms actual TAB precision
-was 100% (16/16, low recall). In repeated independent-player electric
-Guitar-TECHS P2 DI/amp transfer it was 83.33% in each. The broader policy has
-85.37% DI / 91.18% amp precision there, but some same-player hardware
-transfers still fall below 80%; review before playing. The explicit option
+was 100% (16/16, exact conditional 95% interval 79.4–100%, low recall).
+In repeated electric Guitar-TECHS P2 DI/amp transfer it was 83.33% in each
+(5/6, 35.9–99.6%). The broader policy has 85.37% DI (35/41, 70.8–94.4%)
+and 91.18% amp (31/34, 76.3–98.1%) precision there, but some same-player
+hardware transfers still fall below 80%. These point estimates have wide
+intervals; review before playing. The explicit option
 selects the broader policy, not a change to note timing or fingering.
 
 The policy selection is saved with the session and retained on retry,
@@ -152,7 +154,9 @@ re-render and reanalysis. API callers can select the broader policy with
 with `AnalysisOptions(guitar_palm_mute=False)`. Earlier palm-mute evidence
 lacks the new attack-clock gate and is ignored; reanalyze the standalone
 recording. Distinct supplied stems, separator estimates, prepared recording
-manifests and DSP-only analysis abstain regardless of selection.
+manifests and DSP-only analysis abstain regardless of selection. A prepared
+session retains this restriction after reanalysis with a different clock and
+after reopening; re-rendering cannot revive earlier erroneous guitar evidence.
 See [round-two evaluation](research/guitar-motion.md).
 
 ## Music Copy workflows

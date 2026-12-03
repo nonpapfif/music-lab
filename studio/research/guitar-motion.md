@@ -2,10 +2,13 @@
 
 Round-one palm-mute detection is independent of the round-two motion candidate. The
 normal model-assisted Studio guitar-stem route uses the existing Basic Pitch guitar
-decoder, source grid and allocation. Only pull-off passed the independent precision gate. Its cue is available on a
-dedicated user-supplied guitar recording whose decoded waveform equals the direct
-reference; prepared/bundled/estimated and mix inputs abstain. Aligned/estimated separator outputs and mix-only transcription cannot
-emit round-two motion cues until independent labelled separation precision is measured.
+decoder, source grid and allocation. Only pull-off passed the independent observed
+precision gate. Its cue is available on a dedicated user-supplied guitar recording
+whose decoded waveform equals the direct reference; prepared/bundled/estimated
+and mix inputs abstain. A prepared session remains ineligible after clock changes,
+reopening and rerendering, even if its old analysis has technique evidence.
+Aligned/estimated separator outputs and mix-only transcription cannot emit
+round-two motion cues until independent labelled separation precision is measured.
 All six documented guitar aliases use shared transcription-family resolution.
 
 The experimental detector follows pitch-local normalized autocorrelation across
@@ -63,9 +66,21 @@ cached feature folders.
 IDMT FS/LP are same-player guitar transfers, not independent players; Guitar-TECHS
 P2 has pickup-derived timing. New Oslo players are disjoint from tuning players.
 Oslo protocol windows identify expected actions but do not give exact note onsets.
-EG-IPT is human single-technique clip labels, not timed annotation. Synthetic MIDI-
-clock fixtures explicitly simulate pitch motion; they are not recorded guitarists.
+Oslo's four correct pull-off windows reproduce the destination pitch, but only one
+reproduces the original string/fret pair. EG-IPT has human single-technique clip
+labels, not timed annotation. The original 120 DI files contained 12 staccato
+controls already evaluated by round-one review before the freeze. Exclude those
+exact WAV hash overlaps from the independent claim (108 eligible DI clips, same
+3 TP/0 FP/9 FN and F1 .400); retain the 120 mic clips as paired transfer only.
+The historical frozen selection and results are preserved. Run
+`PYTHONPATH=. python "$D/review-fix-metrics.py"` from Studio to reproduce the
+audited split, counts and absolute conditional exact 95% precision intervals.
+See the amended external SPLIT.md and REPORT.md. Synthetic MIDI-clock fixtures
+explicitly simulate pitch motion; they are not recorded guitarists.
 Evaluate these endpoints separately, never combine them into a purported note-event F1.
+The prespecified acceptance rules used observed precision, not lower confidence
+bounds. The corrected counts pass the original gates, but the precision intervals
+are wide; default cues are review hypotheses, not population guarantees.
 The separator replay lacks technique labels; count candidate marks, not accuracy,
 and leave the product origin gate closed. All media and model weights remain outside Git.
 

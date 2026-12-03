@@ -79,18 +79,25 @@ On a model-assisted standalone guitar recording explicitly supplied as a guitar 
 with the same decoded samples as the reference, Studio can add conservative pull-off
 and strict palm-mute cues. Pull-off requires two retained monophonic attacks on the
 same realized string, with no intervening attack. On fresh player-disjoint Oslo
-protocol windows its actual TAB F1 is 0.320 (4 correct, 0 wrong), corroborated by
-EG-IPT DI/micamp clip F1 0.400 and exact artificial 50 ms note F1 0.560.
+protocol windows its actual TAB F1 is 0.320 (4/4 predicted windows correct,
+conditional exact precision 95% interval 39.8–100%). The audited EG-IPT DI
+subset (108 clips) and paired dynamic mic transfer each give clip F1 0.400
+(3/3, interval 29.2–100%). Artificial 50 ms note F1 is 0.560
+(7/7, interval 59.0–100%). These do not measure human note-time or original
+fingering accuracy.
 
 Strict default `P.M.` requires the physical damping gate and both raw-note and
 measured attack clocks to agree with the written grid. Fresh recording-disjoint
-AG-PT confirmation gives 16 correct / 0 wrong (50 ms pitch+onset F1 0.086);
-electric Guitar-TECHS P2 DI/amp precision is 83.33% in each, with low recall.
-The broader experimental `--guitar-palm-mute` policy reaches 85.37% DI / 91.18%
-amp precision and 81.13% on the fresh AG-PT split, but some hardware transfers
-remain below 80%. Reanalysis is required for older palm-mute evidence.
+AG-PT confirmation gives 16/16 correct (50 ms pitch+onset F1 0.086,
+conditional exact precision 95% interval 79.4–100%); repeated electric
+Guitar-TECHS P2 DI/amp each give 5/6 correct (83.33%, interval 35.9–99.6%).
+Recall is low. The broader experimental `--guitar-palm-mute` policy reaches
+35/41 DI (85.37%, interval 70.8–94.4%), 31/34 amp (91.18%, 76.3–98.1%) and
+43/53 on the first AG-PT test (81.13%, 68.0–90.6%), but some hardware
+transfers remain below 80%. These are point-estimate gates, not population
+precision guarantees. Reanalysis is required for older palm-mute evidence.
 Distinct supplied stems, neural estimates, prepared recording manifests and DSP-only
-analysis abstain. Treat all cues as evidence to review, not verified playing
+analysis abstain, including after changing a prepared session's clock. Treat all cues as evidence to review, not verified playing
 instructions. TAB PDFs use step/string cues and MusicXML uses note-linked technical
 text. Notes, timing, fingering, playback and stem audio are unchanged.
 See [round-two guitar motion and palm-mute evaluation](research/guitar-motion.md)

@@ -190,3 +190,11 @@ It is incompatible with DSP. The opt-in is recorded under `transcription.synth_p
 in the candidate manifest; the original method and v1 structure stay unchanged.
 The default remains the ordinary release-refined synth decoder due to Slakh register regressions.
 See [synth pitch accuracy](../research/synth-pitch.md).
+
+For general synth material, append `--synth-pitch-combined` instead. It selects a
+conservative pitch hypothesis only when both waveform and network evidence support
+it, and re-evaluates weak candidates and attack timing. When clip-level evidence
+is insufficient, it returns the ordinary release-refined candidates unchanged. The manifest records
+`transcription.synth_pitch_combined: true` only when selected. Both opt-ins require
+Basic Pitch and a recognized synth stem; they are mutually exclusive. The default
+decoder remains unchanged. See the [general synth pitch benchmark](../research/general-synth-pitch.md).

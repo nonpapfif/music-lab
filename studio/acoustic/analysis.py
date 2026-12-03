@@ -21,6 +21,7 @@ def analyze_audio(
     synth_pitch_ranker: bool = False,
     guitar_palm_mute: bool = False,
     guitar_mix_provenance: dict[str, Any] | None = None,
+    synth_pitch_combined: bool = False,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(
         path,
@@ -36,4 +37,5 @@ def analyze_audio(
         synth_pitch_ranker=synth_pitch_ranker,
         guitar_palm_mute=guitar_palm_mute,
         guitar_mix_provenance=guitar_mix_provenance,
+        synth_pitch_combined=synth_pitch_combined,
     )

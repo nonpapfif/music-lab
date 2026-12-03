@@ -41,6 +41,12 @@ tuning splits and measured on their separate test splits: GuitarSet onset+pitch 
 For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
 ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
 (32 stems); absolute accuracy remains low and no human-performed synth reference was tested.
+Synth candidates additionally bridge same-pitch gaps up to 120 ms when the following entry
+lacks a strong attack. A pitch-specific energy envelope then refines the release within
+the recording and before the next admitted same-pitch attack. Extension beyond the
+original model release is bounded to 500 ms and requires frame activity. The keyboard
+decoder, score grid and physical arrangement constraints are unchanged. See the
+[release evaluation](../research/synth_duration.py) for the paired Slakh benchmark.
 The full Studio workflow and the raw stem CLI use the same transcription aliases:
 lead-guitar, rhythm-guitar, acoustic-guitar, electric-guitar, and guitars use the guitar
 settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth settings.

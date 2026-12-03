@@ -205,16 +205,20 @@ def model_logits(features: Audio, weights: Audio) -> Audio:
     return np.einsum("nrf,qf->nqr", features, weights).reshape(len(features), -1)
 
 
-def viterbi(scores: Audio, switch_cost: float) -> NDArray[np.int64]:
-    """Decode a constant-state prior; the transition cost is shared by all chord pairs."""
+def viterbi(scores: Audio, switch_cost: float | Audio) -> NDArray[np.int64]:
+    """Decode a constant-state prior; the transition cost is shared by all chord pairs.
+
+    An array gives the cost of switching into each cell.
+    """
     if not len(scores):
         return np.zeros(0, dtype=np.int64)
+    costs = np.broadcast_to(np.asarray(switch_cost, dtype=float), len(scores))
     current = scores[0].copy()
     back = np.zeros(scores.shape, dtype=np.int64)
     indices = np.arange(scores.shape[1])
     for i in range(1, len(scores)):
         best = int(current.argmax())
-        switch = current[best] - switch_cost
+        switch = current[best] - costs[i]
         use_switch = current < switch
         back[i] = np.where(use_switch, best, indices)
         current = scores[i] + np.maximum(current, switch)

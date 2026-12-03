@@ -47,8 +47,8 @@ def main(argv: list[str] | None = None) -> int:
         "--guitar-palm-mute",
         action="store_true",
         help=(
-            "Experimental P.M. marks for standalone guitar (default off); "
-            "held-out 50 ms TAB precision 67.35%% DI / 66.00%% amp, below 80%% target"
+            "Broader experimental P.M. cues for standalone guitar (strict policy by default); "
+            "50 ms TAB precision 85.37%% DI / 91.18%% amp; some hardware transfers below 80%%"
         ),
     )
     for name, (_, help_text) in COMMANDS.items():

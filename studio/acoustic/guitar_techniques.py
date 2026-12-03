@@ -5,12 +5,20 @@ from typing import Any
 
 from acoustic.features import Audio
 from acoustic.guitar_motion import MOTION_KINDS, MOTION_METHOD, motion_marks, motions
+from acoustic.guitar_pm_clock import (
+    STRICT_PALM_ENABLED,
+    attack_anchors,
+    clock_pass,
+    refined_physical,
+)
 from acoustic.guitar_technique_features import FEATURES, Candidate, candidates
 from acoustic.note_model import NoteSpan
 
 Record = dict[str, Any]
-# Earlier evidence did not distinguish dedicated recordings from separator estimates.
-METHOD = "guitar-articulation-v2"
+# New attack-clock precision gate requires reanalysis of earlier PM evidence.
+METHOD = "guitar-articulation-v3"
+LEGACY_METHOD = "guitar-articulation-v2"
+STRICT_METHOD = "guitar-articulation-strict-v1"
 
 
 def technique_scores(candidate: Candidate) -> dict[str, float]:
@@ -31,18 +39,25 @@ def technique_scores(candidate: Candidate) -> dict[str, float]:
     return {kind: score for kind, score in scores.items() if score >= 1.0}
 
 
-def detect(x: Audio, notes: list[NoteSpan]) -> list[Record]:
-    return [
-        {
-            "pitch": c.note.pitch,
-            "start": c.note.start,
-            "end": c.note.end,
-            "kind": kind,
-            "score": round(score, 4),
-        }
-        for c in candidates(x, notes)
-        for kind, score in technique_scores(c).items()
-    ]
+def detect(x: Audio, notes: list[NoteSpan], *, strict: bool = False) -> list[Record]:
+    marks = []
+    for c in candidates(x, notes):
+        if not refined_physical(dict(zip(FEATURES, c.features)), strict):
+            continue
+        attack = attack_anchors(x, c.note).get("attack35")
+        if attack is not None:
+            marks.append(
+                {
+                    "pitch": c.note.pitch,
+                    "start": c.note.start,
+                    "end": c.note.end,
+                    "kind": "palm_mute",
+                    "score": 1.0,
+                    "attack_anchor": attack,
+                    "method": STRICT_METHOD if strict else METHOD,
+                }
+            )
+    return marks
 
 
 def project(
@@ -71,11 +86,21 @@ def project(
     by_bar = {p["bar"]: p for p in phrases if p.get("cells")}
     for mark in marks:
         kind = mark["kind"]
-        motion = mark.get("method") == MOTION_METHOD and kind in MOTION_KINDS
-        if kind != "palm_mute" and not motion:
+        method = mark.get("method")
+        motion = method == MOTION_METHOD and kind in MOTION_KINDS
+        palm = kind == "palm_mute" and method in (METHOD, STRICT_METHOD, LEGACY_METHOD)
+        if not palm and not motion:
             continue
         index = position(mark["start"])
         pitch = mark["pitch"]
+        if method in (METHOD, STRICT_METHOD):
+            attack = mark.get("attack_anchor")
+            if (
+                not isinstance(attack, (int, float))
+                or isinstance(attack, bool)
+                or not clock_pass(mark["start"], starts[index], attack, method == STRICT_METHOD)
+            ):
+                continue
         if counts.get((index, pitch)) != 1:
             continue
         bar, step = bar_steps[index]
@@ -124,9 +149,7 @@ def project(
                 ):
                     continue
                 mark = {**mark, "other_step": other_step, "other_pitch": other_pitch}
-        phrase.setdefault("guitar_technique_evidence", []).append(
-            {"step": step, **mark, "method": MOTION_METHOD if motion else METHOD}
-        )
+        phrase.setdefault("guitar_technique_evidence", []).append({"step": step, **mark})
 
 
 def add_technique_evidence(
@@ -140,3 +163,10 @@ def add_motion_evidence(
 ) -> None:
     if MOTION_KINDS:
         project(phrases, timeline, notes, motion_marks(motions(x, notes), notes))
+
+
+def add_strict_palm_evidence(
+    x: Audio, phrases: list[Record], timeline: list[Record], notes: list[NoteSpan]
+) -> None:
+    if STRICT_PALM_ENABLED:
+        project(phrases, timeline, notes, detect(x, notes, strict=True))

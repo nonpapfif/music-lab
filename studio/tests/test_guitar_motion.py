@@ -159,7 +159,15 @@ def test_protocol_labels_pair_at_most_one_mark_per_window() -> None:
 
 @pytest.mark.parametrize(
     "alias",
-    ["guitar", "lead-guitar", "rhythm-guitar", "electric-guitar", "acoustic-guitar", "guitars"],
+    [
+        "guitar",
+        "lead-guitar",
+        "rhythm-guitar",
+        "electric-guitar",
+        "acoustic-guitar",
+        "guitars",
+        "Lead_Guitar_2",
+    ],
 )
 @pytest.mark.parametrize(
     "origin", ["user_supplied", "demucs_estimate", "aligned_stem", "unseparated_mix"]
@@ -195,7 +203,15 @@ def test_motion_route_uses_shared_guitar_alias_and_isolation_gate(
 
 @pytest.mark.parametrize(
     "alias",
-    ["guitar", "lead-guitar", "rhythm-guitar", "electric-guitar", "acoustic-guitar", "guitars"],
+    [
+        "guitar",
+        "lead-guitar",
+        "rhythm-guitar",
+        "electric-guitar",
+        "acoustic-guitar",
+        "guitars",
+        "Lead_Guitar_2",
+    ],
 )
 def test_realized_mark_accepts_transcription_guitar_aliases(alias: str) -> None:
     p = phrase()

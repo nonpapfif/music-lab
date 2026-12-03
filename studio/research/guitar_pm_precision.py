@@ -6,15 +6,16 @@ import json
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import numpy as np
 
 from acoustic.features import RATE
 from acoustic.file_identity import file_sha256
-from acoustic.guitar_pm_clock import attack_anchors
+from acoustic.guitar_pm_clock import PALM_POLICY, STRICT_PALM_POLICY, attack_anchors, clock_pass
 from acoustic.guitar_technique_features import FEATURES, candidates
-from acoustic.guitar_techniques import METHOD, project
+from acoustic.guitar_techniques import LEGACY_METHOD, detect, project
 from acoustic.note_grid import NearestNoteGrid
 from acoustic.note_model import BasicPitch, NoteSpan
 from acoustic.transcription_media import decode
@@ -329,7 +330,7 @@ def raw_predictions(item: Record, policy: Record) -> list[Record]:
         f = dict(zip(FEATURES, r["features"]))
         f.update({k: r.get(k, 10.0) for k in ("grid_delta", "attack10", "attack20", "attack35")})
         if bool(score_mask(f, policy)):
-            result.append({**r["note"], "kind": "palm_mute", "score": 1.0, "method": METHOD})
+            result.append({**r["note"], "kind": "palm_mute", "score": 1.0, "method": LEGACY_METHOD})
     return result
 
 
@@ -378,8 +379,11 @@ def score_tab(
         for j, track in enumerate(tracks):
             if track[0]["instrument"] != "guitar":
                 continue
-            xml = tab_xml(score_xml(item["id"], 120, [track], rows, source, True), "guitar")
-            control = tab_xml(score_xml(item["id"], 120, [track], rows, base, True), "guitar")
+            # A controlled historical projection for comparing arbitrary frozen
+            # policies; product writers reject legacy evidence outside this harness.
+            with patch("arrangement.score.guitar_marks.METHOD", LEGACY_METHOD):
+                xml = tab_xml(score_xml(item["id"], 120, [track], rows, source, True), "guitar")
+                control = tab_xml(score_xml(item["id"], 120, [track], rows, base, True), "guitar")
             assert strip_palm(xml) == strip_palm(control)
             (output / f"{name}.P{j}.tab.musicxml").write_bytes(xml)
             (output / f"control.P{j}.tab.musicxml").write_bytes(control)
@@ -480,6 +484,63 @@ def evaluate(
     (output / "summary.json").write_text(json.dumps(result, indent=2))
 
 
+def verify_product(
+    folder: Path, frozen: Path, profile: Record, output: Path, strict: bool = False
+) -> None:
+    """Replay actual production detector and projection against frozen candidate XML."""
+    prior = {r["id"]: r for r in json.loads((frozen / "per-item.json").read_text())}
+    receipt = []
+    for item in load(folder):
+        notes = [NoteSpan(**n) for n in item["raw_notes"]]
+        raw = detect(decode(Path(item["audio"])), notes, strict=strict)
+        known = {
+            (r["note"]["pitch"], r["note"]["start"], r["note"]["end"]): r
+            for r in item["candidates"]
+        }
+        expected = {
+            (r["pitch"], r["start"], r["end"])
+            for r in raw_predictions(item, STRICT_PALM_POLICY if strict else PALM_POLICY)
+        }
+        actual = set()
+        for r in raw:
+            key = (r["pitch"], r["start"], r["end"])
+            c = known[key]
+            if c["valid_grid"] and clock_pass(
+                r["start"], c["grid_start"], r["attack_anchor"], strict
+            ):
+                actual.add(key)
+        assert actual == expected, (item["id"], actual, expected)
+        dest = frozen / "scores" / item["id"] / "candidate.source.json"
+        written: list[Record] = []
+        if dest.is_file():
+            source = json.loads(dest.read_text())
+            if strict:
+                source.pop("guitar_palm_mute", None)
+            for phrase in source["phrases"]:
+                phrase.pop("guitar_technique_evidence", None)
+            base = deepcopy(source)
+            project(source["phrases"], source["timeline"], notes, raw)
+            rows = arrange(source, profile)
+            assert rows == arrange(base, profile)
+            for j, track in enumerate(parts(source, profile, rows)):
+                if track[0]["instrument"] != "guitar":
+                    continue
+                xml = tab_xml(score_xml(item["id"], 120, [track], rows, source, True), "guitar")
+                control = tab_xml(score_xml(item["id"], 120, [track], rows, base, True), "guitar")
+                assert strip_palm(xml) == strip_palm(control)
+                written.extend(n for n in tab_notes(xml) if "palm_mute" in n["kinds"])
+        else:
+            assert not expected
+        frozen_marks = prior[item["id"]]["endpoints"]["tab"]["marks"]["candidate"]
+        assert written == frozen_marks, (item["id"], written, frozen_marks)
+        receipt.append(
+            {"id": item["id"], "projected_candidates": len(expected), "written_marks": len(written)}
+        )
+        print(item["id"], len(written), flush=True)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(receipt, indent=2) + "\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("input", type=Path)
@@ -494,8 +555,16 @@ if __name__ == "__main__":
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--saved", type=Path)
     parser.add_argument("--tabcnn", action="store_true")
+    parser.add_argument("--verify-product", type=Path)
+    parser.add_argument("--strict-product", action="store_true")
     a = parser.parse_args()
-    if a.selection and a.split:
+    if a.verify_product:
+        if not a.profile:
+            parser.error("--verify-product requires --profile")
+        verify_product(
+            a.input, a.verify_product, json.loads(a.profile.read_text()), a.output, a.strict_product
+        )
+    elif a.selection and a.split:
         agpt_extract(a.selection, a.split, a.input, a.output)
     elif a.tune:
         tune(a.input, a.output, a.minimum, a.min_tp, a.tight_clock)

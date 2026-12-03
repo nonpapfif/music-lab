@@ -13,7 +13,7 @@ from pypdf import PdfReader
 
 from acoustic import analyzer
 from acoustic.features import RATE, Audio
-from acoustic.guitar_techniques import METHOD, detect, project
+from acoustic.guitar_techniques import LEGACY_METHOD, METHOD, STRICT_METHOD, detect, project
 from acoustic.media import EvidenceTrack, _digest
 from acoustic.note_model import NoteSpan
 from arrangement.allocation import arrange, parts
@@ -65,7 +65,15 @@ def phrase() -> Record:
 
 
 def mark(pitch: int, start: float, end: float, kind: str) -> Record:
-    return {"pitch": pitch, "start": start, "end": end, "kind": kind, "score": 2.0}
+    return {
+        "pitch": pitch,
+        "start": start,
+        "end": end,
+        "kind": kind,
+        "score": 2.0,
+        "attack_anchor": start,
+        "method": METHOD,
+    }
 
 
 def test_source_grid_projection_rejects_collision_and_hold() -> None:
@@ -158,6 +166,8 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
     assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {(2, 67): ["P.M."]}
     p["guitar_technique_evidence"][1]["method"] = "guitar-articulation-v1"
     assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["guitar_technique_evidence"][1]["method"] = LEGACY_METHOD
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
     p["guitar_technique_evidence"][1]["method"] = METHOD
     p["guitar_technique_evidence"][1]["score"] = 0.99
     assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
@@ -191,7 +201,7 @@ def muted_signal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Audio:
     ("stem", "mode", "expected_marks"),
     [
         ("guitar", "dedicated", 1),
-        ("guitar", "default", 0),
+        ("guitar", "default", 1),
         ("lead-guitar", "dedicated", 1),
         ("rhythm-guitar", "dedicated", 1),
         ("acoustic-guitar", "dedicated", 1),
@@ -338,7 +348,7 @@ def test_cli_palm_mute_opt_in_and_saved_session(
     assert help_exit.value.code == 0
     help_text = capsys.readouterr().out
     assert "--guitar-palm-mute" in help_text
-    assert "67.35%" in help_text and "66.00%" in help_text and "80%" in help_text
+    assert "85.37%" in help_text and "91.18%" in help_text and "80%" in help_text
 
     service = StudioService(library)
     try:
@@ -354,16 +364,17 @@ def test_cli_palm_mute_opt_in_and_saved_session(
             assert (state.get("guitar_palm_mute") is True) == enabled
             source = state["document"]
             assert (source.get("guitar_palm_mute") is True) == enabled
-            assert (
-                bool([m for p in source["phrases"] for m in p.get("guitar_technique_evidence", [])])
-                == enabled
-            )
-            assert (folder / "score.musicxml").read_text().count("P.M.") == int(enabled)
+            evidence = [
+                m for p in source["phrases"] for m in p.get("guitar_technique_evidence", [])
+            ]
+            assert len(evidence) == 1
+            assert evidence[0]["method"] == (METHOD if enabled else STRICT_METHOD)
+            assert (folder / "score.musicxml").read_text().count("P.M.") == 1
             for file in (folder / "parts").glob("*.tab.musicxml"):
-                assert file.read_text().count("P.M.") == int(enabled)
+                assert file.read_text().count("P.M.") == 1
             for file in (folder / "parts").glob("*.tab.pdf"):
                 printed = "\n".join(page.extract_text() for page in PdfReader(file).pages)
-                assert printed.count("P.M.") == int(enabled)
+                assert printed.count("P.M.") == 1
         default, opted = arrangements
         for name in ("guide.mid", "guide.wav"):
             assert (default / name).read_bytes() == (opted / name).read_bytes()
@@ -393,7 +404,12 @@ def test_cli_palm_mute_opt_in_and_saved_session(
         state = service.detail(key)
         assert state["status"] == "ready"
         folder = service.repo.folder(key) / state["arrangements"][-1]["id"]
-        assert "P.M." not in (folder / "score.musicxml").read_text()
+        assert (folder / "score.musicxml").read_text().count("P.M.") == 1
+        assert all(
+            m["method"] == STRICT_METHOD
+            for p in state["document"]["phrases"]
+            for m in p.get("guitar_technique_evidence", [])
+        )
     finally:
         service.jobs.close()
 

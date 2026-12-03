@@ -3,7 +3,8 @@
 from math import isfinite
 
 from acoustic.guitar_motion import MOTION_KINDS, MOTION_METHOD
-from acoustic.guitar_techniques import METHOD
+from acoustic.guitar_pm_clock import STRICT_PALM_ENABLED
+from acoustic.guitar_techniques import METHOD, STRICT_METHOD
 from acoustic.transcription_instruments import source_family
 from arrangement.domain import Record
 
@@ -32,7 +33,7 @@ def guitar_marks(
         if not isinstance(item, dict):
             continue
         method = item.get("method")
-        if method not in (METHOD, MOTION_METHOD):
+        if method not in (METHOD, STRICT_METHOD, MOTION_METHOD):
             continue
         step, pitch, kind, score = (
             item.get("step"),
@@ -45,6 +46,7 @@ def guitar_marks(
             or type(pitch) is not int
             or not isinstance(kind, str)
             or (method == METHOD and (not enabled or kind != "palm_mute"))
+            or (method == STRICT_METHOD and (not STRICT_PALM_ENABLED or kind != "palm_mute"))
             or (method == MOTION_METHOD and kind not in MOTION_KINDS)
             or not isinstance(score, (int, float))
             or isinstance(score, bool)
@@ -62,7 +64,7 @@ def guitar_marks(
         shapes = assignment["technique"][step].get("string_fret", [])
         if not shapes:
             continue
-        if method == METHOD:
+        if method in (METHOD, STRICT_METHOD):
             label = LABELS[kind]
         elif kind == "vibrato":
             label = "Vib."

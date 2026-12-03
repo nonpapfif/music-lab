@@ -1,5 +1,7 @@
 """Independent pick-attack timing evidence for conservative palm-mute cues."""
 
+from typing import Any
+
 import numpy as np
 
 from acoustic.features import RATE, Audio
@@ -40,3 +42,52 @@ def attack_anchors(x: Audio, note: NoteSpan) -> dict[str, float]:
             continue
         result[f"attack{round(frac * 100)}"] = float(times[first])
     return result
+
+
+# Selected prospectively on IDMT AR, Guitar-TECHS P1 and AG-PT tuning players.
+PALM_POLICY: dict[str, Any] = {
+    "initial": 0.25,
+    "periodicity": 0.85,
+    "continuity": 0.4,
+    "range": 0.3,
+    "crest": 6.0,
+    "preceding_energy": -5.0,
+    "decay_80": 3.0,
+    "decay_160": 10.0,
+    "grid_delta": 0.05,
+    "anchor": "attack35",
+    "anchor_delta": 0.03,
+}
+
+
+STRICT_PALM_POLICY: dict[str, Any] = {
+    **PALM_POLICY,
+    "initial": 0.35,
+    "range": 0.5,
+    "decay_160": 13.0,
+    "grid_delta": 0.01,
+    "anchor_delta": 0.02,
+}
+STRICT_PALM_ENABLED = True
+
+
+def refined_physical(f: dict[str, float], strict: bool = False) -> bool:
+    p = STRICT_PALM_POLICY if strict else PALM_POLICY
+    return (
+        abs(f["initial"]) <= p["initial"]
+        and f["periodicity"] >= p["periodicity"]
+        and f["continuity"] >= p["continuity"]
+        and f["range"] <= p["range"]
+        and f["crest"] >= p["crest"]
+        and f["preceding_energy"] <= p["preceding_energy"]
+        and f["decay_80"] >= p["decay_80"]
+        and f["decay_160"] >= p["decay_160"]
+    )
+
+
+def clock_pass(raw_start: float, grid_start: float, attack: float, strict: bool = False) -> bool:
+    p = STRICT_PALM_POLICY if strict else PALM_POLICY
+    return (
+        abs(raw_start - grid_start) <= p["grid_delta"]
+        and abs(attack - grid_start) <= p["anchor_delta"]
+    )

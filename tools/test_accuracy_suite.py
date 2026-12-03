@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from accuracy.alias_cases import normalized, xml_semantics
-from accuracy.core import Context, aggregate, digest, identity, regressions, write
+from accuracy.core import Context, aggregate, digest, identity, load, regressions, write
 from accuracy.refresh import (
     adopt_refresh,
     baseline_changes,
@@ -309,7 +309,10 @@ class RegressionGateTest(unittest.TestCase):
             previous = {
                 "areas": {area: entry(root / "previous", (None, 0.5, None, 1.0))}
             }
-            candidate = {"areas": {area: entry(root / "new", (None, None, 0.5, 1.0))}}
+            candidate = {
+                "baseline_source_commit": "1234567",
+                "areas": {area: entry(root / "new", (None, None, 0.5, 1.0))},
+            }
             self.assertEqual(
                 previous["areas"][area]["baseline"],
                 candidate["areas"][area]["baseline"],
@@ -348,7 +351,23 @@ class RegressionGateTest(unittest.TestCase):
             )
             self.assertTrue(result["refresh_adopted"])
             self.assertTrue(result["eligibility_changes_accepted"])
-            self.assertEqual(json.loads(lock.read_text()), candidate)
+            permanent = json.loads(lock.read_text())
+            permanent_entry = permanent["areas"][area]
+            self.assertEqual(
+                permanent_entry["baseline"], candidate["areas"][area]["baseline"]
+            )
+            self.assertEqual(
+                permanent_entry["inventory"],
+                f"accuracy-suite/baselines/1234567/{area}/inventory.json",
+            )
+            self.assertEqual(
+                digest(root / permanent_entry["inventory"]),
+                candidate["areas"][area]["sha256"],
+            )
+            self.assertEqual(
+                digest(root / permanent_entry["current_receipt"]["path"]),
+                candidate["areas"][area]["current_receipt"]["sha256"],
+            )
             self.assertEqual(
                 json.loads((accepted / "baseline-changes.json").read_text()), changes
             )
@@ -381,6 +400,11 @@ class RegressionGateTest(unittest.TestCase):
                     },
                 )
                 return {
+                    "baseline_source_commit": {
+                        "old": "dead000",
+                        "balanced": "dead001",
+                        "decreased": "dead002",
+                    }[name],
                     "areas": {
                         "probe": master_entry(
                             "probe",
@@ -389,7 +413,7 @@ class RegressionGateTest(unittest.TestCase):
                             "master",
                             {"noise": {}, "noise_basis": "fixed"},
                         )
-                    }
+                    },
                 }
 
             previous = entry("old", (0.5, 0.5, 0.5))
@@ -629,6 +653,49 @@ class RegressionGateTest(unittest.TestCase):
         self.assertEqual(row["historical_expected"], {"f1": 0.5})
         self.assertEqual(row["expected"], {"f1": 0.6})
         self.assertFalse(regressions(aggregate([row]), {}))
+
+    def test_permanent_baseline_receipts_use_exclusive_verified_copies(self):
+        from accuracy.refresh import persist_baseline
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / "runs"
+            folder.mkdir()
+            inventory = folder / "inventory.json"
+            result = folder / "result.json"
+            write(inventory, {"truth": 42})
+            write(result, {"score": 1})
+            candidate = {
+                "baseline_source_commit": "abcdef0",
+                "areas": {
+                    "probe": {
+                        "inventory": str(inventory.relative_to(root)),
+                        "sha256": digest(inventory),
+                        "current_receipt": {
+                            "path": str(result.relative_to(root)),
+                            "sha256": digest(result),
+                        },
+                    }
+                },
+            }
+            copied = persist_baseline(candidate, root)
+            entry = copied["areas"]["probe"]
+            self.assertEqual(
+                entry["inventory"],
+                "accuracy-suite/baselines/abcdef0/probe/inventory.json",
+            )
+            self.assertEqual(digest(root / entry["inventory"]), digest(inventory))
+            self.assertEqual(
+                digest(root / entry["current_receipt"]["path"]), digest(result)
+            )
+            self.assertEqual(persist_baseline(candidate, root), copied)
+            result.write_text('{"score":0}')
+            candidate["areas"]["probe"]["current_receipt"]["sha256"] = digest(result)
+            with self.assertRaisesRegex(FileExistsError, "Permanent baseline differs"):
+                persist_baseline(candidate, root)
+            self.assertEqual(
+                load(root / entry["current_receipt"]["path"]), {"score": 1}
+            )
 
 
 if __name__ == "__main__":

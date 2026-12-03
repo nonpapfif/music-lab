@@ -54,6 +54,8 @@ Choose one, two or four steps per beat. For a new audio file, `studio run` defau
 to retain sixteenth-note attacks; use `--steps-per-beat 2` for the previous eighth-note grid.
 Prepared timeline manifests retain their existing grid, and programmatic analysis defaults are
 unchanged. Set a first downbeat in source seconds, tempo or meter using the command options.
+Opening an existing session leaves its saved files unchanged. Re-rendering uses the improved
+arrangement rules, including profiles that do not opt into non-band coverage.
 The source JSON records the timeline, track measures,
 uncertain phrases and analysis provenance. Each track can have raw/model or quantized source MIDI.
 
@@ -70,13 +72,15 @@ keyboard and synth ranges, polyphony limits and skill settings as planning defau
 - The guitar range ends at MIDI 85 (first string, fret 21 in standard tuning). This is a
   conservative limit based on the [Kurosawa retailer specification](https://www.kurosawagakki.com/fender/miyavi-telecaster/)
   listing 21 frets; another database lists 22, and Fender's specification was not verified.
-  The engine can still produce chord shapes above fret 21 within this pitch limit. For example,
-  MIDI pitches 81 and 85 can use string 2 fret 22 and string 1 fret 21. Check chord TAB before rehearsal.
+  The named Miyavi Telecaster setup also limits each realized string to fret 21 and applies
+  the four-finger constraint, including saved profiles without `cover_non_band`. Generic
+  guitar setups retain their 24-fret search reach. Check chord shapes in rehearsal.
 - The [Arturia MiniFreak specifications](https://www.arturia.com/products/hardware-synths/minifreak/overview)
   list 6 voices and 37 keys. The profile's unconfirmed MIDI 36–84 synth range exceeds a single
   37-key position and relies on octave shifts.
-- The user's keys measures retain guitar-style octave clefs in the shared part. The `model`
-  fields are descriptive only.
+- The user's keys measures retain guitar-style octave clefs in the shared part. The known
+  Miyavi Telecaster model selects the physical fret constraint; other model labels are
+  descriptive.
 - The profile reserves one idle bar for a guitar/keys switch and uses the existing zero-bar
   keyboard/synth switch assumption for the keyboardist. The real instruments, all keyboard
   ranges and switch times have not been physically verified. The dedicated keyboardist's other

@@ -7,8 +7,10 @@ import mido
 import pytest
 
 from arrangement.allocation import arrange, parts
-from arrangement.domain import Record
+from arrangement.domain import InstrumentSetup, Record
 from arrangement.engine import render_arrangement
+from arrangement.guitar_voicing import voice
+from arrangement.score.clock import ScoreClock
 from arrangement.score.playback import midi
 
 
@@ -46,6 +48,18 @@ def events(song: mido.MidiFile) -> Counter[tuple[int, str, int]]:
             if message.type in {"note_on", "note_off"}:
                 result[tick, message.type, message.note] += 1
     return result
+
+
+def test_split_does_not_transfer_generic_fret_to_limited_guitar() -> None:
+    source = {"title": "High dyad", "tempo": 120, "phrases": [phrase(1, [[83, 85]] * 4)]}
+    generic = guitarist("Generic")
+    row = arrange(source, {"name": "Solo", "players": [generic]})[0]
+    assert row["technique"][0]["string_fret"][0] == [2, 24]
+    limited = InstrumentSetup.from_record(
+        {**guitarist("Live"), "model": "Fender Miyavi Telecaster", "range": [40, 85]}
+    )
+    clock = ScoreClock.from_source(source, 1)
+    assert voice(row, [[83]] * 4, "Live", limited, clock) is None
 
 
 def test_live_voicing_round_trip_keeps_tied_and_rearticulated_pitches(tmp_path: Path) -> None:

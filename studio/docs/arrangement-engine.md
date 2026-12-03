@@ -25,9 +25,12 @@ individual decisions, allocation method and guide paths.
   rhythmic stab, sustain or harmony. It admits complete note spans (octave reductions
   allowed), prioritizing the upper line, musical importance and source note coverage.
   It can add a line to a busy piano or guitar without removing or moving existing notes.
-  The combined physical shape must fit two hands or the guitar's six strings, 21 frets
-  and four fretting fingers. A barre cannot cross a played string at a lower fret.
-  A grandfathered core guitar chord outside these limits is revoiced, or reduced only when
+  The combined physical shape must fit two hands or the guitar's six strings, declared model
+  fret reach (21 for the Miyavi Telecaster, 24 for generic guitars) and four fretting fingers.
+  A barre cannot cross a played string at a lower fret. The named Miyavi Telecaster's constraints
+  also apply to core guitar parts without non-band coverage, including legacy saved profiles.
+  Its effective pitch ceiling is MIDI 85 even if an older profile declares a higher range.
+  A core guitar chord outside the applicable limits is revoiced, or reduced only when
   simplification is declared and no legal fingering exists; the source ledger and explicit
   change mark remain. The keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
   limits still apply. A synth carries one suggested sound type, not an assumed split/layer.
@@ -94,6 +97,10 @@ native guitar pulse retains its attacks when the attack density fits the player'
 if chord width, register motion or offbeat activity raises the overall difficulty estimate.
 The chord, range and fingering constraints still apply. Edited phrases do not use the original
 density evidence, and faster pulses and beginner setups keep the usual simplification.
+Saved sessions open their existing artifacts unchanged. Re-rendering their saved source and
+profile intentionally uses the current rhythm and physical fingering rules, even if the profile
+does not opt into non-band coverage. An explicit eighth-note grid preserves that grid, not
+previous arrangement decisions.
 When a double stop is physically impossible, the bass
 retains its lower note. The review flags protected rhythms above the player's declared level.
 For the default profiles, a backing vocal from a named vocal source needs a vocal setup.

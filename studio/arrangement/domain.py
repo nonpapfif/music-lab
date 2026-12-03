@@ -170,10 +170,18 @@ class InstrumentSetup:
     simplify: bool
     effects: frozenset[str]
     processor: str | None
+    max_fret: int = 24
 
     @classmethod
     def from_record(cls, data: Record) -> "InstrumentSetup":
         low, high = data["range"]
+        max_fret = (
+            21
+            if data["instrument"] == "guitar" and data.get("model") == "Fender Miyavi Telecaster"
+            else 24
+        )
+        if max_fret < 24:
+            high = min(high, 64 + max_fret)
         return cls(
             data["instrument"],
             frozenset(data["roles"]),
@@ -185,6 +193,7 @@ class InstrumentSetup:
             data.get("simplify", False),
             frozenset(data.get("available_effects", [])),
             data.get("processor"),
+            max_fret,
         )
 
 

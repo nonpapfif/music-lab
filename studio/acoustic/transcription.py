@@ -67,6 +67,7 @@ class GridTranscriber:
         model_spans: list[NoteSpan] | None = None,
         dedicated_guitar: bool = False,
         guitar_baseline: list[NoteSpan] | None = None,
+        guitar_from_mix: bool = False,
         guitar_palm_mute: bool = False,
         guitar_pull_off: bool = False,
     ):
@@ -80,6 +81,7 @@ class GridTranscriber:
         self.model_spans = model_spans
         self.dedicated_guitar = dedicated_guitar
         self.guitar_baseline = guitar_baseline
+        self.guitar_from_mix = guitar_from_mix
         self.guitar_palm_mute = guitar_palm_mute
         self.guitar_pull_off = guitar_pull_off
 
@@ -114,7 +116,14 @@ class GridTranscriber:
         elif isinstance(specialist, BasicPitch) and self.model_spans is not None:
             spans = self.model_spans
         elif isinstance(specialist, BasicPitch):
-            if model_family == "guitar" and self.guitar_baseline is not None:
+            if model_family == "guitar" and self.guitar_from_mix:
+                spans = specialist.predict(
+                    x,
+                    family=model_family,
+                    guitar_from_mix=True,
+                    guitar_baseline=self.guitar_baseline,
+                )
+            elif model_family == "guitar" and self.guitar_baseline is not None:
                 spans = specialist.predict(
                     x, family=model_family, guitar_baseline=self.guitar_baseline
                 )

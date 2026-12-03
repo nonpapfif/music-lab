@@ -28,6 +28,7 @@ from .source_midi import SourceMidiWriter
 from .structure import estimate_sections, rank_phrases
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
 from .transcription_instruments import source_family as transcription_family
+from .transcription_instruments import sw_guitar_stems
 from .tsumugi import transcribe_bass, validate_bass_assets
 
 
@@ -56,6 +57,7 @@ class AudioAnalyzer:
         tsumugi_bass: bool = False,
         synth_pitch_ranker: bool = False,
         guitar_palm_mute: bool = False,
+        guitar_mix_provenance: dict[str, Any] | None = None,
         guitar_pull_off: bool = False,
         synth_pitch_combined: bool = False,
     ) -> dict[str, Any]:
@@ -110,6 +112,19 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
+        mixed_guitars = sw_guitar_stems(guitar_mix_provenance) if guitar_mix_provenance else {}
+        if mixed_guitars:
+            assert guitar_mix_provenance is not None
+            if guitar_mix_provenance["source_audio_sha256"] != mix_digest:
+                raise ValueError("Guitar separation provenance belongs to a different recording")
+            for name, expected in mixed_guitars.items():
+                track = next((t for t in tracks if t.name == name), None)
+                if (
+                    track is None
+                    or track.origin != "user_supplied"
+                    or _digest(track.path) != expected
+                ):
+                    raise ValueError(f"Guitar separation provenance differs from stem {name}")
         bass_spans: dict[str, list[NoteSpan]] = {}
         if tsumugi_bass:
             bass_tracks = [t for t in tracks if source_family(t.name) == "bass"]
@@ -230,6 +245,7 @@ class AudioAnalyzer:
                 tsumugi_spans=bass_spans.get(name),
                 residual_comparison=residual_comparison,
                 model_spans=prefetched.get(name),
+                guitar_from_mix=name in mixed_guitars,
                 # A supplied stem alone is not proof of isolation: the song agent
                 # supplies separator outputs through the same interface.
                 dedicated_guitar=(
@@ -238,6 +254,7 @@ class AudioAnalyzer:
                     and prepared_reference is None
                     and origin == "user_supplied"
                     and transcription_family(name) == "guitar"
+                    and name not in mixed_guitars
                     and np.array_equal(x, mix)
                 ),
                 guitar_baseline=guitar_baseline,

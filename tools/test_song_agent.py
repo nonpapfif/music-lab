@@ -606,7 +606,12 @@ class EvidenceTest(unittest.TestCase):
                     "audio": {"sha256": "audio-id"},
                 }
             },
-            "separation": {"data": {"stem_paths": {"guitar": "/stem/guitar.flac"}}},
+            "separation": {
+                "data": {
+                    "stem_paths": {"guitar": "/stem/guitar.flac"},
+                    "manifest_path": "/stem/manifest.json",
+                }
+            },
         }
         work = self.root / "attempt"
         variant = work / "library/session/variant"
@@ -647,8 +652,8 @@ class EvidenceTest(unittest.TestCase):
                 "auto",
                 "--profile",
                 "band-live",
-                "--stem",
-                "guitar=/stem/guitar.flac",
+                "--stem-bundle",
+                "/stem/manifest.json",
             ],
         )
         self.assertTrue(data["non_band_coverage_available"])

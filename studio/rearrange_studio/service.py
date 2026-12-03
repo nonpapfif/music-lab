@@ -46,6 +46,7 @@ class AnalysisOptions:
     tsumugi_bass: bool | None = None
     synth_pitch_ranker: bool | None = None
     guitar_palm_mute: bool | None = None
+    guitar_mix_provenance: Data | None = None
     guitar_pull_off: bool | None = None
     synth_pitch_combined: bool | None = None
 
@@ -165,6 +166,11 @@ class StudioService:
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
                 **({"guitar_pull_off": True} if options.guitar_pull_off is True else {}),
                 **({"synth_pitch_combined": True} if options.synth_pitch_combined else {}),
+                **(
+                    {"guitar_mix_provenance": options.guitar_mix_provenance}
+                    if options.guitar_mix_provenance
+                    else {}
+                ),
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference

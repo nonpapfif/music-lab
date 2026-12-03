@@ -146,6 +146,20 @@ def prior_factory(
     return result
 
 
+def previous_inspections(root: Path, config_path: Path, plugin: str) -> dict[str, dict[str, Any]]:
+    # Native source inspection is MIDI-independent. Reuse verified bank metadata,
+    # not prior reference scores or target information.
+    reused: dict[str, dict[str, Any]] = {}
+    for receipt in sorted((root / "banks").glob("*/bank.json")):
+        record = json.loads(receipt.read_text())
+        if record["config_sha256"] != sha(config_path) or record["plugin"] != plugin:
+            continue
+        for row in record["factory_rows"]:
+            if row["status"] == "rankable" or row["status"] == "external_input":
+                reused.setdefault(row["path"], row)
+    return reused
+
+
 def render_bank(root: Path, midi: Path, frames: int) -> Path:
     config_path = root / "bank-config.json"
     bank = json.loads(config_path.read_text())
@@ -175,6 +189,7 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
                 raise ValueError("Factory bank identity changed")
             return receipt
         cached = prior_factory(root, bank, renderer, midi_sha)
+        inspections = previous_inspections(root, config_path, renderer.plugin_identity)
         cache = RenderCache(root / "cache", renderer, config, midi_sha)
         rows = []
         for item in bank["factory_paths"]:
@@ -184,7 +199,22 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
             row: dict[str, Any] = {**item}
             rows.append(row)
             try:
-                info = renderer.inspect(source)
+                reused = inspections.get(str(source))
+                if reused is not None and reused["sha256"] != item["sha256"]:
+                    raise ValueError("Prior factory inspection source changed")
+                if reused is not None and reused["status"] == "external_input":
+                    row.update(
+                        status="external_input",
+                        external_input=reused["external_input"],
+                        inspection_reused=True,
+                    )
+                    continue
+                info = (
+                    decode_inspection(reused["inspection"])
+                    if reused is not None
+                    else renderer.inspect(source)
+                )
+                row["inspection_reused"] = reused is not None
                 if info.external_input:
                     row.update(status="external_input", external_input=info.external_input)
                     continue

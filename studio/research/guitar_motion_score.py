@@ -78,7 +78,7 @@ def build_source(item: Record, saved: Path | None, tabcnn: bool) -> tuple[Record
     timeline = fixed_grid(item["seconds"])
     cached = (Motion(NoteSpan(**r["note"]), r["values"]) for r in item["motion"])
     with patch("acoustic.guitar_techniques.motions", return_value=cached):
-        result = GridTranscriber(CachedBasicPitch(notes)).transcribe(
+        result = GridTranscriber(CachedBasicPitch(notes), dedicated_guitar=True).transcribe(
             "guitar", "user_supplied", x, timeline, 4, 4
         )
     evidence = SourceEvidence(x, timeline)

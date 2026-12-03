@@ -196,7 +196,8 @@ def motions(
 
 MOTION_METHOD = "guitar-motion-v2"
 # The active set is reduced only by the predeclared independent acceptance gate.
-MOTION_KINDS = frozenset({"bend", "slide", "vibrato", "hammer_on", "pull_off"})
+# Only pull-off passed the independent human and exact-clock precision gates.
+MOTION_KINDS = frozenset({"pull_off"})
 LEGATO_POLICIES = {
     "hammer_on": {
         "gap": 0.04,

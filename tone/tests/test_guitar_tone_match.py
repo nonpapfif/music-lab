@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import numpy as np
 import pedalboard as pb
@@ -14,11 +15,15 @@ from guitar_tone_lookup import rank_captures
 from guitar_tone_match import (
     Settings,
     choose_probe,
+    estimate,
     from_estimates,
+    main,
     output_channels,
     prepare_di,
     qc_candidates,
+    read,
     search,
+    sha,
     write,
 )
 from research.guitar_tone_evaluate import errors, paired
@@ -120,6 +125,139 @@ class ToneMatchTests(unittest.TestCase):
                 {"kind": "historical_scene"}]}))
             with self.assertRaisesRegex(ValueError, "historical test scenes"):
                 rank_captures(dark, manifest, (1.,)*5)
+
+    def test_known_original_di_is_excluded_before_library_ranking(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            original = np.tile(dry(), (1, 2))
+            alternate = np.asarray(pb.LowpassFilter(cutoff_frequency_hz=300)(
+                original, RATE), np.float32)
+            write(folder/"original.wav", original)
+            write(folder/"reference.wav", np.asarray(original*.4, np.float32))
+            write(folder/"alternate.wav", alternate)
+            manifest = folder/"library.json"
+            rows = [{"id": "source", "path": "original.wav"},
+                    {"id": "other", "path": "alternate.wav"}]
+            manifest.write_text(json.dumps(rows))
+            ref = read(folder/"reference.wav", 1., 2.)
+            self.assertNotEqual(sha(folder/"reference.wav"), sha(folder/"original.wav"))
+            self.assertEqual(choose_probe(ref, manifest, 2.)[0], folder/"original.wav")
+            self.assertEqual(choose_probe(ref, manifest, 2., reference_di_id="source")[0],
+                             folder/"alternate.wav")
+            (folder/"alias.wav").write_bytes((folder/"original.wav").read_bytes())
+            rows.append({"id": "alias", "path": "alias.wav"})
+            manifest.write_text(json.dumps(rows))
+            self.assertEqual(choose_probe(ref, manifest, 2., excluded_hashes=frozenset(
+                [sha(folder/"original.wav")]))[0], folder/"alternate.wav")
+            rows.pop(1)
+            manifest.write_text(json.dumps(rows))
+            with self.assertRaisesRegex(ValueError, "No usable DI"):
+                choose_probe(ref, manifest, 2., excluded_hashes=frozenset(
+                    [sha(folder/"original.wav")]))
+            manifest.write_text(json.dumps([{"path": "original.wav"}]))
+            with self.assertRaisesRegex(ValueError, "needs an id"):
+                choose_probe(ref, manifest, 2., reference_di_id="source")
+
+    def test_manual_lookup_honours_explicit_di(self) -> None:
+        x = dry()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            dark = np.asarray(pb.LowpassFilter(cutoff_frequency_hz=300)(x, RATE), np.float32)
+            write(folder/"p2.wav", x)
+            write(folder/"p5.wav", dark)
+            manifest = folder/"lookup.json"
+            rows = [{"device": "Brit 2203", "settings": {"Gain": 3.},
+                     "path": f"{di}.wav", "di": di, "start_s": 0., "duration_s": 2.}
+                    for di in ("p2", "p5")]
+            manifest.write_text(json.dumps({"schema": 1, "captures": rows}))
+            all_ranked, _ = rank_captures(dark, manifest, (1.,)*5)
+            self.assertEqual(all_ranked[0]["di"], "p5")
+            ranked, audio = rank_captures(dark, manifest, (1.,)*5, input_id="p2")
+            self.assertEqual([r["di"] for r in ranked], ["p2"])
+            self.assertLess(distance(profile(x), profile(audio), (1.,)*5), .001)
+            with self.assertRaisesRegex(ValueError, "No manual QC captures for DI p3"):
+                rank_captures(dark, manifest, (1.,)*5, input_id="p3")
+
+    def _mock_renderer(self, folder: Path) -> Mock:
+        renderer = Mock()
+        renderer.path = folder/"Nolly.component"
+        binary = renderer.path/"Contents"/"MacOS"/"Archetype Nolly X"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"test renderer")
+        renderer.plugin.parameters = {}
+        renderer.readback = {}
+        renderer.factory = {}
+        renderer.render.side_effect = lambda audio, settings: audio
+        renderer.factory_audio.side_effect = lambda audio: audio
+        renderer.actual_settings.side_effect = lambda settings: settings
+        return renderer
+
+    def test_normal_cli_records_common_real_window_and_model_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write(folder/"reference.wav", np.tile(dry(), (1, 2)))
+            write(folder/"long.wav", np.asarray(np.tile(dry(), (1, 2))*.5, np.float32))
+            write(folder/"short.wav", np.asarray(dry()*.7, np.float32))
+            model = folder/"model.json"
+            model.write_text(json.dumps({"window_seconds": 4}))
+            renderer = self._mock_renderer(folder)
+            for label, start, duration, di in (
+                    ("short_reference", 1.5, 2.5, "long.wav"),
+                    ("short_di", 0., 2., "short.wav")):
+                with self.subTest(label=label), patch("guitar_tone_match.Renderer",
+                                                      return_value=renderer), patch(
+                    "guitar_tone_match.estimate",
+                    side_effect=lambda p, s, d, m: estimate(p, s, d, None),
+                ) as est, patch("sys.argv", [
+                    "guitar_tone_match", str(folder/"reference.wav"), str(folder/label),
+                    "--di", str(folder/di), "--start", str(start), "--budget", "1",
+                    "--model", str(model)]):
+                    main()
+                    receipt = json.loads((folder/label/"match.json").read_text())
+                    self.assertEqual(receipt["duration_s"], duration)
+                    self.assertEqual(receipt["requested_duration_s"], 4.)
+                    self.assertIs(receipt["model_window_matches"], False)
+                    self.assertEqual(est.call_args.args[2], duration)
+                    for name in ("reference", "initial", "matched", "default"):
+                        self.assertEqual(read(folder/label/f"{name}.wav", 0., 20.).shape[1],
+                                         round(duration*RATE))
+
+    def test_normal_cli_library_provenance_is_unverified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            x = np.tile(dry(), (1, 2))
+            write(folder/"original.wav", x)
+            write(folder/"reference.wav", np.asarray(x*.4, np.float32))
+            write(folder/"other.wav", np.asarray(pb.LowpassFilter(cutoff_frequency_hz=300)(
+                x, RATE), np.float32))
+            manifest = folder/"library.json"
+            manifest.write_text(json.dumps([{"id": "original", "path": "original.wav"},
+                                            {"id": "other", "path": "other.wav"}]))
+            renderer = self._mock_renderer(folder)
+            exclusion = ["--reference-di-id", "original",
+                         "--reference-di-sha256", sha(folder/"original.wav")]
+            for name, extra in (("unknown", []), ("excluded", exclusion)):
+                with self.subTest(name=name), patch("guitar_tone_match.Renderer",
+                                                     return_value=renderer), patch("sys.argv", [
+                    "guitar_tone_match", str(folder/"reference.wav"), str(folder/name),
+                    "--probe-library", str(manifest), "--duration", "2", "--budget", "1",
+                    *extra]):
+                    main()
+                    receipt = json.loads((folder/name/"match.json").read_text())
+                    self.assertEqual(receipt["probe_mode"], "library_di")
+                    self.assertEqual(receipt["probe_independence"], "unverified")
+                    expected = "original.wav" if name == "unknown" else "other.wav"
+                    self.assertEqual(Path(receipt["di"]).name, expected)
+                    self.assertEqual(receipt["reference_di_exclusion"]["id"],
+                                     None if name == "unknown" else "original")
+            with patch("sys.argv", [
+                "guitar_tone_match", str(folder/"reference.wav"), str(folder/"rejected"),
+                "--di", str(folder/"original.wav"), "--duration", "2",
+                "--reference-di-sha256", sha(folder/"original.wav"),
+            ]), self.assertRaises(SystemExit) as caught:
+                main()
+            self.assertEqual(caught.exception.code, 2)
+            self.assertFalse((folder/"rejected").exists())
 
     def test_probe_library_and_explicit_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

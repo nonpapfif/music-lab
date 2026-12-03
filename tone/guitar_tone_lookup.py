@@ -59,9 +59,14 @@ def _capture_rows(manifest: Path, reference: Audio,
         return
     if data.get("schema") != 1:
         raise ValueError("Expected QC capture manifest schema 1 or verified reamp schema_version 1")
-    for row in data["captures"]:
-        if row.get("test_only"):
-            raise ValueError("Test-only capture cannot enter the lookup")
+    captures = data["captures"]
+    if any(row.get("test_only") for row in captures):
+        raise ValueError("Test-only capture cannot enter the lookup")
+    if input_id is not None:
+        captures = [row for row in captures if row.get("di") == input_id]
+        if not captures:
+            raise ValueError(f"No manual QC captures for DI {input_id}")
+    for row in captures:
         path = Path(row["path"]).expanduser()
         if not path.is_absolute():
             path = manifest.parent/path

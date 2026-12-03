@@ -500,26 +500,50 @@ uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
   --start 30 --duration 4 --di /path/to/played-dry.wav --di-start 0
 ```
 
-Without a matching own DI, supply a manifest of independent dry guitar recordings
-instead of `--di`. A row has a `path` field (absolute or relative to the manifest).
-The CLI chooses a coarse spectral-range/articulation match, starting at one second;
-this is a weaker comparison, not transcription of the part.
+Without a matching own DI, prepare a manifest of dry guitar recordings whose
+performances do not overlap the reference. Each row has a path (absolute or
+relative to the manifest), and an optional id. The CLI chooses a coarse
+spectral-range/articulation match starting at one second. Similarity cannot
+identify whether a processed reference came from the same performance.
+Do not offer the reference's original dry recording as a candidate.
+
+For example, when the reference is known to be from held-out GuitarSet players
+04/05, use only the earlier training players as a probe library. Do not use
+the full dataset manifest. Choose a new manifest path:
 
 ```sh
+library=/path/to/new/disjoint-di-library.json
+uv run --locked --offline python -c \
+  'import json, sys; print(json.dumps([r for r in json.load(open(sys.argv[1])) if r["split"] == "train"]))' \
+  "$experiment/guitar-fx/data/guitarset/manifest.json" > "$library"
+
 uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
   /Volumes/external/music/outputs/my-new-library-match \
   --model "$experiment/guitar-fx/round2/models/selected-model.json" \
-  --probe-library "$experiment/guitar-fx/data/guitarset/manifest.json"
+  --probe-library "$library"
 ```
 
-The `GUITAR_TONE_DI_LIBRARY` environment variable can supply the latter manifest.
+For a known original DI, pass its `--reference-di-id ID` (requires IDs on every
+library row), its `--reference-di-sha256 SHA256`, or both; candidates matching
+either are excluded before ranking. A known original DI hash also prevents
+using that file as an explicit `--di`. Identical reference file hashes are
+always excluded. Unknown provenance, transformed copies with an unknown
+original hash, and aliases with different IDs cannot be reliably detected.
+The output labels library selection as `library_di` and records
+`probe_independence: unverified` even when known original IDs/hashes are excluded.
+
+The `GUITAR_TONE_DI_LIBRARY` environment variable can supply the manifest.
 Use a fresh output directory. The default input convention is RMS 0.12 with a peak
 guard; `--preserve-di-level` uses the recorded level of a calibrated own DI instead.
 Neither convention identifies the original guitar or its input gain. Mono references
 are compared to folded mono outputs; no stereo effect is inferred from missing stereo.
-Use the frozen version-2 model and four-second window for the measured comparison.
-Without `--model`, the classifier's rules provide the initial candidate, not the
-validated model. A custom duration or `--budget` is outside the frozen benchmark.
+The reference and own DI are truncated to the same available duration before
+estimation and rendering (minimum one second); library probes must cover the
+actual reference window. The receipt distinguishes requested_duration_s,
+actual duration_s and model_window_matches. Use the frozen version-2 model and
+four-second window for the measured comparison. Without `--model`, the rules
+provide the initial candidate. A shortened window or custom budget is outside
+the frozen benchmark.
 
 The output directory contains:
 
@@ -556,8 +580,10 @@ the ranker; historical scenes are test-only. The lookup ranks exact measured set
 from the selected fixed DI and writes `qc-lookup-best.wav`; it cannot synthesize
 unrecorded stock amp/knob responses or the user's DI. A manual `{"schema": 1,
 "captures": [...]}` manifest can instead provide `device`, `settings`, `path`,
-`start_s`, and `duration_s` per row. Such rows are reported as user-supplied,
-readback-provenance-unverified audio rather than verified QC captures.
+`start_s`, and `duration_s` per row. With `--qc-lookup-input INPUT_ID`,
+only rows whose `di` field equals that ID are ranked; an absent match is an error.
+Such rows are reported as user-supplied, readback-provenance-unverified audio
+rather than verified QC captures.
 
 Reproduce the different-DI benchmark using new external output:
 

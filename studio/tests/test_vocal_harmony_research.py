@@ -19,6 +19,7 @@ from research.vocal_harmony_decode import (
     track_notes,
 )
 from research.vocal_harmony_eval import guard, paired, score
+from research.vocal_harmony_mantra_truth import local_period
 
 
 def test_gate_and_clipping() -> None:
@@ -33,6 +34,13 @@ def test_gate_and_clipping() -> None:
     ]
     f0 = np.array([[0.0, 440.0], [0.01, 440.0], [1.0, 440.0]])
     assert list(frame_labels(np.array([0.0, 0.01, 0.5, 1.0]), f0)) == [440.0, 440.0, 0.0, 440.0]
+
+
+def test_solo_period_refinement() -> None:
+    t = np.arange(RATE) / RATE
+    x = np.sin(2 * np.pi * 440 * t)
+    assert local_period(x, 0.5, 69.0) == pytest.approx(69.0, abs=0.02)
+    assert local_period(np.zeros(RATE), 0.5, 69.0) is None
 
 
 def test_harmonic_pitches_and_coherent_leakage() -> None:

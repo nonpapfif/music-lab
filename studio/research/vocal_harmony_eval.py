@@ -130,13 +130,18 @@ def score(
     pairs = match(target, prediction)
     matched = dict(pairs)
     eligible = [i for i, n in enumerate(target) if interval(n, true_lead) is not None]
-    hit = folded = scale = 0
+    fallback = {
+        sum(len(v) for v in voices[: int(j)]) + int(i)
+        for j, i in record.get("fallback_indices", [])
+    }
+    hit = folded = scale = confirmed = 0
     for i in eligible:
         if i not in matched:
             continue
         n = prediction[matched[i]]
         r, p = interval(target[i], true_lead), interval(n, lead)
         hit += int(r == p)
+        confirmed += int(r == p and i not in fallback)
         folded += int(r is not None and p is not None and (r - p) % 12 == 0)
         scale += int(degree(target[i].pitch, record["key"]) == degree(n.pitch, record["key"]))
     streams = stream_notes(prediction, lead)
@@ -180,6 +185,7 @@ def score(
         "voice_recall": recall,
         "voice_recall_mean": float(np.mean(recall)) if recall else 0.0,
         "interval": hit / max(1, len(eligible)),
+        "interval_confirmed": confirmed / max(1, sum(i not in fallback for i in eligible)),
         "interval_matched": hit / max(1, matching_eligible),
         "interval_folded": folded / max(1, len(eligible)),
         "degree": scale / max(1, len(eligible)),
@@ -493,6 +499,7 @@ def summary(paths: list[Path], output: Path) -> None:
                 "integer_f1",
                 "offset_f1",
                 "interval",
+                "interval_confirmed",
                 "interval_matched",
                 "interval_folded",
                 "degree",

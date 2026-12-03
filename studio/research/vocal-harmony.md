@@ -59,8 +59,11 @@ per singer, including separate solo-voice renders and AU parameter readbacks.
 
 The latency calculation uses only the first three tuning singers. The
 chromatic note labels use human note pitches plus the controlled shift;
-diatonic note pitches use the corresponding solo AU output, with a recorded
-fallback when a YIN pitch cannot be found near the expected register.
+diatonic note pitches use the corresponding solo AU output, with an adaptive
+note-center margin and local normalized-autocorrelation refinement when broad
+YIN does not find a pitch near the known register. Remaining unavailable
+solo estimates have recorded fallback note indices and controlled predictions;
+they are weaker truth than a directly measured pitch.
 The controlled key is coverage of the annotated lead, not a song-key label.
 
 ## Tune and freeze

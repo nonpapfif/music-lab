@@ -27,7 +27,7 @@ def solo_f0(path: Path) -> tuple[Audio, Audio]:
     x = decode(path)
     # Solo render has only one shift, even if the L/R pair is enabled.
     # Independent YIN estimator, not a candidate transcriber.
-    hz = librosa.yin(x, fmin=55.0, fmax=1400.0, sr=RATE, frame_length=2048, hop_length=STEP)
+    hz = librosa.yin(x, fmin=40.0, fmax=2000.0, sr=RATE, frame_length=2048, hop_length=STEP)
     frame = np.lib.stride_tricks.sliding_window_view(np.pad(x, 1024), 2048)[::STEP]
     rms = np.sqrt(np.mean(frame * frame, axis=1))
     hz[rms < max(0.0001, float(np.max(rms)) * 0.015)] = 0
@@ -37,6 +37,35 @@ def solo_f0(path: Path) -> tuple[Audio, Audio]:
 def source_f0(folder: Path, record: dict[str, Any], time: Audio) -> Audio:
     annot = np.loadtxt(folder / "source-f0.csv", delimiter=",")
     return np.interp(time + record["origin"], annot[:, 0], annot[:, 1], left=0, right=0)
+
+
+def local_period(x: Audio, center: float, expected: float) -> float | None:
+    """Refine unavailable YIN labels from actual solo periodicity near the known register."""
+    hz = 440 * 2 ** ((expected - 69) / 12)
+    a, b = max(0, round((center - 0.045) * RATE)), min(len(x), round((center + 0.045) * RATE))
+    y = x[a:b].copy()
+    if len(y) < 256:
+        return None
+    y -= y.mean()
+    if np.sqrt(np.mean(y * y)) < 0.0003:
+        return None
+    low = max(2, int(RATE / (hz * 2 ** (2.5 / 12))))
+    high = min(len(y) // 2, int(RATE / (hz * 2 ** (-2.5 / 12))))
+    if high - low < 3:
+        return None
+    values = []
+    for lag in range(low, high + 1):
+        left, right = y[:-lag], y[lag:]
+        values.append(
+            float(left @ right) / max(1e-9, float(np.linalg.norm(left) * np.linalg.norm(right)))
+        )
+    j = int(np.argmax(values))
+    if j == 0 or j == len(values) - 1 or values[j] < 0.45:
+        return None
+    before, middle, after = values[j - 1 : j + 2]
+    delta = 0.5 * (before - after) / max(1e-10, 2 * middle - before - after)
+    refined_lag = low + j - delta
+    return float(69 + 12 * np.log2(RATE / (refined_lag * 440)))
 
 
 def measure_latency(root: Path, output: Path) -> None:
@@ -88,6 +117,8 @@ def truth(
             lead_hz = source_f0(src, r, times)
             frame_hz = [lead_hz]
             fallback = 0
+            fallback_indices = []
+            local_refinements = 0
             for j, voice in enumerate(r["voices"]):
                 shift = voice["shift"]
                 solo = src / f"{name}-solo-{j}.wav"
@@ -102,13 +133,17 @@ def truth(
                     shifted = lead_hz * 2 ** (shift / 12)
                 shifted[~gate | (lead_hz <= 0)] = 0
                 frame_hz.append(shifted)
-                ns = []
+                ns: list[tuple[float, float, float]] = []
+                solo_audio: Audio | None = None
                 for span in r["segments"]:
                     for a, b, p in clipped(lead, 0.0, r["length"], tuple(span)):
                         if r["scale"]:
                             expected = p + diatonic_shift(round(p), shift, key)
+                            margin = min(0.025, 0.2 * (b - a))
                             values = hz[
-                                (tt >= a + latency + 0.025) & (tt < b + latency - 0.025) & (hz > 0)
+                                (tt >= a + latency + margin)
+                                & (tt < b + latency - margin)
+                                & (hz > 0)
                             ]
                             actual = 69 + 12 * np.log2(values / 440)
                             # A valid YIN estimate may reflect an off-scale
@@ -117,8 +152,16 @@ def truth(
                             if len(actual):
                                 pitch = float(np.median(actual))
                             else:
-                                pitch = expected
-                                fallback += 1
+                                if solo_audio is None:
+                                    solo_audio = decode(solo)
+                                local = local_period(solo_audio, (a + b) / 2 + latency, expected)
+                                if local is None:
+                                    pitch = expected
+                                    fallback += 1
+                                    fallback_indices.append([j, len(ns)])
+                                else:
+                                    pitch = local
+                                    local_refinements += 1
                         else:
                             pitch = p + shift
                         ns.append((a, b, pitch))
@@ -139,6 +182,8 @@ def truth(
                 "humanize": r["humanize"],
                 "gate": r["segments"],
                 "fallback_notes": fallback,
+                "fallback_indices": fallback_indices,
+                "local_period_refinements": local_refinements,
                 "paths": {
                     "lead": str(src / "lead.wav"),
                     "backing": str(src / f"{name}-backing.wav"),

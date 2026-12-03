@@ -63,7 +63,7 @@ class BasicPitch:
         opts.intra_op_num_threads = 2
         self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
-    def predict(self, x: Audio, *, family: str | None = None) -> list[NoteSpan]:
+    def _activations(self, x: Audio) -> tuple[Audio, Audio, float]:
         # Align each block independently to original sample time to avoid clock drift.
         advance = WINDOW - 2 * MARGIN * HOP
         padded = np.pad(x.astype(np.float32), (MARGIN * HOP, WINDOW))
@@ -79,18 +79,19 @@ class BasicPitch:
             onsets.append(onset[0, MARGIN:-MARGIN])
         sample_step = advance / (OUTPUT_FRAMES - 2 * MARGIN)
         count = int(np.ceil(len(x) / sample_step))
-        activity = np.concatenate(notes)[:count]
-        attacks = np.concatenate(onsets)[:count]
+        return np.concatenate(notes)[:count], np.concatenate(onsets)[:count], sample_step
+
+    @staticmethod
+    def _decode(
+        activity: Audio,
+        attacks: Audio,
+        samples: int,
+        sample_step: float,
+        frame_threshold: float,
+        onset_threshold: float,
+        minimum_frames: int,
+    ) -> list[NoteSpan]:
         spans: list[NoteSpan] = []
-        # Instrument settings were selected before scoring held-out examples.
-        if family == "guitar":
-            frame_threshold, onset_threshold, minimum_frames = 0.47, 0.70, 7
-        elif family in {"synth", "brass"}:
-            frame_threshold, onset_threshold, minimum_frames = 0.20, 0.70, 10
-        elif family in {"other", "strings", "woodwind"}:
-            frame_threshold, onset_threshold, minimum_frames = 0.15, 0.70, 15
-        else:
-            frame_threshold, onset_threshold, minimum_frames = 0.29, 0.52, 7
         for k in range(activity.shape[1]):
             mask = activity[:, k] >= frame_threshold
             edges = np.flatnonzero(np.diff(np.r_[False, mask, False]))
@@ -112,11 +113,43 @@ class BasicPitch:
                         NoteSpan(
                             k + 21,
                             begin * sample_step / RATE,
-                            min(len(x), end * sample_step) / RATE,
+                            min(samples, end * sample_step) / RATE,
                             round(score, 3),
                         )
                     )
         spans.sort(key=lambda n: n.start)
+        return spans
+
+    def predict(
+        self,
+        x: Audio,
+        *,
+        family: str | None = None,
+        guitar_baseline: list[NoteSpan] | None = None,
+    ) -> list[NoteSpan]:
+        activity, attacks, sample_step = self._activations(x)
+        # Instrument settings were selected before scoring held-out examples.
+        if family == "guitar":
+            settings = (0.47, 0.70, 7)
+        elif family in {"synth", "brass"}:
+            settings = (0.20, 0.70, 10)
+        elif family in {"other", "strings", "woodwind"}:
+            settings = (0.15, 0.70, 15)
+        else:
+            settings = (0.29, 0.52, 7)
+        spans = self._decode(activity, attacks, len(x), sample_step, *settings)
+        if family == "guitar" and guitar_baseline is not None:
+            guitar_baseline.extend(spans)
+        if family == "guitar" and spans:
+            from .note_release import guitar_release_input, match_release_candidates
+
+            cleaned = guitar_release_input(x)
+            if cleaned is not None:
+                other_activity, other_attacks, other_step = self._activations(cleaned)
+                alternate = self._decode(
+                    other_activity, other_attacks, len(cleaned), other_step, 0.20, 0.70, 4
+                )
+                return match_release_candidates(spans, alternate, 1.0, len(x) / RATE)
         if family == "synth" and spans:
             from .note_release import refine_synth_releases
 

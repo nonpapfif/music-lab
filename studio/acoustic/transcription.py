@@ -66,6 +66,7 @@ class GridTranscriber:
         residual_comparison: list[Audio] | None = None,
         model_spans: list[NoteSpan] | None = None,
         dedicated_guitar: bool = False,
+        guitar_baseline: list[NoteSpan] | None = None,
     ):
         self.model = model
         self.mix = mix
@@ -76,6 +77,7 @@ class GridTranscriber:
         self.residual_comparison = residual_comparison or []
         self.model_spans = model_spans
         self.dedicated_guitar = dedicated_guitar
+        self.guitar_baseline = guitar_baseline
 
     def transcribe(
         self,
@@ -108,7 +110,12 @@ class GridTranscriber:
         elif isinstance(specialist, BasicPitch) and self.model_spans is not None:
             spans = self.model_spans
         elif isinstance(specialist, BasicPitch):
-            spans = specialist.predict(x, family=model_family)
+            if model_family == "guitar" and self.guitar_baseline is not None:
+                spans = specialist.predict(
+                    x, family=model_family, guitar_baseline=self.guitar_baseline
+                )
+            else:
+                spans = specialist.predict(x, family=model_family)
             if model_family in NONBAND_CORE_RATIOS:
                 spans = residual_notes(
                     spans,

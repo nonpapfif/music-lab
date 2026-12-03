@@ -66,6 +66,9 @@ release estimator remain the default: the selector improved the independent Mini
 render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
 for the split, commands, measured limitations and review status.
 
+The [live-condition benchmark](research/live-transcription.md) adds paired room, crowd,
+spill and codec ablations, and replays aligned cached separator outputs.
+
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local
 pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,

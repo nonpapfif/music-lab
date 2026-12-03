@@ -64,7 +64,9 @@ Pass the verified bundle to Studio using `--stem-bundle /path/to/manifest.json` 
 of individual `--stem` arguments. The song agent does this automatically. The bundle
 must match the recording; the guitar output hash is checked again after import and
 on reanalysis. Ordinary supplied stems, even with aligned accompaniment, and outputs
-of unevaluated separators use the unchanged isolated-guitar decoder.
+of unevaluated separators use the legacy guitar admission policy. Both admission
+policies feed the same live-noise release refinement; Studio captures admitted spans
+before refining releases, so a release-only change cannot change regional key evidence.
 The frozen human Guitar-TECHS/MUSDB controlled mixtures improved separated guitar
 onset+pitch F1 from 0.444 to 0.671 on 26 recordings (paired composition bootstrap
 95% improvement interval +0.174 to +0.287); onset+offset F1 rose from 0.262 to 0.474.

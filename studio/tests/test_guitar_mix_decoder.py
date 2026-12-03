@@ -45,6 +45,33 @@ def test_short_guitar_attacks_only_change_mixed_guitar() -> None:
         )
 
 
+def test_mixed_admission_is_captured_before_live_release_refinement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from acoustic import note_release
+    from acoustic.note_model import NoteSpan
+
+    model = object.__new__(BasicPitch)
+    activity = np.zeros((80, 88))
+    attacks = np.zeros_like(activity)
+    activity[10:15, 19] = 0.7
+    attacks[10, 19] = 0.9
+    alternate = activity.copy()
+    alternate[15:35, 19] = 0.3
+    infer = Mock(side_effect=[(activity, attacks, 256.0), (alternate, attacks, 256.0)])
+    model._activations = infer  # type: ignore[method-assign]
+    monkeypatch.setattr(note_release, "guitar_release_input", lambda x: x.copy())
+    admitted: list[NoteSpan] = []
+    result = model.predict(
+        np.zeros(22050), family="guitar", guitar_from_mix=True, guitar_baseline=admitted
+    )
+    assert infer.call_count == 2
+    assert len(admitted) == len(result) == 1
+    assert admitted[0].pitch == result[0].pitch == 40
+    assert admitted[0].start == result[0].start
+    assert admitted[0].end < result[0].end
+
+
 def test_production_decoder_matches_frozen_experiment() -> None:
     rng = np.random.default_rng(20261203)
     activity = np.zeros((180, 88))

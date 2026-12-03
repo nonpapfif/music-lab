@@ -62,8 +62,9 @@ def capture(model: BasicPitch, source: Path) -> tuple[Audio, Audio, int, list[No
     recorded = Capture(model.session)
     session = model.session
     model.session = recorded
+    original: list[NoteSpan] = []
     try:
-        original = model.predict(x, family="guitar")
+        model.predict(x, family="guitar", guitar_baseline=original)
     finally:
         model.session = session
     count = int(np.ceil(len(x) / SAMPLE_STEP))
@@ -809,15 +810,31 @@ def verify_product(folder: Path, selection: Path) -> None:
         receipt = read_json(path.with_suffix(".json"))
         expected = decode_policy(features, policy)
         waveform = decode(stem)
-        actual = model.predict(waveform, family="guitar", guitar_from_mix=True)
-        if actual != expected:
+        admitted: list[NoteSpan] = []
+        actual = model.predict(
+            waveform, family="guitar", guitar_from_mix=True, guitar_baseline=admitted
+        )
+        if admitted != expected:
             raise AssertionError(f"Product differs from frozen candidate: {row['id']}")
-        baseline = model.predict(waveform, family="guitar")
-        clean = model.predict(decode(Path(row["clean"])), family="guitar")
-        if [asdict(n) for n in baseline] != receipt["baseline"] or [
-            asdict(n) for n in clean
+        old_admitted: list[NoteSpan] = []
+        clean_admitted: list[NoteSpan] = []
+        baseline = model.predict(waveform, family="guitar", guitar_baseline=old_admitted)
+        clean = model.predict(
+            decode(Path(row["clean"])), family="guitar", guitar_baseline=clean_admitted
+        )
+        if [asdict(n) for n in old_admitted] != receipt["baseline"] or [
+            asdict(n) for n in clean_admitted
         ] != receipt["clean"]:
-            raise AssertionError(f"Isolated guitar decoder changed: {row['id']}")
+            raise AssertionError(f"Legacy guitar admission changed: {row['id']}")
+        for before, after in (
+            (admitted, actual),
+            (old_admitted, baseline),
+            (clean_admitted, clean),
+        ):
+            if [(n.pitch, n.start, n.score) for n in before] != [
+                (n.pitch, n.start, n.score) for n in after
+            ]:
+                raise AssertionError("Release refinement changed note admission")
         verified.append(
             {
                 "id": row["id"],
@@ -828,10 +845,43 @@ def verify_product(folder: Path, selection: Path) -> None:
                 "isolated_count": len(clean),
                 "exact_candidate_match": True,
                 "isolated_default_unchanged": True,
+                "cluster": row["cluster"],
+                "cohort": row["cohort"],
+                "baseline_release_changed": baseline != old_admitted,
+                "candidate_release_changed": actual != admitted,
+                "clean_release_changed": clean != clean_admitted,
+                "baseline": score(row["reference"], [asdict(n) for n in baseline]),
+                "candidate": score(row["reference"], [asdict(n) for n in actual]),
+                "baseline_notes": [asdict(n) for n in baseline],
+                "candidate_notes": [asdict(n) for n in actual],
             }
         )
         print(row["id"], flush=True)
     write_json(folder / "product-verification.json", verified)
+    summary = []
+    for group in ["all", *sorted({row["cohort"] for row in verified})]:
+        subset = [row for row in verified if group == "all" or row["cohort"] == group]
+        summary.append(
+            {
+                "group": group,
+                "count": len(subset),
+                "paired_onset_interval": paired_interval(subset),
+                "paired_onset_interval_97_5": paired_interval(subset, confidence=0.975),
+                "metrics": {
+                    method: {
+                        endpoint: {
+                            "mean": float(np.mean([row[method][endpoint]["f1"] for row in subset])),
+                            "sd": float(
+                                np.std([row[method][endpoint]["f1"] for row in subset], ddof=1)
+                            ),
+                        }
+                        for endpoint in ("onset", "offset")
+                    }
+                    for method in ("baseline", "candidate")
+                },
+            }
+        )
+    write_json(folder / "product-summary.json", summary)
 
 
 def clean_diagnostic(folder: Path, split: str, selection: Path) -> None:
@@ -846,9 +896,11 @@ def clean_diagnostic(folder: Path, split: str, selection: Path) -> None:
         if file_sha256(target) != row["clean_sha256"]:
             raise ValueError(f"Clean target changed: {row['id']}")
         # This is an oracle diagnostic, not a change to the isolated product route.
-        clean = [
-            asdict(n) for n in model.predict(decode(target), family="guitar", guitar_from_mix=True)
-        ]
+        admitted: list[NoteSpan] = []
+        model.predict(
+            decode(target), family="guitar", guitar_from_mix=True, guitar_baseline=admitted
+        )
+        clean = [asdict(n) for n in admitted]
         backing = known_backing_energy(row) if "backing_sources" in row else {}
         results.append(
             {

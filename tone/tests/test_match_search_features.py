@@ -107,10 +107,14 @@ class MatchSearchFeatureTests(unittest.TestCase):
                     ) as ranking,
                 ):
                     root = Path(temporary)
-                    source_a, source_b = root / "a.native", root / "b.native"
+                    inputs = root / "inputs"
+                    inputs.mkdir()
+                    alias = root / "input-link"
+                    alias.symlink_to(inputs, target_is_directory=True)
+                    source_a, source_b = alias / "a.native", alias / "b.native"
                     source_a.write_bytes(b"a")
                     source_b.write_bytes(b"b")
-                    midi, target = root / "phrase.mid", root / "reference.wav"
+                    midi, target = alias / "phrase.mid", alias / "reference.wav"
                     midi.write_bytes(b"midi")
                     audio = np.stack((self.signal, self.signal)).astype(np.float32)
                     write_raw_wav(target, audio, self.rate)
@@ -154,8 +158,10 @@ class MatchSearchFeatureTests(unittest.TestCase):
                     manifest = json.loads((out / "manifest.json").read_text())
                     self.assertEqual(
                         manifest["selected_source"]["source"],
-                        str(source_b if enabled else source_a),
+                        str((source_b if enabled else source_a).resolve()),
                     )
+                    self.assertEqual(manifest["reference"]["source"], str(target.resolve()))
+                    self.assertEqual(manifest["midi"]["source"], str(midi.resolve()))
                     self.assertEqual(
                         manifest["shortlist"][0]["ranking_score"], 0.1 if enabled else 0.0
                     )

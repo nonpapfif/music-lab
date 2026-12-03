@@ -1,5 +1,7 @@
 from xml.etree import ElementTree as ET
 
+import pytest
+
 from acoustic.harmony_map import apply_harmony_map
 from arrangement.allocation import arrange, parts
 from arrangement.score.clock import ScoreClock
@@ -45,3 +47,40 @@ def test_rehearsal_sections_do_not_move_key_windows() -> None:
     apply_harmony_map(source)
     assert source["local_key_candidates"] == regions
     assert ScoreMarkings(source, clock).key_changes == expected
+
+
+@pytest.mark.parametrize(
+    ("global_key", "supplied", "regions", "expected"),
+    [
+        ("A major", None, [(3, 4, "F# minor")], {1: "A major", 3: "F# minor", 5: "A major"}),
+        ("A major", None, [(3, 4, "A major")], {1: "A major"}),
+        ("A major", None, [(1, 2, "F# minor")], {1: "F# minor", 3: "A major"}),
+        (None, None, [(3, 4, "F# minor")], {3: "F# minor", 5: None}),
+        (None, None, [(1, 2, "F# minor")], {1: "F# minor", 3: None}),
+        ("A major", "C major", [(3, 4, "F# minor")], {1: "C major"}),
+    ],
+)
+def test_key_events_use_global_estimate_outside_regions(
+    global_key: str | None,
+    supplied: str | None,
+    regions: list[tuple[int, int, str]],
+    expected: dict[int, str | None],
+) -> None:
+    source = {
+        "tempo": 120,
+        "key": supplied,
+        "key_candidate": global_key,
+        "local_key_candidates": [
+            {"start_bar": start, "end_bar": end, "name": name} for start, end, name in regions
+        ],
+    }
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, 6))
+    assert marks.key_changes == expected
+    for bar in range(1, 7):
+        if bar not in expected:
+            assert marks.key_label(bar) is None
+        elif expected[bar] is None:
+            assert marks.key_label(bar) == "Local key uncertain"
+        else:
+            prefix = "Key: " if supplied else "Estimated key: "
+            assert marks.key_label(bar) == prefix + str(expected[bar])

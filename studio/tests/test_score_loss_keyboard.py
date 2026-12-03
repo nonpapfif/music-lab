@@ -277,7 +277,7 @@ def test_native_keyboard_does_not_consume_bass_or_reserved_layer_capacity() -> N
 
 
 @pytest.mark.parametrize("label", ["synth lead", "synth pad"])
-def test_named_synth_preserves_identity_without_changing_cover_policy(label: str) -> None:
+def test_named_synth_preserves_identity_as_core_source(label: str) -> None:
     cells = [[60, 64, 67, 71]] * 16
     source = measured_source(label, cells, [[], *cells[1:]])
     roster = keyboard_profile("synth")
@@ -286,4 +286,5 @@ def test_named_synth_preserves_identity_without_changing_cover_policy(label: str
     roster["cover_non_band"] = True
     covered = arrange(source, roster)[0]
     assert covered["cells"] == cells
-    assert ("cover_role" in covered) == (label == "synth pad")
+    assert covered["source_instrument"] == label
+    assert "cover_role" not in covered and "cover_sound" not in covered

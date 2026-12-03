@@ -78,6 +78,52 @@ def mark(pitch: int, start: float, end: float, kind: str) -> Record:
     }
 
 
+@pytest.mark.parametrize("alias", ["lead-guitar", "rhythm-guitar", "lead guitar"])
+@pytest.mark.parametrize("profile_name", ["band-live", "six-piece", "five-piece"])
+def test_named_guitar_realization_keeps_harmony_and_prints_marks(
+    alias: str, profile_name: str
+) -> None:
+    p = phrase()
+    p.update(
+        role="harmony",
+        base_role="harmony",
+        instrument=alias,
+        guitar_technique_evidence=[{"step": 2, **mark(67, 1.02, 1.2, "palm_mute")}],
+    )
+    source: Record = {
+        "title": "Named guitar",
+        "tempo": 120,
+        "phrases": [{**deepcopy(p), "id": f"guitar-{bar}", "bar": bar} for bar in range(1, 4)],
+        "guitar_palm_mute": True,
+    }
+    profile = presets()[profile_name]
+    rows = arrange(source, profile)
+    assert len(rows) == 3
+    for row in rows:
+        assert row["instrument"] == "guitar" and row["base_role"] == "harmony"
+        assert row["source_instrument"] == alias
+        assert "cover_role" not in row and "cover_sound" not in row
+    xml = score_xml(source["title"], 120, list(parts(source, profile, rows)), rows, source)
+    assert xml.count(b"P.M.") == 3
+    for item in source["phrases"]:
+        item["instrument"] = "guitar"
+    canonical = arrange(source, profile)
+    assert [{**row, "source_instrument": "guitar"} for row in rows] == canonical
+    xml = score_xml(
+        source["title"], 120, list(parts(source, profile, canonical)), canonical, source
+    )
+    assert xml.count(b"P.M.") == 3
+
+
+def test_named_guitars_can_share_one_guitar_and_one_keyboard_player() -> None:
+    lead = {**phrase(), "role": "harmony", "instrument": "lead-guitar"}
+    rhythm = {**lead, "id": "guitar-2", "instrument": "rhythm-guitar"}
+    source = {"title": "Two lines", "tempo": 120, "phrases": [lead, rhythm]}
+    rows = arrange(source, presets()["band-live"])
+    assert len(rows) == 2 and all(row["status"] == "assigned" for row in rows)
+    assert {row["instrument"] for row in rows} == {"guitar", "keys"}
+
+
 def test_source_grid_projection_rejects_collision_and_hold() -> None:
     p = phrase()
     timeline = [{"bar": 1, "cell_starts": [0, 0.5, 1, 1.5], "end": 2}]

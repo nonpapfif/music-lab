@@ -199,4 +199,8 @@ def test_release_only_change_preserves_printed_regional_keys(
     unprotected.pop("key_sections", None)
     apply_harmony_map(unprotected)
     clock = ScoreClock.from_source(unprotected, len(unprotected["timeline"]))
-    assert ScoreMarkings(unprotected, clock).key_changes == {1: "Eb major", 9: None}
+    assert [
+        (region["start_bar"], region["end_bar"], region["name"])
+        for region in unprotected["local_key_candidates"]
+    ] == [(1, 8, "Eb major")]
+    assert ScoreMarkings(unprotected, clock).key_changes == {1: "Eb major"}

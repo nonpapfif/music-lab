@@ -250,9 +250,36 @@ def test_legacy_live_guitar_tab_and_midi_use_repaired_shapes(tmp_path: Path) -> 
 
 
 def test_named_core_guitar_and_synth_lead_are_not_extra_sources() -> None:
-    for name in ("lead guitar", "rhythm guitar", "synth lead"):
+    for name in ("lead guitar", "rhythm guitar", "synth lead", "synth pad"):
         assert not additional_source(phrase("core", name, "hook", [[65]] * 4))
-    assert additional_source(phrase("extra", "synth pad", "harmony", [[65]] * 4))
+    assert additional_source(phrase("extra", "strings", "harmony", [[65]] * 4))
+
+
+@pytest.mark.parametrize(
+    ("alias", "canonical", "instrument"),
+    [
+        ("keyboard", "piano", "keys"),
+        ("keyboards", "piano", "keys"),
+        ("electric-piano", "piano", "keys"),
+        ("digital-piano", "piano", "keys"),
+        ("organ", "piano", "keys"),
+        ("harpsichord", "piano", "keys"),
+        ("piano", "keys", "keys"),
+        ("synthesiser", "synth", "synth"),
+        ("synthesizer", "synth", "synth"),
+        ("synth-lead", "synth", "synth"),
+        ("synth-pad", "synth", "synth"),
+    ],
+)
+def test_named_keyboard_layers_are_core(alias: str, canonical: str, instrument: str) -> None:
+    roster = live_profile()
+    source = passage(phrase("layer", alias, "harmony", [[60, 64, 67]] * 4))
+    row = arrange(source, roster)[0]
+    assert row["source_instrument"] == alias
+    assert row["instrument"] == instrument
+    assert "cover_role" not in row and "cover_sound" not in row
+    source["phrases"][0]["instrument"] = canonical
+    assert {**row, "source_instrument": canonical} == arrange(source, roster)[0]
 
 
 def test_required_backing_never_takes_lead_or_solo_lead_singer() -> None:

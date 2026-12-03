@@ -12,9 +12,10 @@ from typing import Any
 import numpy as np
 
 from acoustic.analyzer import AudioAnalyzer
+from acoustic.features import Audio, _key
 from acoustic.key_estimation import collect_evidence, key_frames
 from acoustic.media import decode
-from research.key_accuracy import evidence_record, gt_items, predict, score, write
+from research.key_accuracy import baseline_notes, evidence_record, gt_items, predict, score, write
 
 Record = dict[str, Any]
 MARGINS = (0.0, 0.05, 0.15, 0.3)
@@ -67,12 +68,13 @@ def windows(source: Record) -> list[Record]:
     return output
 
 
-def labeled_regions(source: Record) -> list[Record]:
+def labeled_regions(source: Record, x: Audio) -> list[Record]:
     bars = {b["bar"]: b for b in source["timeline"]}
     if not source["local_key_candidates"]:
-        return [
-            {"start": 0.0, "end": source["duration_seconds"], "key": source.get("key_candidate")}
-        ]
+        # The historical mix-only analyzer used a note histogram, not the branch
+        # spectral estimate. Recompute this fallback regardless of source cache age.
+        historical_key = _key(baseline_notes(x, "mix", None))
+        return [{"start": 0.0, "end": source["duration_seconds"], "key": historical_key}]
     return [
         {"start": bars[k["start_bar"]]["start"], "end": bars[k["end_bar"]]["end"], "key": k["name"]}
         for k in source["local_key_candidates"]
@@ -111,7 +113,7 @@ def evaluate(item: Record, root: Path, config: Record, margins: list[float]) -> 
     ref = [
         {**r, "end": min(r["end"], frames.duration)} for r in ref if r["start"] < frames.duration
     ]
-    baseline = labeled_regions(source)
+    baseline = labeled_regions(source, x)
     global_key, _ = predict(
         {"evidence": evidence_record(collect_evidence(frames)), "local": []}, config
     )

@@ -152,6 +152,44 @@ class AdaptiveSearchTest(unittest.TestCase):
         self.assertEqual(changes, {})
         self.assertEqual(report["reason"], "no_confirmed_gain")
 
+    def test_stochastic_seed_floor_rejects_unresolved_gain(self) -> None:
+        base, renderer, inspection = self.setup_refine()
+        reference = feature(0.72)
+        seed_reopens = iter((0.72, 0.5))
+
+        def render(path: Path) -> RenderedPhrase:
+            value = 0.5 if path.name == "A.vstpreset" else float(path.stem)
+            signal_value = next(seed_reopens) if path.name == "A.vstpreset" else value
+            return RenderedPhrase(
+                audio(signal_value), RATE, b"preset", {"Vcf_Cutoff": value}, "fake"
+            )
+
+        def evaluate(edits: dict[str, float]) -> Candidate:
+            value = edits["Vcf_Cutoff"]
+            actual = feature(value)
+            artifact = CachedRender(
+                str(value),
+                Path("probe.wav"),
+                Path(f"{value}.vstpreset"),
+                {"Vcf_Cutoff": value},
+                False,
+                0.0,
+            )
+            return Candidate(artifact, actual, distance(reference, actual))
+
+        renderer.render.side_effect = render
+        with patch(
+            "minifreak_lab.match_refine.search_axes",
+            return_value=[Axis("Vcf_Cutoff", "filter")],
+        ):
+            selected, changes, report = refine(
+                base, renderer, inspection, reference, 8, [], evaluate, objective="balanced"
+            )
+        self.assertIs(selected, base)
+        self.assertEqual(changes, {})
+        self.assertGreater(report["score_floor"], 0.001)
+        self.assertEqual(report["reason"], "no_confirmed_gain")
+
     def test_zero_budget_has_no_fresh_render(self) -> None:
         base, renderer, inspection = self.setup_refine()
         selected, changes, report = refine(base, renderer, inspection, feature(0.72), 0, [], Mock())

@@ -173,6 +173,147 @@ class EvidenceTest(unittest.TestCase):
             all(w["status"] == "candidate" for w in second["data"]["windows"])
         )
 
+    def test_quiet_guitar_windows_complete_but_transient_errors_retry(self):
+        marker = self.root / "transient-fired"
+        calls = self.root / "calls.txt"
+        wrapper = self.root / "tone-wrapper"
+        wrapper.write_text(
+            f"#!{sys.executable}\n"
+            "import json,sys\n"
+            "from pathlib import Path\n"
+            "start=float(sys.argv[sys.argv.index('--start')+1])\n"
+            "duration=float(sys.argv[sys.argv.index('--duration')+1])\n"
+            f"with Path({str(calls)!r}).open('a') as out: out.write(str(start)+'\\n')\n"
+            "if start==12.0:\n"
+            "    print('ValueError: Signal too quiet to analyze',file=sys.stderr)\n"
+            "    sys.exit(1)\n"
+            f"marker=Path({str(marker)!r})\n"
+            "if start==24.0 and not marker.exists():\n"
+            "    marker.touch()\n"
+            "    print('ValueError: Signal too quiet to analyze',file=sys.stderr)\n"
+            "    sys.exit(75)\n"
+            "print(json.dumps({'start_s':start,'duration_s':duration,'estimates':{}}))\n"
+        )
+        wrapper.chmod(0o755)
+        self.config.update(tone_python=str(wrapper), guitar_calibration=None, bpm=None)
+
+        def run_fx():
+            runner = self.runner()
+            runner.results["recording"] = {
+                "data": {"audio": {"duration_seconds": 36.0}}
+            }
+            runner.results["separation"] = {
+                "data": {"stem_paths": {"guitar": str(self.audio)}}
+            }
+            runner.stage(
+                "guitar_fx", (), "guitar_fx", [], lambda work: runner.fx(work, "guitar")
+            )
+            return runner.results["guitar_fx"]
+
+        first = run_fx()
+        self.assertEqual(first["status"], "partial")
+        self.assertIs(first["data"]["windows"][1]["retryable"], False)
+        self.assertIs(first["data"]["windows"][2]["retryable"], True)
+        second = run_fx()
+        self.assertEqual(second["status"], "complete")
+        quiet = second["data"]["windows"][1]
+        self.assertEqual(quiet["status"], "unconfirmed")
+        self.assertIn("Signal too quiet to analyze", quiet["reason"])
+        self.assertNotIn("report", quiet)
+        stderr = str(Path(second["commands"][1]["stderr"]).resolve())
+        self.assertIn(stderr, [item["path"] for item in second["artifacts"]])
+        evidence = agent.claims({"guitar_fx": second})
+        self.assertIn(
+            "Signal too quiet to analyze",
+            agent.note(self.config, evidence, list(evidence)),
+        )
+        before = calls.read_text()
+        third = run_fx()
+        self.assertEqual(third["id"], second["id"])
+        self.assertEqual(calls.read_text(), before)
+
+    def test_all_quiet_guitar_windows_do_not_create_effect_findings(self):
+        wrapper = self.root / "quiet-wrapper"
+        wrapper.write_text(
+            "#!/bin/sh\nprintf '%s\\n' 'ValueError: Signal too quiet to analyze' >&2\nexit 1\n"
+        )
+        wrapper.chmod(0o755)
+        self.config.update(tone_python=str(wrapper), guitar_calibration=None, bpm=None)
+        runner = self.runner()
+        runner.results["recording"] = {"data": {"audio": {"duration_seconds": 12.0}}}
+        runner.results["separation"] = {
+            "data": {"stem_paths": {"guitar": str(self.audio)}}
+        }
+        runner.stage(
+            "guitar_fx", (), "guitar_fx", [], lambda work: runner.fx(work, "guitar")
+        )
+        record = runner.results["guitar_fx"]
+        self.assertEqual(record["status"], "complete")
+        self.assertEqual(record["data"]["windows"][0]["status"], "unconfirmed")
+        self.assertNotIn("report", record["data"]["windows"][0])
+
+    def test_optional_guitar_tone_only_runs_with_a_library(self):
+        runner = self.runner()
+        for library, enabled, expected in (
+            (None, True, False),
+            ({"path": "/probe.json"}, True, True),
+            ({"path": "/probe.json"}, False, False),
+        ):
+            self.config.update(
+                guitar_probe_library=library, guitar_tone_enabled=enabled
+            )
+            with patch.object(runner, "stage") as stage:
+                runner.run()
+            self.assertEqual(
+                any(call.args[0] == "guitar_tone" for call in stage.call_args_list),
+                expected,
+            )
+
+    def test_old_run_can_resume_with_explicit_guitar_tone_opt_out(self):
+        run = self.root / "run"
+        cli = [
+            "song_agent.py",
+            "run",
+            str(self.audio),
+            str(run),
+            "--artist-song",
+            "test-song",
+            "--title",
+            "Test",
+            "--kind",
+            "studio",
+            "--version",
+            "test",
+            "--assets-root",
+            str(self.root),
+        ]
+        with (
+            patch.object(
+                agent.Pipeline, "run", return_value={"sample": {"status": "complete"}}
+            ),
+            patch.object(agent, "claims", return_value={}),
+            patch.object(agent, "draft", return_value=run / "draft.md"),
+            redirect_stdout(StringIO()),
+        ):
+            with patch.object(sys, "argv", cli):
+                self.assertEqual(agent.main(), 0)
+            path = run / "run.json"
+            legacy = agent.read(path)
+            for key in (
+                "guitar_tone_enabled",
+                "guitar_probe_library",
+                "guitar_probe_files",
+                "synth_pitch",
+                "vocal_tune_calibration",
+            ):
+                legacy.pop(key)
+            path.write_text(json.dumps(legacy))
+            snapshot = path.read_bytes()
+            for options in ([], ["--no-guitar-tone"]):
+                with patch.object(sys, "argv", cli + ["--resume", *options]):
+                    self.assertEqual(agent.main(), 0)
+                self.assertEqual(path.read_bytes(), snapshot)
+
     def test_fallback_grid_is_not_a_musical_tempo_candidate(self):
         runner = self.runner()
         runner.stage(

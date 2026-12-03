@@ -154,8 +154,9 @@ def raw_notes(runner: agent.Pipeline, truth: list[Record] | None = None) -> Reco
     }
 
 
-def synth_pitch(root: Path, assets: Path, output: Path, option: str) -> Record:
-    if option == "ranker":
+def synth_pitch(root: Path, assets: Path, output: Path, case: str) -> Record:
+    option = "ranker" if case == "ranker-slakh" else case
+    if case == "ranker":
         rows = agent.json.loads(
             (root / "synth-pitch/test-base/manifest.json").read_text()
         )
@@ -173,13 +174,13 @@ def synth_pitch(root: Path, assets: Path, output: Path, option: str) -> Record:
         if agent.digest(Path(item[key])) != item[f"{key}_sha256"]:
             raise ValueError(f"Changed frozen {key}: {item['id']}")
     runner = prepare(
-        root, assets, output / f"synth-{option}", Path(item["source"]), "synthesizer"
+        root, assets, output / f"synth-{case}", Path(item["source"]), "synthesizer"
     )
     runner.config["synth_pitch"] = option
     comparison = raw_notes(runner, item["reference"])
     finish(runner)
     return {
-        "step": f"synth-{option}",
+        "step": f"synth-{case}",
         "id": item["id"],
         "label": agent.file_record(Path(item["label"])),
         **comparison,
@@ -513,6 +514,63 @@ def replay_saved(
     return result
 
 
+def replay_dsp_harmony(run: Path, output: Path) -> Record:
+    """Re-run saved DSP and compare its exact notes, artifacts and harmony projection."""
+    config = agent.read(run / "run.json")
+    index = agent.read(max((run / "drafts").glob("*/evidence-index.json")))
+    dsp = agent.load_evidence(Path(index["dsp"]), config)
+    harmony = agent.load_evidence(Path(index["harmony"]), config)
+    if dsp["status"] != "complete" or harmony["status"] != "complete":
+        raise ValueError("Expected complete DSP and harmony receipts")
+    if harmony["dependencies"] != [dsp["id"]]:
+        raise ValueError("Harmony receipt does not reference the selected DSP step")
+    folder = Path(dsp["data"]["manifest_path"]).parent
+    target = output / "direct-dsp"
+    direct(dsp["commands"][0], output / "direct-dsp.stdout", {str(folder): str(target)})
+    manifest = agent.read(target / "manifest.json")
+    layers = dsp["data"]["layers"]
+    direct_layers = manifest["layers"]
+    same_layers = [layer["layer_id"] for layer in layers] == [
+        layer["layer_id"] for layer in direct_layers
+    ]
+    notes_equal = same_layers and all(
+        layer["notes"]["data"] == agent.read(target / other["notes"]["path"])["notes"]
+        for layer, other in zip(layers, direct_layers, strict=True)
+    )
+    midi_equal = same_layers and all(
+        agent.digest(folder / layer["midi"]["path"])
+        == agent.digest(target / other["midi"]["path"])
+        for layer, other in zip(layers, direct_layers, strict=True)
+    )
+    source = folder / "source.json"
+    separate = target / "source.json"
+    source_equal = normalized_source(source) == normalized_source(separate)
+    data = agent.read(separate)
+    fields = {
+        key: data.get(key, []) == harmony["data"][key]
+        for key in (
+            "local_key_candidates",
+            "chord_candidates",
+            "ensemble_chord_candidates",
+        )
+    }
+    fields["key_candidate"] = (
+        data.get("key_candidate") == harmony["data"]["key_candidate"]
+    )
+    return {
+        "step": "dsp-harmony",
+        "kind": config["kind"],
+        "input": str(run),
+        "evidence": [dsp["id"], harmony["id"]],
+        "notes_equal": notes_equal,
+        "midi_equal": midi_equal,
+        "source_equal": source_equal,
+        "source_bytes_equal": agent.digest(source) == agent.digest(separate),
+        "harmony_fields": fields,
+        "equal": notes_equal and midi_equal and source_equal and all(fields.values()),
+    }
+
+
 def synth_tone_case(root: Path, assets: Path, output: Path) -> list[Record]:
     """Use a frozen held-out MiniFreak clip and the worker's small factory list."""
     rows = agent.json.loads((root / "synth-pitch/test-base/manifest.json").read_text())
@@ -568,12 +626,14 @@ def main() -> None:
         choices=(
             "sections",
             "ranker",
+            "ranker-slakh",
             "combined",
             "vocal",
             "guitar",
             "live",
             "replay",
             "refined",
+            "dsp-harmony",
             "synth-tone",
         ),
     )
@@ -586,18 +646,21 @@ def main() -> None:
         inputs = (args.round_root, args.assets_root, args.output)
         if name == "vocal":
             rows = vocal_tune(*inputs)
-        elif name in ("refined", "replay"):
+        elif name in ("refined", "replay", "dsp-harmony"):
             if args.replay_run is None:
-                parser.error("--groups replay/refined requires --replay-run")
-            rows = replay_saved(
-                args.replay_run, args.output, refined_only=name == "refined"
-            )
+                parser.error(f"--groups {name} requires --replay-run")
+            if name == "dsp-harmony":
+                rows = [replay_dsp_harmony(args.replay_run, args.output)]
+            else:
+                rows = replay_saved(
+                    args.replay_run, args.output, refined_only=name == "refined"
+                )
         elif name == "synth-tone":
             rows = synth_tone_case(*inputs)
         else:
             value = (
                 synth_pitch(*inputs, name)
-                if name in ("ranker", "combined")
+                if name in ("ranker", "ranker-slakh", "combined")
                 else {"sections": sections, "guitar": guitar_tone, "live": live}[name](
                     *inputs
                 )

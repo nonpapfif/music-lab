@@ -55,12 +55,16 @@ This is a noise-evidence heuristic, not a live-venue classifier.
 The input recording and delivered stems are never rewritten. See the
 [live-condition benchmark](../research/live-transcription.md).
 Those splits are held out from decoder tuning, not from Basic Pitch's published training corpora.
-For guitar in a verified SW Fixed separation bundle or alongside aligned accompaniment,
+For guitar in a verified SW Fixed separation bundle with the evaluated model hash,
 use a separate onset-led decoder. Its frame threshold is 0.38, onset-peak threshold 0.70,
 minimum four frames, and release after two consecutive below-threshold frames.
 Strong residual legato activity is retained, and each candidate is anchored to a nearby
 pitch-specific attack within seven frames without crossing the previous same-pitch release.
-Studio also uses this decoder for estimated guitar tracks from its own separator.
+Pass the verified bundle to Studio using `--stem-bundle /path/to/manifest.json` instead
+of individual `--stem` arguments. The song agent does this automatically. The bundle
+must match the recording; the guitar output hash is checked again after import and
+on reanalysis. Ordinary supplied stems, even with aligned accompaniment, and outputs
+of unevaluated separators use the unchanged isolated-guitar decoder.
 The frozen human Guitar-TECHS/MUSDB controlled mixtures improved separated guitar
 onset+pitch F1 from 0.444 to 0.671 on 26 recordings (paired composition bootstrap
 95% improvement interval +0.174 to +0.287); onset+offset F1 rose from 0.262 to 0.474.

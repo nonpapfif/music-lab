@@ -13,7 +13,7 @@ from acoustic.arrangement_source import build_source
 from acoustic.note_model import SHA256, BasicPitch
 from acoustic.source_midi import SourceMidiWriter
 from acoustic.transcription import GridTranscriber
-from acoustic.transcription_instruments import has_guitar_mix_context, source_family
+from acoustic.transcription_instruments import source_family, sw_guitar_stems
 from acoustic.transcription_media import AudioStageError, _digest, decode
 from audio_transcription import (
     Record,
@@ -215,6 +215,7 @@ def write_candidates(
     layers = []
     writer = SourceMidiWriter(family_for=source_family)
     transcriber = GridTranscriber(family_for=source_family)
+    mixed_guitars = sw_guitar_stems(bundle)
     for layer_id in layer_ids:
         audio_path = Path(bundle["stem_paths"][layer_id])
         samples = decode(audio_path)
@@ -225,12 +226,7 @@ def write_candidates(
             evidence = {key: value for key, value in evidence.items() if key != "hist"}
         else:
             family = source_family(layer_id)
-            model_id = bundle.get("model", {}).get("id")
-            mixed_guitar = family == "guitar" and (
-                has_guitar_mix_context(bundle["stem_paths"])
-                or model_id in {"guitar-bsroformer", "bs-roformer-sw-fixed-installed"}
-            )
-            if mixed_guitar:
+            if layer_id in mixed_guitars:
                 spans = model.predict(samples, family=family, guitar_from_mix=True)
             else:
                 spans = model.predict(samples, family=family)

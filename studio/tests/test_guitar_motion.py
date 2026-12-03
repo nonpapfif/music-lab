@@ -222,5 +222,5 @@ def test_realized_mark_accepts_transcription_guitar_aliases(alias: str) -> None:
             {"string_fret": []},
         ],
     }
-    labels = guitar_marks(p, assignment, (0.5,) * 4)[(0, 69)]
+    labels = guitar_marks(p, assignment, (0.5,) * 4, enabled=True)[(0, 69)]
     assert labels == ["P.M.", "Vib."] if "vibrato" in MOTION_KINDS else labels == ["P.M."]

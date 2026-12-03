@@ -132,6 +132,7 @@ def score_item(item: Record, profile: Record, output: Path, tabcnn: bool = False
     result = GridTranscriber(
         CachedBasicPitch([NoteSpan(**n) for n in item["raw_notes"]]),
         dedicated_guitar=True,
+        guitar_palm_mute=True,
     ).transcribe("guitar", "user_supplied", x, timeline, 4, 4)
     evidence = SourceEvidence(x, timeline)
     evidence.add_track(result)

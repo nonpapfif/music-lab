@@ -96,17 +96,16 @@ lead-guitar, rhythm-guitar, acoustic-guitar, electric-guitar, and guitars use th
 settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth settings.
 Keyboard labels (including digital-piano, electric-piano, organ and harpsichord) are
 eligible for the unchanged keyboard decoder. These aliases keep their layer IDs and
-base roles. The transcription family determines native-instrument fit during allocation
-and whether a source is a core band stem in band-live. Named keyboard stems compete
-for the declared keyboard setups instead of receiving additional-source coverage or
-cover sound suggestions. Source MIDI programs and
-note-based ensemble chord/key evidence follow the transcription family as well.
-Lead/rhythm guitar keep their harmony role instead of acquiring native guitar's
+base roles. Source MIDI programs and note-based ensemble chord/key evidence follow the
+transcription family as well. Lead/rhythm guitar use the native guitar fit bonus during
+allocation but keep their harmony role instead of acquiring native guitar's
 pulse protection. Like other guitar sources, they can still be assigned to another
 playable instrument when the guitarist is occupied. Guitar articulation marks require
-a realized guitar part. The 19-label CLI test verifies the model settings, original
-source IDs and roles, source programs, and nonempty ensemble harmony on fixed
-model-free evidence.
+a realized guitar part. Keyboard and synth aliases retain the existing arrangement
+family and additional-source coverage policy; reclassifying these aliases as core
+reduced coverage of simultaneous keyboard-family layers in the held-out comparison.
+The 19-label CLI test verifies the model settings, original source IDs and roles,
+source programs, and nonempty ensemble harmony on fixed model-free evidence.
 
 The transcription-model compatibility check compares exports from the same
 already-transcribed source without rerunning transcription. Allocation and score-notation

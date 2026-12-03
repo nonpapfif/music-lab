@@ -180,6 +180,43 @@ AU/BS Roformer/agy checks, limitations, and the four existing song-stem candidat
 The model JSON includes training features and fitted coefficients, so do not put it or
 rendered audio in Git. No device control is implemented in this analyzer.
 
+### Real-plugin and separated-domain benchmark
+
+Round 2 uses the same player-disjoint GuitarSet sources, re-read at four seconds,
+and actual Nolly X, Cory Wong X and Tim Henson X AU settings with exact readback
+receipts. The five shared effect-presence heads have compatible labels across the
+synthetic, AU and separated domains. The independently fitted subtype heads remain
+hypotheses; an AU reverb switch does not supply a room/hall ground truth. Nominal
+amp and cab dial probes do not imply a universal QC gain or physical cabinet setting.
+
+The version-2 fitted-model format supports presence gating and optional nonlinear
+ridge heads. The old version-1 artifact remains supported. The CLI uses the saved
+model's benchmark window when no duration is specified; a different window is flagged.
+Nothing applies presets or changes the default separation route.
+
+The experiment uses the established external experiment root and installed runtime:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+for plugin in Nolly 'Cory Wong' 'Tim Henson'; do
+  PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --plugin "$plugin"
+done
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" \
+  --backing /path/to/slakh-test-excerpts
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+PYTHONPATH=. uv run --locked python research/run_guitar_fx_separation.py "$experiment"
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --collect-separated
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_fit.py "$experiment"
+```
+
+The separator command requires the shared queue/lock to permit this worker and
+respects queued turns; it may return 75 when another worker is reserved or waiting.
+Resume pending batches only when authorized by the queue. The 280 prepared mix
+windows have disjoint player and backing-track splits. All receipts, rendered audio,
+fitted models and per-domain scored items remain in `round2/` outside Git.
+The two-domain `--no-sep` ablation is a separate comparison, not a substitute for
+the measured separated-domain benchmark.
+
 ## Verify
 
 ```sh

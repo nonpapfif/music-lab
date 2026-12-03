@@ -61,8 +61,11 @@ The separated-reference experimental ranker is an explicit option. The independe
 216-query test tied the baseline in top-1 retrieval (173/216); top-5 increased
 from 195 to 197 and seed parameter MAE decreased from 0.20840 to 0.19859.
 The paired top-1 interval includes zero, so the baseline remains the default. Pass the raw `synth.wav`
-as the reference and provide all nine other model outputs (exactly the same stereo 48 kHz
-sample count, same timeline, and unchanged relative gains). The JSON map uses paths relative
+as the reference and provide all nine other model outputs (the same native sample rate,
+stereo channels, sample count, timeline, and unchanged relative gains). Native Mega53
+44.1 kHz WAVs can be supplied directly; the matcher resamples all ten to the 48 kHz
+scoring rate through the same loader used in the benchmark. Input copies retain their
+original bytes and hashes. The JSON map uses paths relative
 to its own directory or absolute WAV paths:
 
 ```json

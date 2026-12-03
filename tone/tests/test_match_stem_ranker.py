@@ -7,6 +7,7 @@ from unittest.mock import patch
 import numpy as np
 
 from minifreak_lab._file_hash import sha
+from minifreak_lab.match_features import read_wav
 from minifreak_lab.match_midi import MidiPhrase
 from minifreak_lab.match_render import PatchInspection, RenderedPhrase, write_raw_wav
 from minifreak_lab.match_stem_features import PAIR_COLUMNS
@@ -148,6 +149,141 @@ class FrozenStemRankerTest(unittest.TestCase):
             self.assertTrue(report["A"]["reload_validation_passed"])
             self.assertTrue(report["B"]["reload_validation_passed"])
             self.assertEqual(pairs.call_count, 2)
+
+    def test_native_stereo_stems_match_preconverted_ranking_and_preserve_inputs(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
+            patch("minifreak_lab.matcher.catalog") as catalog,
+        ):
+            root = Path(temporary).resolve()
+            native, converted = root / "native", root / "converted"
+            native.mkdir()
+            converted.mkdir()
+            midi = root / "phrase.mid"
+            midi.write_bytes(b"midi")
+            native_rate, scoring_rate = 44100, 48000
+            spans = ((0.05, 0.35), (0.45, 0.75))
+
+            def tone(
+                rate: int, frequency: float
+            ) -> np.ndarray[tuple[int, ...], np.dtype[np.float32]]:
+                time = np.arange(rate) / rate
+                gate = ((time >= 0.05) & (time < 0.35)) | ((time >= 0.45) & (time < 0.75))
+                return np.stack(
+                    (
+                        0.2 * gate * np.sin(2 * np.pi * frequency * time),
+                        0.16 * gate * np.sin(2 * np.pi * frequency * time + 0.3),
+                    )
+                ).astype(np.float32)
+
+            for name in STEM_NAMES:
+                stem = tone(native_rate, 440 if name == "synth" else 900)
+                path = native / f"{name}.wav"
+                write_raw_wav(path, stem if name == "synth" else stem * 0.01, native_rate)
+                resampled, rate = read_wav(path, scoring_rate)
+                write_raw_wav(converted / path.name, resampled, rate)
+            paths = {name: f"{name}.wav" for name in STEM_NAMES - {"synth"}}
+            for directory in (native, converted):
+                (directory / "stem-map.json").write_text(json.dumps(paths))
+            source_paths = []
+            for name in ("a", "b", "c"):
+                source = root / f"{name}.native"
+                source.write_bytes(name.encode())
+                source_paths.append(source)
+            catalog.return_value = [
+                {"file_path": str(source), "category": label}
+                for source, label in zip(source_paths, ("Lead", "Bass", "Pad"), strict=True)
+            ]
+            candidate_audio = [
+                read_wav(converted / "synth.wav")[0],
+                tone(scoring_rate, 650),
+                tone(scoring_rate, 1200),
+            ]
+            candidates = [
+                RenderedPhrase(
+                    audio.astype(np.float32),
+                    scoring_rate,
+                    source.read_bytes(),
+                    {"Vcf_Cutoff": 0.4},
+                    "test",
+                )
+                for audio, source in zip(candidate_audio, source_paths, strict=True)
+            ]
+            renderer = renderer_type.return_value.__enter__.return_value
+            renderer.plugin_identity = "test"
+            renderer.plugin_version = "test"
+            renderer.midi_info = MidiPhrase((), spans, 0.8)
+            renderer.inspect.return_value = PatchInspection("Test", {}, {}, (), ())
+            reports = []
+            for directory in (native, converted):
+                renderer.render_candidate.side_effect = candidates + [candidates[0]] * 8
+                renderer.render.return_value = candidates[0]
+                out = root / f"{directory.name}-match"
+                status = match(
+                    directory / "synth.wav",
+                    midi,
+                    out,
+                    root / f"{directory.name}-cache",
+                    presets=tuple(map(str, source_paths)),
+                    max_trials=0,
+                    tail_seconds=0.2,
+                    factory_ranking="separated",
+                    stem_map=directory / "stem-map.json",
+                )
+                report = json.loads((out / "manifest.json").read_text())
+                self.assertEqual(status, "complete", report.get("error"))
+                self.assertEqual(report["selected_source"]["source"], str(source_paths[0]))
+                self.assertEqual(
+                    report["reference"]["original_sample_rate"],
+                    native_rate if directory == native else scoring_rate,
+                )
+                for name, row in report["stem_references"].items():
+                    original = directory / f"{name}.wav"
+                    self.assertEqual(row["sha256"], sha(original))
+                    self.assertEqual(sha(out / row["file"]), sha(original))
+                reports.append(report)
+            before, after = reports
+            for left, right in zip(
+                before["factory_candidates"], after["factory_candidates"], strict=True
+            ):
+                self.assertEqual(left["ranking_components"], right["ranking_components"])
+                self.assertEqual(left["ranking_score"], right["ranking_score"])
+            self.assertEqual(
+                [r["source"] for r in before["shortlist"]],
+                [r["source"] for r in after["shortlist"]],
+            )
+
+            bad_inputs = {
+                "rate": (tone(scoring_rate, 900), scoring_rate),
+                "channels": (tone(native_rate, 900)[:1], native_rate),
+                "frames": (tone(native_rate, 900)[:, :-1], native_rate),
+            }
+            for label, (audio, rate) in bad_inputs.items():
+                with self.subTest(mismatch=label):
+                    bad = native / f"bad-{label}.wav"
+                    write_raw_wav(bad, audio, rate)
+                    stem_map = native / f"bad-{label}.json"
+                    stem_map.write_text(json.dumps({**paths, "keys": bad.name}))
+                    renderer.render_candidate.reset_mock()
+                    out = root / f"bad-{label}-match"
+                    status = match(
+                        native / "synth.wav",
+                        midi,
+                        out,
+                        root / f"bad-{label}-cache",
+                        presets=tuple(map(str, source_paths)),
+                        max_trials=0,
+                        tail_seconds=0.2,
+                        factory_ranking="separated",
+                        stem_map=stem_map,
+                    )
+                    report = json.loads((out / "manifest.json").read_text())
+                    self.assertEqual(status, "failed")
+                    self.assertIn(
+                        "Stem keys does not match the synth WAV timeline", report["error"]
+                    )
+                    renderer.render_candidate.assert_not_called()
 
     def test_gate_uses_paired_interval_and_both_noninferiority_conditions(self) -> None:
         outcome = {

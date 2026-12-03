@@ -1014,8 +1014,8 @@ def match(
             stem_references = None
             metadata = {}
             if separated_paths is not None:
-                if original_rate != config.sample_rate or original.shape[0] != 2:
-                    raise ValueError("Separated ranking requires aligned stereo 48 kHz WAVs")
+                if original.shape[0] != 2:
+                    raise ValueError("Separated ranking requires aligned stereo WAVs")
                 copied = inputs / "stems"
                 copied.mkdir()
                 stems = {"synth": _align(audio, frames)}
@@ -1028,7 +1028,12 @@ def match(
                     stem, rate = read_wav(dest)
                     if rate != original_rate or stem.shape != original.shape:
                         raise ValueError(f"Stem {name} does not match the synth WAV timeline")
-                    stems[name] = _align(stem, frames)
+                    scoring_audio = (
+                        stem
+                        if rate == config.sample_rate
+                        else read_wav(dest, config.sample_rate)[0]
+                    )
+                    stems[name] = _align(scoring_audio, frames)
                     report["stem_references"][name] = {
                         "source": str(path), "file": str(dest.relative_to(output)),
                         "sha256": sha(dest),

@@ -60,10 +60,11 @@ def interval_metrics(reference: list[NoteSpan], prediction: list[NoteSpan]) -> R
 
 
 def fidelity(reference: list[NoteSpan], prediction: list[NoteSpan]) -> Record:
+    """Pair distinct same-class pitches one-to-one within matched attack groups for register MAE."""
     ref_groups = attack_groups(reference)
     pred_groups = attack_groups(prediction)
     chord_cover = []
-    register = []
+    register: list[int] = []
     if ref_groups and pred_groups:
         delta = np.abs(
             np.array([g[0].start for g in ref_groups])[:, None] - [g[0].start for g in pred_groups]
@@ -80,10 +81,12 @@ def fidelity(reference: list[NoteSpan], prediction: list[NoteSpan]) -> Record:
             observed = {n % 12 for n in found}
             if len(pcs) >= 2:
                 chord_cover.append(len(pcs & observed) / len(pcs | observed))
-            for pitch in expected:
-                distances = [abs(n - pitch) for n in found if (n - pitch) % 12 == 0]
-                if distances:
-                    register.append(min(distances))
+            for pitch_class in pcs & observed:
+                ref = sorted(n for n in expected if n % 12 == pitch_class)
+                pred = sorted(n for n in found if n % 12 == pitch_class)
+                distances = np.abs(np.array(ref)[:, None] - pred)
+                a, b = linear_sum_assignment(distances)
+                register.extend(int(distance) for distance in distances[a, b])
     return {
         "pitch_onset": note_metrics(
             [Attack(n.pitch, n.start) for n in reference],

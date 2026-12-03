@@ -59,6 +59,14 @@ def test_ground_truth_diagnostics_separate_rhythm_voicing_register_and_duration(
     assert result["matched_pitch_class_register_mae"] == 4
 
 
+def test_register_diagnostic_does_not_reuse_predicted_pitch() -> None:
+    reference = [NoteSpan(60, 0, 0.4, 1), NoteSpan(72, 0, 0.4, 1)]
+    prediction = [NoteSpan(60, 0, 0.4, 1)]
+    result = fidelity(reference, prediction)
+    assert result["matched_register_samples"] == 1
+    assert result["matched_pitch_class_register_mae"] == 0
+
+
 def test_range_probe_counts_octave_collision_separately_from_skill() -> None:
     from arrangement.allocation import arrange
 

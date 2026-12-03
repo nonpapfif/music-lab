@@ -1,0 +1,177 @@
+"""Offline contract and integrity checks for the song evidence entry point."""
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import song_agent as agent
+
+
+class EvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.audio = self.root / "source.wav"
+        self.audio.write_bytes(b"source")
+        self.config = {
+            "audio": agent.file_record(self.audio),
+            "title": "Test song",
+            "artist_song": "test-song",
+            "kind": "studio",
+            "version": "test-version",
+            "assets": str(self.root),
+            "start": 2.0,
+            "end": 6.0,
+        }
+
+    def runner(self):
+        return agent.Pipeline(self.root, self.config, None)
+
+    def test_preserved_result_and_provenance(self):
+        calls = []
+
+        def action(work):
+            artifact = work / "artifact.json"
+            agent.save(artifact, {"count": 42})
+            calls.append(work)
+            return {"count": 42}, [artifact], "model-hash"
+
+        first = self.runner()
+        first.stage("measurement", (), "test-cli", ["not listening verified"], action)
+        second = self.runner()
+        second.stage("measurement", (), "test-cli", [], action)
+        self.assertEqual(first.results, second.results)
+        self.assertEqual(len(calls), 1)
+        record = second.results["measurement"]
+        self.assertEqual(record["model_hash"], "model-hash")
+        self.assertEqual(record["source_time_range"]["start"], 2.0)
+        self.assertEqual(record["source_time_range"]["end"], 6.0)
+        self.assertEqual(record["data"], {"count": 42})
+        self.assertEqual(record["human_listening"], "not_verified")
+        self.assertIsNone(record["confidence"])
+        self.assertEqual(record["source_sha256"], self.config["audio"]["sha256"])
+        self.assertEqual(len(record["git_commit"]), 40)
+        with self.assertRaises(FileExistsError):
+            agent.save(calls[0] / "evidence.json", {"replacement": True})
+        self.assertEqual(agent.read(calls[0] / "evidence.json"), record)
+        (calls[0] / "artifact.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "Saved evidence changed"):
+            self.runner().stage("measurement", (), "test-cli", [], action)
+
+    def test_unavailable_then_resume_with_dependency(self):
+        def unavailable(work):
+            raise agent.Unavailable("not available on this checkout")
+
+        def available(work):
+            return {"value": 3}, [], None
+
+        first = self.runner()
+        first.stage("upstream", (), "measurement", [], unavailable)
+        first.stage("downstream", ("upstream",), "consumer", [], available)
+        self.assertEqual(first.results["upstream"]["status"], "unconfirmed")
+        self.assertEqual(first.results["downstream"]["status"], "unconfirmed")
+        first_files = list(self.root.glob("*/*/evidence.json"))
+        before = {path: path.read_bytes() for path in first_files}
+        second = self.runner()
+        second.stage("upstream", (), "measurement", [], available)
+        second.stage("downstream", ("upstream",), "consumer", [], available)
+        self.assertEqual(second.results["downstream"]["status"], "complete")
+        self.assertEqual(second.results["upstream"]["data"], {"value": 3})
+        self.assertEqual(
+            second.results["downstream"]["dependencies"],
+            [second.results["upstream"]["id"]],
+        )
+        self.assertEqual(before, {path: path.read_bytes() for path in first_files})
+
+    def test_evidence_synthesis_order_only(self):
+        runner = self.runner()
+        runner.stage(
+            "known",
+            (),
+            "detector",
+            ["candidate"],
+            lambda work: (
+                {"pitch": 65, "fx": None},
+                [],
+                "digest",
+            ),
+        )
+        runner.stage(
+            "missing",
+            ("known",),
+            "unavailable",
+            [],
+            lambda work: (
+                {},
+                [],
+                None,
+            ),
+        )
+        evidence = agent.claims(runner.results)
+        order = list(reversed(evidence))
+        draft = agent.note(self.config, evidence, order)
+        self.assertIn('"pitch": 65', draft)
+        self.assertIn('"fx": null', draft)
+        self.assertIn("Null means unconfirmed", draft)
+        self.assertLess(draft.index("### Missing"), draft.index("### Known"))
+        for selection in (
+            {"evidence_order": order, "pitch": 72},
+            {"evidence_order": [order[0], order[0]]},
+            {"evidence_order": ["unknown-id", order[1]]},
+            {"evidence_order": [order[0]]},
+            {"evidence_order": [None, order[1]]},
+        ):
+            with self.assertRaises(ValueError):
+                agent.validate_order(selection, evidence)
+        with patch.object(
+            agent,
+            "local_synthesis",
+            return_value={"evidence_order": order, "pitch": 100},
+        ):
+            path = agent.draft(
+                self.root, self.config, evidence, "http://localhost", "model"
+            )
+        self.assertIn('"pitch": 65', path.read_text())
+        self.assertNotIn('"pitch": 100', path.read_text())
+        self.assertIn("local_error", agent.read(path.parent / "synthesis.json"))
+
+    def test_shared_lock_never_removes_another_owner(self):
+        (self.root / "sep.reserved").write_text("another worker")
+        with self.assertRaises(agent.Unavailable), agent.model_lock(self.root):
+            self.fail("Should not acquire a reservation")
+        (self.root / "sep.reserved").unlink()
+        lock = self.root / "sep.lock"
+        lock.mkdir()
+        (lock / "owner").write_text("another worker")
+        with self.assertRaises(agent.Unavailable), agent.model_lock(self.root):
+            self.fail("Should not acquire another worker's lock")
+        self.assertEqual((lock / "owner").read_text(), "another worker")
+        (lock / "owner").unlink()
+        lock.rmdir()
+        with self.assertRaises(RuntimeError), agent.model_lock(self.root):
+            self.assertIn(str(os.getpid()), (lock / "owner").read_text())
+            raise RuntimeError("job failed")
+        self.assertFalse(lock.exists())
+
+    def test_local_endpoint_refuses_public_host(self):
+        for endpoint in (
+            "https://api.openai.com/v1/chat/completions",
+            "https://8.8.8.8/",
+        ):
+            with self.assertRaises(ValueError):
+                agent.local_synthesis(endpoint, "example", "test")
+
+    def test_no_overwrite_publish(self):
+        path = self.root / "evidence.json"
+        agent.save(path, {"x": 1})
+        with self.assertRaises(FileExistsError):
+            agent.save(path, {"x": 2})
+        self.assertEqual(json.loads(path.read_text()), {"x": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()

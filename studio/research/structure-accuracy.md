@@ -20,6 +20,11 @@ The optional source must match the exact prepared audio and bar clock.
 Existing prepared bundles retain their published section revision. Prepare a new bundle to
 evaluate a new section estimator on the same source.
 
+The timeline records the established activity/phrase section ranges as `key_sections`.
+Both direct and prepared Studio sources use those ranges for regional key estimation.
+This preserves the master key windows and printed key signatures on identical audio and
+note evidence. The rehearsal map and the key estimator have independent evidence.
+
 ## Reproduce the benchmark
 
 The external experiment contains the public audio, original annotations, hashes, frozen song
@@ -52,6 +57,12 @@ evaluation uses the same prepared audio, bar grid and energies for the original
 Boundary detection uses one-to-one mir_eval matching at 0.5 and 3 seconds, with track endpoints
 trimmed. Pairwise frame clustering uses 100 ms samples. Functional accuracy is measured
 against the seven requested role classes; abstentions on an annotated role count as misses.
+For SALAMI-derived annotations, coincident parsed function labels are resolved using the
+last human annotation row at the timestamp. Earlier human rows have zero duration.
+Simultaneous roles on that row are retained together. Each reference frame counts once
+toward overall functional accuracy and accepts any explicitly annotated role. Per-role
+denominators can overlap. Fitting uses divided frame weight across simultaneous roles;
+tied dominant segment roles share the segment training weight.
 The JSON includes per-song metrics, group and role predictions, macro means, spread,
 and paired song-bootstrap 95% intervals.
 

@@ -54,6 +54,11 @@ ratio of mean framewise peak harmonic amplitudes in guitar and the
 strongest competing pitched stem is on one side of a frozen threshold.
 Penalize adaptive candidates by 0.005 tuning onset F1 to prefer a simpler
 fixed decoder unless the adaptive choice earns that complexity.
+Before any independent transcription, freeze a second human-focused policy
+using the equal-weight EGSet12/GuitarSet tuning objective, nonnegative onset
+change in each human tuning domain, Slakh decline no greater than 0.025, and
+the existing pooled offset floor. Report both policies, using a 97.5% paired
+interval for either to be eligible for the product (two comparisons).
 
 ## Reproduce
 
@@ -76,8 +81,11 @@ python -m research.guitar_mix_notes "$E" --separate --limit-seconds 3150
 python -m research.guitar_mix_notes "$E" --cache tune
 python -m research.guitar_mix_notes "$E" --tune
 python -m research.guitar_mix_notes "$E" --select
+python -m research.guitar_mix_notes "$E" --select-human
 python -m research.guitar_mix_notes "$E" --cache test
 python -m research.guitar_mix_notes "$E" --evaluate test --selection "$E/selection.json"
+python -m research.guitar_mix_notes "$E" --evaluate test \
+  --selection "$E/selection-human.json" --tag human-focused
 python -m research.guitar_mix_notes "$E" --cache overlap
 python -m research.guitar_mix_notes "$E" --evaluate overlap --selection "$E/selection.json"
 

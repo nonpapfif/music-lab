@@ -447,7 +447,9 @@ def backing_dominant_extras(
     return dict(counts)
 
 
-def paired_interval(rows: list[dict[str, Any]]) -> tuple[float, float, float]:
+def paired_interval(
+    rows: list[dict[str, Any]], confidence: float = 0.95
+) -> tuple[float, float, float]:
     """Resample composition clusters (paired), not individual attacks."""
     groups: dict[str, list[float]] = defaultdict(list)
     for row in rows:
@@ -463,10 +465,11 @@ def paired_interval(rows: list[dict[str, Any]]) -> tuple[float, float, float]:
         ]
     )
     means = [delta for group in values for delta in group]
+    tail = 50 * (1 - confidence)
     return (
         float(np.mean(means)),
-        float(np.percentile(bootstrap, 2.5)),
-        float(np.percentile(bootstrap, 97.5)),
+        float(np.percentile(bootstrap, tail)),
+        float(np.percentile(bootstrap, 100 - tail)),
     )
 
 
@@ -620,7 +623,7 @@ def tune(folder: Path, *, slakh_only: bool) -> None:
     print(ranked[0], flush=True)
 
 
-def select(folder: Path) -> None:
+def select(folder: Path, *, human_focused: bool = False) -> None:
     """Select once on tuning data; no hard tuning or extra separator is presumed."""
     rows = load_items(folder, "tune")
     tuning_path = folder / "tuning-all.json"
@@ -638,9 +641,23 @@ def select(folder: Path) -> None:
         return grouped_mean(rows, scores)
 
     baseline_offset = offsets(Policy())
+    ranked = tuning["ranked"]
+    if human_focused:
+        human_groups = [
+            [i for i, row in enumerate(rows) if row["cohort"] == cohort]
+            for cohort in ("egset12", "guitarset")
+        ]
+
+        def human_objective(record: dict[str, Any]) -> float:
+            policy = Policy(**record["policy"])
+            return float(
+                np.mean([np.mean([record["items"][i] for i in group]) for group in human_groups])
+            ) - (0.005 if policy.dominance_min or policy.dominance_max < 1e9 else 0.0)
+
+        ranked = sorted(ranked, key=human_objective, reverse=True)
     seen: set[Policy] = set()
     considered = []
-    for record in tuning["ranked"]:
+    for record in ranked:
         policy = Policy(**record["policy"])
         # Preserve pitch-shifted and alternate-tuning guitar possibilities by default.
         if policy.ensemble or policy.string_range != "none" or policy in seen:
@@ -661,7 +678,13 @@ def select(folder: Path) -> None:
             )
             for cohort in {row["cohort"] for row in rows}
         }
-        if min(cohort_delta.values()) < -0.01:
+        if human_focused:
+            if (
+                min(cohort_delta[cohort] for cohort in ("egset12", "guitarset")) < -1e-9
+                or cohort_delta["slakh"] < -0.025
+            ):
+                continue
+        elif min(cohort_delta.values()) < -0.01:
             continue
         offset = offsets(policy)
         considered.append(
@@ -674,12 +697,13 @@ def select(folder: Path) -> None:
         )
         if offset >= baseline_offset - 0.02:
             write_json(
-                folder / "selection.json",
+                folder / ("selection-human.json" if human_focused else "selection.json"),
                 {
                     "policy": asdict(policy),
                     "tuning_manifest_sha256": file_sha256(folder / "frozen.json"),
                     "tuning_scores_sha256": file_sha256(tuning_path),
                     "baseline": {"onset": baseline["mean"], "offset": baseline_offset},
+                    "objective": "human domains" if human_focused else "all domains",
                     "selected": considered[-1],
                     "considered": considered,
                 },
@@ -689,7 +713,7 @@ def select(folder: Path) -> None:
     raise AssertionError("The baseline should satisfy the selection rule")
 
 
-def evaluate(folder: Path, split: str, selection: Path) -> None:
+def evaluate(folder: Path, split: str, selection: Path, *, tag: str = "") -> None:
     selection_record = read_json(selection)
     if selection_record["tuning_manifest_sha256"] != file_sha256(folder / "frozen.json"):
         raise ValueError("Selection belongs to another frozen manifest")
@@ -735,7 +759,8 @@ def evaluate(folder: Path, split: str, selection: Path) -> None:
                 else {},
             }
         )
-    write_json(folder / f"results-{split}.json", results)
+    suffix = f"-{tag}" if tag else ""
+    write_json(folder / f"results-{split}{suffix}.json", results)
     groups = sorted({row["cohort"] for row in results})
     summary = []
     for group in ["all", *groups]:
@@ -765,10 +790,11 @@ def evaluate(folder: Path, split: str, selection: Path) -> None:
                 "group": group,
                 "count": len(subset),
                 "paired_onset_interval": paired_interval(subset),
+                "paired_onset_interval_97_5": paired_interval(subset, confidence=0.975),
                 "metrics": metrics,
             }
         )
-    write_json(folder / f"summary-{split}.json", summary)
+    write_json(folder / f"summary-{split}{suffix}.json", summary)
 
 
 def main() -> None:
@@ -780,6 +806,8 @@ def main() -> None:
     parser.add_argument("--evaluate", choices=("test", "overlap"))
     parser.add_argument("--selection", type=Path)
     parser.add_argument("--select", action="store_true")
+    parser.add_argument("--select-human", action="store_true")
+    parser.add_argument("--tag", default="")
     parser.add_argument("--separate", action="store_true")
     parser.add_argument("--limit-seconds", type=int, default=3150)
     args = parser.parse_args()
@@ -797,10 +825,12 @@ def main() -> None:
         tune(args.folder, slakh_only=args.slakh_only)
     if args.select:
         select(args.folder)
+    if args.select_human:
+        select(args.folder, human_focused=True)
     if args.evaluate:
         if args.selection is None:
             parser.error("--evaluate requires a frozen --selection")
-        evaluate(args.folder, args.evaluate, args.selection)
+        evaluate(args.folder, args.evaluate, args.selection, tag=args.tag)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ chooses the first three cases per cohort after sorting SHA-256 of the case ID,
 except eight vocal FX clips and twelve guitar FX clips per cohort, one integration
 arrangement, all five integration transcription clips (guitar and synth), and all
 MiniFreak RMS partitions and saved synth rank matrices.
+The alias guard visits all 19 pitched labels in both modes.
 The fresh synth mixture condition keeps all 18 queries and all eligible
 candidates. Sampling is independent of recorded scores. It never selects
 based on the current prediction.
@@ -56,6 +57,7 @@ and external calibration models used. They are intentionally stored on the SSD.
 | minifreak-match | 96 selected presets, 94 eligible measured reload pools; `minifreak-match/test-6db*` | Run the actual production RMS validation calculation on every real five-vs-five relabeling (23,688 per endpoint) and true edit group. No fresh plugin render or hardware validation. |
 | synth-tone | Historical 58 clean, 33 mix, 33 separated queries; fresh 64 clean, 18 mix, 18 separated; Round 2 243 and Round 3 216 separated queries; `synth-tone/cached`, `data-5.1.2`, `round2/test`, `round3/test` | Fresh mixed audio measures the production shared ranking, and the actual opt-in separated runtime ranks the frozen feature matrix. Full also re-extracts historical and fresh audio features and rebuilds both separated pair matrices from the saved stem batches. |
 | song-agent | 4 keys, 5 notes, 8 vocal FX, 2 arrangements; `song-agent/parity-tempo-source-b74d608`, original source stems | Actual integrated pipeline and ordinary standalone CLI on the same prepared clock. Exact parity, ground-truth accuracy, and physical violation counts. |
+| alias-equivalence | 19 canonical and alias labels from the transcription map and stem bundle docs; `accuracy-suite/alias-fixture` | Run normal Studio CLI with one hash-pinned two-second GuitarSet excerpt and fixed companion stem, profiles and clock. Compare raw notes, harmonic evidence, source program/events, allocation, guide MIDI, score and TAB; exercise estimate-only bleed suppression and playable technique. |
 
 All published label caveats still apply: Slakh uses rendered MIDI, not annotated
 human synth performances; the GuitarSet and Guitar-TECHS training-overlap notes
@@ -64,6 +66,29 @@ The suite covers the registered product-facing held-out evaluations, not all
 historical tuning alternatives, unrelated research-only diagnostic refits, unmerged
 specialist follow-ups, or archived reserved data. It does not validate new
 separator outputs, new AU/VST renders, human listening, or hardware behavior.
+
+### Alias guard contract
+
+The alias fixtures use the same original audio, clock and profile per family.
+Guitar covers guitar, acoustic-guitar, electric-guitar, guitars, lead-guitar and
+rhythm-guitar; keys covers keys, piano, keyboard, keyboards, electric-piano,
+digital-piano, organ and harpsichord; synth covers synth, synthesizer,
+synthesiser, synth-lead and synth-pad.
+
+Source IDs and base roles must remain intact. The only intentional role
+distinction in this fixture is that lead-guitar and rhythm-guitar have
+`base_role=harmony`, not the native guitar `pulse`. Their pitch/hold reduction,
+allocation, fingering and resulting MIDI/score/TAB are compared against a
+canonical guitar arrangement with only the harmony role changed.
+The raw note, source MIDI, harmonic and bleed evidence must still match native
+guitar exactly. Only label references, generated file paths and the optional
+`Arranged from: <label>` notation cue are excluded as non-musical metadata.
+The guard verifies actual string/fret-to-pitch consistency on each sounding
+guitar cell and TAB note. An additional aligned estimate probe attenuates half a
+second of the same stem by 0.005; genuine quiet-stem suppression must trigger
+and produce the same evidence under every label. This is not a second
+separator run. A one-bar fixture cannot establish a regional key; Studio's
+separate alias harmony tests cover a multi-bar chord progression and local key.
 
 ## Results and gate
 
@@ -121,6 +146,7 @@ thresholds, removed arranged output, abstaining global keys, legacy chord
 mapping, disabled TAB optimizer, old synth spans, bypassed vocal presence,
 rules-only guitar FX, old reload test, old factory ranking, and damaged
 standalone song-agent key evidence). Only new run artifacts can be written.
+The alias mutation drops one formerly matching raw track projection.
 Each area must publish a metric failure (exit 1); a successful mutation,
 input error, or missing receipt is not proof of sensitivity.
 

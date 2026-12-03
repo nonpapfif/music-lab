@@ -34,6 +34,7 @@ AREAS = {
     "minifreak-match": ("tone", "tone_cases", "minifreak"),
     "synth-tone": ("tone", "tone_cases", "synth_tone"),
     "song-agent": ("studio", "song_cases", "song_agent"),
+    "alias-equivalence": ("studio", "alias_cases", "aliases"),
 }
 
 

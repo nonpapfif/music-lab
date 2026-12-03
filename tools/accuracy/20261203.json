@@ -1,5 +1,276 @@
 {
   "areas": {
+    "alias-equivalence": {
+      "baseline": {
+        "fast": {
+          "cases": 19,
+          "metrics": {
+            "guitar/bleed": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/decisions": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/guide_midi": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/phrases": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/score": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/source": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/source_midi": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/tab": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/tracks": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/validity": {
+              "n": 6,
+              "value": 1.0
+            },
+            "keys/bleed": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/decisions": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/guide_midi": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/phrases": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/score": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/source": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/source_midi": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/tracks": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/validity": {
+              "n": 8,
+              "value": 1.0
+            },
+            "synth/bleed": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/decisions": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/guide_midi": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/phrases": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/score": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/source": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/source_midi": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/tracks": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/validity": {
+              "n": 5,
+              "value": 1.0
+            }
+          }
+        },
+        "full": {
+          "cases": 19,
+          "metrics": {
+            "guitar/bleed": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/decisions": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/guide_midi": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/phrases": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/score": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/source": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/source_midi": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/tab": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/tracks": {
+              "n": 6,
+              "value": 1.0
+            },
+            "guitar/validity": {
+              "n": 6,
+              "value": 1.0
+            },
+            "keys/bleed": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/decisions": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/guide_midi": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/phrases": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/score": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/source": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/source_midi": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/tracks": {
+              "n": 8,
+              "value": 1.0
+            },
+            "keys/validity": {
+              "n": 8,
+              "value": 1.0
+            },
+            "synth/bleed": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/decisions": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/guide_midi": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/phrases": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/score": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/source": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/source_midi": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/tracks": {
+              "n": 5,
+              "value": 1.0
+            },
+            "synth/validity": {
+              "n": 5,
+              "value": 1.0
+            }
+          }
+        }
+      },
+      "inventory": "accuracy-suite/frozen-78cdb90-v2/alias-equivalence-final.json",
+      "noise": {
+        "guitar/bleed": 1e-09,
+        "guitar/decisions": 1e-09,
+        "guitar/guide_midi": 1e-09,
+        "guitar/phrases": 1e-09,
+        "guitar/score": 1e-09,
+        "guitar/source": 1e-09,
+        "guitar/source_midi": 1e-09,
+        "guitar/tab": 1e-09,
+        "guitar/tracks": 1e-09,
+        "guitar/validity": 1e-09,
+        "keys/bleed": 1e-09,
+        "keys/decisions": 1e-09,
+        "keys/guide_midi": 1e-09,
+        "keys/phrases": 1e-09,
+        "keys/score": 1e-09,
+        "keys/source": 1e-09,
+        "keys/source_midi": 1e-09,
+        "keys/tracks": 1e-09,
+        "keys/validity": 1e-09,
+        "synth/bleed": 1e-09,
+        "synth/decisions": 1e-09,
+        "synth/guide_midi": 1e-09,
+        "synth/phrases": 1e-09,
+        "synth/score": 1e-09,
+        "synth/source": 1e-09,
+        "synth/source_midi": 1e-09,
+        "synth/tracks": 1e-09,
+        "synth/validity": 1e-09
+      },
+      "noise_basis": "Exact semantic alias equality; no tolerance for label-independent output changes.",
+      "sha256": "f17d75e47d907f3fe305a175b6a2c7fcd665869eb78eea0d99124e0ba9ab9098"
+    },
     "arrangement-cover": {
       "baseline": {
         "fast": {

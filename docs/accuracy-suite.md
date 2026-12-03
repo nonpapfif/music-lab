@@ -81,6 +81,15 @@ Fast mode now includes 311 case IDs. See `accuracy-suite/revision2/REPORT.md`
 and the refresh run's `baseline-changes.json` for the current measurements,
 data hashes, independent false-pass reproductions, and test logs.
 
+The final refresh on master `8dc32be` (#63) measured the same 3,406 full
+groups in 1,756 seconds. No previously adopted item value, scoring eligibility,
+aggregate value/count, inventory hash, model hash or noise tolerance changed.
+After adoption, all 311 fast cases passed in 187 seconds and all 3,406 full
+cases passed in 1,230 seconds. The independent full replay exactly reproduced
+42,493 finite item metric values and 317 undefined slots. See
+`accuracy-suite/revision3/REPORT.md` and `VERIFICATION.json` there for the final
+receipts and the rejected two-full-only-case eligibility-swap transaction.
+
 ### Alias guard contract
 
 The alias fixtures use the same original audio, clock and profile per family.
@@ -139,7 +148,8 @@ malformed metrics, or a worker that fails to publish a result all fail the run.
 An improved metric does not cancel a decreased metric in another cohort.
 
 The lock retains the historical PR #45 values and fully pins the refreshed
-master measurements. At 9434f52, song-agent's two arrangement cases have
+master measurements. The final 8dc32be refresh retains the 9434f52 values:
+song-agent's two arrangement cases have
 core F1 .394157 and non-band F1 .244625, compared with the previous
 78cdb90 non-band floor .170724. Both arrangements are now in fast mode;
 all 19 direct-vs-integrated comparisons remain exact with zero physical
@@ -213,5 +223,7 @@ The alias mutation drops one formerly matching raw track projection.
 Each area must publish a metric failure (exit 1); a successful mutation,
 input error, or missing receipt is not proof of sensitivity.
 
-For the original PR numbers see `accuracy-suite/REPORT.md`; for current-master
-refresh and targeted review regressions see `accuracy-suite/revision2/REPORT.md`.
+For the original PR numbers see `accuracy-suite/REPORT.md`; for the measured
+trade-offs and first review corrections see `accuracy-suite/revision2/REPORT.md`.
+The final master refresh and adoption regression evidence is in
+`accuracy-suite/revision3/REPORT.md`.

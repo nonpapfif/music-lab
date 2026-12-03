@@ -466,3 +466,7 @@ def synth_tone(ctx):
             [*inputs, *audio_inputs, *receipt["stem_hashes"].items()],
             quick=False,
         )
+
+    from .synth_route_cases import synth_route
+
+    synth_route(ctx)

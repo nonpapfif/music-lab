@@ -111,3 +111,48 @@ supports this intentional decoder change, not an assertion of general arranged-s
 Model eligibility and decoder selection both use transcription aliases, including lead-guitar,
 rhythm-guitar, synth-lead, synth-pad and cataloged keyboard labels. The arrangement family and
 original layer ID are preserved. Ordinary keyboard labels retain the legacy decoder thresholds.
+
+## Same-clock separated-stem condition
+
+The separated scenario is a deterministic subset of the existing frozen Slakh test items:
+three guitar, three synth lead, three synth pad, two piano, two organ, and two bass
+(after the priority instruments). The selection uses only label count, distinct song
+identity, and aligned active distractor availability, not transcription scores.
+For each target clip we retain its original reference intervals and audio sample clock,
+add the existing full-length stems of the other broad instrument families at that
+exact original offset, and optionally a rendered drum stem from the same public song.
+A single common gain avoids clipping. No additional same-family target notes are mixed.
+This is a controlled multi-instrument condition, not a commercial or full-song live
+mixture. The plan records source identities, common gain, exact original offsets and hashes.
+
+Prepare the plan once, under the same experiment root:
+
+```sh
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.separated "$E" prepare
+```
+
+The separator uses the ordinary Studio recording timeline and stem bundle commands.
+SW Fixed provides guitar, piano, and bass; Mega-53 provides synth and organ. These
+model conditions are intentionally reported separately rather than claiming a single
+separator wins. The original frozen note reference is unchanged; the prepared bundle
+must retain the exact 44.1 kHz frame count. The chosen isolated settings are applied
+without tuning on the separated test set.
+
+Run all covered models only in an authorized, exclusive shared-machine lock window.
+Each invocation has a bounded item-boundary deadline (default 35 minutes), and
+completed bundle/score receipts are reused. Add `--include-bass` only after the
+priority conditions:
+
+```sh
+"$A/.venv/bin/python" -m research.transcription_gt.separated "$E" separate
+"$A/.venv/bin/python" -m research.transcription_gt.separated "$E" basic
+"$A/.venv/bin/python" -m research.transcription_gt.separated "$E" tabcnn
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.separated "$E" tsumugi
+PYTHONPATH="$E/muscriptor-src:$PYTHONPATH" HF_HUB_OFFLINE=1 \
+  "$E/muscriptor-env/bin/python" -m research.transcription_gt.separated \
+  "$E" muscriptor --weights "$WEIGHTS"
+```
+
+MuScriptor's original held-out sweep can be resumed with `--minutes 45 --parts guitar keyboard`
+and then `--parts bass`. This bounds each invocation without changing the frozen model
+configuration or item order. Its cache verifies both the model hash and the input hash.

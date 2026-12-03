@@ -119,6 +119,15 @@ confirmation predictions remain separate. This is a follow-up experiment
 motivated by the first pilot, not a retrospective replacement of its held-out
 scores.
 
+The separate prospective release-only experiment tunes on progression-2
+human tuning clips, then evaluates 30 unused progression-1 performances
+from players 03–05. It matches candidate endings to nearby same-pitch
+baseline attacks without introducing or moving attacks, and clips each
+release to the next same-pitch onset. It measures onset+offset F1 with
+identical onset lists as a hard guard. Run
+`python -m research.live_transcription_release "$E" prepare`, then
+`test`. The selected policy and held-out results are under `$E/release`.
+
 After adopting an independently validated policy, run `verify-product
 --adopted guitar` (or the adopted family names from the report) from the
 product commit. It reproduces the exact frozen note-list hashes using the

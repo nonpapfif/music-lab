@@ -315,15 +315,25 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
     return receipt
 
 
-def precache(root: Path, workers: int) -> None:
+def precache(root: Path, workers: int, mode: str = "known") -> None:
     selection = json.loads((root / "selection.json").read_text())
+    estimated = {}
+    if mode == "estimated":
+        estimated = {r["id"]: r for r in json.loads((root / "estimated.json").read_text())["items"]}
     unique: dict[tuple[str, int], tuple[Path, int]] = {}
     for item in selection["sources"]:
-        midi = root / "cases" / item["id"] / "known.mid"
-        if item["kind"] == "surge" and not midi.is_file():
+        midi = root / "cases" / item["id"] / f"{mode}.mid"
+        if mode == "known" and item["kind"] == "surge" and not midi.is_file():
             midi = Path(item["source"])
+        if mode == "estimated":
+            receipt = estimated[item["id"]]
+            if "error" in receipt:
+                print(item["id"], receipt["error"], flush=True)
+                continue
+            if sha(midi) != receipt["midi_sha256"]:
+                raise ValueError("Frozen estimated performance changed")
         if not midi.is_file():
-            raise ValueError("Known performance missing")
+            raise ValueError("Performance missing")
         frames = int(item["frames"])
         unique.setdefault((sha(midi), frames), (midi, frames))
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
@@ -616,12 +626,16 @@ if __name__ == "__main__":
     parser.add_argument("--prior-factory", type=Path)
     parser.add_argument("--frozen", type=Path)
     parser.add_argument("--workers", type=int, default=3)
-    parser.add_argument("--stage", choices=("bank-config", "precache-known", "test"), required=True)
+    parser.add_argument(
+        "--stage",
+        choices=("bank-config", "precache-known", "precache-estimated", "test"),
+        required=True,
+    )
     args = parser.parse_args()
     if args.stage == "bank-config" and args.prior_factory:
         configure_bank(args.root, args.prior_factory)
-    elif args.stage == "precache-known":
-        precache(args.root, args.workers)
+    elif args.stage in {"precache-known", "precache-estimated"}:
+        precache(args.root, args.workers, args.stage.removeprefix("precache-"))
     elif args.stage == "test" and args.frozen:
         evaluate(args.root, args.frozen, args.workers)
     else:

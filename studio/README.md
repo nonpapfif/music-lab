@@ -45,3 +45,7 @@ See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setu
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.
+
+For labelled separation benchmarks and controlled live-like conditions, see
+[the offline research utilities](research/README.md). They use separate external data
+and do not change the default separation path.

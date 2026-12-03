@@ -41,6 +41,7 @@ class CachedBasicPitch(BasicPitch):
         *,
         family: str | None = None,
         guitar_baseline: list[NoteSpan] | None = None,
+        guitar_from_mix: bool = False,
     ) -> list[NoteSpan]:
         assert family == "guitar"
         if guitar_baseline is not None:

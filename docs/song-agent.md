@@ -53,8 +53,9 @@ clock. Reused bundles are evidence review, not new separation.
 The standalone Basic Pitch and DSP transcription manifests retain their
 independent raw and quantized candidate evidence. For the final rehearsal
 package, the agent calls the normal `studio run --backend auto --profile
-band-live` path with the verified aligned stems and the exact recording
-manifest. Studio's own model-assisted grid, score-loss mitigations and
+band-live` path with `--stem-bundle` and the exact recording manifest.
+This preserves the separation model and guitar output hashes rather than
+treating the stems as unclassified uploads. Studio's own model-assisted grid, score-loss mitigations and
 non-band coverage are therefore used when available rather than substituting
 the standalone DSP-only grid for the arrangement. Its model status and
 source/chord evidence are recorded separately.

@@ -36,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     pipeline.add_argument("--stem", action="append", default=[], metavar="NAME=PATH")
     pipeline.add_argument(
+        "--stem-bundle", type=Path, help="Import aligned stems with verified separation provenance"
+    )
+    pipeline.add_argument(
         "--tsumugi-bass", action="store_true", help="Use Music Copy's local bass transcription"
     )
     pitch_decoder = pipeline.add_mutually_exclusive_group()
@@ -70,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
+    from acoustic.file_identity import file_sha256
+    from acoustic.transcription_instruments import sw_guitar_stems
+    from audio_transcription import inspect_stems
     from rearrange_studio.service import (
         AnalysisOptions,
         ArrangementRequest,
@@ -85,6 +91,9 @@ def main(argv: list[str] | None = None) -> int:
         profile = presets().get(args.profile) or read(Path(args.profile))
         with ExitStack() as files:
             stems = []
+            provenance = None
+            if args.stem_bundle and args.stem:
+                raise ValueError("Choose --stem-bundle or individual --stem inputs, not both.")
             for entry in args.stem:
                 name, separator, path = entry.partition("=")
                 if not separator:
@@ -106,6 +115,21 @@ def main(argv: list[str] | None = None) -> int:
                 downbeat = timeline["first_downbeat"]
                 args.first_downbeat = downbeat["seconds"] if downbeat["method"] == "user" else None
                 args.steps_per_beat = timeline["steps_per_beat"]
+            if args.stem_bundle:
+                stem_bundle = inspect_stems(
+                    args.stem_bundle, args.audio if reference is not None else None
+                )
+                if file_sha256(audio_path) != stem_bundle["source_audio_sha256"]:
+                    raise ValueError("Stem bundle belongs to a different recording.")
+                for name, path in stem_bundle["stem_paths"].items():
+                    stem = Path(path)
+                    stems.append((name, Recording(stem.name, files.enter_context(stem.open("rb")))))
+                if guitar_stems := sw_guitar_stems(stem_bundle):
+                    provenance = {
+                        "model": stem_bundle["model"],
+                        "source_audio_sha256": stem_bundle["source_audio_sha256"],
+                        "stems": {name: stem_bundle["stems"][name] for name in guitar_stems},
+                    }
             recording = Recording(audio_path.name, files.enter_context(audio_path.open("rb")))
             job = service.import_audio(
                 recording,
@@ -120,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                     tsumugi_bass=args.tsumugi_bass,
                     synth_pitch_ranker=args.synth_pitch_ranker,
                     guitar_palm_mute=args.guitar_palm_mute,
+                    guitar_mix_provenance=provenance,
                     guitar_pull_off=args.guitar_pull_off,
                     synth_pitch_combined=args.synth_pitch_combined,
                 ),

@@ -13,7 +13,19 @@ from scipy import signal
 from research.separation_benchmark import RATE, Audio, dump, reference_stems
 from stem_separation.runtime import file_sha256
 
-CONDITIONS = ("clean", "room", "crowd", "bleed", "compression", "mono", "aac", "opus", "live")
+CONDITIONS = (
+    "clean",
+    "room",
+    "crowd",
+    "bleed",
+    "compression",
+    "mono",
+    "aac",
+    "opus",
+    "live",
+    "live-opus",
+)
+LIVE_CONDITIONS = ("live", "live-opus")
 
 
 def stereo(data: Audio) -> Audio:
@@ -90,17 +102,17 @@ def render(
     if condition not in CONDITIONS:
         raise ValueError(f"Unknown condition: {condition}")
     processed = {name: stereo(np.asarray(data, dtype=np.float64)) for name, data in refs.items()}
-    if condition in ("room", "live"):
+    if condition == "room" or condition in LIVE_CONDITIONS:
         processed = {name: room(data) for name, data in processed.items()}
-    if condition in ("bleed", "live"):
+    if condition == "bleed" or condition in LIVE_CONDITIONS:
         processed = {name: bleed(data) for name, data in processed.items()}
     mixture = sum(
         (processed[name] for name in additive), np.zeros_like(next(iter(processed.values())))
     )
     noise = np.zeros_like(mixture)
-    if condition in ("crowd", "live"):
+    if condition == "crowd" or condition in LIVE_CONDITIONS:
         noise = crowd_noise(len(mixture), rms(mixture) * 10 ** (-12 / 20))
-    if condition in ("mono", "live"):
+    if condition == "mono" or condition in LIVE_CONDITIONS:
         fraction = 1.0 if condition == "mono" else 0.8
 
         def crossfeed(data: Audio) -> Audio:
@@ -109,7 +121,7 @@ def render(
         processed = {name: crossfeed(data) for name, data in processed.items()}
         noise = crossfeed(noise)
     mixture = sum((processed[name] for name in additive), np.zeros_like(noise)) + noise
-    if condition in ("compression", "live"):
+    if condition == "compression" or condition in LIVE_CONDITIONS:
         gain = compression_gain(mixture)
         processed = {name: data * gain for name, data in processed.items()}
         noise = noise * gain
@@ -178,7 +190,13 @@ def prepare(track: Path, destination: Path, dataset: str, condition: str, second
     sf.write(destination / "crowd.wav", noise, RATE, subtype="FLOAT")
     path = destination / "pre-codec.wav"
     sf.write(path, mix, RATE, subtype="FLOAT")
-    codec = "aac" if condition in ("aac", "live") else "opus" if condition == "opus" else None
+    codec = (
+        "aac"
+        if condition in ("aac", "live")
+        else "opus"
+        if condition in ("opus", "live-opus")
+        else None
+    )
     if codec:
         codec_roundtrip(path, codec)
         data, _ = sf.read(destination / "decoded.wav", always_2d=True)

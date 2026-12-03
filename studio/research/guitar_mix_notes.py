@@ -130,9 +130,16 @@ def competitors(row: dict[str, Any], folder: Path) -> dict[str, Path]:
 
 def cache(row: dict[str, Any], folder: Path, model: BasicPitch) -> None:
     target = folder / "features" / (row["id"] + ".npz")
-    if target.exists():
-        return
     stems = competitors(row, folder)
+    stem_hashes = {k: file_sha256(p) for k, p in stems.items()}
+    if target.exists():
+        receipt = read_json(target.with_suffix(".json"))
+        if (
+            receipt["stem_sha256"] != stem_hashes
+            or receipt.get("checkpoint_sha256", SHA256) != SHA256
+        ):
+            raise ValueError(f"Cached features belong to another input/model: {row['id']}")
+        return
     activity, attacks, count, baseline = capture(model, stems["guitar"])
     clean_path = Path(row["clean"])
     if file_sha256(clean_path) != row["clean_sha256"]:
@@ -166,7 +173,7 @@ def cache(row: dict[str, Any], folder: Path, model: BasicPitch) -> None:
         {
             "baseline": [asdict(n) for n in baseline],
             "clean": [asdict(n) for n in clean],
-            "stem_sha256": {k: file_sha256(p) for k, p in stems.items()},
+            "stem_sha256": stem_hashes,
             "checkpoint_sha256": SHA256,
         },
     )
@@ -636,6 +643,8 @@ def evaluate(folder: Path, split: str, selection: Path) -> None:
     selection_record = read_json(selection)
     if selection_record["tuning_manifest_sha256"] != file_sha256(folder / "frozen.json"):
         raise ValueError("Selection belongs to another frozen manifest")
+    if selection_record["tuning_scores_sha256"] != file_sha256(folder / "tuning-all.json"):
+        raise ValueError("Selection calculation differs from the saved tuning scores")
     policy = Policy(**selection_record["policy"])
     results = []
     for row in load_items(folder, split):
@@ -716,6 +725,8 @@ def main() -> None:
     if args.separate:
         separate(args.folder, limit_seconds=args.limit_seconds)
     if args.cache:
+        if args.cache == "test" and not (args.folder / "selection.json").is_file():
+            parser.error("Freeze the tuning policy with --select before independent inference")
         model = BasicPitch()
         for row in load_items(args.folder, args.cache):
             if not args.slakh_only or row["cohort"] == "slakh":

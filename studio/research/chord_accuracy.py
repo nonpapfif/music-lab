@@ -15,6 +15,7 @@ from acoustic.analyzer import AudioAnalyzer
 from acoustic.chord_estimation import (
     SYMBOLS,
     HarmonyAudio,
+    note_features,
 )
 from acoustic.features import Audio
 from acoustic.harmony_map import apply_harmony_map
@@ -24,6 +25,17 @@ from arrangement.score.markings import ScoreMarkings
 
 Record = dict[str, Any]
 mir_eval = importlib.import_module("mir_eval")
+METRICS = (
+    "root",
+    "majmin",
+    "sevenths",
+    "seg",
+    "overseg",
+    "underseg",
+    "majmin_inv",
+    "sevenths_inv",
+    "tetrads",
+)
 QUALITY = {
     "": "maj",
     "m": "min",
@@ -35,6 +47,14 @@ QUALITY = {
     "sus2": "sus2",
     "aug": "aug",
     "5": "(1,5)",
+    "m7b5": "hdim7",
+    "6": "maj6",
+    "m6": "min6",
+    "9": "9",
+    "m9": "min9",
+    "maj9": "maj9",
+    "add9": "maj(9)",
+    "7sus4": "sus4(b7)",
 }
 LABELS = [
     f"{m[1]}:{QUALITY[m[2]]}"
@@ -148,11 +168,9 @@ def metrics(reference: list[list[Any]], estimate: list[list[Any]]) -> Record:
     ref_i, est_i = (np.asarray([r[:2] for r in rows]) for rows in (reference, estimate))
     ref_l, est_l = ([r[2] for r in rows] for rows in (reference, estimate))
     scores = mir_eval.chord.evaluate(ref_i, ref_l, est_i, est_l)
-    result: Record = {
-        k: float(scores[k]) for k in ("root", "majmin", "sevenths", "seg", "overseg", "underseg")
-    }
+    result: Record = {k: float(scores[k]) for k in METRICS}
     durations = ref_i[:, 1] - ref_i[:, 0]
-    for key in ("root", "majmin", "sevenths"):
+    for key in ("root", "majmin", "sevenths", "majmin_inv", "sevenths_inv", "tetrads"):
         valid = getattr(mir_eval.chord, key)(ref_l, ref_l) >= 0
         result[key + "_seconds"] = float(durations[valid].sum())
         if not valid.any():
@@ -166,9 +184,16 @@ def cache_item(args: tuple[Record, Path]) -> str:
     target = folder / "cached.json"
     if target.is_file():
         return item["id"]
+    for field in ("audio", "annotation"):
+        if item.get(field + "_sha256") and digest(Path(item[field])) != item[field + "_sha256"]:
+            raise ValueError(f"Input hash mismatch: {item[field]}")
+    for name, expected in item.get("stem_sha256", {}).items():
+        if digest(Path(item["stems"][name])) != expected:
+            raise ValueError(f"Stem hash mismatch: {name}")
     source = AudioAnalyzer().analyze(
         Path(item["audio"]),
         folder / "studio",
+        steps_per_beat=item.get("steps_per_beat", 2),
         backend=item.get("backend", "dsp"),
         stems={k: Path(v) for k, v in item["stems"].items()} if item.get("stems") else None,
     )
@@ -189,6 +214,7 @@ def cache_item(args: tuple[Record, Path]) -> str:
         evidence.add(name, x)
     chroma, low, strength = evidence.features(clock)
     old_chroma, old_low, old_strength = evidence.features(clock, legacy=True)
+    note_chroma, note_bass = note_features(source["tracks"], clock)
     np.savez_compressed(
         folder / "features.npz",
         chroma=chroma,
@@ -197,11 +223,14 @@ def cache_item(args: tuple[Record, Path]) -> str:
         legacy_chroma=old_chroma,
         legacy_bass=old_low,
         legacy_strength=old_strength,
+        note_chroma=note_chroma,
+        note_bass=note_bass,
     )
     write(
         target,
         {
             "reference": reference,
+            "has_model_notes": any(t.get("model_notes") for t in source["tracks"]),
             "product": product,
             "master": metrics(reference, markings(source)),
             "master_no_carry": metrics(reference, markings(source, carry=False)),

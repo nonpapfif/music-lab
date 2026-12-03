@@ -65,9 +65,11 @@ The cache benchmark measures retrieval among the original case-specific candidat
 the full current factory library. Factory categories are human metadata, not verified audible
 instrument identity. The fresh render generator is independent of this cache replay.
 
-The selected production candidate changes only coarse factory retrieval: half the baseline
-distance plus half the shared-activity spectral score. Its test replay keeps the original
-fine-selection distance. This does not change render-cache keys, reload comparisons or RMS
-validation. The song-candidate command copies cached VST3 preset states and WAVs into a fresh
+The optional `--factory-ranking shared` mode changes only coarse factory retrieval: half
+the baseline distance plus half the shared-activity spectral score. Its test replay keeps
+the original fine-selection distance. The default stays at baseline because held-out clean
+and separated top-1 retrieval did not consistently improve. The optional mode has
+measured gains on mixed references. Neither mode changes render-cache keys, reload
+comparisons or RMS validation. The song-candidate command copies cached VST3 preset states and WAVs into a fresh
 directory, using the archived reference/MIDI pair. Its receipts explicitly mark fresh plugin
 validation and human listening as pending.

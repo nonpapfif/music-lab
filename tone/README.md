@@ -581,9 +581,17 @@ The tuning and held-out splits are disjoint by source/probe player and piece.
 Reused separated windows are actual prior Slakh mixtures and BS Roformer guitar
 estimates, not additive-noise mocks. The original DI and known settings create
 the reference and same-probe oracle only; the search never receives them.
-Scores are acoustic proxies, not human listening results; equivalent audible
-tones need not recover unique physical settings. See the external
-`guitar-tone-match/REPORT.md` for the frozen results, scope and real-QC transfer.
+The tuning-selected 36-render balanced objective reduced clean-reference
+profile distance from 0.2896 to 0.1832 on all 18 different-DI heldout clips
+(paired gain 0.1064, 95% piece-bootstrap interval 0.0578–0.1915), with all 18
+improving. On six actual separated references it reduced clean distance from
+0.2338 to 0.1636 (gain interval 0.0471–0.0835). Independent log-mel distance
+improved from 5.832 to 3.181 dB overall and 4.643 to 2.964 dB after separation.
+Exact nominal amp family improved from 27.8% to 50.0%, while mic identity,
+EQ and compression can worsen. Scores are acoustic proxies, not human
+listening results; equivalent audible tones need not recover unique physical
+settings. See the external `guitar-tone-match/REPORT.md` for the frozen results,
+scope, paired raw-dial errors, variation floors and real-QC transfer.
 
 ## Verify
 

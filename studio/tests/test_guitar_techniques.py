@@ -1,8 +1,10 @@
 """Pitch and envelope evidence must mark only the realized guitar attack."""
 
+import json
 from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -17,12 +19,13 @@ from arrangement.score.clock import ScoreClock
 from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.notation import score_xml
 from arrangement.score.tablature import tab_pdf, tab_xml
+from research.guitar_dead_note import onset_refs, prepare_controls
 from research.guitar_technique import count, pairs
 
 
 @pytest.mark.parametrize(
     ("kind", "expected"),
-    [("normal", []), ("vibrato", ["vibrato"]), ("tremolo", []), ("palm", ["palm_mute"])],
+    [("normal", []), ("vibrato", []), ("tremolo", []), ("palm", ["palm_mute"])],
 )
 def test_note_linked_signal_evidence(kind: str, expected: list[str]) -> None:
     t = np.arange(RATE) / RATE
@@ -70,12 +73,13 @@ def test_source_grid_projection_rejects_collision_and_hold() -> None:
         [*notes, duplicate],
         [
             mark(69, 0.01, 0.95, "vibrato"),
-            mark(69, 0.5, 0.9, "vibrato"),
+            mark(69, 0.01, 0.95, "palm_mute"),
+            mark(69, 0.5, 0.9, "palm_mute"),
             mark(67, 1.02, 1.2, "palm_mute"),
         ],
     )
     assert p["guitar_technique_evidence"] == [
-        {"step": 0, **mark(69, 0.01, 0.95, "vibrato"), "method": METHOD}
+        {"step": 0, **mark(69, 0.01, 0.95, "palm_mute"), "method": METHOD}
     ]
 
 
@@ -85,7 +89,7 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
         {"step": 0, **mark(69, 0.01, 0.95, "vibrato"), "method": METHOD},
         {"step": 2, **mark(67, 1.02, 1.2, "palm_mute"), "method": METHOD},
     ]
-    source = {"title": "Articulation", "tempo": 120, "phrases": [p]}
+    source: Record = {"title": "Articulation", "tempo": 120, "phrases": [p]}
     profile = {
         "name": "Guitar",
         "players": [
@@ -107,7 +111,7 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
     tracks = list(parts(source, profile, decisions))
     xml = score_xml(source["title"], 120, tracks, decisions, source, part_only=True)
     tab = tab_xml(xml, "guitar")
-    assert [el.text for el in ET.fromstring(tab).findall(".//other-technical")] == ["Vib.", "P.M."]
+    assert [el.text for el in ET.fromstring(tab).findall(".//other-technical")] == ["P.M."]
     xml_root = ET.fromstring(xml)
     for tech in xml_root.findall(".//technical"):
         for el in tech.findall("other-technical"):
@@ -119,15 +123,21 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
     pdf = tmp_path / "tab.pdf"
     tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, xml)
     printed = "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
-    assert "Step 1 / string 1: Vib." in printed
+    assert "Vib." not in printed
     assert "Step 3 / string 1: P.M." in printed
     assignment = decisions[0]
-    p["musician_edited_steps"] = [1]
-    assert guitar_marks(p, assignment, (0.5,) * 4) == {(2, 67): ["P.M."]}
+    p["musician_edited_steps"] = [2]
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
     p["musician_edited_steps"] = []
-    assignment["technique"][0]["string_fret"] = [[1, 0]]
     assert guitar_marks(p, assignment, (0.5,) * 4) == {(2, 67): ["P.M."]}
+    p["guitar_technique_evidence"][1]["score"] = 0.99
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+    p["guitar_technique_evidence"][1]["score"] = float("nan")
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+    p["guitar_technique_evidence"][1]["score"] = 2.0
     assignment["cells"][2] = [67, 70]
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+    p["guitar_technique_evidence"] = None
     assert guitar_marks(p, assignment, (0.5,) * 4) == {}
 
 
@@ -148,3 +158,36 @@ def test_technique_metrics_pair_once_and_distinguish_interval() -> None:
         "fn": 0,
         "seconds": 2,
     }
+
+
+def test_dead_control_references_are_pitch_free_and_clock_checked(tmp_path: Path) -> None:
+    refs = onset_refs(
+        [
+            {"pitch": 40, "start": 0.5, "end": 0.55, "kinds": ["dead_note"]},
+            {"pitch": 52, "start": 0.51, "end": 0.56, "kinds": []},
+            {"pitch": 65, "start": 0.8, "end": 1.1, "kinds": []},
+        ]
+    )
+    assert refs == [
+        {"pitch": 0, "start": 0.5, "end": 0.55, "dead": True},
+        {"pitch": 0, "start": 0.8, "end": 1.1, "dead": False},
+    ]
+    archive = tmp_path / "fixture.zip"
+    prefix = "IDMT-SMT-GUITAR_V2/dataset4/Career SG/fast/classical/"
+    with ZipFile(archive, "w") as z:
+        for n in (1, 2):
+            stem = f"classical_{n}_80BPM"
+            # Eight control hits and the first music chord. File 2 is missing a hit.
+            times = [3 + i * 0.75 for i in range(8 if n == 1 else 7)] + [9]
+            z.writestr(
+                prefix + "annotation/onsets/" + stem + ".csv",
+                "\n".join(f"{t},New Point" for t in times),
+            )
+            z.writestr(prefix + "annotation/chords/" + stem + ".csv", "9,1.1:G\n1,1\n8,4\n4,4\n")
+            z.writestr(prefix + "audio/" + stem + ".wav", b"fixture audio")
+    output = tmp_path / "controls"
+    prepare_controls(archive, output)
+    rows = json.loads((output / "control-manifest.txt").read_text())
+    assert [r["status"] for r in rows] == ["ready", "clock_mismatch"]
+    assert len(rows[0]["reference"]) == 8
+    assert rows[0]["limit"] == 8.625

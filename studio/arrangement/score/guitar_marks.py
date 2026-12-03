@@ -5,7 +5,7 @@ from math import isfinite
 from arrangement.domain import Record
 from arrangement.playability import source_family
 
-LABELS = {"vibrato": "Vib.", "palm_mute": "P.M."}
+LABELS = {"palm_mute": "P.M."}
 
 
 def guitar_marks(
@@ -18,8 +18,11 @@ def guitar_marks(
         or source_family(phrase.get("instrument")) != "guitar"
     ):
         return {}
+    evidence = phrase.get("guitar_technique_evidence")
+    if not isinstance(evidence, list):
+        return {}
     marks: dict[tuple[int, int], list[str]] = {}
-    for item in phrase.get("guitar_technique_evidence", []):
+    for item in evidence:
         if not isinstance(item, dict) or item.get("method") != "guitar-articulation-v1":
             continue
         step, pitch, kind, score = (
@@ -47,17 +50,8 @@ def guitar_marks(
         ):
             continue
         shapes = assignment["technique"][step].get("string_fret", [])
-        if not shapes or (kind == "vibrato" and shapes[0][1] == 0):
-            # A fretted vibrato would be misleading on an admitted open string.
+        if not shapes:
             continue
-        if kind == "vibrato":
-            stop = step + 1
-            while stop < len(durations) and pitch in assignment["continuations"][stop]:
-                stop += 1
-            if sum(durations[step:stop]) < 0.24 or any(
-                i in phrase.get("musician_edited_steps", []) for i in range(step, stop)
-            ):
-                continue
         labels = marks.setdefault((step, pitch), [])
         label = LABELS[kind]
         if label not in labels:

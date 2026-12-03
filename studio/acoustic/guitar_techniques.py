@@ -15,15 +15,8 @@ def technique_scores(candidate: Candidate) -> dict[str, float]:
     """Scores at least 1 pass the frozen multi-feature gates, not probabilities."""
     f = dict(zip(FEATURES, candidate.features))
     scores: dict[str, float] = {}
-    if (
-        abs(f["initial"]) <= 0.3
-        and f["periodicity"] >= 0.97
-        and f["continuity"] >= 0.65
-        and f["vibrato_fit"] >= 0.65
-        and f["vibrato_cycles"] >= 2.0
-        and f["range"] <= 0.75
-    ):
-        scores["vibrato"] = f["vibrato_amplitude"] / 0.035
+    # The frozen vibrato candidate failed the independent-player precision gate.
+    # Do not print it, even though some pitch contours are convincing.
     if (
         abs(f["initial"]) <= 0.35
         and f["periodicity"] >= 0.9
@@ -75,6 +68,8 @@ def project(
         counts[key] = counts.get(key, 0) + 1
     by_bar = {p["bar"]: p for p in phrases if p.get("cells")}
     for mark in marks:
+        if mark["kind"] != "palm_mute":
+            continue
         index = position(mark["start"])
         pitch = mark["pitch"]
         if counts.get((index, pitch)) != 1:

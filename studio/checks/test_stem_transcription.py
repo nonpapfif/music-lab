@@ -111,6 +111,7 @@ def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path) -> Non
     assert source_json["timeline"] == timeline["bars"]
     assert source_json["original_sha256"] == identity["recording_id"]
     assert source_json["mix_sha256"] == sha256
+    assert source_json["key_candidate"] is None
     assert source_json["tracks"][0]["name"] == "keyboard"
     assert source_json["phrases"][0]["cells"] == [[69], [69], [69], [69]]
     predicted = json.loads(notes.read_bytes())["notes"]

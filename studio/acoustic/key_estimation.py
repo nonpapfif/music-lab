@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 from scipy import ndimage
 
 from .clock_features import RATE, Audio
+from .key_model import WEIGHTS
 
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 KEYS = tuple(f"{note} {mode}" for mode in ("major", "minor") for note in NAMES)
@@ -204,3 +205,10 @@ def rotated_features(evidence: KeyEvidence) -> Audio:
         block = np.r_[1.0, np.roll(feature, -tonic, axis=1).ravel() * 4]
         result[candidate, mode * 49 : (mode + 1) * 49] = block
     return result
+
+
+def estimate_key(x: Audio) -> str | None:
+    """Return the frozen spectral key candidate; never depend on an estimated beat grid."""
+    evidence = collect_evidence(key_frames(x))
+    scores = rotated_features(evidence) @ np.asarray(WEIGHTS)
+    return likely_key(scores, evidence, margin=0.0)

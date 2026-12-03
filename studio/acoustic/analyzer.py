@@ -11,8 +11,9 @@ import numpy as np
 from arrangement.playability import source_family, source_name
 
 from .attribution import ambiguous_bass_bars
-from .features import RATE, Audio, _db, _key, _rms, mix_support
+from .features import RATE, Audio, _db, _rms, mix_support
 from .harmony_map import apply_harmony_map
+from .key_estimation import estimate_key
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
 from .note_model import MODEL, BasicPitch, NoteSpan
 from .rhythm import _grid, source_timeline
@@ -109,7 +110,6 @@ class AudioAnalyzer:
                 )
         evidence = SourceEvidence(mix, timeline)
         manifest: list[dict[str, Any]] = []
-        hist = np.zeros(12)
 
         eligible = any(
             source_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in bass_spans
@@ -163,7 +163,6 @@ class AudioAnalyzer:
                 name, origin, x, timeline, beats_per_bar, steps_per_beat
             )
             evidence.add_track(result)
-            hist += result["hist"]
             n = min(len(mix), len(x))
             if origin != "unseparated_mix":
                 residual[:n] -= x[:n]
@@ -212,7 +211,7 @@ class AudioAnalyzer:
             "tempo_candidates": candidates,
             "first_downbeat": downbeat,
             "tempo_source": clock,
-            "key_candidate": _key(hist),
+            "key_candidate": estimate_key(mix),
             "chord_candidates": evidence.chords,
             "uncertain_regions": evidence.uncertain,
             "section_basis": "bar chroma, rhythmic attacks, ensemble density, level and recurrence",

@@ -153,6 +153,7 @@ with `--split train` or `--split tune` first, then run:
 E="$BASE/chords-2"
 "$PY" -m research.chord_aam "$E" --split tune
 "$PY" -m research.chord_round2 "$E" --action tune
+"$PY" -m research.chord_round2 "$E" --action extensions
 # Freeze selections, weights, manifests and hashes before any test cache.
 "$PY" -m research.chord_round2 "$E" --action test
 "$PY" -m research.chord_idmt "$E"
@@ -163,10 +164,12 @@ commands and metrics are recorded in the external report. AAM uses the published
 mix for DSP and a shared-gain sum of the verified isolated stems for the
 multi-stem route when the mix is not the unscaled stem sum. It has triad-only
 intended harmony labels. The IDMT probe uses the authored two-second
-isolated-chord clock, not an estimated beat grid; all non-guitar files are
-held out and not used for parameter selection. None is a human-annotated live
-band performance. The new secondary metrics include inversion-aware majmin,
-inversion-aware sevenths and tetrads.
+isolated-chord clock in consecutive fixed 60-second excerpts, not an estimated
+beat grid. It rejoins the interval estimates and scores each original file
+once. All non-guitar files are held out and not used for parameter selection.
+The resource-only execution correction is recorded before any IDMT score.
+None is a human-annotated live band performance. The new secondary metrics
+include inversion-aware majmin, inversion-aware sevenths and tetrads.
 
 Frozen held-out folds reproduce the round-one 42.64% majmin and 34.37%
 sevenths baseline. Note-aware candidates reach 43.20% and 36.66%, but
@@ -178,3 +181,8 @@ this does not override either failed primary gate. No new extension
 passes the tuning 70%/30-second precision gate, and slash remains off.
 All round-two settings and weights are therefore experimental rather
 than shipped defaults.
+
+The supplementary IDMT test covers ten held-out keyboard/synth files,
+200 fixed excerpts and 11,520 annotated seconds. Majmin decreases from
+88.77% to 87.92%; sevenths decreases from 86.50% to 83.47%, with paired
+interval [-6.12, -0.52] pp for sevenths. This also does not support adoption.

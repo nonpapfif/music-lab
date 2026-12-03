@@ -27,7 +27,7 @@ from acoustic.features import RATE
 from acoustic.media import decode
 from acoustic.note_model import BasicPitch
 from research.chord_accuracy import Record, adjusted_reference, digest, markings, metrics, write
-from research.chord_round2 import load_selection, report_rows
+from research.chord_round2 import load_selection, report_rows, verify_frozen
 
 MD5 = "af2239fcc468ce653c9d9350ceaa3eb5"
 SOURCE = "https://zenodo.org/records/7544213"
@@ -137,8 +137,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("experiment", type=Path)
     args = parser.parse_args()
-    if not (args.experiment / "FROZEN.sha256").is_file():
-        raise ValueError("Freeze the candidate before reading the isolated test recordings")
+    verify_frozen(args.experiment)
     run(args.experiment)
 
 

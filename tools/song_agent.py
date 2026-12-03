@@ -853,8 +853,10 @@ class Pipeline:
             ("recording", "separation"),
             "audio_transcription dsp",
             [
-                "Independent quantized source candidates for chord and section evidence, "
-                "not raw model pitches or the separate model-assisted arrangement analysis."
+                (
+                    "Independent quantized source candidates for chord and section evidence, "
+                    "not raw model pitches or the separate model-assisted arrangement analysis."
+                )
             ],
             lambda work: self.transcribe(work, "dsp"),
         )

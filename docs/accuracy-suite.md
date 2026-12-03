@@ -68,6 +68,33 @@ historical tuning alternatives, unrelated research-only diagnostic refits, unmer
 specialist follow-ups, or archived reserved data. It does not validate new
 separator outputs, new AU/VST renders, human listening, or hardware behavior.
 
+### Coverage gaps for merged PRs #51–63
+
+Passing the suite does not certify every merged accuracy gain. In particular,
+the default-on gains from #53 sections, #54 bleed suppression, #58 live guitar
+release refinement, and #61 strict palm mute are not yet directly gated.
+The listed opt-in routes from #51–63 are not yet gated either. The independent
+final review disabled the four default paths and the applicable existing gates
+still passed. Those gates protect the registered clean-recording and arrangement
+metrics from side effects, not the specific gains measured by the newer
+benchmarks.
+
+| Merged area | Activation | Suite coverage |
+| --- | --- | --- |
+| #51 guitar FX detail | Opt-in | None for the new detailed analyzer. The existing version-2 analyzer remains covered. |
+| #52, #60 synth combiner | Opt-in | None. No adapter passes the option. |
+| #53 sections | Default on recordings of 60 s or more | None. No section metric; the frozen clips are shorter than the trigger. |
+| #54 non-band audio | Default | Partial. Slakh auto4 chords and song-agent non-band F1 (.244625) gate the residual-other decoder. The bleed gate and the nonband-audio benchmark itself are not gated. |
+| #55 guitar tone matcher | Opt-in tool | None. |
+| #56, #61 technique marks | Strict palm mute defaults on dedicated direct guitar; broader palm mute and pull-off are opt-in | None for marking accuracy. Only string/fret validity is checked. |
+| #58 live release | Default, guarded | Clean guitar no-regression checks only. The live-condition benchmark is not registered. |
+| #59 live separation | Opt-in | None. The suite runs no separator. |
+| #62 Tune refinement | Opt-in | None for the refinement. The schema-3 vocal analyzer remains covered. |
+| #63 separated-guitar decoder | Opt-in | None. |
+
+The #57 alias correction is directly covered by alias-equivalence. Registering
+the uncovered default and opt-in frozen benchmarks is separate follow-up work.
+
 The original verified 78cdb90 branch ran all 13 areas in fast mode in 262 seconds
 (307 grouped cases; 36.5 seconds for the alias guard). The original 12-area
 fast run took 1,375 seconds under concurrent memory pressure. Its full-mode

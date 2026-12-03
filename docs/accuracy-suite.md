@@ -84,7 +84,8 @@ aggregate values, scored denominators, and explicit failures. Larger is better
 for every stored metric; error measures and physical violation counts are
 negated. A conditional metric cannot silently lose comparable items. Presence
 F1 uses pooled TP/FP/FN, not a mean of item F1; balanced recall averages the
-present truth classes, then the heads.
+present truth classes, then the heads. Scalar case metrics also report the
+population standard deviation across the cases, separately from replay noise.
 
 Each metric must meet its recorded mean minus its measured replay-noise allowance
 (a numeric floor of 1e-9 is used for deterministic comparisons). Dataset

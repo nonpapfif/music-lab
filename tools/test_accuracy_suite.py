@@ -32,6 +32,16 @@ class RegressionGateTest(unittest.TestCase):
         failures = regressions(aggregate([dict(row, actual={"accuracy": None})]), {})
         self.assertTrue(any("scored count" in f for f in failures))
 
+    def test_recording_spread_is_not_a_noise_allowance(self):
+        rows = [
+            {"cohort": "guitar", "id": "a", "expected": {"f1": 0.2}, "actual": {"f1": 0.1}},
+            {"cohort": "guitar", "id": "b", "expected": {"f1": 0.8}, "actual": {"f1": 0.7}},
+        ]
+        metric = aggregate(rows)["guitar/f1"]
+        self.assertAlmostEqual(metric["expected_population_sd"], 0.3)
+        self.assertAlmostEqual(metric["actual_population_sd"], 0.3)
+        self.assertTrue(regressions({"guitar/f1": metric}, {}))
+
     def test_confusion_counts_reproduce_macro_components(self):
         rows = []
         for i, (key, expected, actual) in enumerate(

@@ -48,5 +48,8 @@ reserves core parts, then covers additional source notes using available guitar,
 piano or synth capacity. See the [arrangement engine](docs/arrangement-engine.md)
 for its limits, source coverage cues and the offline MIDI benchmark.
 
+For the independent key-accuracy research harness and external results, see
+[key accuracy](research/key-accuracy.md).
+
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

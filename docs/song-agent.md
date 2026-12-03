@@ -65,7 +65,9 @@ option against the exact prepared audio and bar clock. It records the
 alternative phrase/recurrence-based candidate revision separately, and
 does not change the original timeline revision or stem identities.
 
-When available, pass the independently fitted guitar/vocal JSON calibrations:
+When available, pass the independently fitted guitar/vocal JSON calibrations
+matching the executing component schema. The merged vocal FX analyzer uses
+schema 3; a schema-2 calibration is not compatible.
 
 ```sh
   --guitar-calibration /path/to/guitar_fx_model.json \
@@ -75,6 +77,10 @@ When available, pass the independently fitted guitar/vocal JSON calibrations:
 Without calibration, the component commands use their signal-only rules.
 Guitar and vocal FX cover successive windows using the respective CLI
 analysis durations. The last short or unusable window is explicitly unconfirmed.
+The guitar FX and shared synth ranking entry points must be present in the
+executing checkout. A baseline MiniFreak matcher alone does not make the
+shared ranking capability available. Until the relevant branches merge,
+these stages are explicitly unconfirmed rather than running a branch snapshot.
 The MiniFreak matcher receives an exact 12-second (or shorter whole-second) stem
 window and raw candidate notes from that same clock. The window with greatest
 summed fully contained candidate note duration is selected, leaving a 100 ms
@@ -171,7 +177,11 @@ alignment. The 2026-12-03 reusable evaluation entry points are:
 
 ```sh
 python tools/song_agent_eval.py --round-root /path/to/accuracy-20261203 \
-  --output /path/to/new-parity-run --assets-root "$MCOPY_ASSETS_ROOT"
+  --output /path/to/new-parity-run --assets-root "$MCOPY_ASSETS_ROOT" \
+  --types key notes vocal_fx \
+  --vocal-benchmark-root /path/to/accuracy-20261203/vocal-fx/revision-2
+python tools/song_agent_arrangement_eval.py --round-root /path/to/accuracy-20261203 \
+  --output /path/to/new-arrangement-parity-run --assets-root "$MCOPY_ASSETS_ROOT"
 python tools/song_agent_audio_eval.py prepare /path/to/accuracy-20261203 /path/to/new-listening-run
 ```
 

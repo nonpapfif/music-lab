@@ -22,7 +22,7 @@ def load(path: Path) -> Any:
     return json.loads(path.read_text())
 
 
-def benchmark_items(root: Path) -> list[Record]:
+def benchmark_items(root: Path, vocal_root: Path | None = None) -> list[Record]:
     """Use fixed selections before inspecting any new predictions."""
     key = load(root / "tempo-key/key-only/test-predictions.json")
     result = [
@@ -49,6 +49,22 @@ def benchmark_items(root: Path) -> list[Record]:
         }
         for row in [row for row in notes if row["split"] == "test"][:3]
     ]
+    synth = load(root / "transcription-gt/slakh-synth-manifest.json")
+    result += [
+        {
+            "id": row["id"],
+            "type": "notes",
+            "stem": "synth",
+            "path": row["source"],
+            "truth": row["reference"],
+            "source_sha256": row["source_sha256"],
+            "label": row["label"],
+            "label_sha256": row["label_sha256"],
+        }
+        for row in [
+            row for row in synth if row["split"] == "test" and row["reference"]
+        ][:2]
+    ]
     guitar = load(root / "guitar-fx/agy_scores.json")
     fields = list(guitar["scores"]["agy"]["fields"])
     result += [
@@ -63,14 +79,16 @@ def benchmark_items(root: Path) -> list[Record]:
         }
         for row in guitar["items"]
     ]
-    vocal = load(root / "vocal-fx/agy-scored.json")
+    vocal_root = vocal_root or root / "vocal-fx"
+    vocal = load(vocal_root / "agy-scored.json")
     fields = list(vocal["items"][0]["agy"])
     result += [
         {
             "id": f"vocal-{row['id']}",
             "type": "vocal_fx",
             "stem": "vocals",
-            "path": str(root / f"vocal-fx/agy-sample/{row['id']}.wav"),
+            "path": str(vocal_root / f"agy-sample/{row['id']}.wav"),
+            "calibration": str(vocal_root / "calibration.json"),
             "truth": {key: bool(row["truth"][key]) for key in fields},
             "agy": row["agy"],
             "original_prediction": row["calibrated"],
@@ -107,7 +125,9 @@ def configuration(item: Record, root: Path, assets: Path) -> Record:
         "guitar_calibration": agent.file_record(
             root / "guitar-fx/guitar_fx_model.json"
         ),
-        "vocal_calibration": agent.file_record(root / "vocal-fx/calibration.json"),
+        "vocal_calibration": agent.file_record(
+            Path(item.get("calibration", root / "vocal-fx/calibration.json"))
+        ),
         "synth_factory_list": None,
     }
 
@@ -299,7 +319,7 @@ def evaluate_item(item: Record, root: Path, output: Path, assets: Path) -> Recor
             {str(original): str(direct_dir)},
         )
         integrated = data["layers"][0]["notes"]["data"]
-        standalone = agent.read(direct_dir / "guitar.notes.json")["notes"]
+        standalone = agent.read(direct_dir / f"{item['stem']}.notes.json")["notes"]
         result["equal"] = integrated == standalone
         result["integrated"] = note_metrics(item["truth"], integrated)
         result["standalone"] = note_metrics(item["truth"], standalone)
@@ -388,11 +408,16 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--assets-root", type=Path, required=True)
     parser.add_argument(
+        "--vocal-benchmark-root",
+        type=Path,
+        help="Explicit matching vocal render labels and calibration revision",
+    )
+    parser.add_argument(
         "--types", nargs="+", choices=("key", "notes", "guitar_fx", "vocal_fx")
     )
     args = parser.parse_args()
     args.output.mkdir(parents=True)
-    items = benchmark_items(args.round_root)
+    items = benchmark_items(args.round_root, args.vocal_benchmark_root)
     if args.types:
         items = [row for row in items if row["type"] in args.types]
     agent.save(args.output / "frozen-selection.json", items)

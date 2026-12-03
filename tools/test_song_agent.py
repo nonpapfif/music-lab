@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import song_agent as agent
+from song_agent_arrangement_eval import normalized_source
 
 
 class EvidenceTest(unittest.TestCase):
@@ -35,6 +36,57 @@ class EvidenceTest(unittest.TestCase):
 
     def runner(self):
         return agent.Pipeline(self.root, self.config, None)
+
+    def test_arrangement_parity_normalizes_only_run_paths(self):
+        def source(run_id):
+            folder = self.root / run_id
+            folder.mkdir()
+            (folder / "mix.flac").write_bytes(b"mix")
+            (folder / "bass.mid").write_bytes(b"notes")
+            document = folder / "source.json"
+            agent.save(
+                document,
+                {
+                    "mix_path": f"../{run_id}/mix.flac",
+                    "tracks": [{"midi_path": f"../{run_id}/bass.mid", "role": "bass"}],
+                },
+            )
+            return document
+
+        left, right = source("integrated"), source("direct")
+        self.assertNotEqual(agent.read(left), agent.read(right))
+        self.assertEqual(normalized_source(left), normalized_source(right))
+        (right.parent / "bass.mid").write_bytes(b"different notes")
+        self.assertNotEqual(normalized_source(left), normalized_source(right))
+
+    def test_unmerged_capabilities_do_not_run_baseline_or_snapshot_tools(self):
+        tone = self.root / "tone"
+        matcher = tone / "minifreak_lab/matcher.py"
+        matcher.parent.mkdir(parents=True)
+        matcher.write_text("# Baseline matcher, no shared ranking interface")
+        studio = self.root / "studio"
+        bundle = studio / "stem_separation/bundle.py"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_text("# Baseline six-stem separation")
+        self.config["separation_model"] = agent.LIVE_MODEL
+        runner = self.runner()
+        runner.results["recording"] = {
+            "data": {"manifest_path": "/recording/manifest.json"}
+        }
+        with (
+            patch.object(agent, "TONE", tone),
+            patch.object(agent, "STUDIO", studio),
+            patch.object(runner, "command") as command,
+        ):
+            with self.assertRaisesRegex(agent.Unavailable, "Guitar FX"):
+                runner.fx(self.root, "guitar")
+            with self.assertRaisesRegex(
+                agent.Unavailable, "Synth tone ranking interface"
+            ):
+                runner.synth(self.root)
+            with self.assertRaisesRegex(agent.Unavailable, "Live separation profile"):
+                runner.separation(self.root)
+            command.assert_not_called()
 
     def test_preserved_result_and_provenance(self):
         calls = []

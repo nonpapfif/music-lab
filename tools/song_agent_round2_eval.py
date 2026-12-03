@@ -155,10 +155,23 @@ def raw_notes(runner: agent.Pipeline, truth: list[Record] | None = None) -> Reco
 
 
 def synth_pitch(root: Path, assets: Path, output: Path, option: str) -> Record:
-    rows = agent.json.loads((root / "synth-pitch-2/fresh-test.json").read_text())
-    item = next(
-        row for row in rows if row["split"] == "test" and row["family"] == "pad"
-    )
+    if option == "ranker":
+        rows = agent.json.loads(
+            (root / "synth-pitch/test-base/manifest.json").read_text()
+        )
+        item = next(
+            row
+            for row in rows
+            if row["split"] == "test" and row.get("condition") == "mf-clean"
+        )
+    else:
+        rows = agent.json.loads((root / "synth-pitch-2/fresh-test.json").read_text())
+        item = next(
+            row for row in rows if row["split"] == "test" and row["family"] == "pad"
+        )
+    for key in ("source", "label"):
+        if agent.digest(Path(item[key])) != item[f"{key}_sha256"]:
+            raise ValueError(f"Changed frozen {key}: {item['id']}")
     runner = prepare(
         root, assets, output / f"synth-{option}", Path(item["source"]), "synthesizer"
     )

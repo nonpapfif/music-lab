@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from guitar_tone_features import RATE
-from guitar_tone_match import Settings, sha, write
+from guitar_tone_features import RATE, distance, profile
+from guitar_tone_match import Settings, normalize, sha, write
 from guitar_tone_match2 import (
     Rig,
     RigRenderer,
@@ -108,6 +108,24 @@ class Tone2Tests(unittest.TestCase):
         self.assertTrue(sensitivity)
         self.assertTrue(all(t["skipped"] for t in sensitivity
                             if t["family"] == "cory:Clean"))
+
+    def test_real_linear_fit_with_fake_amp_finds_planted_family_and_cab(self) -> None:
+        di = dry()
+        lib = library()
+        reference = normalize(convolve(di, lib.irs[1]), .1)
+        renderer = RigRenderer(lib, reference)
+
+        def fake_amp(di: np.ndarray, rig: Rig) -> np.ndarray:
+            return di if rig.family == "cory:Clean" else np.asarray(
+                .1*np.sign(di), np.float32)
+
+        renderer.amp.render = fake_amp  # type: ignore[method-assign]
+        renderer.post.render = lambda audio, rig, **kw: audio  # type: ignore[method-assign]
+        rig, audio, trace = search2(reference, di, Rig(), renderer, float("inf"), 1, 40)
+        self.assertEqual(rig.family, "cory:Clean")
+        self.assertEqual(rig.cab, "cory:Clean")
+        self.assertLess(distance(profile(reference), profile(audio), (1.,)*5), 1e-6)
+        self.assertLessEqual(trace[-1]["au_renders"], 40)
 
     def test_parameter_names_and_section_switches(self) -> None:
         fixture = Path(__file__).parent/"fixtures/guitar_tone2_parameter_names.json"

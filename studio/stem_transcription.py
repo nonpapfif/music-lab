@@ -211,7 +211,7 @@ def write_candidates(
             kind = "quantized_source_candidates"
             evidence = {key: value for key, value in evidence.items() if key != "hist"}
         else:
-            spans = model.predict(samples)
+            spans = model.predict(samples, family=source_family(layer_id))
             kind = "raw_model_spans"
             evidence = {}
         spans = [

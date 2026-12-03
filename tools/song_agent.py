@@ -29,10 +29,39 @@ LIVE_MODEL = "live-video-ensemble"
 DEFAULT_TARGETS = ["vocals", "guitar", "bass", "drums", "piano", "other"]
 LIVE_TARGETS = ["vocals", "guitar", "bass", "drums", "piano", "synth"]
 Record = dict[str, Any]
+SYNTH_LABELS = {"synth", "synthesizer", "synthesiser", "synth lead", "synth pad"}
+GUITAR_LABELS = {
+    "guitar",
+    "guitars",
+    "electric guitar",
+    "acoustic guitar",
+    "lead guitar",
+    "rhythm guitar",
+}
+
+
+def stem_label(name: str) -> str:
+    return re.sub(r" \d+$", "", " ".join(re.split(r"[-_\s]+", name.lower())).strip())
+
+
+def probe_files(library: Path) -> list[Record]:
+    rows = json.loads(library.read_text())
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Guitar probe library must be a nonempty list")
+    return [
+        file_record(library.parent / Path(row["path"]).expanduser()) for row in rows
+    ]
 
 
 class Unavailable(RuntimeError):
     """A missing capability or dependency, not a negative musical finding."""
+
+
+class ToolFailure(RuntimeError):
+    def __init__(self, exit_code: int, stderr: Path):
+        super().__init__(f"Tool exited {exit_code}; see {stderr}")
+        self.exit_code = exit_code
+        self.stderr = stderr
 
 
 def digest(path: Path) -> str:
@@ -78,7 +107,11 @@ def section_model_hash(sections: list[Record]) -> str | None:
     hashes = set()
     for section in sections:
         evidence = section.get("evidence")
-        value = evidence.get("functional_model_sha256") if isinstance(evidence, dict) else None
+        value = (
+            evidence.get("functional_model_sha256")
+            if isinstance(evidence, dict)
+            else None
+        )
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             return None
         hashes.add(value)
@@ -127,6 +160,16 @@ def load_evidence(path: Path, config: Record) -> Record:
         )
     ):
         raise ValueError(f"Key receipt disagrees with verified producer output: {path}")
+    if record["step"] == "guitar_tone" and record["status"] in ("complete", "partial"):
+        artifacts = {item["path"] for item in record["artifacts"]}
+        for part in record["data"]["parts"]:
+            if part["status"] != "candidate":
+                continue
+            report = Path(part["report_path"]).resolve()
+            if str(report) not in artifacts or part["report"] != read(report):
+                raise ValueError(
+                    f"Guitar tone receipt disagrees with verified renderer: {path}"
+                )
     return record
 
 
@@ -221,7 +264,7 @@ class Pipeline:
             }
         )
         if completed.returncode:
-            raise RuntimeError(f"Tool exited {completed.returncode}; see {stderr}")
+            raise ToolFailure(completed.returncode, stderr)
         return stdout
 
     def data(self, name: str) -> Record:
@@ -311,6 +354,13 @@ class Pipeline:
                 record.update(
                     status="partial", reason="FX window failed; resume to retry"
                 )
+            if name == "guitar_tone" and any(
+                part["status"] != "candidate" for part in data["parts"]
+            ):
+                record.update(
+                    status="partial",
+                    reason="Guitar tone part unavailable; resume to retry",
+                )
         except Unavailable as exc:
             record["reason"] = str(exc)
         except (
@@ -395,6 +445,11 @@ class Pipeline:
             {
                 "sections": timeline["sections"],
                 "basis": timeline["section_basis"],
+                **(
+                    {"key_sections": timeline["key_sections"]}
+                    if "key_sections" in timeline
+                    else {}
+                ),
                 "source_timeline_commit": self.results["recording"]["git_commit"],
             },
             [],
@@ -435,13 +490,6 @@ class Pipeline:
             verify_files([configured])
             manifest = Path(configured["path"])
         else:
-            if (
-                model == LIVE_MODEL
-                and LIVE_MODEL not in (STUDIO / "stem_separation/bundle.py").read_text()
-            ):
-                raise Unavailable(
-                    "Live separation profile not available on this checkout"
-                )
             folder = work / "bundle"
             self.command(
                 work,
@@ -490,7 +538,17 @@ class Pipeline:
             selected = [
                 s
                 for s in selected
-                if s not in ("drums", "percussion", "kick", "snare", "hh", "toms")
+                if stem_label(s)
+                not in (
+                    "drums",
+                    "drum",
+                    "drum kit",
+                    "percussion",
+                    "kick",
+                    "snare",
+                    "hh",
+                    "toms",
+                )
             ]
         if not selected:
             raise Unavailable("No appropriate stem candidates")
@@ -514,6 +572,7 @@ class Pipeline:
                 raise Unavailable("Basic Pitch checkpoint not installed")
             verify_files([self.config["checkpoint"]])
             args += ["--checkpoint", self.config["checkpoint"]["path"]]
+            args += self.synth_pitch_args(selected)
         self.command(work, "studio", args)
         result = read(folder / "manifest.json")
         if method == "basic-pitch":
@@ -526,6 +585,8 @@ class Pipeline:
                     "Transcription checkpoint does not match the frozen model"
                 )
         result["manifest_path"] = str(folder / "manifest.json")
+        if method == "basic-pitch" and self.config.get("synth_pitch"):
+            result["requested_synth_pitch"] = self.config["synth_pitch"]
         for layer in result["layers"]:
             layer["notes"]["absolute_path"] = str(folder / layer["notes"]["path"])
             layer["notes"]["data"] = read(folder / layer["notes"]["path"])["notes"]
@@ -534,6 +595,130 @@ class Pipeline:
             result,
             list(folder.iterdir()),
             result["transcription"]["checkpoint_sha256"],
+        )
+
+    def synth_pitch_args(self, stems: list[str]) -> list[str]:
+        selection = self.config.get("synth_pitch")
+        if selection and any(stem_label(stem) in SYNTH_LABELS for stem in stems):
+            return [f"--synth-pitch-{selection}"]
+        return []
+
+    def guitar_tone(self, work: Path) -> tuple[Record, list[Path], Any]:
+        separation = self.data("separation")
+        guitars = [
+            name
+            for name in separation["stem_paths"]
+            if stem_label(name) in GUITAR_LABELS
+        ]
+        if not guitars:
+            raise Unavailable("No separated guitar part")
+        library = self.config.get("guitar_probe_library")
+        if not library:
+            raise Unavailable(
+                "Guitar tone matching requires an explicit independent DI probe library"
+            )
+        probes = self.config["guitar_probe_files"]
+        calibration = self.config.get("guitar_calibration")
+        inputs = [library, *probes, *([calibration] if calibration else [])]
+        verify_files(inputs)
+        length = min(4.0, self.duration())
+        if length < 1:
+            raise Unavailable("Guitar tone matching requires at least one second")
+        layers = {
+            row["layer_id"]: row for row in separation["layer_evidence"]["layers"]
+        }
+        parts = []
+        files = [Path(item["path"]) for item in inputs]
+        renderer_hashes = set()
+        for index, stem in enumerate(guitars):
+            regions = layers.get(stem, {}).get("regions", [])
+            levels = [
+                row
+                for row in regions
+                if isinstance(row.get("rms_dbfs"), (int, float))
+                and "start_seconds" in row
+                and "end_seconds" in row
+            ]
+            starts = [i * length for i in range(math.floor(self.duration() / length))]
+            start = max(
+                starts,
+                key=lambda s: sum(
+                    max(
+                        0.0,
+                        min(s + length, row["end_seconds"])
+                        - max(s, row["start_seconds"]),
+                    )
+                    * 10 ** (row["rms_dbfs"] / 10)
+                    for row in levels
+                ),
+            )
+            path = separation["stem_paths"][stem]
+            target = work / f"part-{index:03d}"
+            args = [
+                "-m",
+                "guitar_tone_match",
+                path,
+                str(target),
+                "--probe-library",
+                library["path"],
+                "--start",
+                str(start),
+                "--duration",
+                str(length),
+            ]
+            if calibration:
+                args += ["--model", calibration["path"]]
+            part = {
+                "stem": stem,
+                "start": start,
+                "duration": length,
+                "selection": "highest measured layer energy window"
+                if levels
+                else "first window; layer activity unconfirmed",
+            }
+            try:
+                self.command(work, "tone", args)
+                report_path = target / "match.json"
+                report = read(report_path)
+                if (
+                    report["source_sha256"] != separation["stems"][stem]["sha256"]
+                    or report["di_sha256"] not in {item["sha256"] for item in probes}
+                    or report["start_s"] != start
+                    or not 1 <= report["duration_s"] <= length + 0.001
+                    or not isinstance(report["qc"], dict)
+                    or report["model_sha256"]
+                    != (calibration["sha256"] if calibration else None)
+                    or report["status"] != "pending_user_listening"
+                    or not {
+                        "probe_mode",
+                        "probe_independence",
+                        "di",
+                        "initial_loss",
+                        "matched_reload_loss",
+                        "renderer_binary_sha256",
+                    }
+                    <= report.keys()
+                ):
+                    raise ValueError(
+                        "Guitar tone report disagrees with reference, probe or model"
+                    )
+                renderer_hashes.add(report["renderer_binary_sha256"])
+                files.extend(p for p in target.rglob("*") if p.is_file())
+                parts.append(
+                    part
+                    | {
+                        "status": "candidate",
+                        "report": report,
+                        "report_path": str(report_path),
+                    }
+                )
+            except (RuntimeError, OSError, ValueError, KeyError, TypeError) as exc:
+                parts.append(part | {"status": "unconfirmed", "reason": str(exc)})
+        verify_files(inputs)
+        return (
+            {"parts": parts},
+            files,
+            next(iter(renderer_hashes)) if len(renderer_hashes) == 1 else None,
         )
 
     def harmony(self, work: Path) -> tuple[Record, list[Path], Any]:
@@ -621,6 +806,11 @@ class Pipeline:
             {
                 "sections": result["timeline"]["sections"],
                 "basis": result["timeline"]["section_basis"],
+                **(
+                    {"key_sections": result["timeline"]["key_sections"]}
+                    if "key_sections" in result["timeline"]
+                    else {}
+                ),
                 "prior_timeline_revision": recording["timeline_revision"],
                 "alternate_section_revision": result["timeline_revision"],
                 "section_evidence_sha256": result["timeline"][
@@ -639,7 +829,9 @@ class Pipeline:
         if stem not in data["stem_paths"]:
             raise Unavailable(f"No separated {stem} stem")
         path = data["stem_paths"][stem]
-        calibration = self.config[f"{kind}_calibration"]
+        calibration = (
+            self.config.get("vocal_tune_calibration") if kind == "vocal" else None
+        ) or self.config[f"{kind}_calibration"]
         if calibration:
             verify_files([calibration])
         # Keep the estimator's native window size and explicit tail coverage.
@@ -661,6 +853,7 @@ class Pipeline:
                         "duration": length,
                         "status": "unconfirmed",
                         "reason": "Tail shorter than one analysis second",
+                        "retryable": False,
                     }
                 )
                 continue
@@ -678,13 +871,29 @@ class Pipeline:
             try:
                 log = self.command(work, "tone", args)
             except RuntimeError as exc:
+                # Only the producer's exact quiet-signal abstention is terminal.
+                # Other errors, including a missing runtime, remain retryable.
+                quiet = (
+                    kind == "guitar"
+                    and isinstance(exc, ToolFailure)
+                    and exc.exit_code == 1
+                    and exc.stderr.read_text(errors="replace")
+                    .rstrip()
+                    .splitlines()[-1:]
+                    == ["ValueError: Signal too quiet to analyze"]
+                )
+                if quiet and isinstance(exc, ToolFailure):
+                    files.append(exc.stderr)
+                    reason = f"Signal too quiet to analyze; see {exc.stderr}"
+                else:
+                    reason = str(exc)
                 windows.append(
                     {
                         "start": start,
                         "duration": length,
                         "status": "unconfirmed",
-                        "reason": str(exc),
-                        "retryable": True,
+                        "reason": reason,
+                        "retryable": not quiet,
                     }
                 )
                 continue
@@ -715,7 +924,7 @@ class Pipeline:
                     "report_path": str(report),
                 }
             )
-        if not files:
+        if not windows or (kind == "vocal" and not files):
             raise Unavailable(
                 "No window yielded a usable estimate; inspect command logs"
             )
@@ -742,7 +951,12 @@ class Pipeline:
             raise Unavailable(
                 "Synth tone ranking interface not available on this checkout"
             )
-        if "synth" not in self.data("separation")["stem_paths"]:
+        synth_stems = [
+            name
+            for name in self.data("separation")["stem_paths"]
+            if stem_label(name) in SYNTH_LABELS
+        ]
+        if not synth_stems:
             raise Unavailable(
                 "No isolated synth stem; a piano or other stem is not a synth"
             )
@@ -750,13 +964,13 @@ class Pipeline:
             (
                 layer
                 for layer in self.data("notes")["layers"]
-                if layer["layer_id"] == "synth"
+                if layer["layer_id"] in synth_stems and layer["note_count"]
             ),
             None,
         )
         if not layer or not layer["note_count"]:
             raise Unavailable("No synth performance MIDI candidates")
-        stem = self.data("separation")["stem_paths"]["synth"]
+        stem = self.data("separation")["stem_paths"][layer["layer_id"]]
         length = min(12, int(self.duration()))
         if length < 1:
             raise Unavailable("No complete second for an aligned synth audition")
@@ -817,6 +1031,7 @@ class Pipeline:
         result["excerpt"] = read(receipt) | {
             "selection": "greatest summed fully contained candidate note duration"
         }
+        result["stem"] = layer["layer_id"]
         # The plugin's binary identity and each preset hash remain in the manifest.
         identity = result.get("plugin_identity")
         fields = identity.split("|") if isinstance(identity, str) else []
@@ -849,6 +1064,7 @@ class Pipeline:
             "band-live",
         ]
         args += ["--stem-bundle", separation["manifest_path"]]
+        args += self.synth_pitch_args(list(separation["stem_paths"]))
         if not self.config.get("checkpoint"):
             raise Unavailable(
                 "Basic Pitch checkpoint not installed for model-assisted arrangement"
@@ -883,6 +1099,23 @@ class Pipeline:
                 "arrangement_chord_candidates": analysis.get(
                     "ensemble_chord_candidates", []
                 ),
+                "synth_pitch_ranker": analysis.get("synth_pitch_ranker", False),
+                "synth_pitch_combined": analysis.get("synth_pitch_combined", False),
+                "requested_synth_pitch": self.config.get("synth_pitch"),
+                "separated_guitar_decoder_parts": [
+                    track["name"]
+                    for track in analysis.get("tracks", [])
+                    if track.get("guitar_from_mix") is True
+                ],
+                "guitar_technique_candidates": [
+                    {
+                        "instrument": phrase["instrument"],
+                        "bar": phrase["bar"],
+                        "marks": phrase["guitar_technique_evidence"],
+                    }
+                    for phrase in analysis.get("phrases", [])
+                    if phrase.get("guitar_technique_evidence")
+                ],
                 "non_band_coverage_available": bool(
                     result["allocation"].get("non_band_coverage")
                 ),
@@ -980,6 +1213,20 @@ class Pipeline:
             ],
             lambda work: self.fx(work, "guitar"),
         )
+        if self.config.get("guitar_tone_enabled", True) and self.config.get(
+            "guitar_probe_library"
+        ):
+            self.stage(
+                "guitar_tone",
+                ("recording", "separation"),
+                "guitar_tone_match",
+                [
+                    "One representative audition per named guitar stem; no inferred lead/rhythm split.",
+                    "Library DI independence and QC acoustic/dial equivalence remain unverified.",
+                    "No original device identity or hardware control.",
+                ],
+                self.guitar_tone,
+            )
         self.stage(
             "vocal_fx",
             ("separation",),
@@ -1057,6 +1304,14 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
         elif name in ("notes", "dsp"):
             summary = {
                 "manifest": data["manifest_path"],
+                **(
+                    {
+                        "requested_synth_pitch": data["requested_synth_pitch"],
+                        "transcription": data["transcription"],
+                    }
+                    if "requested_synth_pitch" in data
+                    else {}
+                ),
                 "layers": [
                     {
                         k: v
@@ -1067,6 +1322,11 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                         "notes": layer["notes"]["absolute_path"],
                         "midi": layer["midi"]["absolute_path"],
                     }
+                    | (
+                        {"guitar_from_mix": True}
+                        if layer.get("guitar_from_mix") is True
+                        else {}
+                    )
                     for layer in data["layers"]
                 ],
             }
@@ -1091,8 +1351,43 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                                 )
                             )
                         }
+                        | (
+                            {"schema": 4}
+                            if name == "vocal_fx"
+                            and window["report"].get("schema") == 4
+                            else {}
+                        )
                     )
                     for window in data["windows"]
+                ],
+            }
+        elif name == "guitar_tone":
+            summary = {
+                "parts": [
+                    {
+                        key: part[key]
+                        for key in ("stem", "start", "duration", "selection", "status")
+                    }
+                    | (
+                        {"unconfirmed": part["reason"]}
+                        if "reason" in part
+                        else {
+                            key: part["report"][key]
+                            for key in (
+                                "qc",
+                                "probe_mode",
+                                "probe_independence",
+                                "di",
+                                "di_sha256",
+                                "initial_loss",
+                                "matched_reload_loss",
+                                "duration_s",
+                                "renderer_binary_sha256",
+                            )
+                        }
+                        | {"report_path": part["report_path"]}
+                    )
+                    for part in data["parts"]
                 ],
             }
         elif name == "synth_tone":
@@ -1102,6 +1397,7 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                 "plugin_identity": data.get("plugin_identity"),
                 "excerpt": data["excerpt"],
                 "comparison": data.get("comparison"),
+                **({"stem": data["stem"]} if "stem" in data else {}),
             }
         elif name == "arrangement":
             summary = {
@@ -1115,6 +1411,19 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                     "arrangement_key_candidate",
                 )
             }
+            summary.update(
+                {
+                    key: data[key]
+                    for key in (
+                        "synth_pitch_ranker",
+                        "synth_pitch_combined",
+                        "requested_synth_pitch",
+                        "separated_guitar_decoder_parts",
+                        "guitar_technique_candidates",
+                    )
+                    if key in data
+                }
+            )
             summary["non_band_coverage"] = (
                 "candidate" if data["non_band_coverage_available"] else "unconfirmed"
             )
@@ -1207,11 +1516,15 @@ def claim_lines(step: str, data: Record) -> list[str]:
         for section in data["sections"]:
             evidence = section.get("evidence")
             group = evidence.get("repeat_group") if isinstance(evidence, dict) else None
-            repeat = f", repeat group {group}" if type(group) is int and group > 0 else ""
+            repeat = (
+                f", repeat group {group}" if type(group) is int and group > 0 else ""
+            )
             lines.append(
                 f"- {section['name']}: bars {section['start_bar']}–{section['end_bar']}, "
                 f"{section['start']:.3f}–{section['end']:.3f} s (prepared clock{repeat})."
             )
+        if data.get("key_sections"):
+            lines.append(f"- Local-key grid ranges: `{compact(data['key_sections'])}`.")
         return lines
     if step == "key":
         return [f"- Global key candidate: {data['key_candidate'] or 'unconfirmed'}."]
@@ -1226,12 +1539,22 @@ def claim_lines(step: str, data: Record) -> list[str]:
         ]
     if step in ("notes", "dsp"):
         lines = []
+        if data.get("requested_synth_pitch"):
+            option = data["requested_synth_pitch"]
+            applied = data["transcription"].get(f"synth_pitch_{option}") is True
+            lines.append(
+                f"- Synth pitch opt-in {option}: {'applied' if applied else 'unconfirmed (no recognized synth stem)'}."
+            )
         for layer in data["layers"]:
             lines += [
                 f"- {layer['layer_id']}: {layer['note_count']} {layer['note_kind']}.",
                 f"  - Note data: `{layer['notes']}`.",
                 f"  - MIDI: `{layer['midi']}`.",
             ]
+            if layer.get("guitar_from_mix") is True:
+                lines.append(
+                    "  - Verified separated-guitar decoder used; release candidates remain unreviewed."
+                )
         return lines
     if step == "harmony":
         lines = [
@@ -1266,6 +1589,10 @@ def claim_lines(step: str, data: Record) -> list[str]:
             if "unconfirmed" in window:
                 lines.append(f"  - {window['unconfirmed']}.")
             else:
+                if window.get("schema") == 4:
+                    lines.append(
+                        "  - Schema-4 Tune detector opt-in; singer-dependent candidate."
+                    )
                 fields = (
                     ("estimates", "quad_cortex")
                     if step == "guitar_fx"
@@ -1279,6 +1606,23 @@ def claim_lines(step: str, data: Record) -> list[str]:
                 for key in fields:
                     lines.append(f"  - {key}: `{compact(window[key])}`.")
         return lines
+    if step == "guitar_tone":
+        lines = []
+        for part in data["parts"]:
+            lines.append(
+                f"- {part['stem']}: requested window {part['start']:.3f} s + {part['duration']:.3f} s; {part['selection']}."
+            )
+            if "unconfirmed" in part:
+                lines.append(f"  - Unconfirmed: {part['unconfirmed']}.")
+                continue
+            lines += [
+                f"  - Actual compared duration: {part['duration_s']} s.",
+                f"  - DI: `{part['di']}`; mode {part['probe_mode']}; independence {part['probe_independence']}.",
+                f"  - Proxy loss initial / matched reload: {part['initial_loss']} / {part['matched_reload_loss']}.",
+                f"  - QC block candidates: `{compact(part['qc'])}`.",
+                f"  - Full renderer receipt: `{part['report_path']}`.",
+            ]
+        return lines
     if step == "synth_tone":
         selected = data.get("selected_source") or {}
         interval = data["excerpt"]
@@ -1287,6 +1631,7 @@ def claim_lines(step: str, data: Record) -> list[str]:
             f"- Representative window: {interval['start']}–{interval['end']} s.",
             f"- Factory source candidate: {selected.get('source', 'unconfirmed')}.",
             f"- A/B comparison: `{compact(data['comparison'])}`.",
+            *([f"- Source stem: {data['stem']}."] if data.get("stem") else []),
         ]
     if step == "arrangement":
         lines = [
@@ -1308,6 +1653,35 @@ def claim_lines(step: str, data: Record) -> list[str]:
                     f"performer/setup candidates: {', '.join(players) or 'unconfirmed'}."
                 ),
             ]
+        if "separated_guitar_decoder_parts" in data:
+            parts = data["separated_guitar_decoder_parts"]
+            lines.append(
+                f"- Verified separated-guitar decoder parts: {', '.join(parts) or 'unconfirmed'}."
+            )
+        if data.get("requested_synth_pitch"):
+            option = data["requested_synth_pitch"]
+            label = (
+                "applied"
+                if data.get(f"synth_pitch_{option}") is True
+                else "unconfirmed"
+            )
+            lines.append(f"- Arrangement synth pitch opt-in {option}: {label}.")
+        if "guitar_technique_candidates" in data:
+            marks = data["guitar_technique_candidates"]
+            lines.append(
+                "- Guitar technique candidates (not confirmed playing instructions):"
+            )
+            if marks:
+                lines.extend(
+                    f"  - {row['instrument']}, bar {row['bar']}: `{compact(row['marks'])}`."
+                    for row in marks
+                )
+            else:
+                lines.append(
+                    "  - Unconfirmed. Studio only emits these cues for a dedicated, "
+                    "unprepared guitar recording matching the reference audio; "
+                    "prepared/separated song inputs do not meet that gate."
+                )
         return lines + [
             f"- Full phrase decisions and practice artifacts: `{data['review_path']}`.",
             f"- Model-assisted source and chord evidence: `{data['analysis_source_path']}`.",
@@ -1495,7 +1869,39 @@ def main() -> int:
         "--stem-bundle", type=Path, help="Existing matching verified stem manifest"
     )
     run.add_argument("--guitar-calibration", type=Path)
-    run.add_argument("--vocal-calibration", type=Path)
+    run.add_argument(
+        "--guitar-tone",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Add inverse tone evidence when a DI library is supplied (default enabled)",
+    )
+    run.add_argument(
+        "--guitar-probe-library",
+        type=Path,
+        help="Independent DI library JSON required for guitar tone matching",
+    )
+    vocal_calibration = run.add_mutually_exclusive_group()
+    vocal_calibration.add_argument("--vocal-calibration", type=Path)
+    vocal_calibration.add_argument(
+        "--vocal-tune-calibration",
+        type=Path,
+        help="Opt into the schema-4 separated-vocal Tune detector",
+    )
+    synth_pitch = run.add_mutually_exclusive_group()
+    synth_pitch.add_argument(
+        "--synth-pitch-ranker",
+        dest="synth_pitch",
+        action="store_const",
+        const="ranker",
+        help="Opt into the MiniFreak pitch ranker",
+    )
+    synth_pitch.add_argument(
+        "--synth-pitch-combined",
+        dest="synth_pitch",
+        action="store_const",
+        const="combined",
+        help="Opt into the guarded general synth pitch decoder",
+    )
     run.add_argument("--synth-factory-list", type=Path)
     run.add_argument("--local-endpoint")
     run.add_argument("--local-model")
@@ -1565,18 +1971,38 @@ def main() -> int:
             "targets": args.targets
             or (LIVE_TARGETS if args.kind == "live" else DEFAULT_TARGETS),
             "checkpoint": file_record(checkpoint) if checkpoint.is_file() else None,
+            "guitar_tone_enabled": args.guitar_tone,
+            "synth_pitch": args.synth_pitch,
         }
         for key in (
             "recording_bundle",
             "stem_bundle",
             "guitar_calibration",
             "vocal_calibration",
+            "vocal_tune_calibration",
+            "guitar_probe_library",
             "synth_factory_list",
         ):
             path = getattr(args, key)
             configuration[key] = file_record(path) if path else None
+        if (
+            args.vocal_tune_calibration
+            and read(args.vocal_tune_calibration).get("schema") != 4
+        ):
+            raise ValueError("The Tune opt-in requires a schema-4 vocal calibration")
+        library = configuration["guitar_probe_library"]
+        configuration["guitar_probe_files"] = (
+            probe_files(Path(library["path"])) if library else []
+        )
         if args.resume:
-            if read(output / "run.json") != configuration:
+            previous: Record = {
+                "guitar_tone_enabled": args.guitar_tone,
+                "synth_pitch": None,
+                "vocal_tune_calibration": None,
+                "guitar_probe_library": None,
+                "guitar_probe_files": [],
+            } | read(output / "run.json")
+            if previous != configuration:
                 raise ValueError("Resume requires the identical input and run options")
         else:
             output.mkdir(parents=True)

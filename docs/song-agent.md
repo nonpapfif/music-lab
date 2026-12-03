@@ -28,8 +28,9 @@ without syncing or reinstalling dependencies. Supply a known BPM with `--bpm`
 only when independently confirmed. The generated grid is otherwise a candidate.
 
 The studio separation default is the installed six-source BS Roformer SW model.
-For a live source, `--kind live` selects the local live-video ensemble when
-available; no automatic fallback to the studio separator is made. Explicitly
+For a live source, `--kind live` selects the merged local
+`live-video-ensemble` profile (SW vocals/guitar/bass/drums; named Mega piano
+and synth). No automatic fallback to the studio separator is made. Explicitly
 choose another local model and compatible targets when the sound inventory
 warrants it. In particular, the six-source default does not isolate synth
 independently of piano and other. A named-synth/non-band extraction can use:
@@ -59,6 +60,15 @@ treating the stems as unclassified uploads. Studio's own model-assisted grid, sc
 non-band coverage are therefore used when available rather than substituting
 the standalone DSP-only grid for the arrangement. Its model status and
 source/chord evidence are recorded separately.
+The verified separated-guitar decoder adds an explicit provenance field to
+the raw transcription layer and model-assisted source track only when used.
+The draft includes this marker and the source's guitar technique candidates
+with bar and note evidence; absence means unconfirmed, not normal picking.
+Studio only runs the current technique detector for a dedicated model-assisted,
+unprepared, user-supplied guitar recording whose samples match the reference.
+The agent always uses a prepared recording bundle and separated stems, so its
+current song workflow never satisfies that gate. Its technique candidates are
+therefore unconfirmed; it does not relabel a separated stem as an isolated DI.
 
 The initial full-song section map uses beat-synchronous chroma, MFCC, band
 activity and spectral recurrence on the proposed bar grid. Its repeating
@@ -71,23 +81,55 @@ and stem identities. See the [section accuracy benchmark](../studio/research/str
 for the evaluated scope and remaining label uncertainty.
 
 When available, pass the independently fitted guitar/vocal JSON calibrations
-matching the executing component schema. The merged vocal FX analyzer uses
-schema 3; a schema-2 calibration is not compatible.
+matching the executing component schema. Vocal schema 3 remains the normal
+calibration; a schema-2 calibration is not compatible. An explicit
+`--vocal-tune-calibration PATH` selects the schema-4 Tune opt-in in place of
+`--vocal-calibration`; the report retains its singer-dependent limitations.
 
 ```sh
   --guitar-calibration /path/to/guitar_fx_model.json \
   --vocal-calibration /path/to/vocal_calibration.json
 ```
 
+Add `--synth-pitch-combined` for the guarded general synth decoder, or
+`--synth-pitch-ranker` for the experimental MiniFreak-specific path.
+They are mutually exclusive and off by default. The selected flag goes to
+both the raw-note and arrangement CLIs when an explicit recognized synth
+stem exists. The draft states whether the opt-in was actually applied.
+
+The evidence-only guitar inverse matcher runs when a neutral DI library is
+supplied and is enabled by default in that case; disable with `--no-guitar-tone`.
+Without a library it is not requested, so its absence does not affect exit status.
+Supply the library explicitly:
+
+```sh
+  --guitar-tone --guitar-probe-library /path/to/independent-di-library.json
+```
+
+The library follows the Tone matcher format (a list of rows with audio paths);
+the agent freezes its manifest and audio hashes. The matcher uses the
+existing guitar calibration if supplied and one four-second (or shorter)
+representative window per named guitar layer. It prioritizes the strongest
+measured layer-energy window, or the first window when no layer energy was
+measured. An aggregate guitar stem is one part; it is not silently divided
+into lead and rhythm. An explicitly requested but unsuccessful match remains
+unconfirmed or partial. Older run configurations without a guitar-tone option
+can resume with or without `--no-guitar-tone`; a newly saved option stays frozen.
+Each successful part links the original Nolly X proxy report, requested and
+actual interval, measured A/B loss, unverified probe independence, and actual
+QC candidate blocks. No hardware, preset application or exact effect
+identification is claimed.
+
 Without calibration, the component commands use their signal-only rules.
 Guitar and vocal FX cover successive windows using the respective CLI
 analysis durations. The last short window is explicitly unconfirmed.
-A tool failure in a usable window leaves the step partial (or unconfirmed
-when none succeed), so resume retries it in a new immutable attempt.
-The guitar FX and shared synth ranking entry points must be present in the
-executing checkout. A baseline MiniFreak matcher alone does not make the
-shared ranking capability available. Until the relevant branches merge,
-these stages are explicitly unconfirmed rather than running a branch snapshot.
+A guitar analyzer's exact quiet-signal abstention is recorded as an unconfirmed,
+non-retryable window with its producer stderr checksum; it does not invent a
+negative effect finding or prevent a completed step from being reused.
+Other tool failures leave the step partial or unconfirmed, so resume retries
+them in a new immutable attempt.
+The guitar FX and synth tone steps use the executing checkout's normal
+merged entry points and never run a branch snapshot.
 The MiniFreak matcher receives an exact 12-second (or shorter whole-second) stem
 window and raw candidate notes from that same clock. The window with greatest
 summed fully contained candidate note duration is selected, leaving a 100 ms
@@ -116,8 +158,8 @@ status, original measured values and artifact hashes. Prepared-clock timestamps
 are not original-video timestamps; add the recording trim offset.
 
 Completed steps are reused only after both the receipt and its artifacts have
-been checked against the saved hashes. The key receipt must also match its
-verified producer report. An unsealed receipt from an earlier implementation
+been checked against the saved hashes. The key and guitar tone projections
+must also match their verified producer reports. An unsealed receipt from an earlier implementation
 is not reusable; start a fresh run, optionally with its verified input bundles.
 With the same arguments and `--resume`, unavailable, partial,
 or failed steps are attempted in a fresh attempt folder. Prior results remain
@@ -200,8 +242,26 @@ python tools/song_agent_eval.py --round-root /path/to/accuracy-20261203 \
   --vocal-benchmark-root /path/to/accuracy-20261203/vocal-fx/revision-2
 python tools/song_agent_arrangement_eval.py --round-root /path/to/accuracy-20261203 \
   --output /path/to/new-arrangement-parity-run --assets-root "$MCOPY_ASSETS_ROOT"
+python tools/song_agent_round2_eval.py --round-root /path/to/accuracy-20261203 \
+  --output /path/to/new-round2-parity --assets-root "$MCOPY_ASSETS_ROOT" \
+  --groups sections combined ranker ranker-slakh vocal guitar
 python tools/song_agent_audio_eval.py prepare /path/to/accuracy-20261203 /path/to/new-listening-run
 ```
+
+The round-two parity harness runs the normal producer subprocesses on fixed
+held-out sources and compares the integrated projection against an independent
+direct command. It uses the existing experiment metric environment for note
+scores and the section worker's mir_eval path for section scoring.
+The separate `--groups live` run executes two live separators and requires an
+exclusive heavy-model window. `--groups replay --replay-run PATH` independently
+replays the refined sections and synth renderer of an existing complete song run.
+`--groups refined --replay-run PATH` checks only the song's refined sections;
+`--groups dsp-harmony --replay-run PATH` independently replays the saved DSP
+producer and compares its note arrays, MIDI bytes, source and harmony projection.
+`--groups ranker-slakh` reproduces the supplemental out-of-domain Slakh pad
+ranker case (not a recommendation for that domain).
+`--groups synth-tone` checks the actual excerpt and matcher on a fixed
+held-out MiniFreak clip using the previous benchmark's explicit factory list.
 
 The parity harness requires NumPy and mir_eval in its own testing environment.
 It uses held-out source labels only for scoring and directly compares the

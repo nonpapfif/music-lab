@@ -171,5 +171,6 @@ def test_core_chord_cannot_use_frets_above_21_in_live_profile() -> None:
     assert any(fret > 21 for _, fret in legacy["technique"][0]["string_fret"])
     row = arrange(source, roster)[0]
     assert row["cells"][0][0] == min(chord) and max(row["cells"][0]) == max(chord)
+    assert len(row["cells"][0]) == len(chord) - 1
     assert "chord reduced to fit the 21-fret guitar" in row["changes"]
     assert all(f <= 21 for _, f in row["technique"][0]["string_fret"])

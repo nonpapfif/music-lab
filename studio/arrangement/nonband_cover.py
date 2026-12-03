@@ -3,6 +3,7 @@
 from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
+from itertools import combinations
 
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
 from arrangement.playability import fret_assignment, hand_split, source_family
@@ -148,15 +149,34 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
             if any(f > 21 for _, f in shape["string_fret"]):
                 notes = list(cell)
                 new_shape = shape_for(notes, setup, fixed) or shape_for(notes, setup, {})
-                while new_shape is None:
+                if new_shape is None:
+                    # Rare invalid core shapes: retain the largest legal subset,
+                    # preferring the outside voices and source attacks.
                     ordered = sorted(notes)
-                    removable = ordered[1:-1] or ordered[:-1] or ordered
-                    drop = min(removable, key=lambda n: (n not in held, n))
-                    notes.remove(drop)
-                    new_shape = shape_for(notes, setup, fixed) or shape_for(notes, setup, {})
+                    for size in range(len(ordered) - 1, -1, -1):
+                        subsets = sorted(
+                            combinations(ordered, size),
+                            key=lambda group: (
+                                ordered[-1] in group,
+                                ordered[0] in group,
+                                sum(n not in held for n in group),
+                            ),
+                            reverse=True,
+                        )
+                        for subset in subsets:
+                            candidate = list(subset)
+                            new_shape = shape_for(candidate, setup, fixed) or shape_for(
+                                candidate, setup, {}
+                            )
+                            if new_shape is not None:
+                                notes = candidate
+                                break
+                        if new_shape is not None:
+                            break
                     change = "chord reduced to fit the 21-fret guitar"
                     if change not in row["changes"]:
                         row["changes"].append(change)
+                assert new_shape is not None
                 row["cells"][step] = cell = notes
                 row["technique"][step] = shape = new_shape
             current = positions(cell, shape)

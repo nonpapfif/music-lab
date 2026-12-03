@@ -34,8 +34,16 @@ class CachedBasicPitch(BasicPitch):
     def __init__(self, notes: list[NoteSpan]):
         self.notes = notes
 
-    def predict(self, x: Audio, *, family: str | None = None) -> list[NoteSpan]:
+    def predict(
+        self,
+        x: Audio,
+        *,
+        family: str | None = None,
+        guitar_baseline: list[NoteSpan] | None = None,
+    ) -> list[NoteSpan]:
         assert family == "guitar"
+        if guitar_baseline is not None:
+            guitar_baseline.extend(self.notes)
         return self.notes
 
 

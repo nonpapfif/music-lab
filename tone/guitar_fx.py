@@ -334,6 +334,19 @@ def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | N
     estimates, scores = (
         predict(vector, model, measured) if model is not None else (rules(measured), {})
     )
+    nominal_gain = None
+    if model is not None and "detail" in model:
+        from guitar_fx_detail import detail_features, evaluate_detail
+
+        extra, detailed = detail_features(audio)
+        measured.update(detailed)
+        estimates = evaluate_detail(vector, extra, measured, estimates, model["detail"])
+        nominal_gain = estimates.pop("amp_gain_fraction", None)
+        # Original classifier margins no longer apply to overridden heads.
+        for name in model["detail"]["heads"]:
+            scores.pop(name, None)
+            if name.startswith("active_"):
+                scores.pop(name.removeprefix("active_"), None)
     if bpm and estimates["delay"] == "on":
         estimates["delay_note_candidate"] = delay_note(estimates["delay_ms"], bpm)
     # A numeric effect parameter without an active family is not an estimate.
@@ -343,6 +356,11 @@ def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | N
     record = {"source": str(path), "start_s": start, "duration_s": audio.shape[1] / SR,
               "known_bpm": bpm, "measurements": measured, "estimates": estimates, "scores": scores,
               "quad_cortex": candidate(estimates, measured)}
+    if nominal_gain is not None:
+        record["nominal_amp_gain_fraction_candidate"] = nominal_gain
+        record["nominal_amp_gain_warning"] = (
+            "Fitted on AU knob coordinates, not a physical or transferable Quad Cortex gain."
+        )
     if model is not None and model.get("window_seconds"):
         trained_window = float(model["window_seconds"])
         record["model_window_seconds"] = trained_window

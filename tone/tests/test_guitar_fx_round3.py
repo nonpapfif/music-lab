@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import io
+import tempfile
 import unittest
 import zipfile
+from pathlib import Path
+from typing import Any
 
 import numpy as np
+from pedalboard.io import AudioFile
 
-from guitar_fx import SR
+from guitar_fx import CLASSES, NUMERIC, SR, VERSION, analyze, features
 from guitar_fx_detail import (
     detail_features,
     evaluate_detail,
@@ -65,6 +69,42 @@ class GuitarDetailTest(unittest.TestCase):
         self.assertEqual(new["delay_ms"], 600.)
         self.assertEqual(new["gain"], "clean")
         self.assertEqual(old["delay"], "on")
+
+    def test_opt_in_cli_does_not_alter_legacy_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"wave.wav"
+            t = np.arange(4*SR)/SR
+            audio = np.asarray(.1*np.sin(2*np.pi*220*t)[None, :], np.float32)
+            with AudioFile(str(path), "w", SR, 1) as out:
+                out.write(audio)
+            vec, _ = features(audio)
+            extra, _ = detail_features(audio)
+            model: dict[str, Any] = {
+                "version": VERSION, "window_seconds": 4,
+                "mean": [0.]*len(vec), "scale": [1.]*len(vec), "features": [],
+                "heads": {name: {"method": "rules"} for name in CLASSES},
+                "numeric": {name: {"method": "rules", "min": -12000., "max": 12000.}
+                            for name in NUMERIC},
+            }
+            before = analyze(path, 0, 4, model)
+            length = len(vec)+len(extra)
+            model["detail"] = {
+                "version": 1, "mean": [0.]*length, "scale": [1.]*length,
+                "heads": {
+                    "presence_delay": {"method": "constant", "classes": ["on"], "value": "on"},
+                    "active_delay": {"method": "constant", "classes": ["on"], "value": "on"},
+                    "delay_ms": {"method": "constant", "value": 375., "min": 70., "max": 700.},
+                    "amp_gain_fraction": {"method": "constant", "value": .6, "min": 0., "max": 1.},
+                },
+            }
+            after = analyze(path, 0, 4, model, bpm=120)
+            self.assertNotIn("detail_echo_ms", before["measurements"])
+            self.assertEqual(after["estimates"]["delay_note_candidate"], "dotted eighth")
+            self.assertEqual(after["nominal_amp_gain_fraction_candidate"], .6)
+            delay = next(b for b in after["quad_cortex"]["additional_effect_candidates"]
+                         if b["name"] == "Digital Delay")
+            self.assertEqual(delay["starting_values"]["Time (ms)"], 375)
+            self.assertEqual(after["quad_cortex"]["status"], "pending_user_listening")
 
     def test_crc_and_metadata(self) -> None:
         buff = io.BytesIO()

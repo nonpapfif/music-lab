@@ -714,5 +714,276 @@ class RegressionGateTest(unittest.TestCase):
         self.assertIn("New coverage differs", new_coverage_failures(old, [row])[0])
         self.assertEqual(len(new_coverage_failures(None, [row])), 2)
 
+    def test_paired_switch_off_gates_on_synthetic_metrics(self):
+        from accuracy.guitar_tone_cases import tone_metrics
+        from accuracy.live_separation_cases import blend_metrics
+        from accuracy.nonband_audio_cases import residual_metrics
+        from accuracy.paired_cases import paired_metrics
+        from accuracy.structure_cases import METRICS, section_metrics
+        from accuracy.synth_pitch_cases import synth_metrics
+        from accuracy.tsumugi_cases import specialist_metrics
+        from accuracy.vocal_tune_cases import tune_metrics
+
+        def fails(expected, actual):
+            self.assertTrue(
+                regressions(
+                    aggregate(
+                        [
+                            {
+                                "cohort": "probe",
+                                "id": "tiny",
+                                "expected": expected,
+                                "actual": actual,
+                            }
+                        ]
+                    ),
+                    {},
+                )
+            )
+
+        section = {
+            "baseline": dict.fromkeys(METRICS, 0.2),
+            "candidate": dict.fromkeys(METRICS, 0.8),
+        }
+        fails(
+            section_metrics(section),
+            section_metrics({**section, "candidate": section["baseline"]}),
+        )
+        raw = {
+            "transcription": {"nonband": [4, 5, 3], "core": [3, 3, 2]},
+            "arrangement": {"nonband_class": [4, 4, 2]},
+            "violations": [],
+        }
+        fails(
+            residual_metrics(raw, (4, 7, 2), {"core_matches": 1, "nonband_matches": 0}),
+            residual_metrics(raw, (4, 7, 2), {"core_matches": 0, "nonband_matches": 0}),
+        )
+        prior = {"onset": {"f1": 0.2}, "offset": {"f1": 0.1}}
+        best = {"onset": {"f1": 0.7}, "offset": {"f1": 0.4}}
+        fails(
+            specialist_metrics(prior, best, True),
+            specialist_metrics(prior, prior, False),
+        )
+        base = {"onset_f1": 0.2, "offset_f1": 0.1, "register_mae": 4}
+        improved = {"onset_f1": 0.7, "offset_f1": 0.4, "register_mae": 1}
+        fails(
+            paired_metrics(synth_metrics(base), synth_metrics(improved)),
+            paired_metrics(synth_metrics(base), synth_metrics(base)),
+        )
+        sdr = {"sdr_db": 0.2, "si_sdr_db": 0.3}
+        nicer = {"sdr_db": 0.6, "si_sdr_db": 0.7}
+        fails(
+            blend_metrics(sdr, nicer, True, True), blend_metrics(sdr, sdr, True, False)
+        )
+        fails(tone_metrics((0.6, 4), (0.2, 2)), tone_metrics((0.6, 4), (0.6, 4)))
+        truth = {"tune": 1, "tune_strength": 0.5}
+        fails(
+            tune_metrics(truth, {"tune_strength": 0.5}, True, True, True),
+            tune_metrics(truth, {"tune_strength": 0.2}, False, True, False),
+        )
+
+    def test_probe_rejects_damaged_copied_evidence_without_touching_original(self):
+        import song_agent
+        from accuracy.song_round2_cases import damage_one_artifact, sealed
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            artifact = root / "artifact.json"
+            write(artifact, {"value": 1})
+            original = digest(artifact)
+            evidence = root / "recording" / "attempt" / "evidence.json"
+            evidence.parent.mkdir(parents=True)
+            config = {"audio": {"path": "source.wav", "sha256": "fixed"}}
+            row = {
+                "id": "recording/attempt",
+                "step": "recording",
+                "source_path": "source.wav",
+                "source_sha256": "fixed",
+                "status": "complete",
+                "artifacts": [song_agent.file_record(artifact)],
+            }
+            song_agent.save_evidence(evidence, row)
+            self.assertEqual(sealed(evidence, config), 1)
+            self.assertEqual(damage_one_artifact(evidence, config, root / "copy"), 0)
+            self.assertEqual(digest(artifact), original)
+
+    def test_live_release_switch_runs_both_arms_on_same_admissions(self):
+        from accuracy.live_release_cases import replay_release
+
+        release = types.ModuleType("acoustic.note_release")
+        release.guitar_release_input = lambda x: x
+        media = types.ModuleType("acoustic.media")
+        media.decode = lambda p: [1]
+        evaluator = types.ModuleType("research.live_transcription_release")
+        evaluator.evaluated = lambda row, notes: {
+            "onset": {"f1": 1.0},
+            "offset": {"f1": float(notes[0].end == 1.0)},
+        }
+
+        def predict(x, *, family, guitar_baseline):
+            old = types.SimpleNamespace(pitch=60, start=0, score=1, end=0.5)
+            guitar_baseline.append(old)
+            if release.guitar_release_input(x) is None:
+                return [old]
+            return [types.SimpleNamespace(pitch=60, start=0, score=1, end=1.0)]
+
+        model = types.SimpleNamespace(predict=predict)
+        row = {"audio": "tiny.wav", "condition": "live"}
+        acoustic = types.ModuleType("acoustic")
+        acoustic.note_release = release
+        acoustic.media = media
+        with patch.dict(
+            sys.modules,
+            {
+                "acoustic": acoustic,
+                "acoustic.note_release": release,
+                "acoustic.media": media,
+                "research.live_transcription_release": evaluator,
+            },
+        ):
+            good = replay_release(row, model, False)
+            disabled = replay_release(row, model, True)
+        self.assertEqual(good["gain/offset_f1"], 1)
+        self.assertEqual(disabled["gain/offset_f1"], 0)
+        self.assertEqual(good["notes_admitted_equal"], disabled["notes_admitted_equal"])
+
+    def test_guitar_mix_probe_disables_verified_provenance_route(self):
+        from accuracy.guitar_mix_cases import replay_mix
+
+        stem = types.ModuleType("stem_transcription")
+        stem.sw_guitar_stems = lambda _bundle: {"guitar": "sha"}
+
+        def transcribe(manifest, recording, labels, output, method, checkpoint):
+            output.mkdir(parents=True)
+            enabled = bool(stem.sw_guitar_stems({}))
+            write(
+                output / "notes.json",
+                {
+                    "notes": [
+                        {
+                            "pitch": 60 if enabled else 61,
+                            "start_seconds": 0,
+                            "end_seconds": 1,
+                        }
+                    ]
+                },
+            )
+            write(
+                output / "manifest.json",
+                {
+                    "layers": [
+                        {"notes": {"path": "notes.json"}, "guitar_from_mix": enabled}
+                    ]
+                },
+            )
+            return output / "manifest.json"
+
+        stem.transcribe_stems = transcribe
+        scorer = types.ModuleType("research.transcription_gt.metrics")
+        scorer.score = lambda ref, notes: {
+            k: {"f1": float(notes[0]["pitch"] == 60)} for k in ("onset", "offset")
+        }
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.dict(
+                sys.modules,
+                {
+                    "stem_transcription": stem,
+                    "research.transcription_gt.metrics": scorer,
+                },
+            ),
+        ):
+            root = Path(d)
+            row = {"reference": [{"pitch": 60, "start": 0, "end": 1}]}
+            good = replay_mix(
+                row, root / "manifest", root / "good", root / "model", False
+            )
+            off = replay_mix(row, root / "manifest", root / "off", root / "model", True)
+            self.assertEqual(good["gain/onset_f1"], 1)
+            self.assertEqual(off["gain/onset_f1"], 0)
+            self.assertEqual(off["route_equal"], 0)
+
+    def test_guitar_technique_written_mark_probe_loses_reference_hit(self):
+        from accuracy.guitar_technique_cases import pm_metrics
+
+        scorer = types.ModuleType("research.guitar_technique")
+        scorer.count = lambda item, marks, kind, tolerance: {
+            "tp": int(bool(marks)),
+            "fp": 0,
+            "fn": int(not marks),
+        }
+        mark = {"pitch": 60, "start": 0.2, "kinds": ["palm_mute"]}
+        with patch.dict(sys.modules, {"research.guitar_technique": scorer}):
+            good = pm_metrics({}, [mark], [mark], False, True)
+            disabled = pm_metrics({}, [], [mark], False, True)
+        self.assertEqual(good["on/tp"], 1)
+        self.assertEqual(disabled["on/tp"], 0)
+        self.assertTrue(
+            regressions(
+                aggregate(
+                    [
+                        {
+                            "cohort": "strict",
+                            "id": "tiny",
+                            "expected": good,
+                            "actual": disabled,
+                        }
+                    ]
+                ),
+                {},
+            )
+        )
+
+    def test_guitar_detail_switch_reverts_the_numeric_estimator(self):
+        from accuracy.guitar_detail_cases import detail_replay
+
+        module = types.ModuleType("research.guitar_fx_round3")
+        module.measure = lambda row: row
+        module.compare = lambda row, old, detail: {
+            "v2": {"x": 0.0},
+            "detail": {"x": 1.0},
+        }
+        with (
+            patch.dict(sys.modules, {"research.guitar_fx_round3": module}),
+            patch(
+                "accuracy.guitar_detail_cases.detail_metrics",
+                side_effect=lambda truth, pred: {
+                    "negative_mae/x": -abs(truth["x"] - pred["x"])
+                },
+            ),
+        ):
+            row = {"truth": {"x": 1.0}, "features": [0.0]}
+            good = detail_replay(row, {}, {}, False)
+            off = detail_replay(row, {}, {}, True)
+        self.assertEqual(good["gain/negative_mae_x"], 1)
+        self.assertEqual(off["gain/negative_mae_x"], 0)
+
+    def test_synth_route_checks_actual_matcher_receipt_not_just_model_score(self):
+        from accuracy.synth_route_cases import ranker_route_metrics
+
+        presets = [Path("a.native"), Path("b.native")]
+
+        def report(method, score, source):
+            return {
+                "factory_ranking": {"method": method, "config_sha256": "fixed"},
+                "factory_candidates": [{"ranking_score": v} for v in score],
+                "selected_source": {"source": source},
+            }
+
+        good = ranker_route_metrics(
+            report("separated_ranker_v1", [0.9, 0.1], "b.native"),
+            presets,
+            [0.9, 0.1],
+            "fixed",
+        )
+        off = ranker_route_metrics(
+            report("baseline_v1", [0.1, 0.9], "a.native"), presets, [0.9, 0.1], "fixed"
+        )
+        self.assertEqual(good["scores_equal"], 1)
+        self.assertEqual(off["route_method_equal"], 0)
+        self.assertEqual(off["scores_equal"], 0)
+        self.assertEqual(off["winner_equal"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

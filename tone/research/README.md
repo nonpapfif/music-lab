@@ -8,6 +8,9 @@ write to an existing source cache.
 
 ```sh
 python -m research.synth_tone_eval /path/to/new/dataset
+python -m research.synth_tone_eval /path/to/new/dataset --modulation
+python -m research.synth_fresh_rank /path/to/new/dataset --split tune --stage clean
+python -m research.synth_fresh_rank /path/to/new/dataset --split test --stage clean
 ```
 
 The harness uses the installed default 48-candidate selector, the installed plugin, a fixed
@@ -16,7 +19,15 @@ Each preset gets an unchanged candidate, an independent repeat, a random single 
 random multiaxis edit. It records the installed plugin executable hash, source identities,
 requested edits, actual normalized readback, and audio/preset hashes. It excludes external input,
 silence and full scale. A failed edit has a receipt, not a fabricated successful take.
-A different plugin identity requires a fresh dataset root.
+A different plugin identity requires a fresh dataset root. The optional modulation probes
+add separately recorded LFO rate and fixed-matrix destination amount edits for bass, lead,
+pad and strings when a free-running LFO is available. The fresh rank evaluator checks every
+receipt and requires the dataset to be complete. For a separated subset, use its
+`--stage prepare --mixture NEW_OUTPUT --accompaniment STEM_DIRECTORY` command to construct two
+takes per represented label in one split. Run the same local Mega-53 synth separator into
+`NEW_OUTPUT/separated`, then evaluate `--stage mix` or `--stage separated` with `--mixture NEW_OUTPUT`.
+The selected score is fixed from the previous tuning mixture experiment; do not retune on
+the fresh test queries.
 
 ## Replay verified song-matching cache renders
 

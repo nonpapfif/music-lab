@@ -63,7 +63,10 @@ Studio's heavier specialist opt-ins `--tsumugi-guitar`, `--tsumugi-synth`, and
 stems. The held-out isolated benchmark favors Tsumugi for synth and piano/organ on both
 onset+pitch and offset metrics, and for acoustic accompaniment rather than solo guitar.
 The Basic Pitch default, stem audio, layer IDs, arrangement base roles and other tracks
-remain unchanged. See [usage and model requirements](../usage.md#command-line).
+remain unchanged. Keep Basic Pitch for separated guitar: Tsumugi lost on all three
+controlled SW-separated clips. Tsumugi remains the supported synth/keys opt-in, with
+broader isolated evidence than MuScriptor; separated organ and dense synth-pad
+accuracy remain uncertain. See [usage and model requirements](../usage.md#command-line).
 
 ## Entry points
 

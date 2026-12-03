@@ -184,7 +184,16 @@ F1 0.372 and 0.824 vs product Basic Pitch 0.227 and 0.671, with offset F1 0.243 
 label uncertainty persists. For acoustic guitar accompaniment, stock Tsumugi improves
 onset/offset F1 0.805/0.361 vs Basic Pitch 0.696/0.337. Solo note duration accuracy is
 worse (offset F1 0.663 vs 0.768), so keep Basic Pitch as the default and prefer it when
-solo durations are central. See the [benchmark methodology](research/transcription_gt/README.md).
+solo durations are central. In the small controlled separated-stem comparison, Tsumugi
+was worse than Basic Pitch on all three SW-separated guitar clips (stock onset/offset
+0.197/0.178 versus 0.381/0.228); do not prefer it for separated guitar by default.
+Stock Tsumugi improved the six Mega-separated synth clips (0.270/0.193 versus
+0.188/0.081), but the four separated piano/organ clips had no clear pooled advantage.
+MuScriptor had the highest separated synth onset/offset (0.298/0.243) on these six
+clips, but was substantially worse on the full isolated synth cohort and remains
+research-only pending broader confirmation. These small synthetic subsets do not
+establish live-recording superiority. See the
+[benchmark methodology](research/transcription_gt/README.md).
 
 ## Components and handoffs
 

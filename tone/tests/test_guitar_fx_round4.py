@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from guitar_fx_real import FAMILIES, adapted_families, family_vector
-from research.guitar_fx_real_round4_data import dry_key, instrument
+from research.guitar_fx_real_round4_data import dry_key, freeze, instrument
 from research.guitar_fx_round4 import paired_interval
 
 
@@ -26,6 +28,17 @@ class RealFamilyTest(unittest.TestCase):
                          instrument("Clean/Bridge/1-0.wav", "egfx"))
         with self.assertRaises(ValueError):
             instrument("Bass monophon/Samples/Chorus/B51-45105-3311-00123.wav", "idmt")
+
+    def test_frozen_confirmation_rejects_different_exclusion_receipt(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            split = root/"split.json"
+            split.write_text('{"excluded_split_sha256": "different"}')
+            previous = root/"previous.json"
+            previous.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "different exclusion receipt"):
+                freeze(root, root, previous)
+            self.assertEqual(split.read_text(), '{"excluded_split_sha256": "different"}')
 
     def test_cluster_bootstrap_is_paired_by_dry_note(self) -> None:
         rows = [{"source": key, "old_correct": False, "new_correct": True}

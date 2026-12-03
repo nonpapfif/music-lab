@@ -213,7 +213,8 @@ def class_weights(rows: list[dict[str, Any]], labels: np.ndarray,
 
 
 def fit(train: list[dict[str, Any]], tune: list[dict[str, Any]],
-        aug: list[dict[str, Any]], artifact: dict[str, Any]) -> tuple[dict[str, Any], list[Any]]:
+        aug: list[dict[str, Any]], artifact: dict[str, Any],
+        minimum_margin: float = .001) -> tuple[dict[str, Any], list[Any]]:
     tr0, va = known(train), known(tune)
     if any(r["split"] != "train" for r in tr0+aug) or any(r["split"] != "tune" for r in va):
         raise ValueError("Unexpected split")
@@ -275,6 +276,8 @@ def fit(train: list[dict[str, Any]], tune: list[dict[str, Any]],
                     for class_mode, estimates in (("single", joint_predictions),
                                                   ("independent", per_family)):
                         for margin in (.001, .02, .05, .1):
+                            if margin < minimum_margin:
+                                continue
                             threshold = floor+margin
                             route = gate_tune >= threshold
                             result = np.where(route[:, None], estimates, original)
@@ -371,7 +374,8 @@ def assess(rows: list[dict[str, Any]], artifact: dict[str, Any],
     output.with_name(output.name+"-items.json").write_text(json.dumps(items, indent=2))
 
 
-def main(root: Path, prior: Path, stage: str) -> None:
+def main(root: Path, prior: Path, stage: str, minimum_margin: float = .001,
+         fresh_au: bool = False) -> None:
     if stage == "prepare":
         collect_manifest(root, prior)
         return
@@ -385,7 +389,7 @@ def main(root: Path, prior: Path, stage: str) -> None:
             out.mkdir(exist_ok=True)
             train = controlled_train+real_features(root, fold, "train")
             tune = controlled_tune+real_features(root, fold, "tune")
-            model, trials = fit(train, tune, aug, artifact)
+            model, trials = fit(train, tune, aug, artifact, minimum_margin)
             (out/"family-model.json").write_text(json.dumps(model))
             (out/"tuning-trials.json").write_text(json.dumps(trials, indent=2))
             (out/"selected-model.json").write_text(
@@ -398,6 +402,13 @@ def main(root: Path, prior: Path, stage: str) -> None:
     elif stage == "test":
         receipt = json.loads((root/"frozen-models.json").read_text())
         ct = [measure(row) for row in controlled(prior, "test")]
+        if fresh_au:
+            fresh = prior/"mod-rate/fresh/renders"
+            fresh_rows = [dict(row, domain="au_rate_grid") for file in sorted(fresh.glob("*.json"))
+                          for row in json.loads(file.read_text())["rows"]]
+            if not fresh_rows:
+                raise ValueError("No fresh AU rate grid receipts")
+            ct += [measure(row) for row in fresh_rows]
         tempo = {r["id"]: r["tempo_bpm"] for r in json.loads(
             (prior.parent/"guitar-fx/data/guitarset/manifest.json").read_text())}
         for row in ct:
@@ -420,5 +431,7 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("prior", type=Path)
     parser.add_argument("stage", choices=("prepare", "fit", "test"))
+    parser.add_argument("--minimum-margin", type=float, default=.001)
+    parser.add_argument("--fresh-au", action="store_true")
     args = parser.parse_args()
-    main(args.root, args.prior, args.stage)
+    main(args.root, args.prior, args.stage, args.minimum_margin, args.fresh_au)

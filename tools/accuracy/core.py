@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from statistics import mean
+from statistics import mean, pstdev
 
 
 def digest(path):
@@ -141,6 +141,12 @@ def aggregate(rows):
             "expected_n": sum(a is not None for a, _ in pairs),
             "actual_n": sum(b is not None for _, b in pairs),
             "cases": len(pairs),
+            "expected_population_sd": pstdev(a for a, _ in pairs if a is not None)
+            if any(a is not None for a, _ in pairs)
+            else None,
+            "actual_population_sd": pstdev(b for _, b in pairs if b is not None)
+            if any(b is not None for _, b in pairs)
+            else None,
         }
         for key, pairs in sorted(groups.items())
     }

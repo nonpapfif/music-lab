@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 from arrangement.allocation import arrange, parts
 from arrangement.domain import Record
 from arrangement.engine import render_arrangement
+from arrangement.nonband_cover import additional_source
 from arrangement.percussion_parts import performed_bars
 from arrangement.score.export import cue_sheet
 from arrangement.score.notation import score_xml
@@ -174,3 +175,9 @@ def test_core_chord_cannot_use_frets_above_21_in_live_profile() -> None:
     assert len(row["cells"][0]) == len(chord) - 1
     assert "chord reduced to fit the 21-fret guitar" in row["changes"]
     assert all(f <= 21 for _, f in row["technique"][0]["string_fret"])
+
+
+def test_named_core_guitar_and_synth_lead_are_not_extra_sources() -> None:
+    for name in ("lead guitar", "rhythm guitar", "synth lead"):
+        assert not additional_source(phrase("core", name, "hook", [[65]] * 4))
+    assert additional_source(phrase("extra", "synth pad", "harmony", [[65]] * 4))

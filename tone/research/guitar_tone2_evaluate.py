@@ -489,6 +489,7 @@ def summarize(root: Path, prior: Path) -> None:
     selected = json.loads((root/"selected.json").read_text())
     option = selected["option"]
     summary: dict[str, Any] = {}
+    all_audits: list[dict[str, Any]] = []
     table = ["| Set | Item | PR55 profile | v2 profile | PR55 logmel | v2 logmel | "
              "Ablation profile | v2 reload drift | AU renders |",
              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
@@ -499,6 +500,7 @@ def summarize(root: Path, prior: Path) -> None:
                     for r in results]
         metrics: dict[str, Any] = {}
         after = [r["options"][option] for r in results]
+        all_audits.extend(r["audit"] for r in results)
         for metric in ("target_distance", "clean_distance", "oracle_distance", "logmel_db"):
             values = [r[metric] for r in after]
             metrics[metric] = {"v2": float(np.mean(values)), "v2_sd": float(np.std(values))}
@@ -526,6 +528,12 @@ def summarize(root: Path, prior: Path) -> None:
             values = [r[key] for r in after]
             metrics[key] = dict(mean=float(np.mean(values)), sd=float(np.std(values)),
                                 max=max(values))
+        ablation_renders = [json.loads((root/RUNS/name/mode/r["row"]["id"]/
+                                       "ablation-trace.json").read_text())[-1]["au_renders"]
+                            for r in results]
+        metrics["ablation_au_renders"] = dict(mean=float(np.mean(ablation_renders)),
+                                               sd=float(np.std(ablation_renders)),
+                                               max=max(ablation_renders))
         if name != "qc":
             metrics["errors"] = {}
             for group in after[0]["errors"]:
@@ -564,6 +572,26 @@ def summarize(root: Path, prior: Path) -> None:
                          gain=paired([b-a for b, a in zip(before, current, strict=True)],
                                      [clusters[i] for i in indices]))
                     if indices else {"n": 0})
+            metrics["same_family_dial_mae"] = {}
+            for label, candidates in (("prior", [r["prior"] for r in results]), ("v2", after)):
+                indices = [i for i, r in enumerate(candidates)
+                           if r["settings"]["family"] == results[i]["truth"]["family"]]
+                metrics["same_family_dial_mae"][label] = {
+                    field: {"n": len(indices), "mae": float(np.mean([
+                        abs(candidates[i]["settings"][field]-results[i]["truth"][field])
+                        for i in indices])) if indices else None}
+                    for field in ("gain", "bass", "treble")}
+            if name == "h2":
+                indices = [i for i, r in enumerate(results)
+                           if r["truth"].get("mic_raw") is not None]
+                metrics["raw_mic_member_exact"] = {
+                    "n": len(indices),
+                    "v2": float(np.mean([after[i]["settings"]["cab"] == results[i]["truth"]["cab"]
+                                         and after[i]["settings"]["mic"] ==
+                                         results[i]["truth"]["mic"]
+                                         and after[i]["settings"]["mic_raw"] ==
+                                         results[i]["truth"]["mic_raw"] for i in indices])),
+                    "prior": None, "basis": "AU raw member; PR55 did not record raw member labels"}
             for key in ("eq_mae_db", "position_error", "distance_error"):
                 metrics[key] = compare([r["prior"][key] for r in results],
                                        [r[key] for r in after])
@@ -595,9 +623,21 @@ def summarize(root: Path, prior: Path) -> None:
         "G6": all(summary["qc"+mode][k]["prior"]["gain"]["ci95"][0] > 0
                   for mode in ("normalized", "preserved")
                   for k in ("clean_distance", "logmel_db")),
-        "G7": "DI audits passed; v1 CLI replay must be checked separately",
+        "G7": False,
     }
-    save(root/"summary.json", summary | {"gates": gates})
+    audits_ok = len(all_audits) == 56 and all(
+        Path(a["original"]).resolve() != Path(a["probe"]).resolve()
+        and a["original_sha256"] != a["probe_sha256"]
+        and a["probe_max_abs_error"] < 2e-7 and a["original_max_abs_difference"] > 2e-7
+        for a in all_audits)
+    replay_path = root/"v1-replay-comparison.json"
+    if replay_path.exists():
+        replays = json.loads(replay_path.read_text())
+        gates["G7"] = audits_ok and all(
+            replays[mode]["receipt_byte_equal"] and all(replays[mode]["wav_hash_equal"].values())
+            for mode in ("own", "library"))
+    save(root/"summary.json", summary | {"gates": gates,
+                                         "di_audit": {"n": len(all_audits), "passed": audits_ok}})
     (root/"per-item.md").write_text("\n".join(table)+"\n")
 
 

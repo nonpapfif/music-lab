@@ -25,6 +25,7 @@ from research.live_transcription import (
     spectral_components,
 )
 from research.live_transcription_data import guitar_record, render_item
+from research.live_transcription_harmony import harmony_row
 from research.live_transcription_summary import note_results
 from research.transcription_gt.basic import Settings
 from research.transcription_gt.metrics import score
@@ -319,17 +320,33 @@ def separated_diagnostic(root: Path) -> None:
     write(out / "separated-summary.json", note_results(results))
 
 
+def harmony_replay(root: Path, tag: str) -> None:
+    """Use the real analyzer on paired clean/composite release confirmation recordings."""
+    out = root / "release"
+    items = {r["id"]: r for r in json.loads((out / "manifest.json").read_text())}
+    results = []
+    for row in json.loads((out / "test-manifest.json").read_text()):
+        if row["condition"] not in ("clean", "live"):
+            continue
+        results.append(harmony_row(items[row["song"]], row, out / f"harmony-{tag}"))
+        print(row["id"], flush=True)
+    write(out / f"harmony-{tag}.json", results)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("stage", choices=("prepare", "test", "separated"))
+    parser.add_argument("stage", choices=("prepare", "test", "separated", "harmony"))
+    parser.add_argument("--tag", default="master")
     args = parser.parse_args()
     if args.stage == "prepare":
         prepare(args.root)
     elif args.stage == "test":
         test(args.root)
-    else:
+    elif args.stage == "separated":
         separated_diagnostic(args.root)
+    else:
+        harmony_replay(args.root, args.tag)
 
 
 if __name__ == "__main__":

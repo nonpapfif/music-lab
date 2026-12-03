@@ -139,3 +139,13 @@ def test_missing_audio_assets_does_not_try_model(tmp_path: Path) -> None:
 def test_no_unsupported_model_fret_is_invented(fret: int) -> None:
     cell = Cell((64 + fret,), (), ((1, fret),), {64 + fret: [0, 0, 0, 0, 0, 0]})
     assert optimize([cell], 5, fret, True) == [((1, fret),)]
+
+
+def test_isolated_open_string_without_audio_preserves_admitted_shape() -> None:
+    cells = [
+        Cell((64,), (), ((1, 0),), {}),
+        Cell((64,), (64,), ((1, 0),), {}),
+        Cell((), (), (), {}),
+    ]
+    assert optimize(cells, 5, 21, True) == [((1, 0),), ((1, 0),), ()]
+    assert optimize(cells, 5, 21, True, Weights(audio=0)) == [((1, 0),), ((1, 0),), ()]

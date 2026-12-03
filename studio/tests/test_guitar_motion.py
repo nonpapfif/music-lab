@@ -1,10 +1,12 @@
 """Contour cues preserve note attacks, and linked cues require realized single-string pairs."""
 
 from copy import deepcopy
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import numpy as np
 import pytest
+from pypdf import PdfReader
 
 from acoustic.features import RATE
 from acoustic.guitar_motion import MOTION_KINDS, MOTION_METHOD, _oscillation, motions
@@ -13,9 +15,10 @@ from acoustic.note_model import NoteSpan
 from acoustic.transcription import GridTranscriber
 from arrangement.allocation import arrange, parts
 from arrangement.domain import Record
+from arrangement.score.clock import ScoreClock
 from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.notation import score_xml
-from arrangement.score.tablature import tab_xml
+from arrangement.score.tablature import tab_pdf, tab_xml
 from research.guitar_legato_eval import protocol_windows, window_count
 from research.guitar_motion_score import strip_marks
 from research.guitar_technique_score import CachedBasicPitch
@@ -72,23 +75,26 @@ def test_bend_split_is_not_printed_as_second_attack() -> None:
     assert "guitar_technique_evidence" not in p
 
 
-@pytest.mark.parametrize("kind", ["hammer_on", "slide"])
-def test_motion_pair_must_survive_recognized_string_and_grid(kind: str) -> None:
+@pytest.mark.parametrize("kind", ["hammer_on", "pull_off", "slide"])
+def test_motion_pair_must_survive_recognized_string_and_grid(kind: str, tmp_path: Path) -> None:
     if kind not in MOTION_KINDS:
         pytest.skip("Independent gate disabled this mark")
     p = phrase()
     timeline = [{"bar": 1, "cell_starts": [0, 0.5, 1, 1.5], "end": 2}]
-    notes = [NoteSpan(69, 0.01, 0.99, 0.9), NoteSpan(71, 1.01, 1.4, 0.9)]
+    earlier, later = (71, 69) if kind == "pull_off" else (69, 71)
+    p["cells"] = [[earlier], [earlier], [later], []]
+    p["continuations"] = [[], [earlier], [], []]
+    notes = [NoteSpan(earlier, 0.01, 0.99, 0.9), NoteSpan(later, 1.01, 1.4, 0.9)]
     mark = {
-        "pitch": 71 if kind == "hammer_on" else 69,
-        "start": 1.01 if kind == "hammer_on" else 0.01,
-        "end": 1.4 if kind == "hammer_on" else 0.99,
+        "pitch": earlier if kind == "slide" else later,
+        "start": 0.01 if kind == "slide" else 1.01,
+        "end": 0.99 if kind == "slide" else 1.4,
         "score": 1.0,
         "kind": kind,
         "method": MOTION_METHOD,
-        "source_pitch": 69,
+        "source_pitch": earlier,
         "source_start": 0.01,
-        "target_pitch": 71,
+        "target_pitch": later,
         "target_start": 1.01,
     }
     project([p], timeline, notes, [mark])
@@ -112,20 +118,29 @@ def test_motion_pair_must_survive_recognized_string_and_grid(kind: str) -> None:
     decisions = arrange(source, profile)
     assert decisions == arrange(base, profile)
     assignment = decisions[0]
-    assignment["technique"][0]["string_fret"] = [[1, 5]]
-    assignment["technique"][1]["string_fret"] = [[1, 5]]
-    assignment["technique"][2]["string_fret"] = [[1, 7]]
-    expected = "H from fret 5" if kind == "hammer_on" else "Slide up to fret 7"
+    earlier_fret, later_fret = earlier - 64, later - 64
+    assignment["technique"][0]["string_fret"] = [[1, earlier_fret]]
+    assignment["technique"][1]["string_fret"] = [[1, earlier_fret]]
+    assignment["technique"][2]["string_fret"] = [[1, later_fret]]
+    expected = {
+        "hammer_on": "H from fret 5",
+        "slide": "Slide up to fret 7",
+        "pull_off": "P from fret 7",
+    }[kind]
     marks = guitar_marks(p, assignment, (0.5,) * 4)
     assert list(marks.values()) == [[expected]]
     tracks = list(parts(source, profile, decisions))
-    xml = tab_xml(score_xml("Motion", 120, tracks, decisions, source, True), "guitar")
+    staff = score_xml("Motion", 120, tracks, decisions, source, True)
+    xml = tab_xml(staff, "guitar")
     control = tab_xml(score_xml("Motion", 120, tracks, decisions, base, True), "guitar")
     assert [e.text for e in ET.fromstring(xml).findall(".//other-technical")] == [expected]
     assert strip_marks(xml) == strip_marks(control)
-    assignment["technique"][2]["string_fret"] = [[2, 12]]
+    pdf = tmp_path / "tab.pdf"
+    tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, staff)
+    assert expected in "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
+    assignment["technique"][2]["string_fret"] = [[2, later - 59]]
     assert not guitar_marks(p, assignment, (0.5,) * 4)
-    assignment["technique"][2]["string_fret"] = [[1, 7]]
+    assignment["technique"][2]["string_fret"] = [[1, later_fret]]
     p["musician_edited_steps"] = [1]
     assert not guitar_marks(p, assignment, (0.5,) * 4)
 
@@ -173,3 +188,36 @@ def test_motion_route_uses_shared_guitar_alias_and_isolation_gate(
     result = GridTranscriber(CachedBasicPitch(notes)).transcribe(alias, origin, x, timeline, 2, 2)
     assert result["model_notes"] and result["model_notes"][0]["pitch"] == 69
     assert bool(calls) == (origin == "user_supplied")
+
+
+@pytest.mark.parametrize(
+    "alias",
+    ["guitar", "lead-guitar", "rhythm-guitar", "electric-guitar", "acoustic-guitar", "guitars"],
+)
+def test_realized_mark_accepts_transcription_guitar_aliases(alias: str) -> None:
+    p = phrase()
+    p["instrument"] = alias
+    p["guitar_technique_evidence"] = [
+        {
+            "step": 0,
+            "pitch": 69,
+            "kind": "palm_mute",
+            "score": 1.0,
+            "method": "guitar-articulation-v1",
+        },
+        {"step": 0, "pitch": 69, "kind": "vibrato", "score": 1.0, "method": MOTION_METHOD},
+    ]
+    assignment = {
+        "instrument": "guitar",
+        "source_instrument": alias,
+        "cells": p["cells"],
+        "continuations": p["continuations"],
+        "technique": [
+            {"string_fret": [[1, 5]]},
+            {"string_fret": [[1, 5]]},
+            {"string_fret": [[1, 7]]},
+            {"string_fret": []},
+        ],
+    }
+    labels = guitar_marks(p, assignment, (0.5,) * 4)[(0, 69)]
+    assert labels == ["P.M.", "Vib."] if "vibrato" in MOTION_KINDS else labels == ["P.M."]

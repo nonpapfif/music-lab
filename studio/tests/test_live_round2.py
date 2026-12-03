@@ -150,7 +150,7 @@ def test_larger_frozen_confirmation_is_balanced(tmp_path: Path) -> None:
     }
     dump(tmp_path / "frozen-dataset.json", manifest)
     assert load_manifest(tmp_path, confirmation=True) == manifest
-    with pytest.raises(ValueError, match="Unexpected frozen dataset size"):
+    with pytest.raises(ValueError, match="Expected exactly 8 frozen validation tracks"):
         load_manifest(tmp_path)
 
 

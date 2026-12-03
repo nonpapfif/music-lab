@@ -139,11 +139,78 @@ def arrangement(ctx):
         ctx.add("band-live", track, compact(baseline), evaluate, [(path, None), (midi, None)])
 
 
-def score_loss(ctx):
+def invalid_string_shape(notes, pairs, tuning, cap):
+    return (
+        len(pairs) != len(notes)
+        or len({s for s, _ in pairs}) != len(notes)
+        or any(
+            not 1 <= s <= len(tuning) or not 0 <= f <= cap or tuning[s - 1] + f != pitch
+            for pitch, (s, f) in zip(notes, pairs)
+        )
+    )
+
+
+def score_physical_violations(rows, profile):
     from itertools import pairwise
 
     from arrangement.domain import Performer, performing_parts
     from arrangement.percussion_parts import performed_bars
+
+    records = {r["id"]: r for r in performing_parts(profile)}
+    players = {key: Performer.from_record(r) for key, r in records.items()}
+    fail = 0
+    for row in performed_bars(rows).values():
+        choices = [
+            s
+            for s in players[row["player"]].setups
+            if s.instrument == row["instrument"] and s.equipment == row["equipment"]
+        ]
+        if len(choices) != 1:
+            raise ValueError("Ambiguous stock-profile setup in performed score")
+        setup = choices[0]
+        for notes, shape in zip(row["cells"], row["technique"], strict=True):
+            if not notes:
+                continue
+            invalid = len(notes) > setup.polyphony or any(
+                not setup.low <= pitch <= setup.high for pitch in notes
+            )
+            if setup.instrument in ("keys", "synth"):
+                hands = shape["hands"]
+                invalid |= sorted(n for hand in hands for n in hand) != sorted(notes)
+                invalid |= any(
+                    len(h) > 5 or (h and max(h) - min(h) > (9 if setup.level < 3 else 12))
+                    for h in hands
+                )
+            elif setup.instrument in ("guitar", "bass"):
+                tuning = (
+                    (64, 59, 55, 50, 45, 40) if setup.instrument == "guitar" else (43, 38, 33, 28)
+                )
+                pairs = shape["string_fret"]
+                raw = records[row["player"]]
+                setup_record = {**raw, **([{}, *raw.get("alternates", [])][setup.index])}
+                cap = (
+                    21
+                    if setup.instrument == "guitar"
+                    and setup_record.get("model") == "Fender Miyavi Telecaster"
+                    else 24
+                )
+                invalid |= invalid_string_shape(notes, pairs, tuning, cap)
+                frets = [f for _, f in pairs if f > 0]
+                invalid |= bool(frets and max(frets) - min(frets) > (3 if setup.level < 3 else 5))
+                if setup.instrument == "guitar" and (cap == 21 or profile.get("cover_non_band")):
+                    fingers = 0
+                    for fret in set(frets):
+                        strings = sorted(s for s, f in pairs if f == fret)
+                        fingers += 1 + sum(
+                            any(left < s < right and f < fret for s, f in pairs)
+                            for left, right in pairwise(strings)
+                        )
+                    invalid |= fingers > 4
+            fail += int(invalid)
+    return fail
+
+
+def score_loss(ctx):
     from research.score_loss_ground_truth import evaluate
 
     root = ctx.root / "score-loss"
@@ -186,59 +253,6 @@ def score_loss(ctx):
             data[f"{profile}/physical_violations"] = 0
         return data
 
-    def physical(rows, profile):
-        records = {r["id"]: r for r in performing_parts(profile)}
-        players = {key: Performer.from_record(r) for key, r in records.items()}
-        fail = 0
-        for row in performed_bars(rows).values():
-            choices = [
-                s
-                for s in players[row["player"]].setups
-                if s.instrument == row["instrument"] and s.equipment == row["equipment"]
-            ]
-            if len(choices) != 1:
-                raise ValueError("Ambiguous stock-profile setup in performed score")
-            setup = choices[0]
-            for notes, shape in zip(row["cells"], row["technique"], strict=True):
-                if not notes:
-                    continue
-                invalid = len(notes) > setup.polyphony or any(
-                    not setup.low <= pitch <= setup.high for pitch in notes
-                )
-                if setup.instrument in ("keys", "synth"):
-                    hands = shape["hands"]
-                    invalid |= sorted(n for hand in hands for n in hand) != sorted(notes)
-                    invalid |= any(
-                        len(h) > 5 or (h and max(h) - min(h) > (9 if setup.level < 3 else 12))
-                        for h in hands
-                    )
-                elif setup.instrument == "guitar":
-                    tuning = (64, 59, 55, 50, 45, 40)
-                    pairs = shape["string_fret"]
-                    raw = records[row["player"]]
-                    setup_record = {**raw, **([{}, *raw.get("alternates", [])][setup.index])}
-                    cap = 21 if setup_record.get("model") == "Fender Miyavi Telecaster" else 24
-                    invalid |= len(pairs) != len(notes) or len({s for s, _ in pairs}) != len(notes)
-                    invalid |= any(
-                        not 1 <= s <= 6 or not 0 <= f <= cap or tuning[s - 1] + f != pitch
-                        for pitch, (s, f) in zip(notes, pairs)
-                    )
-                    frets = [f for _, f in pairs if f > 0]
-                    invalid |= bool(
-                        frets and max(frets) - min(frets) > (3 if setup.level < 3 else 5)
-                    )
-                    if cap == 21 or profile.get("cover_non_band"):
-                        fingers = 0
-                        for fret in set(frets):
-                            strings = sorted(s for s, f in pairs if f == fret)
-                            fingers += 1 + sum(
-                                any(left < s < right and f < fret for s, f in pairs)
-                                for left, right in pairwise(strings)
-                            )
-                        invalid |= fingers > 4
-                fail += int(invalid)
-        return fail
-
     for manifest, sources, prior, steps in groups:
         for item in ctx.read(manifest):
             if item["split"] != "test":
@@ -257,7 +271,7 @@ def score_loss(ctx):
 
             def replay(i=item, s=sources, grid=steps):
                 dest = ctx.output / "scores" / f"grid{grid}" / i["id"]
-                if ctx.inject:
+                if ctx.inject and i["part"] != "bass":
                     with patch("research.score_loss_ground_truth.arrange", return_value=[]):
                         result = evaluate(i, dest, grid, s)
                 else:
@@ -266,7 +280,13 @@ def score_loss(ctx):
                 for p in result["profiles"]:
                     doc = load(Path("profiles") / f"{p}.json")
                     rows = load(dest / f"{p}-decisions.json")
-                    values[f"{p}/physical_violations"] = -physical(rows, doc)
+                    if ctx.inject and i["part"] == "bass":
+                        for row in rows:
+                            if row.get("status") == "assigned" and row.get("instrument") == "bass":
+                                for shape in row["technique"]:
+                                    for pair in shape.get("string_fret", []):
+                                        pair[1] = 99
+                    values[f"{p}/physical_violations"] = -score_physical_violations(rows, doc)
                 return values
 
             ctx.add(cohort, item["id"], compact(old), replay, [*note_inputs(item), (source, None)])
@@ -370,10 +390,7 @@ def key(ctx):
 def chords(ctx):
     import numpy as np
     from acoustic.analyzer import AudioAnalyzer
-    from acoustic.chord_estimation import HarmonyAudio, apply_spectral_harmony
     from acoustic.harmony_map import apply_harmony_map
-    from acoustic.media import decode
-    from acoustic.transcription_instruments import source_family
     from research.chord_accuracy import adjusted_reference, markings, metrics
     from research.chord_tuning import evaluate as evaluate_fold
     from research.chord_tuning import load_items
@@ -405,35 +422,14 @@ def chords(ctx):
                 for stem, path in item.get("stems", {}).items()
             )
 
-            def evaluate(i=item, b=backend, s=steps, n=name, p=source):
-                if ctx.full:
-                    # Isolate the changed spectral decoder on the original source clock.
-                    # Fast mode independently checks the normal whole analyzer route.
-                    doc = load(p)
-                    if (
-                        doc["mix_sha256"] != i["audio_sha256"]
-                        or doc["steps_per_beat"] != s
-                        or doc["requested_backend"] != b
-                    ):
-                        raise ValueError("Frozen chord source identity changed")
-                    waveform = decode(Path(i["audio"]))
-                    harmony = HarmonyAudio(waveform)
-                    if i.get("stems"):
-                        for stem, path in i["stems"].items():
-                            harmony.add(source_family(stem), decode(Path(path)))
-                    else:
-                        harmony.add(source_family("mix"), waveform)
-                    apply_harmony_map(doc)
-                    if not ctx.inject:
-                        apply_spectral_harmony(doc, harmony)
-                else:
-                    doc = AudioAnalyzer().analyze(
-                        Path(i["audio"]),
-                        ctx.output / n / i["id"],
-                        backend=b,
-                        steps_per_beat=s,
-                        stems={k: Path(v) for k, v in i.get("stems", {}).items()} or None,
-                    )
+            def evaluate(i=item, b=backend, s=steps, n=name):
+                doc = AudioAnalyzer().analyze(
+                    Path(i["audio"]),
+                    ctx.output / n / i["id"],
+                    backend=b,
+                    steps_per_beat=s,
+                    stems={k: Path(v) for k, v in i.get("stems", {}).items()} or None,
+                )
                 if ctx.inject:
                     apply_harmony_map(doc)
                 if b == "auto" and doc["note_model_status"] != "ready":
@@ -502,6 +498,9 @@ def tab_strings(ctx):
 
     root = ctx.root / "tab-strings"
     items = ctx.read(root / "independent/manifest.json")
+    mic_manifest = root / "independent/manifest-micamp.json"
+    ctx.file(mic_manifest, "4ba2b8d472a0960df8bd3de38555f5ccdaa50410d0b02ec5e6e55210d9a9edb0")
+    microphone = ctx.read(mic_manifest)
     raw_probes = {
         min(
             (i for i in items if i["cohort"] == cohort),
@@ -509,15 +508,19 @@ def tab_strings(ctx):
         )["id"]
         for cohort in ("techs-music", "techs-mirror")
     }
-    for steps, folder in ((4, "grid4"), (2, "eg-grid2")):
+    for steps, folder, cohort_items in (
+        (4, "grid4", items),
+        (2, "eg-grid2", items),
+        (4, "micamp-grid4", microphone),
+    ):
         prior = indexed(ctx.read(root / "independent" / folder / "per-item.json"))
-        for i in items:
+        for i in cohort_items:
             if steps == 2 and i["cohort"] != "egset12":
                 continue
             source = (
                 root / "review/eg-run" / f"grid{steps}" / i["piece"] / "source.json"
                 if i["cohort"] == "egset12"
-                else root / "independent/grid4/sources" / i["id"] / "source.json"
+                else root / "independent" / folder / "sources" / i["id"] / "source.json"
             )
 
             def compact(row):

@@ -118,7 +118,10 @@ def identity(cases):
 def aggregate(rows):
     """All metrics are oriented with higher being better; preserve conditional counts."""
     groups = defaultdict(list)
+    eligibility = defaultdict(list)
     for row in rows:
+        if row["actual"].keys() - row["expected"].keys():
+            raise ValueError(f"Unexpected metric for {row['cohort']}/{row['id']}")
         for name, value in row["expected"].items():
             actual = row["actual"].get(name)
             if name not in row["actual"]:
@@ -127,7 +130,12 @@ def aggregate(rows):
                 raise ValueError(f"Nonfinite metric {row['id']}/{name}")
             if value is not None and not math.isfinite(value):
                 raise ValueError(f"Nonfinite baseline {row['id']}/{name}")
-            groups[f"{row['cohort']}/{name}"].append((value, actual))
+            key = f"{row['cohort']}/{name}"
+            groups[key].append((value, actual))
+            if (value is None) != (actual is None):
+                eligibility[key].append(
+                    {"id": row["id"], "expected": value is not None, "actual": actual is not None}
+                )
     if not groups:
         raise ValueError("No scored metrics")
     result = {
@@ -150,6 +158,8 @@ def aggregate(rows):
         }
         for key, pairs in sorted(groups.items())
     }
+    for key, changes in eligibility.items():
+        result[key]["eligibility_changes"] = changes
     # Binary presence heads expose per-class hit rates. Recombine counts into the
     # published F1 and balanced recall, without using item-wise F1 averages.
     binary = {
@@ -216,6 +226,8 @@ def regressions(metrics, noise):
         tolerance = noise.get(name, 1e-9)
         if not math.isfinite(tolerance) or tolerance < 0:
             raise ValueError(f"Invalid noise band: {name}")
+        if changes := row.get("eligibility_changes"):
+            failures.append(f"{name}: eligibility changed for {len(changes)} item(s)")
         if row["actual_n"] < row["expected_n"]:
             failures.append(f"{name}: scored count decreased")
         if baseline is not None and (actual is None or actual < baseline - tolerance):

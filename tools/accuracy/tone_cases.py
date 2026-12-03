@@ -105,8 +105,25 @@ def vocal_fx(ctx):
             )
 
 
+def guitar_numeric_metrics(truth, pred, tolerances, numeric):
+    """Match the published comparable prediction and applicable-label denominators."""
+    result = {}
+    for k, tolerance in tolerances.items():
+        if k not in truth:
+            continue
+        error = abs(pred[k] - truth[k]) if k in pred else None
+        within = error is not None and error <= tolerance
+        family = numeric[k][0]
+        family_key = family if family in truth else f"presence_{family}"
+        result[f"within/{k}"] = float(within)
+        result[f"negative_mae/{k}"] = -error if error is not None else None
+        result[f"joint/{k}"] = float(within and pred.get(family_key) == truth.get(family_key))
+        result[f"predicted/{k}"] = float(error is not None)
+    return result
+
+
 def guitar_fx(ctx):
-    from guitar_fx import CLASSES, features, predict, read_audio
+    from guitar_fx import CLASSES, NUMERIC, features, predict, read_audio
     from research.guitar_fx_evaluate import TOLERANCE
     from research.guitar_fx_round2_data import read_au
     from research.guitar_fx_round2_fit import DURATION, FAMILIES, PRESENCE, baseline
@@ -134,9 +151,7 @@ def guitar_fx(ctx):
         for k in CLASSES:
             if k in truth:
                 result[f"class/{k}/{truth[k]}"] = float(pred.get(k) == truth[k])
-        for k, tolerance in TOLERANCE.items():
-            if k in truth:
-                result[f"within/{k}"] = float(k in pred and abs(pred[k] - truth[k]) <= tolerance)
+        result.update(guitar_numeric_metrics(truth, pred, TOLERANCE, NUMERIC))
         return result
 
     for row in rows:

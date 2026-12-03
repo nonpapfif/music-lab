@@ -1,0 +1,127 @@
+# Local accuracy regression suite
+
+## Purpose and execution
+
+The offline suite protects the accuracy gains merged in PRs #38–50 as of
+`78cdb90` (2026-12-03). It measures current production code with the same
+reference labels, source clocks, frozen models, and test partitions as the original
+experiments. The baseline is not automatically reset when a metric changes.
+
+Run from the repository root, including from a secondary worktree:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+python3 -B tools/accuracy_suite.py
+python3 -B tools/accuracy_suite.py --full
+python3 -B tools/accuracy_suite.py --area vocal-fx --area guitar-fx
+```
+
+The root command (Python 3.11+) invokes the installed Studio and Tone Python
+3.12 environments with the **executing worktree's source**, not the main
+checkout's code. Studio's frozen metric dependency is `mir_eval==0.8.2` from
+the existing `transcription-gt/metric-env`. No environment sync, installation,
+network API, download, device operation, or new separation inference is performed.
+All runs use new SSD output directories; prior runs are read-only.
+
+`--full` uses every case in the registered full test partitions below. Fast mode
+chooses the first three cases per cohort after sorting SHA-256 of the case ID,
+except eight vocal FX clips and twelve guitar FX clips per cohort, one integration
+arrangement, all five integration transcription clips (guitar and synth), and all
+MiniFreak RMS partitions and saved synth rank matrices.
+The fresh synth mixture condition keeps all 18 queries and all eligible
+candidates. Sampling is independent of recorded scores. It never selects
+based on the current prediction.
+
+## Data and benchmarks
+
+The default data root is `/Volumes/external/music/experiments/accuracy-20261203`.
+All paths in this table are relative to that root. `tools/accuracy/20261203.json`
+contains the two frozen selections' baseline means and counts, SHA-256 of each
+external immutable inventory, and model hashes. The referenced inventories
+contain the complete case IDs, exact per-case recorded metrics, and SHA-256 of
+the source/label manifests, actual files, frozen prediction or feature receipts,
+and external calibration models used. They are intentionally stored on the SSD.
+
+| Area | Full registered cases and evidence | Executed path |
+| --- | --- | --- |
+| transcription-gt | GuitarSet 80, Slakh guitar 50, bass 49, keys/organ 38; `transcription-gt/*-manifest.json` | Actual Basic Pitch CPU inference and raw one-to-one transcription scoring. Synth's post-PR #47 raw ground truth is covered below. |
+| score-loss | Grid4: 80 human GuitarSet, 20 Slakh guitar, 20 bass, 38 keys and 32 synth; explicit grid2: 80 GuitarSet. `score-loss/round2/review-fix`, `score-loss/re-review-final` | Re-arrange the hash-checked, already-transcribed source at the original grid using both stock profiles; score emitted guide MIDI and independently audit physical shapes. |
+| arrangement-cover | 24 Slakh passages; `score-loss/round2/review-fix/mixed-final` | Re-run the real difficulty-evidence, core-first coverage path. Score core/non-band matches, transitions, F1 and constraints. The updated baseline is after PR #46, not PR #38's superseded old-field result. |
+| tempo-key | 460 raw held-out clips (GTZAN 240, GuitarSet 120, GiantSteps 100), 10 frozen stem-evidence clips in eight configurations, 22 regional clips; `tempo-key/key-only` | Current global key candidate path, including abstention, exact and MIREX weighted scores. Full mode additionally replays the frozen stem and regional research configurations. PR #39 stopped the separate tempo experiments. |
+| chords | 120 GuitarSet supplied-auto and 120 DSP mix, 24 each Slakh DSP grid2/grid4 and retained auto grid4; three progression-disjoint folds of 40 performances per route; `chords/review-fixes/final` | Fast runs the actual AudioAnalyzer routes. Full re-extracts harmonic/spectral features from all identical audio/stems and runs the production chord map on the original frozen source clocks, then replays the frozen disjoint-fold weights (no refit). Score exact markings, majmin/sevenths/root and segmentation. |
+| tab-strings | Independent music (12), mirror (28), EGSet12 (12) at grid4, plus EGSet12 (12) at grid2; `tab-strings/independent` | Replay the exact note and TabCNN evidence through the live string optimizer on every frozen source. Both modes additionally reanalyze one shortest labeled independent music and one mirror recording from raw audio, to check the front-end integration without letting an unrelated transcription change invalidate the optimizer-only comparison. EGSet retains the original cached source protocol. |
+| synth-duration | 32 held-out Slakh lead/pad stems; `synth-duration/product-test` | Re-run current Basic Pitch synth decoding on the fixed original clock and measure raw plus both profiles' sounding guide MIDI onset, release, duration and sustain. |
+| vocal-fx | 168 full and active, 98 phrase full and active, 25 paired clean and separated, 64 fresh harmony and 32 separated harmony; `vocal-fx/revision-2` | Re-extract features from the identical renders, score frozen schema-3 calibration, presence F1 and harmony interval. |
+| guitar-fx | 560 PB, 240 AU, 120 separated; `guitar-fx/round2` | Re-extract four-second audio-window features; score the selected opt-in version-2 model (common presence, subtype and tolerance coverage). Failed originals stay in denominators. |
+| minifreak-match | 96 selected presets, 94 eligible measured reload pools; `minifreak-match/test-6db*` | Run the actual production RMS validation calculation on every real five-vs-five relabeling (23,688 per endpoint) and true edit group. No fresh plugin render or hardware validation. |
+| synth-tone | Historical 58 clean, 33 mix, 33 separated queries; fresh 64 clean, 18 mix, 18 separated; Round 2 243 and Round 3 216 separated queries; `synth-tone/cached`, `data-5.1.2`, `round2/test`, `round3/test` | Fresh mixed audio measures the production shared ranking, and the actual opt-in separated runtime ranks the frozen feature matrix. Full also re-extracts historical and fresh audio features and rebuilds both separated pair matrices from the saved stem batches. |
+| song-agent | 4 keys, 5 notes, 8 vocal FX, 2 arrangements; `song-agent/parity-tempo-source-b74d608`, original source stems | Actual integrated pipeline and ordinary standalone CLI on the same prepared clock. Exact parity, ground-truth accuracy, and physical violation counts. |
+
+All published label caveats still apply: Slakh uses rendered MIDI, not annotated
+human synth performances; the GuitarSet and Guitar-TECHS training-overlap notes
+remain; fitted tone models estimate candidates, not authoritative effect settings.
+The suite covers the registered product-facing held-out evaluations, not all
+historical tuning alternatives, unrelated research-only diagnostic refits, unmerged
+specialist follow-ups, or archived reserved data. It does not validate new
+separator outputs, new AU/VST renders, human listening, or hardware behavior.
+
+## Results and gate
+
+Every invocation creates:
+
+```text
+/Volumes/external/music/experiments/accuracy-20261203/accuracy-suite/runs/<UTC timestamp>/
+  summary.json
+  <area>/run.log
+  <area>/result.json
+  <area>/... generated benchmark artifacts and caches
+```
+
+The summary records the executing Git revision, dirty state, model hashes,
+per-area exit status and wall time. Each result records the verified input
+hashes, interpreter and package versions, per-case expected/actual metrics,
+aggregate values, scored denominators, and explicit failures. Larger is better
+for every stored metric; error measures and physical violation counts are
+negated. A conditional metric cannot silently lose comparable items. Presence
+F1 uses pooled TP/FP/FN, not a mean of item F1; balanced recall averages the
+present truth classes, then the heads.
+
+Each metric must meet its recorded mean minus its measured replay-noise allowance
+(a numeric floor of 1e-9 is used for deterministic comparisons). Dataset
+item spread is **not** runtime noise. The baseline and input inventory are
+independently pinned; missing cases, missing/changed files, nonfinite values,
+malformed metrics, or a worker that fails to publish a result all fail the run.
+An improved metric does not cancel a decreased metric in another cohort.
+
+The song-agent lock preserves the historical PR #45 record and also pins the
+19-case current-master replay. Later merged PRs #46 and #47 deliberately
+changed the musical output: core arrangement F1 .355084 to .394157 and raw
+note F1 .613566 to .615741, with a small non-band F1 trade-off .170881 to
+.170724. All 19 direct-vs-integrated comparisons remain exact and both
+arrangements have zero physical violations. The new master values are the
+regression targets, not wider noise thresholds; the old values remain visible
+in the historical receipt.
+
+Do not change the lock or replace an inventory to suppress a real regression.
+If an intentional product change improves a frozen measure but loses another,
+report and resolve the trade-off first. A new selected baseline needs a separate
+review on the exact same labels, hashes, and settings.
+
+## Verify the gate
+
+```sh
+python3 -B -m unittest discover -s tools -p test_accuracy_suite.py -v
+python3 -B tools/accuracy_suite.py --inject
+```
+
+The second command is a deliberate failure probe, never an acceptance run.
+It changes the current predictions or realization in memory (legacy guitar
+thresholds, removed arranged output, abstaining global keys, legacy chord
+mapping, disabled TAB optimizer, old synth spans, bypassed vocal presence,
+rules-only guitar FX, old reload test, old factory ranking, and damaged
+standalone song-agent key evidence). Only new run artifacts can be written.
+Each area must publish a metric failure (exit 1); a successful mutation,
+input error, or missing receipt is not proof of sensitivity.
+
+For the original PR numbers, observed runtimes, repeat measurements, and actual
+mutation verification, see the external `accuracy-suite/REPORT.md`.

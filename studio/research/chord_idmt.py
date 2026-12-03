@@ -25,8 +25,8 @@ from acoustic.chord_model import WEIGHTS
 from acoustic.chord_refinement import apply_refined_path, decode_with_notes, learned_scores
 from acoustic.features import RATE
 from acoustic.media import decode
-from acoustic.note_model import BasicPitch
 from research.chord_accuracy import Record, adjusted_reference, digest, markings, metrics, write
+from research.chord_idmt_activation import bounded_predict
 from research.chord_round2 import load_selection, report_rows, verify_frozen
 
 MD5 = "af2239fcc468ce653c9d9350ceaa3eb5"
@@ -41,7 +41,6 @@ def run(experiment: Path) -> None:
     config, weights, note_weights = load_selection(experiment / "round2-selection/product")
     output = experiment / "round2-test/idmt"
     output.mkdir(parents=True, exist_ok=True)
-    model = BasicPitch()
     rows = []
     with zipfile.ZipFile(archive) as z:
         lab = z.read("IDMT-SMT-CHORDS/non_guitar/non_guitar_annotation.lab").decode("utf-8")
@@ -87,7 +86,9 @@ def run(experiment: Path) -> None:
             clock = chord_boundaries(source)
             chroma, bass, strength = evidence.features(clock)
             family = "synth" if "pad" in item.lower() or "organ" in item.lower() else "keys"
-            spans = [asdict(n) for n in model.predict(audio, family=family)]
+            spans = [
+                asdict(n) for n in bounded_predict(audio, family, output / "activations" / item)
+            ]
             notes, low = note_features([{"name": family, "model_notes": spans}], clock)
             features = {
                 "chroma": chroma,

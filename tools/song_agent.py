@@ -672,25 +672,62 @@ class Pipeline:
         )
 
     def arrangement(self, work: Path) -> tuple[Record, list[Path], Any]:
-        source = Path(self.data("dsp")["manifest_path"]).parent / "source.json"
-        profile = STUDIO / "profiles/band-live.json"
-        folder = work / "arranged"
-        self.command(
-            work, "studio", ["-m", "rearrange", str(source), str(profile), str(folder)]
-        )
-        result = read(folder / "review.json")
+        # Use the real model-assisted Studio arrangement path with supplied aligned
+        # stems. The separate DSP evidence remains an independent chord/grid candidate.
+        recording = self.data("recording")
+        separation = self.data("separation")
+        folder = work / "library"
+        args = [
+            "-m",
+            "studio",
+            "run",
+            recording["manifest_path"],
+            str(folder),
+            "--backend",
+            "auto",
+            "--profile",
+            "band-live",
+        ]
+        for name, path in separation["stem_paths"].items():
+            args += ["--stem", f"{name}={path}"]
+        verify_files([self.config["checkpoint"]])
+        receipt = self.command(work, "studio", args)
+        verify_files([self.config["checkpoint"]])
+        session = read(receipt)
+        source = Path(session["source"])
+        variant = Path(session["arrangement"])
+        analysis = read(source)
+        for field, expected in {
+            "recording_id": recording["recording_id"],
+            "timeline_revision": recording["timeline_revision"],
+            "mix_sha256": recording["audio"]["sha256"],
+        }.items():
+            if analysis.get(field) != expected:
+                raise ValueError(f"Studio arrangement source lost {field}")
+        review_path = variant / "review.json"
+        result = read(review_path)
+        note_model_status = analysis.get("note_model_status")
         return (
             {
                 "allocation": result["allocation"],
                 "decisions": result["decisions"],
                 "practice_tracks": result["practice_tracks"],
-                "review_path": str(folder / "review.json"),
+                "review_path": str(review_path),
+                "analysis_source_path": str(source),
+                "requested_backend": analysis.get("requested_backend"),
+                "note_model_status": note_model_status,
+                "arrangement_key_candidate": analysis.get("key_candidate"),
+                "arrangement_chord_candidates": analysis.get(
+                    "ensemble_chord_candidates", []
+                ),
                 "non_band_coverage_available": bool(
                     result["allocation"].get("non_band_coverage")
                 ),
             },
-            [p for p in folder.rglob("*") if p.is_file()],
-            None,
+            [receipt, *[p for p in folder.rglob("*") if p.is_file()]],
+            self.config["checkpoint"]["sha256"]
+            if note_model_status == "ready"
+            else None,
         )
 
     def run(self) -> dict[str, Record]:
@@ -783,10 +820,14 @@ class Pipeline:
         )
         self.stage(
             "arrangement",
-            ("dsp",),
-            "rearrange band-live",
+            ("recording", "separation"),
+            "studio run --backend auto --profile band-live",
             [
-                "Arrangement uses DSP candidate source; unseparated sounds remain unresolved.",
+                (
+                    "Studio uses model-assisted grid transcription when available, with supplied "
+                    "aligned stem inputs; the raw note and DSP evidence remain independent."
+                ),
+                "Unseparated sounds remain unresolved.",
                 "Modeled playability and sound fit require band rehearsal.",
             ],
             self.arrangement,
@@ -873,7 +914,17 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                 "comparison": data.get("comparison"),
             }
         elif name == "arrangement":
-            summary = {k: data[k] for k in ("allocation", "review_path")}
+            summary = {
+                k: data.get(k)
+                for k in (
+                    "allocation",
+                    "review_path",
+                    "analysis_source_path",
+                    "requested_backend",
+                    "note_model_status",
+                    "arrangement_key_candidate",
+                )
+            }
             summary["non_band_coverage"] = (
                 "candidate" if data["non_band_coverage_available"] else "unconfirmed"
             )
@@ -1034,6 +1085,11 @@ def claim_lines(step: str, data: Record) -> list[str]:
         lines = [
             f"- Non-band coverage: {data['non_band_coverage']}.",
             f"- Allocation status: {data['allocation']['status']}.",
+            (
+                f"- Arrangement transcription backend: {data['requested_backend'] or 'unconfirmed'}; "
+                f"note model status: {data['note_model_status'] or 'unconfirmed'}."
+            ),
+            f"- Arrangement source key candidate: {data['arrangement_key_candidate'] or 'unconfirmed'}.",
         ]
         for name, entry in data["source_decisions"].items():
             players = [
@@ -1046,7 +1102,8 @@ def claim_lines(step: str, data: Record) -> list[str]:
                 ),
             ]
         return lines + [
-            f"- Full phrase decisions and practice artifacts: `{data['review_path']}`."
+            f"- Full phrase decisions and practice artifacts: `{data['review_path']}`.",
+            f"- Model-assisted source and chord evidence: `{data['analysis_source_path']}`.",
         ]
     return [
         "```json",

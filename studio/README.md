@@ -54,6 +54,12 @@ For the independent key-accuracy research harness and external results, see
 The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
 
+For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
+harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and
+release estimator remain the default: the selector improved the independent MiniFreak
+render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
+for the split, commands, measured limitations and review status.
+
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local
 pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,

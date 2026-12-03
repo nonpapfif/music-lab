@@ -231,8 +231,10 @@ def freeze(
     fit: float = 0.45,
     artifacts: list[Path] | None = None,
 ) -> None:
-    if not any(r["split"] == "test" for r in records) or not any(
-        r["split"] == "tune" for r in records
+    holdout = {r["split"] for r in records} == {"holdout2"}
+    if not holdout and (
+        not any(r["split"] == "test" for r in records)
+        or not any(r["split"] == "tune" for r in records)
     ):
         raise ValueError("Freeze requires both splits")
     payload = {
@@ -268,10 +270,10 @@ def guard(
         ):
             raise ValueError("Choir dataset outside declared split")
         if dataset == "mantra":
-            from research.vocal_harmony_mantra_truth import TEST, TUNE
+            from research.vocal_harmony_mantra_truth import HOLDOUT2, TEST, TUNE
 
             track = int(r["group"].split("-")[-1])
-            if track not in (TEST if declared == "test" else TUNE):
+            if track not in {"test": TEST, "holdout2": HOLDOUT2}.get(declared, TUNE):
                 raise ValueError("Mantra singer outside declared split")
     if split == "tune":
         if frozen.exists():
@@ -670,6 +672,7 @@ def main() -> None:
             "tune",
             "replay-tune",
             "test",
+            "holdout2",
             "freeze",
             "summary",
             "refresh-tune",

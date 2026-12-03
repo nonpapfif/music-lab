@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .chord_estimation import HarmonyAudio, apply_spectral_harmony
 from .features import RATE, mix_support
 from .harmony_map import apply_harmony_map
 from .key_estimation import estimate_key
@@ -28,10 +29,14 @@ def build_source(
     bars = timeline["bars"]
     mix = decode(reference)
     source_evidence = SourceEvidence(mix, bars)
+    harmony_audio = HarmonyAudio(mix)
     tracks = []
     for layer in layers:
         name = layer["layer_id"]
         evidence = json.loads((output / layer["notes"]["path"]).read_bytes())
+        family = source_family(name)
+        if family in {"bass", "keys", "piano", "synth", "guitar", "other"}:
+            harmony_audio.add(family, decode(Path(bundle["stem_paths"][name])))
         source_evidence.add_track(evidence)
         mix_support(mix, evidence["events"])
         tracks.append(
@@ -81,4 +86,5 @@ def build_source(
         "listening_verified": False,
     }
     apply_harmony_map(source, family_for=source_family)
+    apply_spectral_harmony(source, harmony_audio)
     return source

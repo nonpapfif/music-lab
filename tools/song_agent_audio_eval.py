@@ -249,6 +249,7 @@ def moss(
     owner: str,
     device: str = "mps",
     max_seconds: float = 3000,
+    attempt: str | None = None,
 ) -> None:
     if owner not in (lock / "owner").read_text():
         raise RuntimeError("Acquire the shared model lock before loading MOSS")
@@ -257,8 +258,10 @@ def moss(
     transformers = importlib.import_module("transformers")
     dynamic = importlib.import_module("transformers.dynamic_module_utils")
     rows = load(output / "manifest.json")
-    evidence = output / f"moss-{device}"
-    evidence.mkdir()
+    evidence = (
+        output / f"moss-{device}" / attempt if attempt else output / f"moss-{device}"
+    )
+    evidence.mkdir(parents=True)
     batch_started = time.monotonic()
     agent.save(
         evidence / "model.json",
@@ -276,6 +279,7 @@ def moss(
             "mono_sample_rate": 16000,
             "max_new_tokens": 128,
             "do_sample": False,
+            "audio_config_adapter": "WhisperConfig from shipped audio_config mapping",
         },
     )
     print("Loading MOSS", flush=True)
@@ -287,9 +291,19 @@ def moss(
     model_class = dynamic.get_class_from_dynamic_module(
         "modeling_moss_music.MossMusicModel", str(model_path), local_files_only=True
     )
-    processor = processor_class.from_pretrained(str(model_path))
+    processor = processor_class.from_pretrained(str(model_path), local_files_only=True)
+    config = model_class.config_class.from_pretrained(
+        str(model_path), local_files_only=True
+    )
+    # The installed HuggingFace configuration stores this field as a dict,
+    # while its shipped Torch model and Whisper layers require config attributes.
+    # Adapt the in-memory object only, leaving every installed file unchanged.
+    if isinstance(config.audio_config, dict):
+        config.audio_config = transformers.WhisperConfig(**config.audio_config)
+    config.audio_config._attn_implementation = "eager"
     model = model_class.from_pretrained(
         str(model_path),
+        config=config,
         dtype=torch.bfloat16,
         local_files_only=True,
         device_map={"": device},
@@ -416,6 +430,7 @@ def main() -> None:
     model.add_argument("owner")
     model.add_argument("--device", choices=("mps", "cpu"), default="mps")
     model.add_argument("--max-seconds", type=float, default=3000)
+    model.add_argument("--attempt", type=agent.validate_slug)
     agy = sub.add_parser("agy-score")
     agy.add_argument("output", type=Path)
     agy.add_argument("log", type=Path)
@@ -431,6 +446,7 @@ def main() -> None:
             args.owner,
             args.device,
             args.max_seconds,
+            args.attempt,
         )
     else:
         agy_score(args.output, args.log, args.kind)

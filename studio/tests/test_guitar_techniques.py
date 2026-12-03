@@ -13,7 +13,7 @@ from pypdf import PdfReader
 
 from acoustic import analyzer
 from acoustic.features import RATE, Audio
-from acoustic.guitar_techniques import METHOD, detect, project
+from acoustic.guitar_techniques import LEGACY_METHOD, METHOD, STRICT_METHOD, detect, project
 from acoustic.media import EvidenceTrack, _digest
 from acoustic.note_model import NoteSpan
 from arrangement.allocation import arrange, parts
@@ -23,6 +23,8 @@ from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.notation import score_xml
 from arrangement.score.tablature import tab_pdf, tab_xml
 from rearrange_studio.service import AnalysisOptions, ArrangementRequest, StudioService
+from rearrange_studio.workflow import presets
+from recording_timeline.bundle import prepare
 from research.guitar_dead_note import onset_refs, prepare_controls
 from research.guitar_technique import count, pairs
 from research.guitar_technique_score import CachedBasicPitch
@@ -65,7 +67,15 @@ def phrase() -> Record:
 
 
 def mark(pitch: int, start: float, end: float, kind: str) -> Record:
-    return {"pitch": pitch, "start": start, "end": end, "kind": kind, "score": 2.0}
+    return {
+        "pitch": pitch,
+        "start": start,
+        "end": end,
+        "kind": kind,
+        "score": 2.0,
+        "attack_anchor": start,
+        "method": METHOD,
+    }
 
 
 def test_source_grid_projection_rejects_collision_and_hold() -> None:
@@ -158,6 +168,8 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
     assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {(2, 67): ["P.M."]}
     p["guitar_technique_evidence"][1]["method"] = "guitar-articulation-v1"
     assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["guitar_technique_evidence"][1]["method"] = LEGACY_METHOD
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
     p["guitar_technique_evidence"][1]["method"] = METHOD
     p["guitar_technique_evidence"][1]["score"] = 0.99
     assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
@@ -191,7 +203,7 @@ def muted_signal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Audio:
     ("stem", "mode", "expected_marks"),
     [
         ("guitar", "dedicated", 1),
-        ("guitar", "default", 0),
+        ("guitar", "default", 1),
         ("lead-guitar", "dedicated", 1),
         ("rhythm-guitar", "dedicated", 1),
         ("acoustic-guitar", "dedicated", 1),
@@ -296,6 +308,185 @@ def test_source_gate_and_supported_aliases_reach_real_tab(
         assert tab.findall(".//note/pitch")
 
 
+def test_prepared_guitar_provenance_survives_clock_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    t = np.arange(RATE * 2) / RATE
+    u = np.maximum(0, t - 0.25)
+    f = 440 * 2 ** ((71 - 2 * (u >= 0.25) - 69) / 12)
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    signal = (
+        0.15
+        * np.exp(-2.5 * u)
+        * np.minimum(u / 0.006, 1)
+        * sum(np.sin(k * phase) * np.exp(-0.8 * k * u) / k**1.2 for k in range(1, 9))
+        * (u < 0.9)
+    )
+    v = np.maximum(0, t - 1.5)
+    signal += 0.5 * np.exp(-30 * v) * (t >= 1.5) * np.sin(2 * np.pi * 440 * t)
+    guitar = tmp_path / "guitar.wav"
+    sf.write(guitar, signal, RATE)
+    bundle = tmp_path / "prepared"
+    prepare(bundle, title="Prepared guitar", original=guitar, bpm=120, first_downbeat=0, steps=2)
+
+    notes = [
+        NoteSpan(71, 0.25, 0.5, 0.9),
+        NoteSpan(69, 0.5, 1.15, 0.9),
+        NoteSpan(69, 1.5, 1.65, 0.9),
+    ]
+    model_path = tmp_path / "nmp.onnx"
+    model_path.touch()
+    monkeypatch.setattr(analyzer, "MODEL", model_path)
+    monkeypatch.setattr(analyzer, "BasicPitch", lambda _: CachedBasicPitch(notes))
+    monkeypatch.setattr(analyzer, "add_string_evidence", lambda *_: None)
+
+    library = tmp_path / "library"
+    audio = bundle / "audio.flac"
+    args = ["--profile", "band-live", "--stem", f"lead-guitar={audio}"]
+    # Default on the identical waveform must print strict PM but never a pull-off.
+    assert (
+        main(["run", str(audio), str(library), "--bpm", "120", "--first-downbeat", "0", *args]) == 0
+    )
+    default = json.loads(capsys.readouterr().out)
+    default_tab = (Path(default["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+    assert "P from fret" not in default_tab
+    assert "P.M." in default_tab
+    # The opted-in direct upload must still activate both real detectors.
+    assert (
+        main(
+            [
+                "run",
+                str(audio),
+                str(library),
+                "--bpm",
+                "120",
+                "--first-downbeat",
+                "0",
+                "--guitar-pull-off",
+                *args,
+            ]
+        )
+        == 0
+    )
+    direct = json.loads(capsys.readouterr().out)
+    assert "P from fret" in (Path(direct["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+    assert "P.M." in (Path(direct["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+    for name in ("guide.mid", "guide.wav"):
+        assert (Path(direct["arrangement"]) / name).read_bytes() == (
+            Path(default["arrangement"]) / name
+        ).read_bytes()
+    direct_source = json.loads(Path(direct["source"]).read_text())
+    default_source = json.loads(Path(default["source"]).read_text())
+    assert direct_source["guitar_pull_off"] is True
+    assert "guitar_pull_off" not in default_source
+    assert {
+        m["kind"] for p in default_source["phrases"] for m in p.get("guitar_technique_evidence", [])
+    } == {"palm_mute"}
+    assert {
+        m["kind"] for p in direct_source["phrases"] for m in p.get("guitar_technique_evidence", [])
+    } == {"palm_mute", "pull_off"}
+
+    assert (
+        main(["run", str(bundle / "manifest.json"), str(library), "--guitar-pull-off", *args]) == 0
+    )
+    prepared = json.loads(capsys.readouterr().out)
+    key = prepared["session"]
+
+    def assert_abstains(state: Record) -> None:
+        assert state["status"] == "ready", state.get("error")
+        assert not any(p.get("guitar_technique_evidence") for p in state["document"]["phrases"])
+
+    def assert_rendered(service: StudioService, state: Record) -> None:
+        path = service.repo.artifact(key, "parts/P2.tab.musicxml", state["arrangements"][-1]["id"])
+        xml = ET.parse(path)
+        assert xml.findall(".//note/pitch")
+        assert not xml.findall(".//other-technical")
+
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        assert state["document"]["steps_per_beat"] == 2
+        assert state["guitar_pull_off"] is True
+        assert_abstains(state)
+        assert_rendered(service, state)
+        service.reanalyze(
+            key, state["revision"], AnalysisOptions("auto", 4, 120, 0, 4)
+        ).future.result(timeout=60)
+        state = service.detail(key)
+        assert state["prepared_reference"] is None
+        assert state["document"]["steps_per_beat"] == 4
+        assert state["guitar_pull_off"] is True
+        assert_abstains(state)
+
+        # Emulate an earlier faulty saved analysis on this clock, then re-render it.
+        saved = service.repo.folder(key) / state["source"]
+        source = state["document"]
+        direct_source = json.loads(Path(direct["source"]).read_text())
+        previous_evidence = {
+            (p["bar"], p["id"]): p["guitar_technique_evidence"]
+            for p in direct_source["phrases"]
+            if p.get("guitar_technique_evidence")
+        }
+        assert previous_evidence
+        for p in source["phrases"]:
+            if (p["bar"], p["id"]) in previous_evidence:
+                p["guitar_technique_evidence"] = previous_evidence[p["bar"], p["id"]]
+        assert any(p.get("guitar_technique_evidence") for p in source["phrases"])
+        saved.write_text(json.dumps(source))
+        service.render(
+            key, ArrangementRequest(state["revision"], presets()["band-live"], [])
+        ).future.result(timeout=60)
+        rendered = service.detail(key)
+        assert_abstains(rendered)
+        assert_rendered(service, rendered)
+        assert json.loads(saved.read_text()) == source
+    finally:
+        service.jobs.close()
+
+    # Reopening and changing the clock again must not lose the staged input's origin.
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        service.reanalyze(
+            key,
+            state["revision"],
+            AnalysisOptions("auto", 4, 120, 0, 2, guitar_palm_mute=True, guitar_pull_off=True),
+        ).future.result(timeout=60)
+        state = service.detail(key)
+        assert state["document"]["steps_per_beat"] == 2
+        assert_abstains(state)
+        service.render(
+            key, ArrangementRequest(state["revision"], presets()["band-live"], [])
+        ).future.result(timeout=60)
+        assert_rendered(service, service.detail(key))
+
+        # On reopening an opted-in direct session, keep the selection unless changed.
+        # Broad PM is independent, and cannot implicitly enable pull-offs.
+        direct_key = direct["session"]
+        for choice, expected in ((None, True), (False, False), (None, False), (True, True)):
+            state = service.detail(direct_key)
+            service.reanalyze(
+                direct_key,
+                state["revision"],
+                AnalysisOptions(
+                    "auto", 4, 120, 0, 4, guitar_palm_mute=True, guitar_pull_off=choice
+                ),
+            ).future.result(timeout=60)
+            state = service.detail(direct_key)
+            assert state["status"] == "ready", state.get("error")
+            assert state["guitar_pull_off"] is expected
+            assert (state["document"].get("guitar_pull_off") is True) == expected
+            evidence = [
+                m
+                for p in state["document"]["phrases"]
+                for m in p.get("guitar_technique_evidence", [])
+            ]
+            assert bool([m for m in evidence if m["kind"] == "pull_off"]) == expected
+            assert any(m["method"] == METHOD and m["kind"] == "palm_mute" for m in evidence)
+    finally:
+        service.jobs.close()
+
+
 def test_cli_palm_mute_opt_in_and_saved_session(
     tmp_path: Path,
     muted_signal: Audio,
@@ -336,9 +527,16 @@ def test_cli_palm_mute_opt_in_and_saved_session(
     with pytest.raises(SystemExit) as help_exit:
         main(["run", "--help"])
     assert help_exit.value.code == 0
-    help_text = capsys.readouterr().out
+    help_text = " ".join(capsys.readouterr().out.split())
     assert "--guitar-palm-mute" in help_text
-    assert "67.35%" in help_text and "66.00%" in help_text and "80%" in help_text
+    assert "85.37%" in help_text and "91.18%" in help_text and "80%" in help_text
+    assert "--guitar-pull-off" in help_text and "default off" in help_text
+    assert (
+        "100%" in help_text
+        and "4/4" in help_text
+        and "3/3" in help_text
+        and "3.06/min" in help_text
+    )
 
     service = StudioService(library)
     try:
@@ -354,16 +552,17 @@ def test_cli_palm_mute_opt_in_and_saved_session(
             assert (state.get("guitar_palm_mute") is True) == enabled
             source = state["document"]
             assert (source.get("guitar_palm_mute") is True) == enabled
-            assert (
-                bool([m for p in source["phrases"] for m in p.get("guitar_technique_evidence", [])])
-                == enabled
-            )
-            assert (folder / "score.musicxml").read_text().count("P.M.") == int(enabled)
+            evidence = [
+                m for p in source["phrases"] for m in p.get("guitar_technique_evidence", [])
+            ]
+            assert len(evidence) == 1
+            assert evidence[0]["method"] == (METHOD if enabled else STRICT_METHOD)
+            assert (folder / "score.musicxml").read_text().count("P.M.") == 1
             for file in (folder / "parts").glob("*.tab.musicxml"):
-                assert file.read_text().count("P.M.") == int(enabled)
+                assert file.read_text().count("P.M.") == 1
             for file in (folder / "parts").glob("*.tab.pdf"):
                 printed = "\n".join(page.extract_text() for page in PdfReader(file).pages)
-                assert printed.count("P.M.") == int(enabled)
+                assert printed.count("P.M.") == 1
         default, opted = arrangements
         for name in ("guide.mid", "guide.wav"):
             assert (default / name).read_bytes() == (opted / name).read_bytes()
@@ -393,7 +592,12 @@ def test_cli_palm_mute_opt_in_and_saved_session(
         state = service.detail(key)
         assert state["status"] == "ready"
         folder = service.repo.folder(key) / state["arrangements"][-1]["id"]
-        assert "P.M." not in (folder / "score.musicxml").read_text()
+        assert (folder / "score.musicxml").read_text().count("P.M.") == 1
+        assert all(
+            m["method"] == STRICT_METHOD
+            for p in state["document"]["phrases"]
+            for m in p.get("guitar_technique_evidence", [])
+        )
     finally:
         service.jobs.close()
 

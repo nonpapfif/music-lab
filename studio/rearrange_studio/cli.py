@@ -48,8 +48,18 @@ def main(argv: list[str] | None = None) -> int:
         "--guitar-palm-mute",
         action="store_true",
         help=(
-            "Experimental P.M. marks for standalone guitar (default off); "
-            "held-out 50 ms TAB precision 67.35%% DI / 66.00%% amp, below 80%% target"
+            "Broader experimental P.M. cues for standalone guitar (strict policy by default); "
+            "50 ms TAB precision 85.37%% DI / 91.18%% amp; some hardware transfers below 80%%"
+        ),
+    )
+    pipeline.add_argument(
+        "--guitar-pull-off",
+        action="store_true",
+        help=(
+            "Experimental standalone guitar pull-off cues (default off); "
+            "observed precision 100%% on Oslo windows (4/4, 95%% interval 39.8–100%%) "
+            "and EG-IPT DI clips (3/3, 29.2–100%%), "
+            "but 33 false cues on four alternate-picked scales (3.06/min)"
         ),
     )
     pitch_decoder.add_argument(
@@ -110,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
                     tsumugi_bass=args.tsumugi_bass,
                     synth_pitch_ranker=args.synth_pitch_ranker,
                     guitar_palm_mute=args.guitar_palm_mute,
+                    guitar_pull_off=args.guitar_pull_off,
                     synth_pitch_combined=args.synth_pitch_combined,
                 ),
             )

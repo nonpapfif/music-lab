@@ -101,6 +101,7 @@ def tab_pdf(
                 row,
                 clock.cell_lengths[index],
                 enabled=source.get("guitar_palm_mute") is True,
+                pull_off_enabled=source.get("guitar_pull_off") is True,
             ).items():
                 string = row["technique"][step]["string_fret"][0][0]
                 labels.append(f"Step {step + 1} / string {string}: {' '.join(technique_labels)}")

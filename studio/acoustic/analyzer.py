@@ -52,9 +52,11 @@ class AudioAnalyzer:
         backend: str = "auto",
         first_downbeat: float | None = None,
         prepared_reference: dict[str, Any] | None = None,
+        prepared_input: bool = False,
         tsumugi_bass: bool = False,
         synth_pitch_ranker: bool = False,
         guitar_palm_mute: bool = False,
+        guitar_pull_off: bool = False,
         synth_pitch_combined: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
@@ -231,14 +233,16 @@ class AudioAnalyzer:
                 # A supplied stem alone is not proof of isolation: the song agent
                 # supplies separator outputs through the same interface.
                 dedicated_guitar=(
-                    guitar_palm_mute is True
-                    and bool(stems)
+                    bool(stems)
+                    and not prepared_input
                     and prepared_reference is None
                     and origin == "user_supplied"
                     and transcription_family(name) == "guitar"
                     and np.array_equal(x, mix)
                 ),
                 guitar_baseline=guitar_baseline,
+                guitar_palm_mute=guitar_palm_mute is True,
+                guitar_pull_off=guitar_pull_off is True,
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,
@@ -345,6 +349,8 @@ class AudioAnalyzer:
         }
         if guitar_palm_mute is True:
             source["guitar_palm_mute"] = True
+        if guitar_pull_off is True:
+            source["guitar_pull_off"] = True
         if prepared_reference is not None:
             source.update(
                 recording_id=prepared_reference["recording_id"],

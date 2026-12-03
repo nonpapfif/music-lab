@@ -57,6 +57,13 @@ class Unavailable(RuntimeError):
     """A missing capability or dependency, not a negative musical finding."""
 
 
+class ToolFailure(RuntimeError):
+    def __init__(self, exit_code: int, stderr: Path):
+        super().__init__(f"Tool exited {exit_code}; see {stderr}")
+        self.exit_code = exit_code
+        self.stderr = stderr
+
+
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -257,7 +264,7 @@ class Pipeline:
             }
         )
         if completed.returncode:
-            raise RuntimeError(f"Tool exited {completed.returncode}; see {stderr}")
+            raise ToolFailure(completed.returncode, stderr)
         return stdout
 
     def data(self, name: str) -> Record:
@@ -846,6 +853,7 @@ class Pipeline:
                         "duration": length,
                         "status": "unconfirmed",
                         "reason": "Tail shorter than one analysis second",
+                        "retryable": False,
                     }
                 )
                 continue
@@ -863,13 +871,29 @@ class Pipeline:
             try:
                 log = self.command(work, "tone", args)
             except RuntimeError as exc:
+                # Only the producer's exact quiet-signal abstention is terminal.
+                # Other errors, including a missing runtime, remain retryable.
+                quiet = (
+                    kind == "guitar"
+                    and isinstance(exc, ToolFailure)
+                    and exc.exit_code == 1
+                    and exc.stderr.read_text(errors="replace")
+                    .rstrip()
+                    .splitlines()[-1:]
+                    == ["ValueError: Signal too quiet to analyze"]
+                )
+                if quiet and isinstance(exc, ToolFailure):
+                    files.append(exc.stderr)
+                    reason = f"Signal too quiet to analyze; see {exc.stderr}"
+                else:
+                    reason = str(exc)
                 windows.append(
                     {
                         "start": start,
                         "duration": length,
                         "status": "unconfirmed",
-                        "reason": str(exc),
-                        "retryable": True,
+                        "reason": reason,
+                        "retryable": not quiet,
                     }
                 )
                 continue
@@ -900,7 +924,7 @@ class Pipeline:
                     "report_path": str(report),
                 }
             )
-        if not files:
+        if not windows or (kind == "vocal" and not files):
             raise Unavailable(
                 "No window yielded a usable estimate; inspect command logs"
             )
@@ -1189,7 +1213,9 @@ class Pipeline:
             ],
             lambda work: self.fx(work, "guitar"),
         )
-        if self.config.get("guitar_tone_enabled", True):
+        if self.config.get("guitar_tone_enabled", True) and self.config.get(
+            "guitar_probe_library"
+        ):
             self.stage(
                 "guitar_tone",
                 ("recording", "separation"),
@@ -1652,7 +1678,9 @@ def claim_lines(step: str, data: Record) -> list[str]:
                 )
             else:
                 lines.append(
-                    "  - Unconfirmed. Prepared or separated song evidence can abstain."
+                    "  - Unconfirmed. Studio only emits these cues for a dedicated, "
+                    "unprepared guitar recording matching the reference audio; "
+                    "prepared/separated song inputs do not meet that gate."
                 )
         return lines + [
             f"- Full phrase decisions and practice artifacts: `{data['review_path']}`.",
@@ -1845,7 +1873,7 @@ def main() -> int:
         "--guitar-tone",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Add per-guitar-part inverse tone evidence (default on; requires a DI library)",
+        help="Add inverse tone evidence when a DI library is supplied (default enabled)",
     )
     run.add_argument(
         "--guitar-probe-library",
@@ -1968,7 +1996,7 @@ def main() -> int:
         )
         if args.resume:
             previous: Record = {
-                "guitar_tone_enabled": True,
+                "guitar_tone_enabled": args.guitar_tone,
                 "synth_pitch": None,
                 "vocal_tune_calibration": None,
                 "guitar_probe_library": None,

@@ -64,8 +64,11 @@ The verified separated-guitar decoder adds an explicit provenance field to
 the raw transcription layer and model-assisted source track only when used.
 The draft includes this marker and the source's guitar technique candidates
 with bar and note evidence; absence means unconfirmed, not normal picking.
-The prepared/separated song route deliberately abstains from standalone
-guitar technique cues when the producer's prerequisites do not hold.
+Studio only runs the current technique detector for a dedicated model-assisted,
+unprepared, user-supplied guitar recording whose samples match the reference.
+The agent always uses a prepared recording bundle and separated stems, so its
+current song workflow never satisfies that gate. Its technique candidates are
+therefore unconfirmed; it does not relabel a separated stem as an isolated DI.
 
 The initial full-song section map uses beat-synchronous chroma, MFCC, band
 activity and spectral recurrence on the proposed bar grid. Its repeating
@@ -94,8 +97,10 @@ They are mutually exclusive and off by default. The selected flag goes to
 both the raw-note and arrangement CLIs when an explicit recognized synth
 stem exists. The draft states whether the opt-in was actually applied.
 
-The evidence-only guitar inverse matcher is enabled by default; disable with
-`--no-guitar-tone`. Supply a neutral independent DI library explicitly:
+The evidence-only guitar inverse matcher runs when a neutral DI library is
+supplied and is enabled by default in that case; disable with `--no-guitar-tone`.
+Without a library it is not requested, so its absence does not affect exit status.
+Supply the library explicitly:
 
 ```sh
   --guitar-tone --guitar-probe-library /path/to/independent-di-library.json
@@ -107,7 +112,9 @@ existing guitar calibration if supplied and one four-second (or shorter)
 representative window per named guitar layer. It prioritizes the strongest
 measured layer-energy window, or the first window when no layer energy was
 measured. An aggregate guitar stem is one part; it is not silently divided
-into lead and rhythm. Missing DI evidence leaves the step unconfirmed.
+into lead and rhythm. An explicitly requested but unsuccessful match remains
+unconfirmed or partial. Older run configurations without a guitar-tone option
+can resume with or without `--no-guitar-tone`; a newly saved option stays frozen.
 Each successful part links the original Nolly X proxy report, requested and
 actual interval, measured A/B loss, unverified probe independence, and actual
 QC candidate blocks. No hardware, preset application or exact effect
@@ -116,8 +123,11 @@ identification is claimed.
 Without calibration, the component commands use their signal-only rules.
 Guitar and vocal FX cover successive windows using the respective CLI
 analysis durations. The last short window is explicitly unconfirmed.
-A tool failure in a usable window leaves the step partial (or unconfirmed
-when none succeed), so resume retries it in a new immutable attempt.
+A guitar analyzer's exact quiet-signal abstention is recorded as an unconfirmed,
+non-retryable window with its producer stderr checksum; it does not invent a
+negative effect finding or prevent a completed step from being reused.
+Other tool failures leave the step partial or unconfirmed, so resume retries
+them in a new immutable attempt.
 The guitar FX and synth tone steps use the executing checkout's normal
 merged entry points and never run a branch snapshot.
 The MiniFreak matcher receives an exact 12-second (or shorter whole-second) stem
@@ -234,7 +244,7 @@ python tools/song_agent_arrangement_eval.py --round-root /path/to/accuracy-20261
   --output /path/to/new-arrangement-parity-run --assets-root "$MCOPY_ASSETS_ROOT"
 python tools/song_agent_round2_eval.py --round-root /path/to/accuracy-20261203 \
   --output /path/to/new-round2-parity --assets-root "$MCOPY_ASSETS_ROOT" \
-  --groups sections combined ranker vocal guitar
+  --groups sections combined ranker ranker-slakh vocal guitar
 python tools/song_agent_audio_eval.py prepare /path/to/accuracy-20261203 /path/to/new-listening-run
 ```
 
@@ -246,6 +256,10 @@ The separate `--groups live` run executes two live separators and requires an
 exclusive heavy-model window. `--groups replay --replay-run PATH` independently
 replays the refined sections and synth renderer of an existing complete song run.
 `--groups refined --replay-run PATH` checks only the song's refined sections;
+`--groups dsp-harmony --replay-run PATH` independently replays the saved DSP
+producer and compares its note arrays, MIDI bytes, source and harmony projection.
+`--groups ranker-slakh` reproduces the supplemental out-of-domain Slakh pad
+ranker case (not a recommendation for that domain).
 `--groups synth-tone` checks the actual excerpt and matcher on a fixed
 held-out MiniFreak clip using the previous benchmark's explicit factory list.
 

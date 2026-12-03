@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
+import mido
 import numpy as np
 import pytest
 import soundfile as sf
@@ -145,7 +146,14 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
     activity[0, MARGIN + 1 : MARGIN + 18, 29] = 0.25
     activity[0, MARGIN + 1 : MARGIN + 9, 34] = 0.80
     attacks[0, MARGIN + 1, (29, 34)] = 0.80
-    expected = {"guitar": [45, 55], "synth": [40, 45, 50], "keys": [40, 45, 55]}
+    # A later long C-major triad exercises the actual ensemble harmony route.
+    activity[0, MARGIN + 25 : MARGIN + 81, (39, 43, 46)] = 0.90
+    attacks[0, MARGIN + 25, (39, 43, 46)] = 0.80
+    expected = {
+        "guitar": [45, 55, 60, 64, 67],
+        "synth": [40, 45, 50, 60, 64, 67],
+        "keys": [40, 45, 55, 60, 64, 67],
+    }
 
     checkpoint = tmp_path / "nmp.onnx"
     checkpoint.touch()
@@ -158,6 +166,10 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
     audio = tmp_path / "audio.flac"
     tone = 0.3 * np.sin(np.arange(44100) * (2 * np.pi * 110 / 44100))
     sf.write(audio, np.column_stack((tone, tone)), 44100)
+    # Multi-stem auto analysis uses note harmony rather than the spectral map.
+    # Silence cannot contribute harmonic evidence or hide an alias lookup miss.
+    companion = tmp_path / "other.flac"
+    sf.write(companion, np.zeros((44100, 2)), 44100)
     assert (
         main(
             [
@@ -174,27 +186,36 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
                 "two-keys",
                 "--stem",
                 f"{stem}={audio}",
+                "--stem",
+                f"other={companion}",
             ]
         )
         == 0
     )
     result = json.loads(capsys.readouterr().out)
-    source = json.loads(Path(result["source"]).read_text())
+    source_path = Path(result["source"])
+    source = json.loads(source_path.read_text())
     assert source["note_model_status"] == "ready"
     constructor.assert_called_once_with(checkpoint)
+    first, second = predict.call_args_list
     if family == "guitar":
-        assert predict.call_args.kwargs["family"] == family
-        assert (
-            sorted(n.pitch for n in predict.call_args.kwargs["guitar_baseline"]) == expected[family]
-        )
+        assert first.kwargs["family"] == family
+        assert sorted(n.pitch for n in first.kwargs["guitar_baseline"]) == expected[family]
     else:
-        assert predict.call_args.kwargs == {"family": family}
-    assert [track["name"] for track in source["tracks"]] == [stem]
+        assert first.kwargs == {"family": family}
+    assert second.kwargs == {"family": "other"}
+    assert [track["name"] for track in source["tracks"]] == [stem, "other"]
     track = source["tracks"][0]
     assert track["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
     assert track["midi_kind"] == "raw_model_spans"
     assert sorted(n["pitch"] for n in track["model_notes"]) == expected[family]
-    phrases = source["phrases"]
+    midi = mido.MidiFile(source_path.parent / track["midi_path"])
+    assert midi.tracks[0].name.startswith(stem + " ")
+    assert [m.program for m in midi.tracks[0] if m.type == "program_change"] == [
+        {"guitar": 27, "keys": 0, "synth": 80}[family]
+    ]
+    assert any(c["symbol"] == "C" for c in source["ensemble_chord_candidates"])
+    phrases = [p for p in source["phrases"] if p["instrument"] == stem]
     assert phrases and all(p["instrument"] == stem for p in phrases)
     assert all(p["base_role"] == base_role for p in phrases)
     assert all(p["id"].startswith(f"{stem}-") for p in phrases)

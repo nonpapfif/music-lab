@@ -9,6 +9,8 @@ SOURCE_FAMILIES = {
     "harpsichord": "keys",
     "synth lead": "synth",
     "synth pad": "synth",
+    "bowed strings": "strings",
+    "wind": "woodwind",
 }
 source_name = instrument_labels.source_name
 

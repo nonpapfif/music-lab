@@ -14,6 +14,7 @@ from arrangement.domain import Record
 from arrangement.engine import render_arrangement
 from research.score_loss import midi_attacks, row_attacks, xml_attack_counts
 from research.score_loss_fixture import create_fixture
+from studio import main
 
 
 def guitar_profile(level: int = 3) -> Record:
@@ -123,3 +124,36 @@ def test_guitar_rhythm_protection_keeps_physical_and_review_constraints() -> Non
     # Beginners still receive the original rhythmic simplification.
     del phrase["musician_edited_steps"]
     assert "secondary attacks removed" in arrange(source, guitar_profile(1))[0]["changes"]
+
+
+@pytest.mark.parametrize("steps,expected", [([], 4), (["--steps-per-beat", "2"], 2)])
+def test_cli_new_recording_grid_default_and_explicit_override(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], steps: list[str], expected: int
+) -> None:
+    _, audio, _ = create_fixture(tmp_path / "fixture")
+    profile = tmp_path / "guitar-profile.json"
+    profile.write_text(json.dumps(guitar_profile()))
+    assert (
+        main(
+            [
+                "run",
+                str(audio),
+                str(tmp_path / "runs"),
+                "--backend",
+                "dsp",
+                "--profile",
+                str(profile),
+                "--stem",
+                f"guitar={audio}",
+                "--bpm",
+                "100",
+                "--first-downbeat",
+                "0",
+                *steps,
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    source = json.loads(Path(result["source"]).read_text())
+    assert source["steps_per_beat"] == expected

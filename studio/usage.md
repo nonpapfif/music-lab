@@ -50,8 +50,11 @@ to request it explicitly. DSP on a mix estimates a dominant line. WAV/AIFF/FLAC 
 common compressed inputs also use FFmpeg. The combined input limit is 256 MiB, with up to eight
 aligned stems.
 
-Choose one, two or four steps per beat (two by default). Set a first downbeat in source seconds,
-tempo or meter using the command options. The source JSON records the timeline, track measures,
+Choose one, two or four steps per beat. For a new audio file, `studio run` defaults to four
+to retain sixteenth-note attacks; use `--steps-per-beat 2` for the previous eighth-note grid.
+Prepared timeline manifests retain their existing grid, and programmatic analysis defaults are
+unchanged. Set a first downbeat in source seconds, tempo or meter using the command options.
+The source JSON records the timeline, track measures,
 uncertain phrases and analysis provenance. Each track can have raw/model or quantized source MIDI.
 
 Choose a profile JSON. Profiles support 1–16 performers, skill 1–5,

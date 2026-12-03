@@ -279,6 +279,8 @@ def test_cli_timeline_title_survives_reanalysis(tmp_path: Path, recording_flac: 
     source = read(Path(result["source"]))
     assert source["recording_id"] == digest
     assert source["timeline_revision"] == revision
+    assert source["steps_per_beat"] == timeline["steps_per_beat"]
+    assert source["timeline"] == timeline["bars"]
     assert source["title"] == ET.parse(score).findtext("work/work-title") == title
 
     service = StudioService(library)

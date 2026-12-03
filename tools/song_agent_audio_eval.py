@@ -172,12 +172,19 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
                 answer = (
                     prediction.get("answer") if isinstance(prediction, dict) else None
                 )
+                if isinstance(answer, str):
+                    answer = answer.strip().lower()
                 correct = float(answer == row["truth"])
             else:
                 answer = {
                     key: prediction.get(key) if isinstance(prediction, dict) else None
                     for key in row["truth"]
                 }
+                if kind == "guitar_fx":
+                    answer = {
+                        key: value.strip().lower() if isinstance(value, str) else value
+                        for key, value in answer.items()
+                    }
                 correct = mean(
                     float(type(answer[k]) is type(v) and answer[k] == v)
                     for k, v in row["truth"].items()
@@ -194,6 +201,8 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
                 attack = (
                     prediction.get("attack") if isinstance(prediction, dict) else None
                 )
+                if isinstance(attack, str):
+                    attack = attack.strip().lower()
                 items[-1].update(
                     attack_truth=row["attack_truth"],
                     attack_prediction=attack,

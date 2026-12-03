@@ -305,6 +305,184 @@ fitted models and per-domain scored items remain in `round2/` outside Git.
 The two-domain `--no-sep` ablation is a separate comparison, not a substitute for
 the measured separated-domain benchmark.
 
+### Detailed delay, modulation and gain candidates (opt-in)
+
+Round 3 adds a targeted estimator to the established four-second v2 artifact:
+whitened autocorrelation and cepstral recurrence for delay, modulation spectra
+and harmonic/nonlinear features. The frozen first-wave model was selected only
+on the existing tuning players, including actual separated training stems and
+short-note augmentation. No defaults or device actions change.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+uv run --locked python -m guitar_fx /path/to/guitar.flac --bpm 120 \
+  --model "$experiment/selected-model.json"
+```
+
+The first wave improves delay within 30 ms on the 120 separated clips from
+9.5% to 64.3% of labelled delay examples, and the correct subdivision with
+delay presence from 6.5% to 41.9%. It improves exact four-family agreement on
+72 IDMT guitar notes (23.6% to 40.3%) and 195 independently recorded EGFxSet
+hardware-effect notes (3.1% to 5.6%). AU delay tolerance improves from 10.8%
+to 54.2%, but mean absolute error worsens because of large outliers. Real
+modulation rate and nominal gain remain unreliable; hardware class accuracy
+is still low. The reported nominal amp-gain fraction is a fitted AU control
+coordinate, not a recovered physical or QC knob. It is kept separate from the
+QC starting chain. All candidates remain pending user listening.
+
+The reusable benchmark reads the prior frozen splits and writes only to a new
+experiment directory. Obtain the IDMT outer archive from
+[Zenodo](https://zenodo.org/records/7544032) under CC BY-NC-ND 4.0 (evaluation
+only) and extract its nested `Gitarre monophon.zip`. The
+[EGFxSet](https://zenodo.org/records/7044411) helper reads a deterministic
+subset directly from official ZIP byte ranges and verifies each member's CRC.
+Keep both datasets, generated audio, model JSON, and scores outside Git.
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+experiment=/path/to/new/experiment
+mkdir -p "$experiment"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/data/egfx/official"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/data/idmt/sample" \
+  --idmt-archive "/path/to/Gitarre monophon.zip"
+uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" fit
+uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" test
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
+  "$experiment/data/egfx/official/manifest.json" egfx
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
+  "$experiment/data/idmt/sample/manifest.json" idmt
+```
+
+The separate fresh AU-setting grid reuses the same disjoint player splits,
+but independently renders new readback-verified configurations. Run train,
+tune, fit, then test and score in that order. Installed AUs are used offline.
+
+```sh
+for stage in train tune fit test score; do
+  uv run --locked python -m research.guitar_fx_au_grid3 "$experiment" "$prior" "$stage"
+done
+```
+
+The expanded configuration artifact is separately opt-in at
+`$experiment/au-grid/selected-model.json`. On 288 fresh AU clips (36 new
+configurations and held-out players), delay MAE improves 85.0 to 52.4 ms,
+feedback MAE 0.071 to 0.065, mix 0.096 to 0.071, and nominal amp gain fraction
+0.168 to 0.148. Modulation rate is still a weak target. A held-out physical
+Marshall gain sweep shows improved within-phrase relative gain ordering,
+not improved absolute dial recovery. For this independent probe:
+
+```sh
+uv run --locked python -m research.guitar_fx_real_data "$experiment/marshall" --marshall
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment/au-grid" "$prior" \
+  "$experiment/marshall/manifest.json" marshall
+```
+
+A final, separately tuned stereo/cepstral rate head adds interchannel phase
+and time-varying comb-filter evidence. On a second fresh Cory Wong setting
+holdout (80 active-rate labels), its MAE improves 0.779 to 0.723 Hz; within
+0.5 Hz coverage declines 43.8% to 36.3%. Repeated assessments of earlier
+AU and EGFxSet examples improve MAE, but IDMT rate estimates regress.
+This remains an optional candidate, not a universally reliable rate measurement.
+
+```sh
+uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior"
+uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior" --test
+uv run --locked python -m guitar_fx /path/to/guitar.flac \
+  --model "$experiment/mod-rate/selected-model.json"
+```
+
+For existing nonstandard dataset locations, pass `--egfx-manifest PATH` and
+`--idmt-manifest PATH` to the rate test command.
+
+See the external experiment's `REPORT.md` for numeric tolerances, coverage,
+paired per-item evidence and limits. The original v1/v2 artifacts still run.
+
+
+### Real-recording family adaptation (opt-in)
+
+Round 4 learns drive, modulation, delay and reverb presence and active
+subtype from real monophonic recordings in addition to the original
+synthetic, AU and actual separated training data. A learned note-like
+audio gate abstains on other passages and returns the earlier v3
+hypotheses. The scalar heads are unchanged, but a changed active-family
+hypothesis can affect whether the CLI reports that family's scalar.
+This is not a complete multi-effect classifier for a live mix.
+
+The physical-instrument folds are distinct: the mixed artifact learns
+IDMT Schecter and EGFxSet Stratocaster notes and is tested on IDMT
+Chester notes. The cross-hardware artifact never learns from EGFxSet
+and is tested on new EGFxSet notes. Bass instruments and the original
+controlled tuning player guide selection. IDMT does not provide
+performer identities, and EGFxSet uses one physical guitar; we cannot
+claim player-disjoint performance or split EGFxSet by pickup as if
+pickups were independent instruments.
+
+The local experiment contains frozen source data manifests, official
+archive CRC receipts and audio/model hashes. Reuse the original
+round-3 data and rate-model artifact, including its fresh AU setting
+receipts. In a fresh experiment directory, make the already obtained
+second IDMT inner archive available at
+`$experiment/data/idmt2/Gitarre monophon2.zip` and the measured cabinet
+and room IRs at `$experiment/data/ir/` as described in the round-4
+report. The bass stage uses the already downloaded outer archive
+prefix. Keep dataset audio, model artifacts and experiment results local
+and outside Git; see publisher licenses in the report.
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+experiment=/path/to/new/experiment
+for stage in freeze idmt-first idmt-second bass egfx; do
+  uv run --locked python -m research.guitar_fx_real_round4_data "$experiment" "$prior" "$stage"
+done
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" prepare
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" fit
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" test
+```
+
+The first selected artifacts improved real family agreement, but a
+few controlled false routes reduced joint delay tolerance. The
+conservative confirmation repeats the same training/tuning protocol
+with the largest predeclared gate margin (0.1) and new real dry-note
+keys. Use another fresh directory with the same cabinet/room IRs and
+second IDMT inner archive in its data folder:
+
+```sh
+confirm=/path/to/new/confirmation
+uv run --locked python -m research.guitar_fx_real_round4_data "$confirm" "$prior" freeze \
+  --exclude-split "$experiment/split.json"
+for stage in idmt-first idmt-second bass egfx; do
+  uv run --locked python -m research.guitar_fx_real_round4_data "$confirm" "$prior" "$stage"
+done
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" prepare
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" fit --minimum-margin 0.1
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" test --fresh-au
+```
+
+The conservative mixed candidate improves exact four-family agreement
+on 960 new held-out IDMT Chester notes from 25.3% to 69.2% (+43.9
+percentage points; paired dry-note cluster 95% interval +40.6 to
++47.0 pp). All 1,304 controlled predictions, including the original
+AU/separated sets and the separate rate-setting grid, remain equal
+to v3. The separately fitted cross-hardware artifact improves fresh
+EGFxSet notes from 9.2% to 26.2% (paired interval +11.3 to +23.1 pp);
+all measured controlled scalar and exact-family metrics remain equal,
+with one improved separated reverb decision. Hardware-note accuracy
+is still weak. Use the conservative mixed candidate for audition;
+neither candidate changes the default signal rules, stem audio, or
+any device. Pass the local artifact explicitly:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-4
+uv run --locked python -m guitar_fx /path/to/guitar.wav \
+  --model "$experiment/conservative/mixed/selected-model.json"
+```
+
+The output includes
+a routing score and active-routing indicator under `measurements`.
+The external report specifies the exact family accuracy, paired
+dry-note cluster confidence intervals, controlled non-regression
+checks and unresolved real-hardware limitations.
+
 ## Verify
 
 ```sh

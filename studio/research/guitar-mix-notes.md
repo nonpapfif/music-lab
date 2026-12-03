@@ -86,13 +86,16 @@ python -m research.guitar_mix_notes "$E" --cache test
 python -m research.guitar_mix_notes "$E" --evaluate test --selection "$E/selection.json"
 python -m research.guitar_mix_notes "$E" --evaluate test \
   --selection "$E/selection-human.json" --tag human-focused
+python -m research.guitar_mix_notes "$E" --verify-product --selection "$E/selection.json"
 python -m research.guitar_mix_notes "$E" --cache overlap
 python -m research.guitar_mix_notes "$E" --evaluate overlap --selection "$E/selection.json"
+python -m research.guitar_mix_notes "$E" --clean-diagnostic test --selection "$E/selection.json"
+python -m research.guitar_mix_notes "$E" --clean-diagnostic overlap --selection "$E/selection.json"
 
 # CPU-only specialist development diagnostic (no MPS).
 "$MCOPY_ASSETS_ROOT/environments/musiccopy/bin/python" \
   -m research.guitar_mix_specialist "$E" --cohort slakh --cpu
-pytest -q tests/test_guitar_mix_research.py
+pytest -q tests/test_guitar_mix_research.py tests/test_guitar_mix_decoder.py
 ```
 
 The `overlap` split uses the inherited Slakh release test songs for

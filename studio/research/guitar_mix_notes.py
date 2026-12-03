@@ -797,6 +797,79 @@ def evaluate(folder: Path, split: str, selection: Path, *, tag: str = "") -> Non
     write_json(folder / f"summary-{split}{suffix}.json", summary)
 
 
+def verify_product(folder: Path, selection: Path) -> None:
+    """Replay the shipped mixed-guitar decoder on every independent input."""
+    policy = Policy(**read_json(selection)["policy"])
+    model = BasicPitch()
+    verified = []
+    for row in load_items(folder, "test"):
+        stem = competitors(row, folder)["guitar"]
+        path = folder / "features" / (row["id"] + ".npz")
+        features = dict(np.load(path))
+        receipt = read_json(path.with_suffix(".json"))
+        expected = decode_policy(features, policy)
+        waveform = decode(stem)
+        actual = model.predict(waveform, family="guitar", guitar_from_mix=True)
+        if actual != expected:
+            raise AssertionError(f"Product differs from frozen candidate: {row['id']}")
+        baseline = model.predict(waveform, family="guitar")
+        clean = model.predict(decode(Path(row["clean"])), family="guitar")
+        if [asdict(n) for n in baseline] != receipt["baseline"] or [
+            asdict(n) for n in clean
+        ] != receipt["clean"]:
+            raise AssertionError(f"Isolated guitar decoder changed: {row['id']}")
+        verified.append(
+            {
+                "id": row["id"],
+                "guitar_sha256": file_sha256(stem),
+                "checkpoint_sha256": SHA256,
+                "baseline_count": len(baseline),
+                "candidate_count": len(actual),
+                "isolated_count": len(clean),
+                "exact_candidate_match": True,
+                "isolated_default_unchanged": True,
+            }
+        )
+        print(row["id"], flush=True)
+    write_json(folder / "product-verification.json", verified)
+
+
+def clean_diagnostic(folder: Path, split: str, selection: Path) -> None:
+    """Decode the known target contribution with the same policy, for attribution only."""
+    policy = Policy(**read_json(selection)["policy"])
+    model = BasicPitch()
+    results = []
+    for row in load_items(folder, split):
+        path = folder / "features" / (row["id"] + ".npz")
+        candidate = [asdict(n) for n in decode_policy(dict(np.load(path)), policy)]
+        target = Path(row["clean"])
+        if file_sha256(target) != row["clean_sha256"]:
+            raise ValueError(f"Clean target changed: {row['id']}")
+        # This is an oracle diagnostic, not a change to the isolated product route.
+        clean = [
+            asdict(n) for n in model.predict(decode(target), family="guitar", guitar_from_mix=True)
+        ]
+        backing = known_backing_energy(row) if "backing_sources" in row else {}
+        results.append(
+            {
+                "id": row["id"],
+                "cohort": row["cohort"],
+                "clean_candidate": score(row["reference"], clean),
+                "separated_candidate": score(row["reference"], candidate),
+                "same_decoder_errors": attribute(
+                    row["reference"], candidate, clean, row.get("other_reference", [])
+                ),
+                "same_decoder_backing_dominant_extras": backing_dominant_extras(
+                    row["reference"], candidate, clean, backing
+                )
+                if backing
+                else {},
+            }
+        )
+        print(row["id"], flush=True)
+    write_json(folder / f"clean-diagnostic-{split}.json", results)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -808,6 +881,8 @@ def main() -> None:
     parser.add_argument("--select", action="store_true")
     parser.add_argument("--select-human", action="store_true")
     parser.add_argument("--tag", default="")
+    parser.add_argument("--verify-product", action="store_true")
+    parser.add_argument("--clean-diagnostic", choices=("test", "overlap"))
     parser.add_argument("--separate", action="store_true")
     parser.add_argument("--limit-seconds", type=int, default=3150)
     args = parser.parse_args()
@@ -831,6 +906,14 @@ def main() -> None:
         if args.selection is None:
             parser.error("--evaluate requires a frozen --selection")
         evaluate(args.folder, args.evaluate, args.selection, tag=args.tag)
+    if args.verify_product:
+        if args.selection is None:
+            parser.error("--verify-product requires a frozen --selection")
+        verify_product(args.folder, args.selection)
+    if args.clean_diagnostic:
+        if args.selection is None:
+            parser.error("--clean-diagnostic requires a frozen --selection")
+        clean_diagnostic(args.folder, args.clean_diagnostic, args.selection)
 
 
 if __name__ == "__main__":

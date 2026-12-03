@@ -104,7 +104,7 @@ def frame_votes(item: Item, path: np.ndarray, preserve_existing: bool = False) -
     return np.divide(counts, item.denominators, out=np.full(2, np.nan), where=item.denominators > 0)
 
 
-def fit_model(items: list[Item]) -> Audio:
+def fit_model(items: list[Item], *, notes: bool = False) -> Audio:
     features, labels, sample_weights = [], [], []
     for item in items:
         chroma = item.features["chroma"]
@@ -127,7 +127,13 @@ def fit_model(items: list[Item]) -> Audio:
                 continue
             by_cell[(midpoints >= a) & (midpoints < b)] = matches[0] * 12 + root
         selected = by_cell >= 0
-        features.append(rotated_features(chroma[selected], bass[selected]))
+        spectral = rotated_features(chroma[selected], bass[selected])
+        if notes:
+            note = rotated_features(
+                item.features["note_chroma"][selected], item.features["note_bass"][selected]
+            )
+            spectral = np.concatenate((spectral[..., :-1], note), axis=-1)
+        features.append(spectral)
         labels.extend(by_cell[selected].tolist())
         sample_weights.extend(np.diff(clock)[selected].tolist())
     x = np.concatenate(features)

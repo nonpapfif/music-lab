@@ -133,3 +133,37 @@ group-bootstrap percentile interval (5,000 replicates, seed 20261203).
 
 The round report and provenance receipts live in the external experiment folder.
 No audio, annotations, environments, or experiment outputs are committed.
+
+## Round 2 note evidence
+
+The experimental decoder in `acoustic/chord_refinement.py` blends admitted
+note spans with spectral chroma, fits an optional 49-feature transposition-tied
+model, and compares metric-aware switching, bar pooling, local keys, recurrence,
+and segment-level quality and inversion hypotheses. The ordinary analyzer does
+not select this experimental decoder. The unchanged spectral and legacy marks
+are saved in each cache for a paired comparison.
+
+From Studio, use the same metric environment and external asset root as above.
+The external `chords-2/PLAN.md` prescribes the frozen progression-disjoint
+GuitarSet folds, the separately selected four-step multi-stem route, and the
+adoption gates. Rebuild the round-2 caches using `research.chord_accuracy cache`
+with `--split train` or `--split tune` first, then run:
+
+```sh
+E="$BASE/chords-2"
+"$PY" -m research.chord_aam "$E" --split tune
+"$PY" -m research.chord_round2 "$E" --action tune
+# Freeze selections, weights, manifests and hashes before any test cache.
+"$PY" -m research.chord_round2 "$E" --action test
+"$PY" -m research.chord_idmt "$E"
+```
+
+The exact cache directory names, manifest variants (2- and 4-step grids),
+commands and metrics are recorded in the external report. AAM uses the published
+mix for DSP and a shared-gain sum of the verified isolated stems for the
+multi-stem route when the mix is not the unscaled stem sum. It has triad-only
+intended harmony labels. The IDMT probe uses the authored two-second
+isolated-chord clock, not an estimated beat grid; all non-guitar files are
+held out and not used for parameter selection. None is a human-annotated live
+band performance. The new secondary metrics include inversion-aware majmin,
+inversion-aware sevenths and tetrads.

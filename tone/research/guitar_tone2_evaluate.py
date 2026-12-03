@@ -48,6 +48,7 @@ from guitar_tone_rigs import (
     cab_values,
     configure,
     eq_values,
+    mic_raw_value,
     neutral_values,
     render,
 )
@@ -56,6 +57,7 @@ from research.guitar_tone_evaluate import EVAL_WEIGHTS, errors, paired, save
 from research.guitar_tone_metrics import logmel
 
 OPTIONS = tuple(itertools.product(RIDGES, (1, 3), (120, 200)))
+RUNS = "runs-final"
 TECHS = ("chords_Drop3_m7", "chords_Set1_min", "chords_Set2_Maj7", "chords_Set3_maj",
          "chords_Set4_aug", "chords_Set4_min", "scales_C", "scales_Gb")
 MICS = ("Dynamic 57", "Dynamic 421", "Condenser 184", "Condenser 414", "Ribbon 121",
@@ -169,7 +171,9 @@ def truth_render(audio: Audio, rig: Rig, amps: AmpHost, post: PostHost
         values.update(cab_values(f.plugin, cab, rig.mic, rig.position, rig.distance))
     actual = configure(plugin, values)
     result = render(plugin, audio, actual)
-    receipt = {"amp": actual}
+    receipt: dict[str, Any] = {"amp": actual}
+    if same:
+        receipt["mic_raw"] = mic_raw_value(plugin, values)
     if rig.cab != "none" and not same:
         key, cab = rig.cab.split(":")
         cabinet = amps.plugin(key)
@@ -178,6 +182,7 @@ def truth_render(audio: Audio, rig: Rig, amps: AmpHost, post: PostHost
         actual_cab = configure(cabinet, values)
         result = render(cabinet, result, actual_cab)
         receipt["cab"] = actual_cab
+        receipt["mic_raw"] = mic_raw_value(cabinet, values)
     result = post.render(result, replace(rig, eq=(0.,)*9))
     receipt["post"] = post.readback
     return normalize(chorus(result, rig), .1), receipt
@@ -203,7 +208,8 @@ def actual_truth(rig: Rig, receipt: dict[str, Any]) -> Rig:
                   drive=float(amp[f.drive+"_drive"]),
                   eq=tuple(float(amp[prefix+b]) for b in bands))
     if rig.cab != "none":
-        rig = replace(rig, position=float(cab["cab_l_position"]),
+        rig = replace(rig, mic_raw=receipt.get("mic_raw"),
+                      position=float(cab["cab_l_position"]),
                       distance=float(cab["cab_l_distance"]))
     if post:
         rig = replace(rig, delay_ms=float(post["delay_2_time"]),
@@ -254,7 +260,7 @@ def option_name(ridge: str, starts: int, budget: int) -> str:
 def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
              library: CabLibrary, model_path: Path, options: list[tuple[str, int, int]],
              asset_hash: str, mode: str = "") -> None:
-    dest = root/"runs"/source_set/mode/row["id"]
+    dest = root/RUNS/source_set/mode/row["id"]
     if (dest/"results.json").exists():
         return
     dest.mkdir(parents=True, exist_ok=True)
@@ -325,7 +331,11 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
             if (dest/"truth-readback.json").exists() and (dest/"oracle.wav").exists():
                 clean = read(dest/"reference.wav", 0., 4.)
                 oracle = read(dest/"oracle.wav", 0., 4.)
-                tr = json.loads((dest/"truth-readback.json").read_text())["source"]
+                truth_receipt = json.loads((dest/"truth-readback.json").read_text())
+                for filename, digest in truth_receipt.get("audio_hashes", {}).items():
+                    if sha(dest/filename) != digest:
+                        raise ValueError("Persisted independent truth audio changed")
+                tr = truth_receipt["source"]
             else:
                 amps, post = AmpHost(), PostHost()
                 clean, tr = truth_render(source_di, truth, amps, post)
@@ -334,19 +344,21 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
                 del amps, post
             truth = actual_truth(truth, tr)
             target = clean
-            write(dest/"reference.wav", clean)
+            if not (dest/"reference.wav").exists():
+                write(dest/"reference.wav", clean)
             initial = from_v1(from_estimates(estimate(dest/"reference.wav", 0., 4., model)))
             before = {}
     expected_di = (prepare_di(read(probe, row["start_s"], row["duration_s"]),
                               level=None if mode == "preserved" else .12)
                    if source_set == "qc" else
                    prepare_di(read(probe, row["probe_start"], 3.), 1.))
-    write(dest/"probe.wav", di)
+    if not (dest/"probe.wav").exists():
+        write(dest/"probe.wav", di)
     audit = verify_pair(original, probe, original_hash, probe_hash, dest/"probe.wav",
                         expected_di, source_di)
-    write(dest/"target.wav", target)
-    write(dest/"clean.wav", clean)
-    write(dest/"oracle.wav", oracle)
+    for label, data in (("target", target), ("clean", clean), ("oracle", oracle)):
+        if not (dest/f"{label}.wav").exists():
+            write(dest/f"{label}.wav", data)
     if source_set in ("t2", "h2"):
         v1 = Renderer()
 
@@ -356,11 +368,15 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
         start = to_v1(initial)
         baseline_audio = v1_render(di, start)
         default_audio = normalize(output_channels(v1.factory_audio(di), target), .1)
-        best, _, _ = search(target, di, start, v1_render, budget=36)
-        old_audio = v1_render(di, best)
-        before = measure(target, clean, oracle, old_audio, from_v1(v1.actual_settings(best)),
-                         truth)
-        write(dest/"pr55.wav", old_audio)
+        if source_set == "h2":
+            best, _, _ = search(target, di, start, v1_render, budget=36)
+            old_audio = v1_render(di, best)
+            before = measure(target, clean, oracle, old_audio,
+                             from_v1(v1.actual_settings(best)), truth)
+            write(dest/"pr55.wav", old_audio)
+        else:
+            # T2 selection uses oracle distance; PR55 matched is only required on H2.
+            before = measure(target, clean, oracle, baseline_audio, initial, truth)
         del v1
     else:
         baseline_audio = read(old/"baseline.wav" if source_set == "qc" else old/"initial.wav",
@@ -369,6 +385,7 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
                              old/"factory-default.wav", 0., 4.)
     result: dict[str, Any] = {
         "row": row, "audit": audit, "prior": before, "initial": asdict(initial),
+        "prior_basis": "v1 estimate (tuning only)" if source_set == "t2" else "PR55 matched",
         "asset_sha256": asset_hash, "model_sha256": sha(model_path),
         "plugin_hashes": library.metadata["plugin_hashes"],
         "truth": asdict(truth) if truth else row["truth"],
@@ -443,7 +460,7 @@ def select(root: Path, prior: Path) -> None:
     all_results = []
     for name in ("t1", "t2"):
         for row in rows_for(root, prior, name):
-            all_results.append(json.loads((root/"runs"/name/row["id"]/"results.json").read_text()))
+            all_results.append(json.loads((root/RUNS/name/row["id"]/"results.json").read_text()))
     scores = {}
     for ridge, starts, budget in OPTIONS:
         name = option_name(ridge, starts, budget)
@@ -476,7 +493,7 @@ def summarize(root: Path, prior: Path) -> None:
              "Ablation profile | v2 reload drift | AU renders |",
              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for name, mode in (("h1", ""), ("h2", ""), ("qc", "normalized"), ("qc", "preserved")):
-        results = [json.loads((root/"runs"/name/mode/r["id"]/"results.json").read_text())
+        results = [json.loads((root/RUNS/name/mode/r["id"]/"results.json").read_text())
                    for r in rows_for(root, prior, name)]
         clusters = [r["row"]["id"].split("-")[0] if name == "qc" else r["row"]["piece"]
                     for r in results]

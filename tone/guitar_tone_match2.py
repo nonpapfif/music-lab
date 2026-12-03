@@ -59,6 +59,7 @@ class Rig:
     treble: float = 50.
     cab: str = "nolly:Crunch"
     mic: str = "Dynamic 57"
+    mic_raw: float | None = None
     position: float = .35
     distance: float = .1
     comp: float = 0.
@@ -200,13 +201,22 @@ class RigRenderer:
                       if row["cab"] == rig.cab and row["mic"] == rig.mic]
         if not compatible:
             raise ValueError(f"No IR for {rig.cab} / {rig.mic}")
+        # A named v1 start uses the canonical last raw member; fitted settings
+        # contain the exact measured member and must reload that member.
+        if rig.mic_raw is not None:
+            compatible = [pair for pair in compatible
+                          if pair[1].get("mic_raw") == rig.mic_raw]
+            if not compatible:
+                raise ValueError(f"No IR for raw microphone member {rig.mic_raw}")
         return min(compatible, key=lambda pair: (
-            abs(pair[1]["position"]-rig.position)+abs(pair[1]["distance"]-rig.distance)))[0]
+            abs(pair[1]["position"]-rig.position)+abs(pair[1]["distance"]-rig.distance),
+            -float(pair[1].get("mic_raw") or 0.)))[0]
 
     def fixed(self, di: Audio, rig: Rig) -> tuple[Rig, Audio]:
         index = self.nearest(rig)
         row = self.library.rows[index]
-        actual = replace(rig, **{k: row[k] for k in ("cab", "mic", "position", "distance")})
+        actual = replace(rig, mic_raw=row.get("mic_raw"),
+                         **{k: row[k] for k in ("cab", "mic", "position", "distance")})
         a = self.amp.render(di, actual)
         b = self.post.render(a, actual)
         return actual, self.audition(chorus(convolve(b, self.library.irs[index]), actual))
@@ -232,7 +242,7 @@ def linear_fit(renderer: RigRenderer, audio: Audio, rig: Rig, target: Profile, r
         candidate = np.asarray(np.fft.irfft(signal*np.fft.rfft(library.irs[i], size),
                                              size)[..., :n], np.float32)
         gains, hp, lp = choose_eq(library, candidate, target_envelope(target), ridge)
-        s = replace(rig, eq=gains, hpf=hp, lpf=lp,
+        s = replace(rig, eq=gains, hpf=hp, lpf=lp, mic_raw=row.get("mic_raw"),
                     **{key: row[key] for key in ("cab", "mic", "position", "distance")})
         if any(gains) or hp != HPFS[0] or lp != LPFS[0]:
             candidate = model_filter(candidate, library.eq_response(gains, hp, lp))
@@ -346,7 +356,8 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
     idx = renderer.nearest(initial)
     row = renderer.library.rows[idx]
     initial = quantize_switch_dials(initial)
-    fixed = replace(initial, **{k: row[k] for k in ("cab", "mic", "position", "distance")})
+    fixed = replace(initial, mic_raw=row.get("mic_raw"),
+                    **{k: row[k] for k in ("cab", "mic", "position", "distance")})
     fixed_a = a_cache[amp_key(initial)]
     if initial.delay_mix or initial.reverb_mix:
         ek = (initial.delay_mix, initial.delay_ms if initial.delay_mix else 0.,
@@ -366,8 +377,12 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
     for family in FAMILIES:
         if restricted and not family.startswith("nolly:"):
             continue
+        spec = FAMILIES[family]
+        default_cab = "none" if spec.amp == "Roses" else f"{spec.plugin}:{spec.amp}"
+        default_mic = "none" if default_cab == "none" else "Dynamic 57"
         for gain in (25., 55., 85.):
-            candidate = attempt(Rig(family=family, gain=gain), "screen")
+            candidate = attempt(Rig(family=family, gain=gain, cab=default_cab,
+                                    mic=default_mic), "screen")
             if candidate and (family not in family_best
                               or candidate[2] < family_best[family][2]):
                 family_best[family] = candidate
@@ -416,6 +431,7 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
             if spread >= REPEAT_FLOOR:
                 current, _ = refine(current, dial, step/2, 0., 100., "dial_fine")
     seed = best[0]
+    attempt(replace(seed, delay_mix=0.), "delay_off")
     for delay_ms in (initial.delay_ms, *delay_peaks(reference)):
         attempt(replace(seed, delay_mix=35., delay_ms=delay_ms, delay_feedback=35.), "delay_time")
     for dial, step, lo, hi in (("delay_mix", 25., 0., 65.),
@@ -493,7 +509,8 @@ def qc_candidates2(rig: Rig, sheet: Path) -> dict[str, Any]:
                                          "treble": rig.treble, "family": rig.family}))
     if rig.cab != "none":
         names.append((CAB_NAMES[rig.cab], licensed[rig.cab.split(":")[0]],
-                      {"mic": rig.mic, "position": rig.position, "distance": rig.distance}))
+                      {"mic": rig.mic, "mic_raw_au_member": rig.mic_raw,
+                       "position": rig.position, "distance": rig.distance}))
     if any(rig.eq) or rig.hpf != HPFS[0] or rig.lpf != LPFS[0]:
         names.append(("Nolly Graphic-9", licensed["nolly"], {"gains_db": rig.eq, "hpf_hz": rig.hpf,
                                          "lpf_hz": rig.lpf}))
@@ -518,7 +535,7 @@ def qc_candidates2(rig: Rig, sheet: Path) -> dict[str, Any]:
                        "required_plugin": required_plugin})
     return {"blocks": blocks, "status": "pending_user_listening",
             "basis": "QC 4.1.1 names; cabinet ordinal assumed, not verified on hardware; "
-                     "QC acoustic and dial parity unverified"}
+                     "QC acoustic and dial parity unverified; raw microphone member is AU-only"}
 
 
 def main() -> None:

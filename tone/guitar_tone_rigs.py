@@ -77,11 +77,16 @@ def plugin_hashes() -> dict[str, str]:
             for k, v in PLUGIN_NAMES.items()}
 
 
-def configure(plugin: Any, values: dict[str, Any]) -> dict[str, Any]:
+def configure(plugin: Any, values: dict[str, Any], *, raw_mic: float | None = None
+              ) -> dict[str, Any]:
     for key, value in values.items():
         if key not in plugin.parameters:
             raise ValueError(f"Missing AU parameter: {key}")
-        if getattr(plugin, key) != value:
+        if key.endswith("_cab_mic_l_type") and raw_mic is not None:
+            plugin.parameters[key].raw_value = raw_mic
+        elif key.endswith("_cab_mic_l_type") or getattr(plugin, key) != value:
+            # Nolly has duplicate displayed mic names at different raw settings.
+            # A named request must select its canonical string-mapped member explicitly.
             setattr(plugin, key, value)
     actual = {}
     for key, value in values.items():
@@ -247,8 +252,14 @@ def convolve(audio: Audio, ir: np.ndarray) -> Audio:
                                   size)[..., :n], np.float32)
 
 
-def cab_impulse(plugin: Any, values: dict[str, Any]) -> tuple[np.ndarray, float]:
-    actual = configure(plugin, values)
+def mic_raw_value(plugin: Any, values: dict[str, Any]) -> float:
+    key = next(k for k in values if k.endswith("_cab_mic_l_type"))
+    return float(plugin.parameters[key].raw_value)
+
+
+def cab_impulse(plugin: Any, values: dict[str, Any], raw_mic: float | None = None
+                ) -> tuple[np.ndarray, float]:
+    actual = configure(plugin, values, raw_mic=raw_mic)
     # The first buffer after a new cab state can have unsettled latency compensation.
     render(plugin, impulse(.5), actual)
     a = render(plugin, impulse(.5), actual)
@@ -308,7 +319,8 @@ class CabLibrary:
             if (metadata.get("plugin_hashes") != plugin_hashes()
                     or metadata.get("linearity_checked") is not True
                     or metadata.get("max_linearity_error", float("inf")) > LINEARITY_LIMIT
-                    or metadata.get("eq_layout") != EQ_LAYOUT):
+                    or metadata.get("eq_layout") != EQ_LAYOUT
+                    or metadata.get("raw_mic_members") is not True):
                 raise ValueError("Missing or incompatible plugin, linearity or EQ metadata")
             irs = asset["irs"]
             rows = json.loads(str(asset["rows"]))
@@ -335,10 +347,11 @@ def fit_eq(matrix: np.ndarray, residual: np.ndarray, ridge: float) -> tuple[floa
     return tuple(float(v) for v in np.clip(gains, -12., 12.))
 
 
-def paired_cab_impulse(plugin: Any, values: dict[str, Any], pre: int = 4800
-                       ) -> tuple[np.ndarray, float]:
+def paired_cab_impulse(plugin: Any, values: dict[str, Any], pre: int = 4800,
+                       raw_mic: float | None = None) -> tuple[np.ndarray, float]:
     """Two separated impulses share the same settled AU state."""
-    actual = configure(plugin, values)
+    actual = configure(plugin, values, raw_mic=raw_mic)
+    selected_raw = mic_raw_value(plugin, values)
     x = np.zeros((2, 8192), np.float32)
     x[:, 2048], x[:, 4096] = .5, .05
     y = np.asarray(plugin(np.pad(x, ((0, 0), (pre, 0))), RATE, reset=True)[:, pre:],
@@ -355,6 +368,8 @@ def paired_cab_impulse(plugin: Any, values: dict[str, Any], pre: int = 4800
                      else str(got) == str(value))
         if not unchanged:
             raise ValueError(f"Cab state changed during render: {key}")
+    if abs(mic_raw_value(plugin, values)-selected_raw) > 1e-6:
+        raise ValueError("Cab raw microphone state changed during render")
     return np.asarray(a.mean(axis=0)*2, np.float32), error
 
 
@@ -367,23 +382,27 @@ def build_cab(key: str, cab: str, positions: tuple[float, ...], distances: tuple
     rows: list[dict[str, Any]] = []
     irs = []
     prefix = CAB_PREFIXES[key][cab]
-    # Nolly exposes two identically named sets in Pedalboard; setting by name selects one.
-    mics = tuple(dict.fromkeys(plugin.parameters[prefix+"_cab_mic_l_type"].valid_values))
-    for mic in mics:
-        if mic == "Custom IR":
-            continue
+    # Nolly exposes two audibly different sets with the same display labels.
+    # Measure every non-custom raw state rather than collapsing named duplicates.
+    param = plugin.parameters[prefix+"_cab_mic_l_type"]
+    mics = [(str(label), float((lo+hi)/2), float(lo), float(hi))
+            for (lo, hi), label in param.ranges.items() if label != "Custom IR"]
+    for mic, raw, lo, hi in mics:
         for position in positions:
             for dist in distances:
                 values = cab_values(key, cab, mic, position, dist, select_amp=True)
                 if not rows:
                     # Initial cab-enable changes the host's latency compensation.
-                    cab_impulse(plugin, values)
+                    cab_impulse(plugin, values, raw)
                 # 100 ms pre-roll was verified against isolated impulses in all plugins.
-                ir, error = paired_cab_impulse(plugin, values)
-                rows.append(dict(cab=f"{key}:{cab}", mic=mic, position=position,
-                                 distance=dist, linearity_error=error))
+                ir, error = paired_cab_impulse(plugin, values, raw_mic=raw)
+                actual_raw = mic_raw_value(plugin, values)
+                if not lo-.001 <= actual_raw <= hi+.001:
+                    raise ValueError(f"Wrong raw mic member: {mic} {actual_raw}")
+                rows.append(dict(cab=f"{key}:{cab}", mic=mic, mic_raw=actual_raw,
+                                 position=position, distance=dist, linearity_error=error))
                 irs.append(ir)
-        print(f"{key}:{cab} / {mic}: {len(rows)} IRs", flush=True)
+        print(f"{key}:{cab} / {mic} / raw {raw:.4f}: {len(rows)} IRs", flush=True)
     path = part_dir/f"{key}-{cab}.npz"
     arrays: dict[str, Any] = {} if eq is None else dict(slopes=eq[0], hp=eq[1], lp=eq[2],
                                         eq_receipt=json.dumps(eq[3]))
@@ -417,14 +436,16 @@ def build_cab_library(path: Path, positions: tuple[float, ...] = POSITIONS,
                 slopes, hp, lp = (part[k] for k in ("slopes", "hp", "lp"))
                 eq_receipt = json.loads(str(part["eq_receipt"]))
     max_error = max(row["linearity_error"] for row in rows)
-    rows.append(dict(cab="none", mic="none", position=0., distance=0., linearity_error=0.))
+    rows.append(dict(cab="none", mic="none", mic_raw=None, position=0., distance=0.,
+                     linearity_error=0.))
     identity = np.zeros((1, 1024), np.float32)
     identity[0, 0] = 1.
     irs.append(identity)
     metadata = dict(plugin_hashes=plugin_hashes(), linearity_checked=True,
                     max_linearity_error=max_error, eq_layout=EQ_LAYOUT, eq_measurement=eq_receipt,
                     positions=positions, distances=distances, rate=RATE,
-                    impulse_method="settled paired pulses, 100 ms pre-roll")
+                    impulse_method="settled paired pulses, 100 ms pre-roll",
+                    raw_mic_members=True)
     np.savez_compressed(path, irs=np.concatenate(irs), rows=json.dumps(rows), slopes=slopes,
                         hp=hp, lp=lp, metadata=json.dumps(metadata))
 

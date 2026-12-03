@@ -120,6 +120,20 @@ class Tone2Tests(unittest.TestCase):
             self.assertNotIn("active_pre_fx_section", values)
             self.assertNotIn("active_post_fx_section", values)
 
+    def test_same_name_raw_mic_members_reload_independently(self) -> None:
+        lib = library()
+        lib.rows = [
+            dict(cab="nolly:Crunch", mic="Dynamic 57", mic_raw=0., position=.4, distance=.1),
+            dict(cab="nolly:Crunch", mic="Dynamic 57", mic_raw=.5, position=.4, distance=.1),
+        ]
+        renderer = RigRenderer(lib, dry())
+        rig = Rig(position=.4, distance=.1)
+        self.assertEqual(renderer.nearest(rig), 1)
+        self.assertEqual(renderer.nearest(replace(rig, mic_raw=0.)), 0)
+        self.assertEqual(renderer.nearest(replace(rig, mic_raw=.5)), 1)
+        with self.assertRaisesRegex(ValueError, "raw microphone member"):
+            renderer.nearest(replace(rig, mic_raw=.8))
+
     def test_projection(self) -> None:
         settings = Settings(gain=34., position=.6, delay_mix=40.)
         self.assertEqual(to_v1(from_v1(settings)), settings)

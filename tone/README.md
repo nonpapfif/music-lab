@@ -672,9 +672,12 @@ not implied by that check. See the external experiment report for the completed 
 
 Use the installed macOS Audio Units and the locked Tone runtime. Build the IR asset
 once to a new external path, never into Git. The command measures each named cabinet
-and mic on the selected position/distance grid, checks its two-amplitude linearity, and
+and distinct raw mic state on the selected position/distance grid, checks its two-amplitude
+linearity, and
 saves current AU binary hashes and the measured EQ model. A loader rejects incompatible
-AU binaries or missing linearity evidence. The refined 11×7 grid is based on a sampled
+AU binaries or missing linearity/raw microphone evidence. Nolly exposes duplicate display
+labels for acoustically distinct raw mic states; the asset and matched receipt keep those
+raw identities separate, not as verified QC controls. The refined 11×7 grid is based on a sampled
 Nolly cabinet measurement, not a hardware-equivalent mic model.
 
 ```sh

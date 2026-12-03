@@ -32,6 +32,9 @@ def run(features: Path, model_path: Path, baseline: Path, output: Path, workers:
     data = items(features)
     profile = json.loads((Path(__file__).parents[1] / "profiles/band-live.json").read_text())
     output.mkdir(exist_ok=True, parents=True)
+    prior = json.loads(baseline.read_text())
+    if len(prior) != len(data):
+        raise ValueError("Incomplete baseline validation")
     jobs = [(r, model, profile, "bend") for r in data if affected(r, model)]
     print("Affected recordings:", len(jobs), flush=True)
     changed = {}
@@ -39,10 +42,10 @@ def run(features: Path, model_path: Path, baseline: Path, output: Path, workers:
         for future in as_completed([pool.submit(evaluate, job) for job in jobs]):
             row = future.result()
             changed[row["cohort"], row["id"]] = row
+            dest = output / "items" / row["cohort"] / (row["id"] + ".json")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(json.dumps(row))
             print(row["cohort"], row["id"], flush=True)
-    prior = json.loads(baseline.read_text())
-    if len(prior) != len(data):
-        raise ValueError("Incomplete baseline validation")
     result = [changed.get((row["cohort"], row["id"]), row) for row in prior]
     (output / "per-item.json").write_text(json.dumps(result, indent=2))
     (output / "summary.json").write_text(json.dumps(summarize_validation(result, "bend"), indent=2))

@@ -392,6 +392,87 @@ For existing nonstandard dataset locations, pass `--egfx-manifest PATH` and
 See the external experiment's `REPORT.md` for numeric tolerances, coverage,
 paired per-item evidence and limits. The original v1/v2 artifacts still run.
 
+
+### Real-recording family adaptation (opt-in)
+
+Round 4 learns drive, modulation, delay and reverb presence and active
+subtype from real monophonic recordings in addition to the original
+synthetic, AU and actual separated training data. A learned note-like
+audio gate abstains on other passages and returns the earlier v3
+hypotheses. The scalar heads are unchanged, but a changed active-family
+hypothesis can affect whether the CLI reports that family's scalar.
+This is not a complete multi-effect classifier for a live mix.
+
+The physical-instrument folds are distinct: the mixed artifact learns
+IDMT Schecter and EGFxSet Stratocaster notes and is tested on IDMT
+Chester notes. The cross-hardware artifact never learns from EGFxSet
+and is tested on new EGFxSet notes. Bass instruments and the original
+controlled tuning player guide selection. IDMT does not provide
+performer identities, and EGFxSet uses one physical guitar; we cannot
+claim player-disjoint performance or split EGFxSet by pickup as if
+pickups were independent instruments.
+
+The local experiment contains frozen source data manifests, official
+archive CRC receipts and audio/model hashes. Reuse the original
+round-3 data and rate-model artifact, including its fresh AU setting
+receipts. In a fresh experiment directory, make the already obtained
+second IDMT inner archive available at
+`$experiment/data/idmt2/Gitarre monophon2.zip` and the measured cabinet
+and room IRs at `$experiment/data/ir/` as described in the round-4
+report. The bass stage uses the already downloaded outer archive
+prefix. Keep dataset audio, model artifacts and experiment results local
+and outside Git; see publisher licenses in the report.
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+experiment=/path/to/new/experiment
+for stage in freeze idmt-first idmt-second bass egfx; do
+  uv run --locked python -m research.guitar_fx_real_round4_data "$experiment" "$prior" "$stage"
+done
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" prepare
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" fit
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" test
+```
+
+The first selected artifacts improved real family agreement, but a
+few controlled false routes reduced joint delay tolerance. The
+conservative confirmation repeats the same training/tuning protocol
+with the largest predeclared gate margin (0.1) and new real dry-note
+keys. Use another fresh directory with the same cabinet/room IRs and
+second IDMT inner archive in its data folder:
+
+```sh
+confirm=/path/to/new/confirmation
+uv run --locked python -m research.guitar_fx_real_round4_data "$confirm" "$prior" freeze \
+  --exclude-split "$experiment/split.json"
+for stage in idmt-first idmt-second bass egfx; do
+  uv run --locked python -m research.guitar_fx_real_round4_data "$confirm" "$prior" "$stage"
+done
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" prepare
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" fit --minimum-margin 0.1
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" test --fresh-au
+```
+
+The conservative mixed candidate improves exact four-family agreement
+on 960 new held-out IDMT Chester notes from 25.3% to 69.2% (+43.9
+percentage points; paired dry-note cluster 95% interval +40.6 to
++47.0 pp). All 1,304 controlled predictions, including the original
+AU/separated sets and the separate rate-setting grid, remain equal
+to v3. This candidate does not change the default signal rules, stem
+audio, or any device. Pass the local artifact explicitly:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-4
+uv run --locked python -m guitar_fx /path/to/guitar.wav \
+  --model "$experiment/conservative/mixed/selected-model.json"
+```
+
+The output includes
+a routing score and active-routing indicator under `measurements`.
+The external report specifies the exact family accuracy, paired
+dry-note cluster confidence intervals, controlled non-regression
+checks and unresolved real-hardware limitations.
+
 ## Verify
 
 ```sh

@@ -5,7 +5,6 @@ from copy import deepcopy
 from dataclasses import dataclass
 from itertools import combinations
 
-from acoustic.transcription_instruments import source_family as transcription_family
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
 from arrangement.playability import fret_assignment, fretting_fingers, hand_split, source_family
 from arrangement.score.clock import ScoreClock
@@ -16,10 +15,15 @@ GUITAR_TUNING = (40, 45, 50, 55, 59, 64)
 
 
 def additional_source(phrase: Record) -> bool:
-    family = transcription_family(phrase.get("instrument"))
+    family = source_family(phrase.get("instrument"))
     if family == "vocals":
         return phrase.get("base_role", phrase["role"]) == "backing"
-    return family is not None and family not in CORE | {"mix"}
+    return family is not None and family not in CORE | {
+        "mix",
+        "lead guitar",
+        "rhythm guitar",
+        "synth lead",
+    }
 
 
 @dataclass(frozen=True)

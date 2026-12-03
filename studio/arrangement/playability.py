@@ -310,7 +310,9 @@ def realize(
         changes.add("compact source voicing retained above player level")
     if not any(cells) or (lower_skill and not changes):
         return None
-    native_fit = transcription_family(phrase.get("instrument")) == setup.instrument
+    native_fit = family == setup.instrument or (
+        setup.instrument == "guitar" and transcription_family(phrase.get("instrument")) == "guitar"
+    )
     quality = 5 * native_fit - 3 * len(changes)
     if source_name(str(phrase.get("instrument") or "")) == source_name(player.name):
         quality += 2

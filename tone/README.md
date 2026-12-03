@@ -667,8 +667,16 @@ The separate `guitar_tone_match2` command extends the Nolly-only matcher with Co
 and Tim Henson X amp families, measured independent cabinet/mic impulse responses,
 Nolly Original graphic EQ and a bounded sensitivity search. Existing
 `guitar_tone_match` behavior is unchanged; no existing pipeline calls v2 automatically.
-The measurement prerequisite passes on a controlled tuning DI. Held-out accuracy is
-not implied by that check. See the external experiment report for the completed gates.
+The frozen tuning selection is strong ridge (16), three starts, and a maximum 200 A+B
+renders. This is the default of the new opt-in command only. On 18 held-out different-DI
+excerpts, profile distance improves from .1832 to .1282 (paired 95% piece-bootstrap gain
+interval .0401–.0691); independent log-mel improves from 3.181 to 2.488 dB. On 14 new
+extended-family/independent-cab truths it improves from .2439 to .1945 and 4.372 to
+3.423 dB. On 12 real QC captures in both input conventions, profile distance improves
+from .3098 to .2338 (normalized DI) and .3095 to .2364 (preserved DI);
+both paired slot intervals are positive. Exact H1 amp identity falls from 50% to 27.8%,
+and H2 cabinet/mic identity gates fail. This supports a better audition candidate,
+not better unique dial or mic recovery. See the frozen external experiment report.
 
 Use the installed macOS Audio Units and the locked Tone runtime. Build the IR asset
 once to a new external path, never into Git. The command measures each named cabinet
@@ -688,7 +696,7 @@ uv run --locked --offline python -m guitar_tone_rigs build-cabs "$work/cabs-new.
 uv run --locked --offline python -m guitar_tone_match2 /path/to/guitar.flac \
   "$work/new-audition" --di /path/to/dry.wav --cab-irs "$work/cabs-new.npz" \
   --model "$experiment/guitar-fx/round2/models/selected-model.json" \
-  --qc-sheet "$experiment/qc-device-sheet" --duration 4 --ridge strong --starts 1 --budget 120
+  --qc-sheet "$experiment/qc-device-sheet" --duration 4 --ridge strong --starts 3 --budget 200
 ```
 
 Use a distinct dry performance for the probe, preferably the same part played again.
@@ -707,9 +715,9 @@ stock device-name columns; duplicated block names are disambiguated by plugin.
 Cabinet ordinal mapping, exact knob parity and hardware acoustic equivalence remain
 unverified. Do not infer the original pickup or exact rig from a level-invariant match.
 
-The reusable evaluation is `research.guitar_tone2_evaluate`. Its frozen external split,
-selection, paired results and report live in the sibling `guitar-tone-match-2`
-experiment directory. It uses separate tuning and held-out commands; selection requires
+The reusable evaluation is `research.guitar_tone2_evaluate`. The frozen measured asset
+is `cabs-refined-3.npz` in the external `guitar-tone-match-2` experiment directory. Its
+frozen split, selection, paired results and report live there too. It uses separate tuning and held-out commands; selection requires
 all tuning rows, and held-out rendering requires the frozen selection. Run the Tone
 verification commands below and compare the saved WAVs on a representative different-DI
 phrase before using the new candidate for rehearsal.

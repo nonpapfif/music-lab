@@ -258,6 +258,8 @@ class Tone2Tests(unittest.TestCase):
                 receipt = json.loads((root/"library-out/match.json").read_text())
                 self.assertEqual(receipt["di"], str(other))
                 self.assertEqual(receipt["duration_s"], 1.)
+                self.assertEqual((receipt["ridge"], receipt["starts"], receipt["budget"]),
+                                 ("strong", 3, 200))
                 long_ref = root/"long.wav"
                 write(long_ref, np.tile(x, (1, 2)))
                 short_di = root/"short.wav"

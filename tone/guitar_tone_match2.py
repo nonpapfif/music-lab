@@ -611,8 +611,8 @@ def main() -> None:
     p.add_argument("--di-start", type=float, default=0.)
     p.add_argument("--duration", type=float, default=4.)
     p.add_argument("--preserve-di-level", action="store_true")
-    p.add_argument("--budget", type=int, default=120)
-    p.add_argument("--starts", type=int, choices=(1, 3), default=1)
+    p.add_argument("--budget", type=int, default=200)
+    p.add_argument("--starts", type=int, choices=(1, 3), default=3)
     p.add_argument("--ridge", choices=tuple(RIDGES), default="strong")
     a = p.parse_args()
     if a.di is None and a.probe_library is None and os.environ.get("GUITAR_TONE_DI_LIBRARY"):

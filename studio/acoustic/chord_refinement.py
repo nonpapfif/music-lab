@@ -41,6 +41,8 @@ class NoteSettings:
     seventh_cells: float = 0.6
     slash: bool = False
     extensions: tuple[str, ...] = ()
+    extension_mass: float | None = None
+    extension_cells: float | None = None
 
 
 def note_model_features(chroma: Audio, bass: Audio, notes: Audio, note_bass: Audio) -> Audio:
@@ -169,11 +171,10 @@ def refine_symbol(
     weights = durations * active
     mass = np.average(relative, axis=0, weights=weights)
 
-    def sustained(pc: int, threshold: float) -> bool:
+    def sustained(pc: int, threshold: float, cells: float = config.seventh_cells) -> bool:
         return bool(
             mass[pc] >= threshold
-            and np.average(relative[:, pc] >= threshold / 2, weights=durations)
-            >= config.seventh_cells
+            and np.average(relative[:, pc] >= threshold / 2, weights=durations) >= cells
         )
 
     threshold = config.seventh_mass
@@ -200,6 +201,7 @@ def refine_symbol(
                 quality, intervals = "m7", (0, 3, 7, 10)
             elif mass[10] < threshold / 5:
                 quality, intervals = "m", (0, 3, 7)
+    if dense and config.extensions:
         choices = {
             "": (("6", 9), ("add9", 2)),
             "m": (("m6", 9),),
@@ -208,8 +210,18 @@ def refine_symbol(
             "maj7": (("maj9", 2),),
             "sus4": (("7sus4", 10),),
         }
+        extension_mass = (
+            config.extension_mass if config.extension_mass is not None else threshold * 1.5
+        )
+        extension_cells = (
+            config.extension_cells if config.extension_cells is not None else config.seventh_cells
+        )
         for extension, pc in choices.get(quality, ()):
-            if extension in config.extensions and sustained(pc, threshold * 1.5):
+            if (
+                extension in config.extensions
+                and extension_mass > 0
+                and sustained(pc, extension_mass, extension_cells)
+            ):
                 quality, intervals = extension, (*intervals, pc)
                 break
     result = NAMES[root] + quality
@@ -233,7 +245,7 @@ def apply_refined_path(
     source: Record, path: NDArray[np.int64], features: dict[str, Audio], config: NoteSettings
 ) -> None:
     apply_chord_path(source, path, features["chroma"])
-    if not (config.seventh_mass or config.slash):
+    if not (config.seventh_mass or config.slash or config.extensions):
         return
     bounds = np.asarray(
         [

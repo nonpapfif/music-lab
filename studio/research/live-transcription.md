@@ -134,12 +134,16 @@ the selection. It compares chord evidence without changing the master note
 grid or its key prior; it separately scores the denoised waveform's key.
 Neither human nor Slakh chord results justified a default change.
 
-The product adopts the release-only guitar policy, not the onset-changing initial
-or human-only policies. From the product commit, run
-`python -m research.live_transcription "$E/release" verify-product --adopted guitar`
-to reproduce the exact frozen release-candidate hashes using the production
-predictor, not the sweep decoder. The original benchmark must be replayed at
-the preceding harness commit to retain the master comparison.
+The initial release-only guitar policy is superseded by the stationary-floor guard
+following independent review. The onset-changing policies remain unadopted. The
+guard uses the original broadband cutoff plus the upper three-quarter point of the
+tuning gap between clean Slakh and noisy human stationary-band flatness, and half
+the minimum noisy-human band-floor power ratio. With the product commit, run
+`python -m research.live_release_guard "$E" tune` to reproduce the frozen guard
+and `clean` and `human` to replay the prior clean and noisy held-out cohorts.
+The earlier release-candidate hash verification applies only to the pre-review
+product. The original benchmark must be replayed at the preceding harness commit
+to retain its master comparison.
 Run `research.live_transcription_release "$E" separated` at the harness
 commit to evaluate the frozen policy on saved separator outputs. The
 `harmony --tag master` and `harmony --tag product` stages must run at the

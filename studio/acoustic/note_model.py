@@ -120,7 +120,13 @@ class BasicPitch:
         spans.sort(key=lambda n: n.start)
         return spans
 
-    def predict(self, x: Audio, *, family: str | None = None) -> list[NoteSpan]:
+    def predict(
+        self,
+        x: Audio,
+        *,
+        family: str | None = None,
+        guitar_baseline: list[NoteSpan] | None = None,
+    ) -> list[NoteSpan]:
         activity, attacks, sample_step = self._activations(x)
         # Instrument settings were selected before scoring held-out examples.
         if family == "guitar":
@@ -132,6 +138,8 @@ class BasicPitch:
         else:
             settings = (0.29, 0.52, 7)
         spans = self._decode(activity, attacks, len(x), sample_step, *settings)
+        if family == "guitar" and guitar_baseline is not None:
+            guitar_baseline.extend(spans)
         if family == "guitar" and spans:
             from .note_release import guitar_release_input, match_release_candidates
 

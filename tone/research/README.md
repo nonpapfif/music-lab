@@ -226,3 +226,78 @@ This is not another tuning candidate. The per-item independent A takes are
 shared, and an additional paired comparison reports legacy B versus adaptive B
 with the same metrics and intervals. The primary acceptance gate remains the
 retrieval-only comparison specified above.
+
+## Cross-synth inverse tone matching
+
+The cross-synth test extends parameter recovery to references that demonstrably
+do not originate in MiniFreak. Freeze eight independent Slakh2100 Redux official
+test songs (four synth lead and four synth pad, known aligned MIDI labels) and
+eight fixed Surge XT 1.3.4 live-render recipes. Slakh is CC BY 4.0
+([release](https://zenodo.org/records/4599666)); the
+[Surge XT release](https://github.com/surge-synthesizer/releases-xt/releases/tag/1.3.4)
+is GPL-3.0-or-later. The output-audio usage terms are described in the
+[Surge FAQ](https://surge-synthesizer.github.io/faq/). Store the official downloaded
+installer, extracted VST3/resources and license on external storage. Do not install
+into the system or change the regular Tone or Studio environments.
+
+```sh
+python -m research.synth_cross_data CROSS_ROOT --stage select \
+  --prior PRIOR_EXPERIMENT_ROOT --midi DATA_ROOT/performance.mid
+python -m research.synth_cross_data CROSS_ROOT --stage slakh
+# The paths below are the extracted installer payloads, not system installations.
+env SURGE_DATA_HOME=EXTRACTED_RESOURCES HOME=EXTERNAL_PLUGIN_HOME \
+  CFFIXED_USER_HOME=EXTERNAL_PLUGIN_HOME \
+  python -m research.synth_cross_data CROSS_ROOT --stage surge \
+    --plugin 'EXTRACTED_VST3/Surge XT.vst3' --license EXTRACTED_LICENSE
+python -m research.synth_cross_data CROSS_ROOT --stage prepare --prior PRIOR_EXPERIMENT_ROOT
+python -m research.synth_cross_eval CROSS_ROOT --stage bank-config \
+  --prior-factory PRIOR_EXPERIMENT_ROOT/synth-tone/data-5.1.2
+python -m research.synth_cross_eval CROSS_ROOT --stage precache-known
+```
+
+Source selection uses complete gates with at least a short following release
+window and actual MIDI note-on velocities for the Slakh excerpts. Source note
+controllers other than note gates and velocity are not recreated. The Surge
+recipes record the live plugin settings and actual target WAV, not a guarantee
+that a different host can reopen the Surge preset bytes identically. The
+separated mixtures use different reused backing songs and the same unchanged
+local default synth model, with all heavy jobs under the queue and exclusive
+lock. Run every cross-synth mixture job through the existing Studio worker; then:
+
+```sh
+python -m research.synth_cross_data CROSS_ROOT --stage extract
+# Run using the existing Studio environment and source, not Tone's interpreter.
+MCOPY_ASSETS_ROOT=/path/to/installed/studio \
+  PYTHONPATH=/path/to/checkout/studio STUDIO_PYTHON \
+  /path/to/checkout/tone/research/synth_cross_transcribe.py \
+  CROSS_ROOT/references.json CROSS_ROOT/predicted-notes.json --stage infer
+python -m research.synth_cross_data CROSS_ROOT --stage estimated-midi \
+  --note-receipts CROSS_ROOT/predicted-notes.json
+# Use the existing independent mir_eval metric environment, with Studio source.
+PYTHONPATH=/path/to/checkout/studio METRIC_PYTHON \
+  /path/to/checkout/tone/research/synth_cross_transcribe.py \
+  CROSS_ROOT/estimated.json CROSS_ROOT/note-metrics.json --stage score
+# Only after the original MiniFreak tuning freeze; no cross-synth fitting.
+python -m research.synth_cross_eval CROSS_ROOT --stage test \
+  --frozen EVAL_ROOT/frozen.json
+```
+
+The estimated MIDI condition uses the existing Basic Pitch ONNX synth-family
+decoder (frame .20, onset .70, minimum ten frames), separating note estimation
+from exact known performance. Predicted notes use a fixed velocity; a missing
+usable transcription is recorded rather than replaced by the known MIDI.
+The oracle best factory preset is the minimum clean balanced distance among
+rankable renders of the unchanged default 48-candidate selection. It is an
+evaluation-only privileged control, not used to seed adaptive search. The
+normal retrieval control uses separated audio and the current default distance.
+All three candidates are independently rendered twice after selection. Evaluation
+for both MIDI conditions uses the same known-note clock, while the actual search
+uses only its provided known or estimated MIDI and separated audio. Report
+paired clean/separated distances, blind-proxy distance ratios, and transcription
+note metrics (onset tolerance 50 ms, pitch tolerance 50 cents, offset tolerance
+20% or 50 ms). Resample complete source patch clusters for the 95% paired
+intervals (2,000 draws) so repeated Slakh patch labels do not inflate evidence.
+The external `slakh-metadata-audit.json` records actual source patch identities
+and verifies the original Slakh metadata hashes. No parameter ground truth
+relative to MiniFreak exists for these non-MiniFreak sources. A distance gain
+is evidence of acoustic approximation, not exact physical/control recovery.

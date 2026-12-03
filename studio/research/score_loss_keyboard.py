@@ -79,7 +79,8 @@ def measure(source: Record, profile: Record, ref: list[NoteSpan]) -> Record:
             for (start, cell), stop in zip(grid.cells.items(), [*starts[1:], end])
         ]
     )
-    pre_hold, held, final = replay(source, profile)
+    final_setups: dict[tuple[str, int], int] = {}
+    pre_hold, held, final = replay(source, profile, final_setups=final_setups)
     selected = [row for row in pre_hold if row["status"] == "assigned"]
     assigned_ids = {r["phrase"] for r in selected}
     phrases = {r["id"]: r for r in source["phrases"]}
@@ -113,7 +114,7 @@ def measure(source: Record, profile: Record, ref: list[NoteSpan]) -> Record:
     for row in rows.values():
         if row["instrument"] not in {"keys", "synth"}:
             continue
-        setup = next(s for s in players[row["player"]].setups if s.instrument == row["instrument"])
+        setup = players[row["player"]].setups[final_setups[row["player"], row["bar"]]]
         limit = 9 if setup.level < 3 else 12
         for cell, shape in zip(row["cells"], row["technique"]):
             assert len(cell) <= setup.polyphony

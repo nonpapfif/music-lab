@@ -107,6 +107,9 @@ Higher-difficulty shorter synth figures keep the existing secondary-attack reduc
 a keyboard chord must be reduced, retain distinct pitch classes, already sounding voices
 and original-register pitches before sacrificing chord color. Prefer the upper voice and
 omit a redundant fifth before a third where the source bass and third support that triad.
+Before choosing an omission, check how many of the remaining pitches can fit the two
+hands within the current polyphony limit. This avoids deleting the playable octave of a
+duplicated chord tone and then having to remove more notes.
 Faster or beginner phrases retain the usual sparse cap, and edited phrases cannot rely
 on stale density evidence. This changes core voicing decisions, not the source grid, setup
 ranges, required allocation priorities, or the opt-in coverage rules for additional layers.

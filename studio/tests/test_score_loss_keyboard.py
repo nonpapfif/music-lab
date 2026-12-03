@@ -1,5 +1,7 @@
 import json
+from itertools import combinations
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import numpy as np
 import pytest
@@ -14,6 +16,7 @@ from acoustic.transcription import GridTranscriber
 from arrangement.allocation import arrange
 from arrangement.domain import Record
 from arrangement.engine import render_arrangement
+from arrangement.playability import hand_split, max_keyboard_notes
 from arrangement.score.playback import tone
 from research.score_loss import xml_attack_counts
 from research.score_loss_ground_truth import fidelity, read_midi
@@ -36,14 +39,21 @@ def keyboard_profile(instrument: str, level: int = 3, polyphony: int = 6) -> Rec
 
 
 def measured_source(
-    instrument: str, cells: list[list[int]], held: list[list[int]], steps: int = 4
+    instrument: str,
+    cells: list[list[int]],
+    held: list[list[int]],
+    steps: int = 4,
+    *,
+    tempo: int = 100,
+    role: str = "harmony",
 ) -> Record:
-    starts = [i * 0.15 for i in range(len(cells))]
-    duration = len(cells) * 0.15
-    level, evidence = assess_difficulty(cells, held, starts, duration, starts[::steps], "harmony")
+    length = 60 / tempo / steps
+    starts = [i * length for i in range(len(cells))]
+    duration = len(cells) * length
+    level, evidence = assess_difficulty(cells, held, starts, duration, starts[::steps], role)
     return {
         "title": "Keyboard fixture",
-        "tempo": 100,
+        "tempo": tempo,
         "steps_per_beat": steps,
         "beats_per_bar": len(cells) // steps,
         "timeline": [{"bar": 1, "start": 0, "end": duration, "cell_starts": starts}],
@@ -52,7 +62,7 @@ def measured_source(
                 "id": "keyboard",
                 "bar": 1,
                 "instrument": instrument,
-                "role": "harmony",
+                "role": role,
                 "level": level,
                 "required": True,
                 "cells": cells,
@@ -126,6 +136,93 @@ def test_keyboard_chord_reduction_preserves_distinct_color_and_register() -> Non
     reduced = arrange(source, keyboard_profile("synth", polyphony=3))[0]
     assert reduced["cells"][0] == [58, 62, 65]
     assert "octave displacement" in reduced["changes"]
+
+
+@pytest.mark.parametrize("profile_name", ["band-live", "six-piece"])
+@pytest.mark.parametrize(
+    "role,chord,hands",
+    [
+        ("hook", [48, 52, 64, 79, 83], [[48, 52], [79, 83]]),
+        ("harmony", [48, 52, 59, 64, 79], [[48, 52, 59], [79]]),
+    ],
+)
+def test_open_major_seventh_uses_the_playable_octave_duplicate(
+    profile_name: str, role: str, chord: list[int], hands: list[list[int]], tmp_path: Path
+) -> None:
+    cells = [chord] * 16
+    source = measured_source("keys", cells, [[], *cells[1:]], tempo=120, role=role)
+    profile = json.loads((ROOT / "profiles" / f"{profile_name}.json").read_text())
+    report = render_arrangement(source, profile, tmp_path)
+    row = report["decisions"][0]
+    notes = sorted(n for hand in hands for n in hand)
+    assert row["instrument"] == "keys"
+    assert row["cells"] == [notes] * 16
+    assert row["continuations"] == [[], *[notes] * 15]
+    assert all(shape["hands"] == hands for shape in row["technique"])
+    actual = sorted(read_midi(tmp_path / "guide.mid"), key=lambda n: n.pitch)
+    assert [n.pitch for n in actual] == notes
+    assert [n.start for n in actual] == pytest.approx([0.0] * 4)
+    assert [n.end for n in actual] == pytest.approx([2.0] * 4)
+    score = ET.parse(tmp_path / "score.musicxml")
+    assert xml_attack_counts(tmp_path / "score.musicxml")[row["player"]] == 4
+    part = next(
+        p.attrib["id"]
+        for p in score.findall("./part-list/score-part")
+        if p.findtext("part-name") == row["player"]
+    )
+    lengths: dict[int, float] = {}
+    for measure in score.findall(f"./part[@id='{part}']/measure"):
+        divisions = int(measure.findtext("attributes/divisions", "1"))
+        for note in measure.findall("note"):
+            pitch = note.find("pitch")
+            if pitch is None:
+                continue
+            number = (
+                (int(pitch.findtext("octave", "0")) + 1) * 12
+                + {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[
+                    pitch.findtext("step", "")
+                ]
+                + int(pitch.findtext("alter", "0"))
+            )
+            lengths[number] = (
+                lengths.get(number, 0) + int(note.findtext("duration", "0")) / divisions
+            )
+    assert lengths == {n: 4.0 for n in notes}
+
+
+@pytest.mark.parametrize("level", [1, 3])
+def test_keyboard_capacity_agrees_with_exhaustive_two_hand_placement(level: int) -> None:
+    for chord in ([36, 48, 52, 59, 64, 79, 83], list(range(55, 67)), [40, 60, 80, 100]):
+        expected = max(
+            size
+            for size in range(len(chord) + 1)
+            if any(
+                hand_split(list(notes), level) is not None for notes in combinations(chord, size)
+            )
+        )
+        assert max_keyboard_notes(chord, level) == expected
+
+
+def test_keyboard_trace_checks_the_selected_alternate_range() -> None:
+    cells = [[60]] * 16
+    source = measured_source("keys", cells, [[], *cells[1:]], tempo=120)
+    ref = [NoteSpan(60, 0, 2.0, 1)]
+    source["tracks"] = [
+        {
+            "model_notes": [{"pitch": 60, "start": 0.0, "end": 2.0, "score": 1}],
+            "events": [
+                {"pitches": [60], "start": 0.0, "end": 2.0, "continued": [], "confidence": 1}
+            ],
+        }
+    ]
+    profile = keyboard_profile("keys")
+    profile["players"][0].update(
+        range=[24, 35],
+        roles=["bass"],
+        alternates=[{"instrument": "keys", "range": [36, 96], "roles": ["harmony"]}],
+    )
+    trace = measure(source, profile, ref)
+    assert trace["stages"]["sounding"]["ground_truth"]["pitch_onset_offset"]["f1"] == 1.0
 
 
 def test_keyboard_reduction_still_applies_to_fast_beginner_and_edited_phrases() -> None:

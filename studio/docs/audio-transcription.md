@@ -41,7 +41,21 @@ tuning splits and measured on their separate test splits: GuitarSet onset+pitch 
 For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
 ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
 (32 stems); absolute accuracy remains low and no human-performed synth reference was tested.
-Other instrument defaults remain unchanged. See the
+The full Studio workflow and the raw stem CLI use the same transcription aliases:
+lead-guitar, rhythm-guitar, acoustic-guitar, electric-guitar, and guitars use the guitar
+settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth settings.
+Keyboard labels (including digital-piano, electric-piano, organ and harpsichord) are
+eligible for the unchanged keyboard decoder. These aliases do not rename layer IDs
+or change the arrangement family or base role.
+
+Compatibility means that arranging the same already-transcribed source retains identical
+exports. A new default audio transcription may intentionally change its score and other
+exports, including with an existing profile. An independent review confirmed identical
+arrangement artifacts on a fixed source (26 non-PDF files byte-identical, 10 PDFs with
+identical decoded page content), while the default six-piece audio run changed 33 of 38
+exports after normalizing generated IDs and comparing PDF page content. This is the
+expected effect of the measured note accuracy improvement, not a renderer regression.
+Other instrument thresholds remain unchanged. See the
 [evaluation harness and method](../research/transcription_gt/README.md).
 
 ## Entry points

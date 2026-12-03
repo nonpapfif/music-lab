@@ -77,10 +77,14 @@ Tune Basic Pitch over frame threshold (0.20, 0.29, 0.38, 0.47), onset peak thres
 0.52, 0.70), and minimum active frames (4, 7, 10). Tsumugi's vendor note bias is swept over
 0.0, -0.5, and +0.5; checkpoint, allowed instrument IDs and all other settings stay unchanged.
 Maximize onset+pitch macro F1 on the tuning split; offset F1 breaks ties, then prefer default.
-Freeze settings before test evaluation. The common guitar setting is selected from the
+Individual cohort selections are saved before evaluating their test items. The common guitar
+setting is selected from the
 equal-weight average of the two guitar tuning-domain scores. The common keyboard setting uses
 the two keyboard cohorts analogously. The keyboard-families mode independently selects
-settings for piano/organ and synth lead/pad from their pooled tuning items. A secondary bass analysis applies
+settings for piano/organ and synth lead/pad from their pooled tuning items. The pooled and
+family analyses use tuning rows only, but some pooling decisions postdate earlier cohort test
+scores. An independent prospective confirmation set is needed for a stronger claim.
+A secondary bass analysis applies
 the [published YourMT3 Slakh octave convention](https://huggingface.co/spaces/mimbres/YourMT3/blob/main/amt/src/utils/preprocess/preprocess_slakh.py)
 and never chooses a transposition using estimates or test scores.
 
@@ -93,3 +97,17 @@ postprocessing, or playing feasibility is assessed by the raw note metrics.
 
 Verify the harness with `make check` (with the evaluator dependency on PYTHONPATH for metric
 unit tests).
+
+
+## Product compatibility
+
+The acceptance criterion is unchanged arranging and rendering from the same already-transcribed
+source. The new default audio transcription deliberately changes note candidates and can change
+existing profiles' arrangement exports. The independent review confirmed fixed-source
+equivalence (26 byte-identical non-PDF artifacts and 10 PDFs with identical decoded page content);
+33 of 38 exports changed on the six-piece default audio run. The held-out note accuracy evidence
+supports this intentional decoder change, not an assertion of general arranged-score quality.
+
+Model eligibility and decoder selection both use transcription aliases, including lead-guitar,
+rhythm-guitar, synth-lead, synth-pad and cataloged keyboard labels. The arrangement family and
+original layer ID are preserved. Ordinary keyboard labels retain the legacy decoder thresholds.

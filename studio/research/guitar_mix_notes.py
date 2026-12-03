@@ -41,6 +41,8 @@ class Policy:
     ensemble: float = 0.0
     method: str = "frame"
     gap: int = 2
+    dominance_min: float = 0.0
+    dominance_max: float = 1e9
 
 
 def capture(model: BasicPitch, source: Path) -> tuple[Audio, Audio, int, list[NoteSpan]]:
@@ -74,20 +76,30 @@ def capture(model: BasicPitch, source: Path) -> tuple[Audio, Audio, int, list[No
 
 def pitch_energy(samples: Audio) -> Audio:
     """Pitch-specific harmonic amplitude on a 256-sample clock."""
-    _, _, transform = signal.stft(samples, fs=RATE, nperseg=2048, noverlap=2048 - HOP, nfft=8192)
-    magnitude = np.abs(transform).T
-    energy = np.zeros((len(magnitude), 88))
+    # Match centered, zero-padded STFT framing without retaining the full
+    # song's 4097-bin complex spectrogram.
+    padded = np.pad(samples, (1024, 1024 + (-len(samples) % HOP)))
+    frames = np.lib.stride_tricks.sliding_window_view(padded, 2048)[::HOP]
+    window = signal.windows.hann(2048, sym=False)
+    bands = []
     for index in range(88):
         frequency = 440 * 2 ** ((index + 21 - 69) / 12)
+        ranges = []
         for harmonic in range(1, 5):
             position = frequency * harmonic * 8192 / RATE
-            if position >= magnitude.shape[1] - 2:
+            if position >= 4095:
                 break
             center = round(position)
             width = max(1, round(position * 0.015))
-            energy[:, index] += (
-                magnitude[:, max(0, center - width) : center + width + 1].max(axis=1) / harmonic
-            )
+            ranges.append((max(0, center - width), center + width + 1, harmonic))
+        bands.append(ranges)
+    energy = np.zeros((len(frames), 88))
+    for start in range(0, len(frames), 256):
+        stop = min(start + 256, len(frames))
+        magnitude = np.abs(np.fft.rfft(frames[start:stop] * window, n=8192)) / np.sum(window)
+        for index, ranges in enumerate(bands):
+            for lo, hi, harmonic in ranges:
+                energy[start:stop, index] += magnitude[:, lo:hi].max(axis=1) / harmonic
     return energy
 
 
@@ -239,6 +251,12 @@ def decode_policy(
     data: Any, policy: Policy, *, spans: list[NoteSpan] | None = None
 ) -> list[NoteSpan]:
     activity, attacks = data["activity"], data["attacks"]
+    if policy.dominance_min or policy.dominance_max < 1e9:
+        own = float(np.mean(np.max(data["guitar_energy"], axis=1)))
+        other = float(np.mean(np.max(data["other_energy"], axis=1)))
+        dominance = own / max(other, 1e-8)
+        if not policy.dominance_min <= dominance <= policy.dominance_max:
+            return decode_frames(activity, attacks, int(data["count"]), BASELINE)
     if policy.ensemble:
         weight = policy.ensemble
         activity = (1 - weight) * activity + weight * data["mega_activity"]
@@ -500,10 +518,43 @@ def tune(folder: Path, *, slakh_only: bool) -> None:
                 gap=policy.gap,
             )
             trial(variant, decoded)
+    if not slakh_only:
+        # A fixed contextual threshold may be preferable to applying a weaker
+        # note admission threshold to every highly contaminated guitar estimate.
+        eligible = [
+            r
+            for r in records
+            if r["policy"]["string_range"] == "none" and not r["policy"]["ensemble"]
+        ]
+        candidates: set[Policy] = set()
+        ranked_fixed = sorted(eligible, key=lambda r: r["mean"], reverse=True)
+        for record in ranked_fixed:
+            policy = Policy(**record["policy"])
+            # Irrelevant confidence settings otherwise repeat the same sweep.
+            if not policy.bleed:
+                policy = Policy(**(asdict(policy) | {"confidence": 1.0}))
+            candidates.add(policy)
+            if len(candidates) >= 8:
+                break
+        for policy in sorted(candidates, key=lambda p: repr(p)):
+            for threshold in (0.25, 0.5, 1.0, 2.0):
+                for lower, upper in ((0.0, threshold), (threshold, 1e9)):
+                    trial(
+                        Policy(
+                            **(asdict(policy) | {"dominance_min": lower, "dominance_max": upper})
+                        )
+                    )
     if slakh_only:
         for ensemble in (0.25, 0.5, 0.75, 1.0):
             trial(Policy(ensemble=ensemble))
-    ranked = sorted(records, key=lambda r: r["mean"], reverse=True)
+    ranked = sorted(
+        records,
+        key=lambda r: (
+            r["mean"]
+            - (0.005 if r["policy"]["dominance_min"] or r["policy"]["dominance_max"] < 1e9 else 0.0)
+        ),
+        reverse=True,
+    )
     suffix = "slakh" if slakh_only else "all"
     write_json(
         folder / f"tuning-{suffix}.json",

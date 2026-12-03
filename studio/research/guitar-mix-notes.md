@@ -43,7 +43,12 @@ tuning-domain mean onset F1 with at most one point decline in any tuning
 domain and at most two points pooled offset deterioration. Freeze the
 selected policy before scoring the independent test. Compare the tuned
 Tsumugi worker on development mixtures; its training data are not publicly
-enumerated, so do not count its results as independently held out.
+enumerated, so do not count its results as independently held out. The
+context-adaptive diagnostic applies a selected decoder only when the
+ratio of mean framewise peak harmonic amplitudes in guitar and the
+strongest competing pitched stem is on one side of a frozen threshold.
+Penalize adaptive candidates by 0.005 tuning onset F1 to prefer a simpler
+fixed decoder unless the adaptive choice earns that complexity.
 
 ## Reproduce
 

@@ -64,6 +64,8 @@ def test_onset_anchor_and_bleed_gate_keep_clock_and_true_candidate() -> None:
     shifted = decode_policy(data, Policy(anchor=4, bleed=0.2))
     assert shifted == [NoteSpan(40, 8 * STEP, base[0].end, base[0].score)]
     assert energy_ratio(base[1], guitar, other) == pytest.approx(0.1)
+    assert decode_policy(data, Policy(anchor=4, dominance_min=1.0)) == base
+    assert decode_policy(data, Policy(anchor=4, dominance_max=0.5))[0].start == 8 * STEP
 
 
 def test_onset_first_allows_short_dropout_and_separate_attacks() -> None:

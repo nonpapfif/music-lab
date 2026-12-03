@@ -281,8 +281,12 @@ def test_row(model: BasicPitch, row: Record, root: Path, selection: Record) -> R
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("stage", choices=("prepare", "tune", "refresh-selection", "test"))
+    parser.add_argument(
+        "stage",
+        choices=("prepare", "tune", "refresh-selection", "test", "verify-product"),
+    )
     parser.add_argument("--dataset", choices=("guitarset", "slakh"))
+    parser.add_argument("--adopted", nargs="*", choices=tuple(DEFAULTS), default=[])
     args = parser.parse_args()
     root = args.root
     if args.stage == "prepare":
@@ -295,13 +299,33 @@ def main() -> None:
             write(root / "selection-before-band-guard.json", json.loads(prior.read_text()))
         write(prior, corrected_selection(root))
         return
-    stage = args.stage
+    stage = "test" if args.stage == "verify-product" else args.stage
     manifest = json.loads((root / f"{stage}-manifest.json").read_text())
     if args.dataset is not None:
         if stage != "test":
             raise ValueError("Dataset sharding is only supported for frozen test inference")
         manifest = [r for r in manifest if r["dataset"] == args.dataset]
     model = BasicPitch()
+    if args.stage == "verify-product":
+        if not args.adopted:
+            raise ValueError("Name the families adopted by the product commit")
+        rows = []
+        for item in manifest:
+            if item["target"] not in args.adopted:
+                continue
+            previous = json.loads((root / "test" / item["id"] / "result.json").read_text())
+            path = Path(item["audio"])
+            if digest(path) != item["audio_sha256"]:
+                raise ValueError(f"Changed source: {path}")
+            actual = prediction_hash(model.predict(decode(path), family=item["target"]))
+            expected = previous["candidate_notes_sha256"]
+            if actual != expected:
+                raise ValueError(f"Product predictions differ from frozen candidate: {item['id']}")
+            rows.append({"id": item["id"], "prediction_sha256": actual})
+            print(item["id"], flush=True)
+        suffix = f"-{args.dataset}" if args.dataset else ""
+        write(root / f"product-verification{suffix}.json", rows)
+        return
     if stage == "tune":
         with (root / "tuning.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)

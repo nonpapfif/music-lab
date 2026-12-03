@@ -11,6 +11,7 @@ from research.guitar_mix_notes import (
     STEP,
     Policy,
     attribute,
+    backing_dominant_extras,
     decode_policy,
     energy_ratio,
     onset_f1,
@@ -107,6 +108,11 @@ def test_error_accounting_and_model_combination() -> None:
     assert diagnostics["extra_unexplained"] == 0
     assert combine([first, second], [first, spill], "intersection") == [first]
     assert combine([first, second], [first, spill], "union") == [first, second, spill]
+    energies = {name: np.ones((200, 88)) for name in ("guitar", "bass", "vocals")}
+    energies["vocals"][:, 60 - 21] = 6
+    assert backing_dominant_extras(
+        [first, second], [first, spill, unknown], [first, second, unknown], energies
+    ) == {"vocals": 1}
 
 
 def test_paired_cluster_interval_preserves_pairing() -> None:

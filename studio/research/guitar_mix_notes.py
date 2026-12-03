@@ -19,7 +19,7 @@ from acoustic.features import RATE, Audio
 from acoustic.file_identity import file_sha256
 from acoustic.media import decode
 from acoustic.note_model import HOP, MARGIN, SHA256, BasicPitch, NoteSpan
-from research.guitar_mix_data import read_json, write_json
+from research.guitar_mix_data import read_json, rms, stereo, write_json
 from research.transcription_gt.basic import SAMPLE_STEP, Settings, decode_frames
 from research.transcription_gt.metrics import score
 from stem_separation.runtime import assets_root
@@ -181,14 +181,16 @@ def cache(row: dict[str, Any], folder: Path, model: BasicPitch) -> None:
 
 
 def energy_ratio(note: NoteSpan, guitar: Audio, other: Audio) -> float:
+    return energy_level(note, guitar) / max(energy_level(note, other), 1e-8)
+
+
+def energy_level(note: NoteSpan, energy: Audio) -> float:
     begin = max(0, round((note.start + 0.025) * RATE / HOP))
     end = max(begin + 1, round(min(note.end, note.start + 0.15) * RATE / HOP))
-    begin = min(begin, len(guitar) - 1)
-    end = min(end, len(guitar))
+    begin = min(begin, len(energy) - 1)
+    end = min(end, len(energy))
     k = note.pitch - 21
-    own = float(np.mean(guitar[begin:end, k]))
-    rival = float(np.mean(other[begin:end, k]))
-    return own / max(rival, 1e-8)
+    return float(np.mean(energy[begin:end, k]))
 
 
 def onset_first(activity: Audio, attacks: Audio, count: int, policy: Policy) -> list[NoteSpan]:
@@ -378,6 +380,8 @@ def attribute(
     clean_matches = {i for i, _ in clean_pairs}
     used = {j for _, j in pairs}
     extras = [n for j, n in enumerate(estimate) if j not in used]
+    # General MIDI percussion numbers do not describe sounding pitch.
+    other = [note for note in other if note["family"] != "drums"]
     bleed = matching(other, extras)
     used_bleed = {j for _, j in bleed}
     by_family: dict[str, int] = defaultdict(int)
@@ -395,6 +399,52 @@ def attribute(
         "extra_also_in_clean": intrinsic,
         "extra_unexplained": len(remaining) - intrinsic,
     }
+
+
+def known_backing_energy(row: dict[str, Any]) -> dict[str, Audio]:
+    """Measure the true controlled backing contributions, not separator estimates."""
+    files = {Path(path): digest for path, digest in row["backing_sources"].items()}
+    audio = {}
+    for path, digest in files.items():
+        if file_sha256(path) != digest:
+            raise ValueError(f"Backing source changed: {path}")
+        audio[path.stem] = stereo(path, row["backing_start_frame"], row["duration"])
+    summed = sum((audio[n] for n in ("bass", "drums")), audio["vocals"])
+    backing = stereo(Path(row["backing"]), 0, row["duration"])
+    gain = rms(backing) / rms(summed)
+    return {
+        "guitar": pitch_energy(decode(Path(row["clean"]))),
+        **{
+            name: pitch_energy(signal.resample_poly(values.mean(axis=1) * gain, 1, 2))
+            for name, values in audio.items()
+            if name in {"bass", "vocals"}
+        },
+    }
+
+
+def backing_dominant_extras(
+    reference: list[dict[str, Any]],
+    estimate: list[dict[str, Any]],
+    clean: list[dict[str, Any]],
+    energy: dict[str, Audio],
+) -> dict[str, int]:
+    """Proxy for interference among unmatched notes not already made on clean guitar."""
+    used = {j for _, j in matching(reference, estimate)}
+    extras = [note for j, note in enumerate(estimate) if j not in used]
+    clean_used = {j for _, j in matching(reference, clean)}
+    clean_extras = [note for j, note in enumerate(clean) if j not in clean_used]
+    explained_clean = {j for _, j in matching(clean_extras, extras)}
+    counts: dict[str, int] = defaultdict(int)
+    for j, note in enumerate(extras):
+        if j in explained_clean:
+            continue
+        span = NoteSpan(**note)
+        winner = max(("bass", "vocals"), key=lambda name: energy_level(span, energy[name]))
+        rival = energy_level(span, energy[winner])
+        own = energy_level(span, energy["guitar"])
+        if rival > max(4 * own, 1e-4):
+            counts[winner] += 1
+    return dict(counts)
 
 
 def paired_interval(rows: list[dict[str, Any]]) -> tuple[float, float, float]:
@@ -657,6 +707,7 @@ def evaluate(folder: Path, split: str, selection: Path) -> None:
             raise AssertionError("Cached baseline mismatch")
         estimated = [asdict(n) for n in prediction]
         other_reference = row.get("other_reference", [])
+        backing = known_backing_energy(row) if "backing_sources" in row else {}
         results.append(
             {
                 "id": row["id"],
@@ -672,6 +723,16 @@ def evaluate(folder: Path, split: str, selection: Path) -> None:
                 "candidate_errors": attribute(
                     row["reference"], estimated, receipt["clean"], other_reference
                 ),
+                "baseline_backing_dominant_extras": backing_dominant_extras(
+                    row["reference"], baseline, receipt["clean"], backing
+                )
+                if backing
+                else {},
+                "candidate_backing_dominant_extras": backing_dominant_extras(
+                    row["reference"], estimated, receipt["clean"], backing
+                )
+                if backing
+                else {},
             }
         )
     write_json(folder / f"results-{split}.json", results)

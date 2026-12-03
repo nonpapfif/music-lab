@@ -51,7 +51,7 @@ def infer(references: Path, output: Path) -> None:
 
 
 def score(estimated: Path, output: Path) -> None:
-    # Invoke with the prior metric environment containing mir_eval.
+    # Use Studio runtime plus the prior metric environment site-packages (mir_eval).
     metrics = importlib.import_module("research.transcription_gt.metrics")
     receipt = json.loads(estimated.read_text())
     rows = [

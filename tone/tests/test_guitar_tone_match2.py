@@ -31,6 +31,7 @@ from guitar_tone_rigs import (
     HPFS,
     LPFS,
     CabLibrary,
+    SilentRenderError,
     amp_values,
     convolve,
     fit_eq,
@@ -126,6 +127,29 @@ class Tone2Tests(unittest.TestCase):
         self.assertEqual(rig.cab, "cory:Clean")
         self.assertLess(distance(profile(reference), profile(audio), (1.,)*5), 1e-6)
         self.assertLessEqual(trace[-1]["au_renders"], 40)
+
+    def test_silent_candidate_reloaded_once_rejected_and_budgeted(self) -> None:
+        di = dry()
+        lib = library()
+        reference = normalize(convolve(di, lib.irs[1]), .1)
+        renderer = RigRenderer(lib, reference)
+        calls = 0
+
+        def fake_amp(di: np.ndarray, rig: Rig) -> np.ndarray:
+            nonlocal calls
+            if rig.family == "tim:Cherubs I" and rig.gain == 25.:
+                calls += 1
+                raise SilentRenderError("silent zero-volume test")
+            return di if rig.family == "cory:Clean" else np.asarray(.1*np.sign(di), np.float32)
+
+        renderer.amp.render = fake_amp  # type: ignore[method-assign]
+        renderer.post.render = lambda audio, rig, **kw: audio  # type: ignore[method-assign]
+        rig, _, trace = search2(reference, di, Rig(), renderer, float("inf"), 1, 45)
+        self.assertEqual(rig.family, "cory:Clean")
+        self.assertEqual(calls, 2)
+        self.assertTrue(any(t["phase"] == "silent_reload_failed" for t in trace))
+        self.assertTrue(any(t["phase"] == "rejected_silent" for t in trace))
+        self.assertLessEqual(trace[-1]["au_renders"], 45)
 
     def test_parameter_names_and_section_switches(self) -> None:
         fixture = Path(__file__).parent/"fixtures/guitar_tone2_parameter_names.json"

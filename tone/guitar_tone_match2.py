@@ -8,6 +8,7 @@ import json
 import os
 import re
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,7 @@ from guitar_tone_rigs import (
     AmpHost,
     CabLibrary,
     PostHost,
+    SilentRenderError,
     convolve,
     fit_eq,
 )
@@ -182,7 +184,7 @@ class RigRenderer:
         self.render_cache: OrderedDict[tuple[Any, ...], Audio] = OrderedDict()
         self.fit_cache: dict[tuple[Any, ...], tuple[Rig, float]] = {}
 
-    def memo_render(self, key: tuple[Any, ...], callback: Any) -> Audio:
+    def memo_render(self, key: tuple[Any, ...], callback: Callable[[], Audio]) -> Audio:
         if self.cache and key in self.render_cache:
             self.render_cache.move_to_end(key)
             return self.render_cache[key]
@@ -293,8 +295,39 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
     a_cache: dict[tuple[Any, ...], Audio | None] = {}
     b_cache: dict[tuple[Any, ...], Audio | None] = {}
     hits: dict[tuple[Any, ...], tuple[Rig, Audio, float]] = {}
+    failed_amp: set[tuple[Any, ...]] = set()
+    failed_post: set[tuple[Any, ...]] = set()
     used = 0
     best = (initial, di, float("inf"))
+
+    def checked_stage(stage: str, key: tuple[Any, ...], s: Rig,
+                      callback: Callable[[], Audio],
+                      *, fresh: bool = False, reserve: int = 2) -> Audio | None:
+        nonlocal used
+        try:
+            return callback() if fresh else renderer.memo_render(key, callback)
+        except SilentRenderError as exc:
+            trace.append({"phase": "silent_render", "stage": stage, "settings": asdict(s),
+                          "error": str(exc), "au_renders": used})
+            if used+1+reserve <= budget:
+                if stage == "amp":
+                    renderer.amp.invalidate(s.family)
+                else:
+                    renderer.post.invalidate()
+                used += 1
+                try:
+                    recovered = callback() if fresh else renderer.memo_render(key, callback)
+                except SilentRenderError as retry_exc:
+                    trace.append({"phase": "silent_reload_failed", "stage": stage,
+                                  "settings": asdict(s), "error": str(retry_exc),
+                                  "au_renders": used})
+                else:
+                    trace.append({"phase": "silent_reload_recovered", "stage": stage,
+                                  "settings": asdict(s), "au_renders": used})
+                    return recovered
+            trace.append({"phase": "rejected_silent", "stage": stage, "settings": asdict(s),
+                          "au_renders": used})
+            return None
 
     def attempt(s: Rig, phase: str, *, promote: bool = True
                 ) -> tuple[Rig, Audio, float] | None:
@@ -307,20 +340,23 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
                ek[3], ek[4] if ek[3] else 0.))
         bk = ak+ek
         key = bk+(s.chorus_mix, s.chorus_rate if s.chorus_mix else 0.)
+        if ak in failed_amp or bk in failed_post:
+            return None
         if key in hits:
             result = hits[key]
             if promote and result[2] < best[2]:
                 best = result
             return result
-        cost = int(ak not in a_cache)+int((s.delay_mix > 0 or s.reverb_mix > 0)
-                                          and bk not in b_cache)
-        if used+cost+2 > budget:
+        cost_a = int(ak not in a_cache)
+        cost_b = int((s.delay_mix > 0 or s.reverb_mix > 0) and bk not in b_cache)
+        if used+cost_a+cost_b+2 > budget:
             return None
-        used += cost
+        used += cost_a
         # Across tuning options, already scored candidates still count toward the
         # logical render budget, but their exact cached search scores need no new AU call.
         fit_key = key+(ridge, restricted, weights)
         if renderer.cache and fit_key in renderer.fit_cache and phase != "v1_start":
+            used += cost_b
             a_cache.setdefault(ak, None)
             if s.delay_mix or s.reverb_mix:
                 b_cache.setdefault(bk, None)
@@ -329,12 +365,22 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
         else:
             a = a_cache.get(ak)
             if a is None:
-                a = renderer.memo_render(ak, lambda: renderer.amp.render(di, s))
+                a = checked_stage("amp", ak, s, lambda: renderer.amp.render(di, s),
+                                  reserve=2+cost_b)
+                if a is None:
+                    failed_amp.add(ak)
+                    return None
                 a_cache[ak] = a
+            used += cost_b
             if s.delay_mix or s.reverb_mix:
                 b = b_cache.get(bk)
                 if b is None:
-                    b = renderer.memo_render(bk, lambda: renderer.post.render(a, s, model_eq=True))
+                    amp_audio = a
+                    b = checked_stage("post", bk, s,
+                                      lambda: renderer.post.render(amp_audio, s, model_eq=True))
+                    if b is None:
+                        failed_post.add(bk)
+                        return None
                     b_cache[bk] = b
                 a = b
             result = linear_fit(renderer, a, s, target, ridge, restricted, weights)
@@ -352,7 +398,7 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
 
     baseline = attempt(initial, "v1_start")
     if baseline is None:
-        raise RuntimeError("Budget cannot include initial estimate")
+        raise RuntimeError("Initial estimate has no valid rendered audio within budget")
     idx = renderer.nearest(initial)
     row = renderer.library.rows[idx]
     initial = quantize_switch_dials(initial)
@@ -447,10 +493,22 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
         attempt(replace(seed, chorus_mix=mix, chorus_rate=rate), "chorus")
     s, _, modeled_loss = best
     # Fresh A and actual B; these two renders were reserved in the budget.
-    a = renderer.amp.render(di, s)
-    matched = renderer.finish(a, s)
-    used += 1+int(bool(any(s.eq) or s.hpf != HPFS[0] or s.lpf != LPFS[0]
-                      or s.delay_mix or s.reverb_mix))
+    need_post = bool(any(s.eq) or s.hpf != HPFS[0] or s.lpf != LPFS[0]
+                     or s.delay_mix or s.reverb_mix)
+    used += 1
+    a = checked_stage("amp", amp_key(s), s, lambda: renderer.amp.render(di, s),
+                      fresh=True, reserve=int(need_post))
+    if a is None:
+        raise SilentRenderError("Selected amp yielded no valid final render")
+    if need_post:
+        used += 1
+        final_audio = checked_stage("post", (), s, lambda: renderer.finish(a, s),
+                                    fresh=True, reserve=0)
+        if final_audio is None:
+            raise SilentRenderError("Selected post stage yielded no valid final render")
+        matched = final_audio
+    else:
+        matched = renderer.finish(a, s)
     selected_family = FAMILIES[s.family]
     amp = renderer.amp.readback
     post = renderer.post.readback

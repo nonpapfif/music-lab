@@ -33,6 +33,7 @@ class Item:
     features: dict[str, Audio]
     targets: Audio
     denominators: Audio
+    fixed_path: np.ndarray
 
 
 @cache
@@ -66,7 +67,24 @@ def load_items(manifest: Path, root: Path, split: str) -> list[Item]:
         with np.load(folder / "features.npz") as data:
             features = dict(data.items())
         matrix, duration = targets(cache["reference"], boundaries(cache["source"]))
-        result.append(Item(record, cache, features, matrix, duration))
+        # In the fill-only ablation, preserve every existing ensemble chord's
+        # covered bar, not merely its opening cell.
+        source = cache["source"]
+        fixed = np.full(len(matrix), -1, dtype=int)
+        old = source["ensemble_chord_candidates"]
+        covered = {bar for chord in old for bar in range(chord["bar"], chord["through_bar"] + 1)}
+        offset = 0
+        for bar in source["timeline"]:
+            count = len(bar["cell_starts"])
+            if bar["bar"] in covered:
+                fixed[offset : offset + count] = len(SYMBOLS)
+                for chord in old:
+                    if chord["bar"] == bar["bar"]:
+                        label = chord["symbol"].split("/")[0]
+                        if label in SYMBOLS:
+                            fixed[offset + chord["step"]] = SYMBOLS.index(label)
+            offset += count
+        result.append(Item(record, cache, features, matrix, duration, fixed))
     return result
 
 
@@ -76,9 +94,11 @@ def carry_path(path: np.ndarray) -> np.ndarray:
     return np.where(previous < 0, len(SYMBOLS), path[previous])
 
 
-def frame_votes(item: Item, path: np.ndarray) -> Audio:
+def frame_votes(item: Item, path: np.ndarray, preserve_existing: bool = False) -> Audio:
     # Search the same carried-chord interpretation used in final score markings.
     # Legacy per-stem fallback is recomputed for the selected settings only.
+    if preserve_existing:
+        path = np.where(item.fixed_path >= 0, item.fixed_path, path)
     carried = carry_path(path)
     counts = item.targets[np.arange(len(path)), :, carried].sum(axis=0)
     return np.divide(counts, item.denominators, out=np.full(2, np.nan), where=item.denominators > 0)
@@ -144,18 +164,20 @@ def predictions(
     )
 
 
-def grid() -> Any:
+def grid(extended: bool = False) -> Any:
     for variant, bass, key, seventh, switch in itertools.product(
         ("spectral", "legacy"),
         (0.0, 0.08, 0.16, 0.25),
         (0.0, 0.06, 0.12),
-        (-0.02, 0.0, 0.025),
+        (-0.02, 0.0, 0.025, 0.055, 0.09) if extended else (-0.02, 0.0, 0.025),
         (0.0, 0.03, 0.08, 0.16, 0.28, 0.48, 0.8),
     ):
         yield variant, ChordSettings(bass, key, seventh, switch)
 
 
-def tune(items: list[Item], weights: Audio | None = None) -> list[Record]:
+def tune(
+    items: list[Item], weights: Audio | None = None, *, multi_stem: bool = False
+) -> list[Record]:
     results = []
     logits = (
         [
@@ -165,19 +187,22 @@ def tune(items: list[Item], weights: Audio | None = None) -> list[Record]:
         if weights is not None
         else []
     )
-    for variant, settings in grid():
-        votes = [frame_votes(item, predictions(item, settings, variant)) for item in items]
-        mean = np.nanmean(votes, axis=0)
-        results.append(
-            {
-                "variant": variant,
-                "settings": asdict(settings),
-                "model_weight": 0.0,
-                "majmin": float(mean[0]),
-                "sevenths": float(mean[1]),
-                "score": float(mean.mean()),
-            }
-        )
+    for variant, settings in grid(multi_stem):
+        paths = [predictions(item, settings, variant) for item in items]
+        for preserve in (False, True) if multi_stem else (False,):
+            votes = [frame_votes(item, path, preserve) for item, path in zip(items, paths)]
+            mean = np.nanmean(votes, axis=0)
+            results.append(
+                {
+                    "variant": variant,
+                    "settings": asdict(settings),
+                    "model_weight": 0.0,
+                    "preserve_existing": preserve,
+                    "majmin": float(mean[0]),
+                    "sevenths": float(mean[1]),
+                    "score": float(mean.mean()),
+                }
+            )
     if weights is not None:
         spectral = sorted(
             [r for r in results if r["variant"] == "spectral"],
@@ -187,7 +212,11 @@ def tune(items: list[Item], weights: Audio | None = None) -> list[Record]:
         for row, weight in itertools.product(spectral, (0.01, 0.02, 0.04, 0.08, 0.16)):
             settings = ChordSettings(**row["settings"])
             votes = [
-                frame_votes(item, predictions(item, settings, "spectral", weight * score))
+                frame_votes(
+                    item,
+                    predictions(item, settings, "spectral", weight * score),
+                    row["preserve_existing"],
+                )
                 for item, score in zip(items, logits)
             ]
             mean = np.nanmean(votes, axis=0)
@@ -196,6 +225,7 @@ def tune(items: list[Item], weights: Audio | None = None) -> list[Record]:
                     "variant": "spectral",
                     "settings": row["settings"],
                     "model_weight": weight,
+                    "preserve_existing": row["preserve_existing"],
                     "majmin": float(mean[0]),
                     "sevenths": float(mean[1]),
                     "score": float(mean.mean()),
@@ -219,7 +249,9 @@ def evaluate(items: list[Item], selection: Record, weights: Audio | None = None)
         )
         path = predictions(item, settings, variant, learned)
         source = copy.deepcopy(item.cache["source"])
-        apply_chord_path(source, path, f[chroma_key])
+        apply_chord_path(
+            source, path, f[chroma_key], preserve_existing=selection.get("preserve_existing", False)
+        )
         reference = item.cache["reference"]
         baseline = item.cache["source"]
         lead = item.cache["lead_sheet"]
@@ -228,9 +260,9 @@ def evaluate(items: list[Item], selection: Record, weights: Audio | None = None)
                 "id": item.record["id"],
                 "group": item.record["group"],
                 "role": item.record["role"],
-                "master": item.cache["master"],
+                "master": metrics(reference, markings(baseline)),
                 "candidate": metrics(reference, markings(source)),
-                "master_no_carry": item.cache["master_no_carry"],
+                "master_no_carry": metrics(reference, markings(baseline, carry=False)),
                 "candidate_no_carry": metrics(reference, markings(source, carry=False)),
                 "master_lead_sheet": metrics(lead, markings(baseline)) if lead else None,
                 "candidate_lead_sheet": metrics(lead, markings(source)) if lead else None,
@@ -287,16 +319,31 @@ def main() -> None:
     parser.add_argument("--action", choices=("tune", "evaluate"), required=True)
     parser.add_argument("--split", default="test")
     parser.add_argument("--fit-model", action="store_true")
+    parser.add_argument("--multi-stem", action="store_true")
+    parser.add_argument("--weights", type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     if args.action == "tune":
         items = load_items(args.manifest, args.cache, "tune")
         weights = (
-            fit_model(load_items(args.manifest, args.cache, "train")) if args.fit_model else None
+            fit_model(load_items(args.manifest, args.cache, "train"))
+            if args.fit_model
+            else np.asarray(json.loads(args.weights.read_text()))
+            if args.weights
+            else None
         )
         if weights is not None:
             write(args.output / "weights.json", weights.tolist())
-        results = tune(items, weights)
+        results = tune(items, weights, multi_stem=args.multi_stem)
+        if args.multi_stem:
+            # The fast tuning grid approximates per-stem fallback. Re-rank the
+            # top candidates using the exact ScoreMarkings export path.
+            for row in results[:20]:
+                summary = summarize(evaluate(items, row, weights))
+                row["exact_score"] = float(
+                    np.mean([summary[k]["candidate_mean"] for k in ("majmin", "sevenths")])
+                )
+            results[:20] = sorted(results[:20], key=lambda r: r["exact_score"], reverse=True)
         write(args.output / "tuning.json", results)
         write(args.output / "selection.json", results[0])
         rows = evaluate(items, results[0], weights)

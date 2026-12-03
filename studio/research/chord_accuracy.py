@@ -102,11 +102,19 @@ def boundaries(source: Record) -> Audio:
 
 
 def symbol_label(symbol: str) -> str:
-    # Root/quality scores ignore inversion, but use the exact printed spelling.
-    m = re.fullmatch(r"([A-G][#b]?)([^/]*)(?:/.*)?", symbol)
+    # Root/quality scores ignore inversion; segmentation retains the printed
+    # bass note as a Harte interval.
+    m = re.fullmatch(r"([A-G][#b]?)([^/]*)(?:/([A-G][#b]?))?", symbol)
     if m is None or m[2] not in QUALITY:
         return "N"
-    return f"{m[1]}:{QUALITY[m[2]]}"
+    label = f"{m[1]}:{QUALITY[m[2]]}"
+    if not m[3]:
+        return label
+    pitch = dict(zip("CDEFGAB", (0, 2, 4, 5, 7, 9, 11)))
+    root = pitch[m[1][0]] + m[1].count("#") - m[1].count("b")
+    bass = pitch[m[3][0]] + m[3].count("#") - m[3].count("b")
+    degrees = ("1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7")
+    return label + "/" + degrees[(bass - root) % 12]
 
 
 def markings(source: Record, *, carry: bool = True) -> list[list[Any]]:

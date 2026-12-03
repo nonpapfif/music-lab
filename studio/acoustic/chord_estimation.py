@@ -263,15 +263,25 @@ def chord_boundaries(source: Record) -> Audio:
     )
 
 
-def apply_chord_path(source: Record, path: NDArray[np.int64], chroma: Audio) -> None:
+def apply_chord_path(
+    source: Record, path: NDArray[np.int64], chroma: Audio, *, preserve_existing: bool = False
+) -> None:
     """Replace only bars with spectral chord evidence; retain unsupported legacy bars."""
     old = source.get("ensemble_chord_candidates", [])
     candidates: list[Record] = []
     covered = set()
+    preserved = (
+        {bar for chord in old for bar in range(chord["bar"], chord["through_bar"] + 1)}
+        if preserve_existing
+        else set()
+    )
     offset = 0
     for bar in source["timeline"]:
         number = bar["bar"]
         count = len(bar["cell_starts"])
+        if number in preserved:
+            offset += count
+            continue
         prior = -1
         for step, state in enumerate(path[offset : offset + count]):
             if state == prior:

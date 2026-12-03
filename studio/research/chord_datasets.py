@@ -4,11 +4,14 @@ import argparse
 import itertools
 import json
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pretty_midi
+import soundfile as sf
+import yaml
 from scipy import signal
 
 from acoustic.chord_estimation import QUALITIES
@@ -176,11 +179,96 @@ def slakh_manifest(base: Path, storage: Path) -> tuple[list[Record], list[Record
     return records, alignment
 
 
+def full_cohort_item(args: tuple[Path, Path, str, Path]) -> Record:
+    """Reuse the arrangement benchmark's frozen first-12-bar track split."""
+    base, output, partition, receipt = args
+    track = receipt.stem
+    parent = output / "full-slakh" / partition / track
+    parent.mkdir(parents=True, exist_ok=True)
+    originals = base / "transcription-gt/datasets/slakh/data/Slakh2100_redux" / partition / track
+    midi = (
+        base
+        / "arrangement-cover/Slakh2100_MIDIs/slakh2100_flac_redux"
+        / partition
+        / track
+        / "all_src.mid"
+    )
+    url = SLAKH_MIRROR.removesuffix("test/") + partition + "/" + track + "/"
+    hashes = []
+
+    def get_file(relative: str) -> Path:
+        path = originals / relative
+        reusable_mix = base / "arrangement-cover/audio" / f"{track}-full.flac"
+        if relative == "mix.flac" and reusable_mix.is_file():
+            path = reusable_mix
+        if not path.is_file():
+            path = parent / relative
+            if not path.is_file():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with urllib.request.urlopen(url + relative, timeout=120) as response:
+                    path.write_bytes(response.read())
+        hashes.append({"path": str(path), "url": url + relative, "sha256": digest(path)})
+        return path
+
+    metadata = yaml.safe_load(get_file("metadata.yaml").read_text())
+    duration = json.loads(receipt.read_text())["source"]["timeline"][-1]["end"]
+    mix = decode(get_file("mix.flac"))[: round(duration * RATE)]
+    bass = np.zeros_like(mix)
+    drums = np.zeros_like(mix)
+    for name, stem in metadata["stems"].items():
+        if not stem["audio_rendered"]:
+            continue
+        if stem["inst_class"] == "Bass" or stem["is_drum"]:
+            x = decode(get_file("stems/" + name + ".flac"))
+            dest = drums if stem["is_drum"] else bass
+            n = min(len(x), len(dest))
+            dest[:n] += x[:n]
+    # The residual includes all remaining pitched sources without adding the
+    # bass/drums twice. It is not an estimated separation.
+    stems = {"bass": bass, "other": mix - bass - drums, "drums": drums}
+    files = {}
+    for name, x in {"mix": mix, **stems}.items():
+        path = parent / f"{name}-excerpt.wav"
+        sf.write(path, x, RATE, subtype="FLOAT")
+        files[name] = str(path)
+    mix_path = files.pop("mix")
+    return {
+        "id": track + "-full-stems",
+        "group": track,
+        "role": "full-stems",
+        "split": "tune" if partition == "validation" else "test",
+        "audio": mix_path,
+        "audio_sha256": digest(Path(mix_path)),
+        "stems": files,
+        "stem_sha256": {k: digest(Path(p)) for k, p in files.items()},
+        "reference": midi_chords(midi, 0.0, len(mix) / RATE),
+        "annotation": str(midi),
+        "annotation_sha256": digest(midi),
+        "source_files": hashes,
+        "source_offset": 0.0,
+    }
+
+
+def full_cohort(base: Path, output: Path, partition: str) -> list[Record]:
+    entries = sorted((base / "arrangement-cover" / f"before-{partition}").glob("Track*.json"))
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        return list(
+            executor.map(full_cohort_item, [(base, output, partition, path) for path in entries])
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("round", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--full", choices=("validation", "test"))
     args = parser.parse_args()
+    if args.full:
+        write(
+            args.output / f"slakh-full-{args.full}-manifest.json",
+            full_cohort(args.round, args.output, args.full),
+        )
+        return
     records, alignment = slakh_manifest(args.round, args.output / "slakh-alignment-audio")
     write(args.output / "slakh-manifest.json", records)
     write(args.output / "slakh-alignment.json", alignment)

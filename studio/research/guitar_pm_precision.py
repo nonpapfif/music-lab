@@ -345,6 +345,7 @@ def score_tab(
     if not any(marks.values()):
         return {k: [] for k in policies}
     base, _ = build_source({**item, "motion": []}, saved, tabcnn)
+    base["guitar_palm_mute"] = True
     for p in base["phrases"]:
         p.pop("guitar_technique_evidence", None)
     rows = arrange(base, profile)

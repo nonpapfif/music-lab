@@ -218,14 +218,14 @@ class AudioAnalyzer:
                 # A supplied stem alone is not proof of isolation: the song agent
                 # supplies separator outputs through the same interface.
                 dedicated_guitar=(
-                    guitar_palm_mute is True
-                    and bool(stems)
+                    bool(stems)
                     and prepared_reference is None
                     and origin == "user_supplied"
                     and transcription_family(name) == "guitar"
                     and np.array_equal(x, mix)
                 ),
                 guitar_baseline=guitar_baseline,
+                guitar_palm_mute=guitar_palm_mute is True,
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

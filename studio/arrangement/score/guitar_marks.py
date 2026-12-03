@@ -18,8 +18,7 @@ def guitar_marks(
     enabled: bool = False,
 ) -> dict[tuple[int, int], list[str]]:
     if (
-        not enabled
-        or not assignment
+        not assignment
         or assignment["instrument"] != "guitar"
         or source_family(assignment.get("source_instrument")) != "guitar"
         or source_family(phrase.get("instrument")) != "guitar"
@@ -45,7 +44,7 @@ def guitar_marks(
             type(step) is not int
             or type(pitch) is not int
             or not isinstance(kind, str)
-            or (method == METHOD and kind != "palm_mute")
+            or (method == METHOD and (not enabled or kind != "palm_mute"))
             or (method == MOTION_METHOD and kind not in MOTION_KINDS)
             or not isinstance(score, (int, float))
             or isinstance(score, bool)

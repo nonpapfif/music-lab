@@ -100,3 +100,11 @@ A generated eight-second chord sequence was prepared by recording-timeline, sepa
 Demucs, and transcribed by DSP and Basic Pitch. Test a short reviewed excerpt before relying
 on a model for difficult passages. The acceptance check compares pitch, onset and release
 against the excerpt and records unreviewed notes by stem.
+
+
+For an explicitly identified MiniFreak synth stem, append `--synth-pitch-ranker` to the
+Basic Pitch command (with `--stem synth` or another recognized synth-family label).
+It is incompatible with DSP. The opt-in is recorded under `transcription.synth_pitch_ranker`
+in the candidate manifest; the original method and v1 structure stay unchanged.
+The default remains the ordinary release-refined synth decoder due to Slakh register regressions.
+See [synth pitch accuracy](../research/synth-pitch.md).

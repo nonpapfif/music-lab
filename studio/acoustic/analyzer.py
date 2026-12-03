@@ -49,6 +49,7 @@ class AudioAnalyzer:
         first_downbeat: float | None = None,
         prepared_reference: dict[str, Any] | None = None,
         tsumugi_bass: bool = False,
+        synth_pitch_ranker: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -60,6 +61,8 @@ class AudioAnalyzer:
             raise ValueError("steps_per_beat must be 1, 2 or 4")
         if tsumugi_bass:
             validate_bass_assets()
+        if synth_pitch_ranker and (backend == "dsp" or self.transcriber is not None):
+            raise ValueError("Synth pitch ranker requires Basic Pitch analysis")
         output.mkdir(parents=True, exist_ok=True)
         folder = output / "audio"
         folder.mkdir(exist_ok=True)
@@ -130,7 +133,18 @@ class AudioAnalyzer:
             model_status = "runtime_absent"
         else:
             model_status = "ready"
-        model = BasicPitch(MODEL) if model_status == "ready" else None
+        if synth_pitch_ranker:
+            if model_status != "ready":
+                raise ValueError(f"Synth pitch ranker requires Basic Pitch: {model_status}")
+            if not any(transcription_family(t.name) == "synth" for t in tracks):
+                raise ValueError("Synth pitch ranker requires a recognized synth stem")
+        model = None
+        if model_status == "ready":
+            model = (
+                BasicPitch(MODEL, synth_pitch_ranker=True)
+                if synth_pitch_ranker
+                else BasicPitch(MODEL)
+            )
         residual = mix.copy()
         harmony_audio = HarmonyAudio(mix)
         comparison_tracks = {t.name: t for t in tracks if t.origin.endswith("_estimate")}
@@ -215,6 +229,7 @@ class AudioAnalyzer:
             "analysis_sample_rate": RATE,
             "requested_backend": backend,
             "note_model_status": model_status,
+            **({"synth_pitch_ranker": True} if synth_pitch_ranker else {}),
             "tempo_candidates": candidates,
             "first_downbeat": downbeat,
             "tempo_source": clock,

@@ -22,7 +22,6 @@ from acoustic.synth_pitch import (
     SHIFTS,
     correct_onsets,
     hypothesis_features,
-    refine_synth_pitches,
     select_hypotheses,
     spectral_features,
 )
@@ -480,7 +479,7 @@ def calibrate(directory: Path, output: Path) -> None:
 def evaluate(directory: Path, output: Path) -> None:
     rows = load_baseline(directory)
     verify_items([r["item"] for r in rows])
-    model = BasicPitch()
+    model = BasicPitch(synth_pitch_ranker=True)
     output.mkdir(parents=True, exist_ok=False)
     results = []
     for row in rows:
@@ -488,7 +487,7 @@ def evaluate(directory: Path, output: Path) -> None:
         x = item_audio(item)
         ref = spans(item["reference"])
         baseline = spans(row["notes"])
-        candidate = refine_synth_pitches(x, model.predict(x, family="synth"))
+        candidate = model.predict(x, family="synth")
         results.append(
             {
                 "item": item,

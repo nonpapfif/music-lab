@@ -150,6 +150,10 @@ for the corrected AU root convention, experimental score tables, and replay comm
 With a confirmed Natural Minor key, use `--key 9 --key-mode minor` for A minor.
 The supplied tonic and mode determine the preset scale for a diatonic candidate.
 The `harmony_scale` estimate indicates chromatic (0) or diatonic (1).
+The separate [multivoice harmony research](../studio/research/vocal-harmony.md)
+uses singer-disjoint AU renders and actual preset readback (clean exact-preset
+accuracy 0.134 to 0.446 on 112 held-out configurations). It does not replace
+schema 3 because separated note metrics and single-stem recovery regressed.
 
 ## Mantra measurements
 

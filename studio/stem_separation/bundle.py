@@ -1,5 +1,7 @@
 """Run local separation for a verified recording-timeline bundle."""
 
+import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -25,6 +27,10 @@ from .separation_orchestrator import (
 
 GUITAR_MODEL = "lead-rhythm-listra92"
 GUITAR_TARGETS = ("lead-guitar", "rhythm-guitar")
+LIVE_MODEL = "live-video-ensemble"
+LIVE_AVERAGE_TARGETS = frozenset(("keys",))
+LIVE_MEGA_TARGETS = frozenset(("piano", "synth"))
+LIVE_SW_TARGETS = frozenset(("guitar", "vocals", "bass", "drums"))
 
 DEMUCS_MODELS = {
     "htdemucs": "955717e8-8726e21a.th",
@@ -35,6 +41,8 @@ DEMUCS_MODELS = {
 def _extract(
     source: Path, work: Path, model_id: str, targets: list[str], source_sha256: str
 ) -> tuple[dict[str, Path], dict[str, Any]]:
+    if model_id == LIVE_MODEL:
+        return _extract_live_profile(source, work, targets, source_sha256)
     if model_id in DEMUCS_MODELS:
         supported = {"vocals", "bass", "drums", "other"}
         if model_id == "htdemucs_6s":
@@ -115,6 +123,77 @@ def _extract(
         evidence["input_role"] = model["input_role"]
         return _guitar_outputs(source, work, targets), evidence
     return {p.stem: p for p in work.glob("*.wav") if p.stem in targets}, evidence
+
+
+def _extract_live_profile(
+    source: Path, work: Path, targets: list[str], source_sha256: str
+) -> tuple[dict[str, Path], dict[str, Any]]:
+    selected = set(targets)
+    if not selected <= LIVE_AVERAGE_TARGETS | LIVE_MEGA_TARGETS | LIVE_SW_TARGETS:
+        raise ValueError("Unsupported target for the live-video ensemble")
+    if "keys" in selected and selected & {"piano", "synth"}:
+        raise ValueError("Keys overlaps piano and synth; choose either grouped or individual keys")
+    sw_targets = [
+        "piano" if name == "keys" else name
+        for name in targets
+        if name in LIVE_AVERAGE_TARGETS | LIVE_SW_TARGETS
+    ]
+    mega_targets = [name for name in targets if name in LIVE_AVERAGE_TARGETS | LIVE_MEGA_TARGETS]
+    paths: dict[str, dict[str, Path]] = {}
+    components = {}
+    for model_id, model_targets in (
+        ("bs-roformer-sw-fixed-installed", sw_targets),
+        ("mvsep-mega-53", mega_targets),
+    ):
+        if model_targets:
+            staging = work / model_id
+            staging.mkdir()
+            files, evidence = _extract(source, staging, model_id, model_targets, source_sha256)
+            if set(files) != set(model_targets):
+                raise RuntimeError(f"Missing live-profile component outputs: {model_id}")
+            paths[model_id] = files
+            components[model_id] = evidence
+    sw = paths.get("bs-roformer-sw-fixed-installed", {})
+    mega = paths.get("mvsep-mega-53", {})
+    source_info = sf.info(source)
+    outputs = {}
+    routes = {}
+    for target in targets:
+        if target in LIVE_AVERAGE_TARGETS:
+            left, left_rate = sf.read(sw["piano"], dtype="float64", always_2d=True)
+            right, right_rate = sf.read(mega[target], dtype="float64", always_2d=True)
+            expected = (source_info.frames, source_info.channels)
+            if (
+                left_rate != source_info.samplerate
+                or right_rate != source_info.samplerate
+                or left.shape != expected
+                or right.shape != expected
+            ):
+                raise RuntimeError(f"Live component sample clocks differ: {target}")
+            if not np.isfinite(left).all() or not np.isfinite(right).all():
+                raise RuntimeError(f"Live component contains non-finite samples: {target}")
+            # The benchmark compares the existing delivered SW stem with raw Mega.
+            # Apply the same peak headroom as SW's normal FLAC export before averaging.
+            peak = float(np.max(np.abs(left)))
+            sw_gain = min(1.0, 0.98 / peak) if peak else 1.0
+            output = work / f"{target}.wav"
+            sf.write(output, (left * sw_gain + right) / 2, left_rate, subtype="FLOAT")
+            outputs[target] = output
+            routes[target] = "sw-piano-delivery-gain-and-mega-keys-equal-average"
+        elif target in LIVE_MEGA_TARGETS:
+            outputs[target] = mega[target]
+            routes[target] = "mega"
+        else:
+            outputs[target] = sw[target]
+            routes[target] = "sw"
+    identity = {"profile": LIVE_MODEL, "version": 1, "components": components, "routes": routes}
+    digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    return outputs, {
+        "id": LIVE_MODEL,
+        "runner": "local-ensemble",
+        "sha256": digest,
+        **identity,
+    }
 
 
 def _guitar_outputs(source: Path, work: Path, targets: list[str]) -> dict[str, Path]:

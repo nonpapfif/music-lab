@@ -245,6 +245,9 @@ scores and the section worker's mir_eval path for section scoring.
 The separate `--groups live` run executes two live separators and requires an
 exclusive heavy-model window. `--groups replay --replay-run PATH` independently
 replays the refined sections and synth renderer of an existing complete song run.
+`--groups refined --replay-run PATH` checks only the song's refined sections;
+`--groups synth-tone` checks the actual excerpt and matcher on a fixed
+held-out MiniFreak clip using the previous benchmark's explicit factory list.
 
 The parity harness requires NumPy and mir_eval in its own testing environment.
 It uses held-out source labels only for scoring and directly compares the

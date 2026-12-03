@@ -404,7 +404,9 @@ def live(root: Path, assets: Path, output: Path) -> Record:
     }
 
 
-def replay_saved(run: Path, output: Path) -> list[Record]:
+def replay_saved(
+    run: Path, output: Path, *, refined_only: bool = False
+) -> list[Record]:
     """Independent direct section refinement and synth matching on saved song inputs."""
     config = agent.read(run / "run.json")
     result = []
@@ -434,6 +436,8 @@ def replay_saved(run: Path, output: Path) -> list[Record]:
             "evidence": record["id"],
         }
     )
+    if refined_only:
+        return result
     path = next((run / "synth_tone").glob("*/evidence.json"))
     record = agent.load_evidence(path, config)
     if record["status"] not in ("complete", "partial"):
@@ -509,6 +513,49 @@ def replay_saved(run: Path, output: Path) -> list[Record]:
     return result
 
 
+def synth_tone_case(root: Path, assets: Path, output: Path) -> list[Record]:
+    """Use a frozen held-out MiniFreak clip and the worker's small factory list."""
+    rows = agent.json.loads((root / "synth-pitch/test-base/manifest.json").read_text())
+    item = next(
+        row
+        for row in rows
+        if row["split"] == "test" and row.get("condition") == "mf-clean"
+    )
+    runner = prepare(root, assets, output / "synth-tone", Path(item["source"]), "synth")
+    runner.config.update(
+        synth_pitch="ranker",
+        synth_factory_list=agent.file_record(
+            root / "synth-tone/round2/product-preview-input/factory-list.json"
+        ),
+    )
+    runner.stage(
+        "notes",
+        ("recording", "separation"),
+        "Basic Pitch",
+        [],
+        lambda work: runner.transcribe(work, "basic-pitch"),
+    )
+    runner.stage(
+        "dsp",
+        ("recording", "separation"),
+        "DSP",
+        [],
+        lambda work: runner.transcribe(work, "dsp"),
+    )
+    runner.stage(
+        "refined_sections",
+        ("recording", "dsp"),
+        "section refinement",
+        [],
+        runner.refined_sections,
+    )
+    runner.stage(
+        "synth_tone", ("separation", "notes"), "MiniFreak matcher", [], runner.synth
+    )
+    finish(runner)
+    return replay_saved(runner.output, output)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--round-root", type=Path, required=True)
@@ -518,7 +565,17 @@ def main() -> None:
         "--groups",
         nargs="+",
         required=True,
-        choices=("sections", "ranker", "combined", "vocal", "guitar", "live", "replay"),
+        choices=(
+            "sections",
+            "ranker",
+            "combined",
+            "vocal",
+            "guitar",
+            "live",
+            "replay",
+            "refined",
+            "synth-tone",
+        ),
     )
     parser.add_argument("--replay-run", type=Path)
     args = parser.parse_args()
@@ -529,10 +586,14 @@ def main() -> None:
         inputs = (args.round_root, args.assets_root, args.output)
         if name == "vocal":
             rows = vocal_tune(*inputs)
-        elif name == "replay":
+        elif name in ("refined", "replay"):
             if args.replay_run is None:
-                parser.error("--groups replay requires --replay-run")
-            rows = replay_saved(args.replay_run, args.output)
+                parser.error("--groups replay/refined requires --replay-run")
+            rows = replay_saved(
+                args.replay_run, args.output, refined_only=name == "refined"
+            )
+        elif name == "synth-tone":
+            rows = synth_tone_case(*inputs)
         else:
             value = (
                 synth_pitch(*inputs, name)

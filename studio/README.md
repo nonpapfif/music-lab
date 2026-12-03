@@ -61,7 +61,9 @@ The [non-band audio benchmark](research/nonband_audio/README.md) evaluates resid
 recovery and family attribution on the same frozen separated mixtures through band-live.
 The [backing-vocal harmony benchmark](research/vocal-harmony.md) evaluates experimental
 multivoice note and Mantra-setting candidates against annotated choir and AU renders.
-It is separate from the default transcription route.
+It improved held-out clean float-pitch note F1 and interval estimates, but separated
+rounded-MIDI/offset accuracy and single-stem Mantra recovery regressed.
+It remains separate from the default transcription route.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
 harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and

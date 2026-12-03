@@ -162,3 +162,21 @@ comparisons by condition, voice count, mode, octave and unison class.
 The external run's `REPORT.md` documents the measured gate outcomes, exact
 receipt paths, limitations and code revision. A research result is not a
 product recommendation until the held-out gates pass.
+
+## Frozen first-round result (research only)
+
+At evaluation commit `36b0f20`, 85 held-out CSD clean excerpts improved
+float-pitch onset F1 from 0.2595 to 0.2789 (paired 95% improvement interval
+0.0127–0.0261). Concurrent interval accuracy improved 0.3586 to 0.3897,
+and on 112 held-out Mantra renders improved 0.3133 to 0.3410.
+Mantra exact preset readback improved 0.1339 to 0.4464; the single-voice
+subset improved 0.3571 to 0.7143.
+
+The result is not a product acceptance. On 60 separated CSD excerpts,
+rounded-MIDI note F1 (0.1631 to 0.1488) and offset F1 (0.0548 to 0.0426)
+regressed significantly. Separated Mantra degree accuracy also regressed,
+despite an improved exact-preset result. On single mixed Mantra vocals,
+onset F1 declined 0.1183 to 0.0981. Do not use this experiment as a default
+decoder or a single-stem harmony recovery tool. The existing Studio and
+Tone behavior is unchanged. Report and all frozen per-item/paired evidence:
+`/Volumes/external/music/experiments/accuracy-20261203/vocal-harmony/REPORT.md`.

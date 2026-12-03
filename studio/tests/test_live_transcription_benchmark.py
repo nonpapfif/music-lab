@@ -16,6 +16,7 @@ from research.live_transcription import (
     settings_grid,
 )
 from research.live_transcription_data import clip_notes
+from research.live_transcription_round1_alignment import align
 from research.live_transcription_summary import paired
 
 
@@ -88,3 +89,21 @@ def test_paired_bootstrap_keeps_song_groups() -> None:
     assert result["groups"] == 2
     assert result["delta"] == pytest.approx(0.2)
     assert result["interval"] == pytest.approx([0.2, 0.2])
+
+
+def test_independent_source_alignment_uses_native_sample_clock() -> None:
+    rng = np.random.default_rng(12)
+    full = rng.normal(size=60_000)
+    for start in (11_237, 35_123):
+        result = align(full, full[start : start + 9_000])
+        assert result["valid"]
+        assert result["offset"] == pytest.approx(start / 44100)
+        assert result["correlation"] == pytest.approx(1.0)
+
+
+def test_alignment_rejects_repeated_indistinguishable_sections() -> None:
+    clip = np.random.default_rng(9).normal(size=8_000)
+    full = np.concatenate((np.zeros(10_000), clip, np.zeros(10_000), clip, np.zeros(10_000)))
+    result = align(full, clip)
+    assert result["correlation"] == pytest.approx(1.0)
+    assert not result["valid"]

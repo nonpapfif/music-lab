@@ -17,7 +17,7 @@ from acoustic.features import RATE
 from acoustic.media import decode
 from acoustic.note_model import BasicPitch
 from research.chord_accuracy import adjusted_reference, digest, markings, metrics, write
-from research.chord_datasets import midi_chords
+from research.chord_datasets import exact_pitch_set_chords, midi_chords
 from research.key_accuracy import score as key_score
 from research.live_transcription import selected_predictions
 from research.live_transcription_data import clip_notes
@@ -160,18 +160,19 @@ def separated(root: Path, item: Record, selection: Record, model: BasicPitch) ->
 
 
 def round1_pairs(root: Path, tag: str) -> list[Record]:
-    """Replay the three previously aligned clean/live pairs through Studio's actual analyzer."""
+    """Replay cached clean/live pairs using independently verified source clocks."""
     base = root.parent
     separation = base / "separation-sdr"
-    alignments = json.loads((base / "chords/slakh-alignment.json").read_text())
+    alignments = json.loads((root / "round1-alignments.json").read_text())
+    by_track = {
+        name: {row["name"]: row for row in alignments if row["track"] == name}
+        for name in sorted({row["track"] for row in alignments})
+    }
     midi_root = base / "arrangement-cover/Slakh2100_MIDIs/slakh2100_flac_redux/test"
     pm = importlib.import_module("pretty_midi")
     model = BasicPitch()
     records = []
-    for item in alignments:
-        if item["cohort"] != "live-slakh-active" or item["correlation"] < 0.9:
-            continue
-        name = item["track"]
+    for name, alignment in by_track.items():
         source = separation / "datasets/slakh-active-synth-excerpts" / name
         labels = json.loads((source / "download.json").read_text())["stems"]
         midi_path = midi_root / name / "all_src.mid"
@@ -179,8 +180,10 @@ def round1_pairs(root: Path, tag: str) -> list[Record]:
         notes: dict[str, list[Record]] = {
             target: [] for target in ("guitar", "keys", "piano", "synth")
         }
+        pitched_notes: list[Any] = []
+        invalid_targets: set[str] = set()
+        chord_valid = True
         duration = 30.0
-        offset = item["offset"]
         for label in labels:
             instrument = midi.instruments[int(label["name"][1:])]
             if label["class"] == "Drums":
@@ -199,21 +202,36 @@ def round1_pairs(root: Path, tag: str) -> list[Record]:
                 targets.append("piano")
             if cls.startswith("Synth"):
                 targets.append("synth")
+            match = alignment[label["name"]]
+            if match["sha256"] != label["sha256"] or digest(Path(match["clip"])) != match["sha256"]:
+                raise ValueError(f"Alignment member hash differs: {name}/{label['name']}")
+            if match["silent"]:
+                continue
+            if not match["valid"]:
+                invalid_targets.update(targets)
+                chord_valid = False
+                continue
+            clipped = clip_notes(
+                [{"start": n.start, "end": n.end, "pitch": n.pitch} for n in instrument.notes],
+                duration,
+                match["offset"],
+            )
             for target in targets:
-                notes[target].extend(
-                    clip_notes(
-                        [
-                            {"start": n.start, "end": n.end, "pitch": n.pitch}
-                            for n in instrument.notes
-                        ],
-                        duration,
-                        offset,
-                    )
-                )
-        chords = midi_chords(midi_path, offset, duration)
+                notes[target].extend(clipped)
+            pitched_notes.extend(
+                pm.Note(velocity=80, pitch=n["pitch"], start=n["start"], end=n["end"])
+                for n in clipped
+            )
+        chords = exact_pitch_set_chords(pitched_notes, 0.0, duration) if chord_valid else None
+        valid_offsets = [
+            row["offset"] for row in alignment.values() if row["valid"] and not row["silent"]
+        ]
         key = (
             key_label(pm.key_number_to_key_name(midi.key_signature_changes[0].key_number))
-            if len(midi.key_signature_changes) == 1 and midi.key_signature_changes[0].time <= offset
+            if chord_valid
+            and valid_offsets
+            and len(midi.key_signature_changes) == 1
+            and midi.key_signature_changes[0].time <= min(valid_offsets)
             else None
         )
         for condition in ("clean", "live"):
@@ -233,9 +251,15 @@ def round1_pairs(root: Path, tag: str) -> list[Record]:
                 if digest(path) != stem["flac_sha256"]:
                     raise ValueError(f"Cached SW stem hash mismatch: {path}")
                 stems[stem["name"]] = path
-            report = AudioAnalyzer().analyze(
-                mix, destination / "studio", backend="auto", stems=stems, steps_per_beat=4
-            )
+            previous = root / "round1/master" / name / condition / "studio/source.json"
+            if tag == "master-corrected" and previous.exists():
+                report = json.loads(previous.read_text())
+                if report["mix_sha256"] != digest(mix):
+                    raise ValueError(f"Cached analyzer source identity differs: {previous}")
+            else:
+                report = AudioAnalyzer().analyze(
+                    mix, destination / "studio", backend="auto", stems=stems, steps_per_beat=4
+                )
             actual = {t["name"]: t["model_notes"] for t in report["tracks"]}
             mega = run / "mvsep-mega-53"
             receipt = json.loads((mega / "raw-manifest.json").read_text())
@@ -245,6 +269,8 @@ def round1_pairs(root: Path, tag: str) -> list[Record]:
             actual["synth"] = [asdict(n) for n in synth]
             scores = {}
             for role, ref in notes.items():
+                if role in invalid_targets or not ref:
+                    continue
                 estimate = actual["piano" if role == "keys" else role]
                 scores[role] = note_score(
                     [n for n in ref if n["start"] >= 0.10],
@@ -254,8 +280,8 @@ def round1_pairs(root: Path, tag: str) -> list[Record]:
                 "id": name,
                 "condition": condition,
                 "duration": duration,
-                "offset": offset,
-                "alignment_correlation": item["correlation"],
+                "alignment": alignment,
+                "invalid_targets": sorted(invalid_targets),
                 "annotation_sha256": digest(midi_path),
                 "mix_sha256": digest(mix),
                 "sw_sha256": sw["model_sha256"],
@@ -263,7 +289,9 @@ def round1_pairs(root: Path, tag: str) -> list[Record]:
                 "notes": scores,
                 "chords": metrics(
                     adjusted_reference(chords, report["duration_seconds"]), markings(report)
-                ),
+                )
+                if chords is not None
+                else None,
                 "key": key,
                 "estimated_key": report["key_candidate"],
                 "key_score": key_score(key, report["key_candidate"]) if key else None,
@@ -280,7 +308,7 @@ def main() -> None:
     parser.add_argument("stage", choices=("harmony", "separated", "round1"))
     parser.add_argument("--split", default="test", choices=("tune", "test"))
     parser.add_argument("--dataset", choices=("guitarset", "slakh"))
-    parser.add_argument("--tag", default="master")
+    parser.add_argument("--tag", default="master-corrected")
     args = parser.parse_args()
     root = args.root
     if args.stage == "round1":

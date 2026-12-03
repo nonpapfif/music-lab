@@ -53,6 +53,12 @@ def midi_chords(
         for note in instrument.notes
         if note.start < end and note.end > start
     ]
+    return exact_pitch_set_chords(notes, start, duration)
+
+
+def exact_pitch_set_chords(notes: list[Any], start: float, duration: float) -> list[list[Any]]:
+    """Use the exact-set chord labeler on notes already placed on an excerpt clock."""
+    end = start + duration
     times = sorted(
         {
             start,

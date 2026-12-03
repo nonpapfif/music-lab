@@ -54,6 +54,37 @@ def clip_notes(notes: list[Record], duration: float, offset: float = 0.0) -> lis
     ]
 
 
+def guitar_record(row: Record) -> Record:
+    label = Path(row["annotation"])
+    audio = Path(row["audio"])
+    if digest(audio) != row["audio_sha256"] or digest(label) != row["annotation_sha256"]:
+        raise ValueError(f"Changed GuitarSet source: {row['id']}")
+    jam = json.loads(label.read_text())
+    duration = min(20.0, sf.info(audio).duration)
+    notes = [
+        {"pitch": round(n["value"]), "start": n["time"], "end": n["time"] + n["duration"]}
+        for a in jam["annotations"]
+        if a["namespace"] == "note_midi"
+        for n in a["data"]
+    ]
+    key = next(a for a in jam["annotations"] if a["namespace"] == "key_mode")
+    return {
+        "id": row["id"],
+        "dataset": "guitarset",
+        "split": row["split"],
+        "group": row["group"],
+        "duration": duration,
+        "offset": 0.0,
+        "audio": str(audio),
+        "audio_sha256": row["audio_sha256"],
+        "annotation": str(label),
+        "annotation_sha256": row["annotation_sha256"],
+        "notes": {"guitar": clip_notes(notes, duration)},
+        "chords": row["reference"],
+        "key": key["data"][0]["value"].replace(":", " "),
+    }
+
+
 def freeze(root: Path) -> list[Record]:
     """Select only from pre-existing data; no prediction or metric read."""
     base = root.parent
@@ -75,38 +106,7 @@ def freeze(root: Path) -> list[Record]:
     order = lambda r: hashlib.sha256(("live-v1|" + r["id"]).encode()).hexdigest()
     selected = sorted([r for r in guitar if r["split"] == "tune"], key=order)[:24]
     selected += sorted([r for r in guitar if r["split"] == "test"], key=order)
-    records = []
-    for row in selected:
-        label = Path(row["annotation"])
-        audio = Path(row["audio"])
-        if digest(audio) != row["audio_sha256"] or digest(label) != row["annotation_sha256"]:
-            raise ValueError(f"Changed GuitarSet source: {row['id']}")
-        jam = json.loads(label.read_text())
-        duration = min(20.0, sf.info(audio).duration)
-        notes = [
-            {"pitch": round(n["value"]), "start": n["time"], "end": n["time"] + n["duration"]}
-            for a in jam["annotations"]
-            if a["namespace"] == "note_midi"
-            for n in a["data"]
-        ]
-        key = next(a for a in jam["annotations"] if a["namespace"] == "key_mode")
-        records.append(
-            {
-                "id": row["id"],
-                "dataset": "guitarset",
-                "split": row["split"],
-                "group": row["group"],
-                "duration": duration,
-                "offset": 0.0,
-                "audio": str(audio),
-                "audio_sha256": row["audio_sha256"],
-                "annotation": str(label),
-                "annotation_sha256": row["annotation_sha256"],
-                "notes": {"guitar": clip_notes(notes, duration)},
-                "chords": row["reference"],
-                "key": key["data"][0]["value"].replace(":", " "),
-            }
-        )
+    records = [guitar_record(row) for row in selected]
     previous = base / "separation-sdr/round2"
     frozen = json.loads((previous / "frozen-dataset.json").read_text())
     receipts = json.loads((previous / "frozen-rendered.json").read_text())
@@ -206,9 +206,11 @@ def rms(x: Any) -> float:
     return float(np.sqrt(np.mean(x**2)))
 
 
-def render_item(root: Path, item: Record, conditions: tuple[str, ...]) -> list[Record]:
+def render_item(
+    root: Path, item: Record, conditions: tuple[str, ...], *, output_root: Path | None = None
+) -> list[Record]:
     gen = renderer(root)
-    destination = root / "rendered" / item["id"]
+    destination = (output_root or root) / "rendered" / item["id"]
     duration = item["duration"]
     slakh = item["dataset"] == "slakh"
     additive: tuple[str, ...]

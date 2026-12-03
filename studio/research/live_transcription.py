@@ -242,6 +242,8 @@ def select(rows: list[Record]) -> Record:
     result = {}
     for target, default_settings in DEFAULTS.items():
         cohort = [r for r in rows if r["target"] == target]
+        if not cohort:
+            continue
         clean = [r for r in cohort if r["condition"] == "clean"]
         dirty = [r for r in cohort if r["condition"] != "clean"]
         default = default_settings.name

@@ -593,9 +593,13 @@ listening results; equivalent audible tones need not recover unique physical
 settings. A separate 12-scene real Quad Cortex Out 3 capture test on alternate
 Miyavi Telecaster pickup takes reduced normalized-input profile distance from
 0.3942 to 0.3098 (paired slot gain interval 0.0513–0.1209) and independent log-mel
-distance from 8.048 to 5.948 dB. The original documented switches and stock
-amp/cab identities are not uniquely recovered. No new hardware capture or
-PCOM-equivalence proof exists. See the external `guitar-tone-match/REPORT.md`
+distance from 8.048 to 5.948 dB. Preserving the recorded DI input level on
+the same 12 scenes reduced profile distance from 0.4033 to 0.3095 and log-mel
+distance from 7.154 to 5.363 dB under the unchanged search configuration.
+All 12 profile distances improved in both modes. Original switches and stock
+amp/cab identities are not uniquely recovered; normalized stock amp name
+matches remain 2/12 and recorded-level matches are 1/12. No new hardware
+capture or PCOM-equivalence proof exists. See the external `guitar-tone-match/REPORT.md`
 for frozen results, scope, paired raw-dial errors, variation floors and both
 real-QC input-level conventions.
 

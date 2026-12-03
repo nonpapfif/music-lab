@@ -97,7 +97,9 @@ settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth setti
 Keyboard labels (including digital-piano, electric-piano, organ and harpsichord) are
 eligible for the unchanged keyboard decoder. These aliases keep their layer IDs and
 base roles. The transcription family determines native-instrument fit during allocation
-and whether a source is a core band stem in band-live. Source MIDI programs and
+and whether a source is a core band stem in band-live. Named keyboard stems compete
+for the declared keyboard setups instead of receiving additional-source coverage or
+cover sound suggestions. Source MIDI programs and
 note-based ensemble chord/key evidence follow the transcription family as well.
 Lead/rhythm guitar keep their harmony role instead of acquiring native guitar's
 pulse protection. Like other guitar sources, they can still be assigned to another
@@ -106,8 +108,10 @@ a realized guitar part. The 19-label CLI test verifies the model settings, origi
 source IDs and roles, source programs, and nonempty ensemble harmony on fixed
 model-free evidence.
 
-Compatibility means that arranging the same already-transcribed source retains identical
-exports. A new default audio transcription may intentionally change its score and other
+The transcription-model compatibility check compares exports from the same
+already-transcribed source without rerunning transcription. Allocation and score-notation
+fixes can intentionally change exports when saved sources are re-rendered. A new default
+audio transcription may also intentionally change its score and other
 exports, including with an existing profile. An independent review confirmed identical
 arrangement artifacts on a fixed source (26 non-PDF files byte-identical, 10 PDFs with
 identical decoded page content), while the default six-piece audio run changed 33 of 38

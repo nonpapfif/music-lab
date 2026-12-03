@@ -337,15 +337,15 @@ Keep both datasets, generated audio, model JSON, and scores outside Git.
 prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
 experiment=/path/to/new/experiment
 mkdir -p "$experiment"
-uv run --locked python -m research.guitar_fx_real_data "$experiment/egfx"
-uv run --locked python -m research.guitar_fx_real_data "$experiment/idmt" \
+uv run --locked python -m research.guitar_fx_real_data "$experiment/data/egfx/official"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/data/idmt/sample" \
   --idmt-archive "/path/to/Gitarre monophon.zip"
 uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" fit
 uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" test
 uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
-  "$experiment/egfx/manifest.json" egfx
+  "$experiment/data/egfx/official/manifest.json" egfx
 uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
-  "$experiment/idmt/manifest.json" idmt
+  "$experiment/data/idmt/sample/manifest.json" idmt
 ```
 
 The separate fresh AU-setting grid reuses the same disjoint player splits,
@@ -385,6 +385,9 @@ uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior" --
 uv run --locked python -m guitar_fx /path/to/guitar.flac \
   --model "$experiment/mod-rate/selected-model.json"
 ```
+
+For existing nonstandard dataset locations, pass `--egfx-manifest PATH` and
+`--idmt-manifest PATH` to the rate test command.
 
 See the external experiment's `REPORT.md` for numeric tolerances, coverage,
 paired per-item evidence and limits. The original v1/v2 artifacts still run.

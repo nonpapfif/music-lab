@@ -133,6 +133,15 @@ supplied chords and existing score key-spelling rules take precedence. See
 [chord recognition accuracy](research/chord-accuracy.md) for the reproducible
 evaluation commands and data scope.
 
+The round-two note-evidence decoder remains a research-only candidate.
+Progression-disjoint GuitarSet auto improved fold-refit majmin/sevenths from
+42.64%/34.37% to 43.20%/36.66%, but both paired intervals cross zero and
+the DSP guard regressed. Slakh auto improved from 75.17%/67.65% to
+78.57%/71.00%, also with intervals crossing zero. AAM intended-triad
+majmin improved independently (multi-stem auto +6.66 pp, published mix
+DSP +8.29 pp), but its labels cannot validate sevenths or inversions.
+Neither default route changed.
+
 For labelled separation benchmarks and controlled live-like conditions, see
 [the offline research utilities](research/README.md). They use separate external data
 and do not change the default separation path.

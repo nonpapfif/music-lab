@@ -73,10 +73,27 @@ def objective(rows: list[Record], keys: tuple[str, ...] = PRIMARY) -> float:
     )
 
 
+def dataset_group(record: Record) -> str:
+    if record["id"].startswith("aam-"):
+        return "aam"
+    return "guitar" if record["role"] in ("comp", "solo") else "slakh"
+
+
+def dataset_weight(group: str) -> float:
+    # Single/mix selection emphasizes human guitar labels while retaining
+    # independent symbolic band evidence. Multi-only selection is 50/50.
+    return 2.0 if group == "guitar" else 1.0
+
+
 def compare(rows: list[Record], baseline: str = "master") -> Record:
     rng = np.random.default_rng(20261203)
     result = {}
-    for key in METRICS:
+    keys = METRICS
+    if rows and all(r["id"].startswith("aam-") for r in rows):
+        keys = ("root", "majmin", "seg", "overseg", "underseg")
+    elif rows and all(r["id"].startswith("Track") for r in rows):
+        keys = tuple(k for k in METRICS if k not in ("majmin_inv", "sevenths_inv"))
+    for key in keys:
         valid = [
             r for r in rows if r[baseline][key] is not None and r["candidate"][key] is not None
         ]
@@ -115,9 +132,16 @@ def quick(
             for i, logits in zip(items, scores)
         ]
     )
-    aam = np.array([i.record["id"].startswith("aam-") for i in items])
-    if multi and aam.any():
-        return float((np.nanmean(votes[~aam], axis=0).mean() + np.nanmean(votes[aam, 0])) / 2)
+    if multi:
+        groups = np.array([dataset_group(i.record) for i in items])
+        values, weights = [], []
+        for group in sorted(set(groups)):
+            subset = votes[groups == group]
+            values.append(
+                np.nanmean(subset[:, 0]) if group == "aam" else np.nanmean(subset, axis=0).mean()
+            )
+            weights.append(dataset_weight(group))
+        return float(np.average(values, weights=weights))
     return float(np.nanmean(votes, axis=0).mean())
 
 
@@ -182,10 +206,17 @@ def select(
 
     def score_rows(rows: list[Record]) -> float:
         if multi:
-            # AAM has only triad labels: never use their seventh score to select.
-            slakh = [r for r in rows if not r["id"].startswith("aam-")]
-            aam = [r for r in rows if r["id"].startswith("aam-")]
-            return (objective(slakh) + objective(aam, ("majmin",))) / 2 if aam else objective(slakh)
+            # AAM has only triad labels. Weight the human guitar cohort
+            # separately so more performances do not silently change priorities.
+            groups = sorted({dataset_group(r) for r in rows})
+            values = [
+                objective(
+                    [r for r in rows if dataset_group(r) == group],
+                    ("majmin",) if group == "aam" else PRIMARY,
+                )
+                for group in groups
+            ]
+            return float(np.average(values, weights=[dataset_weight(group) for group in groups]))
         return objective(rows, keys)
 
     def stage(name: str, configs: list[NoteSettings], *, fast: bool = True) -> None:
@@ -285,27 +316,39 @@ def select(
     broad = replace(
         current, seventh_mass=current.seventh_mass or 0.11, extensions=tuple(EXTENSIONS)
     )
-    precision = extension_precision(items, exact_rows(items, broad, logits))
+    labeled = [(i, scores) for i, scores in zip(items, logits) if dataset_group(i.record) != "aam"]
+    extension_items = [i for i, _ in labeled]
+    extension_logits = [scores for _, scores in labeled]
+    precision = extension_precision(
+        extension_items, exact_rows(extension_items, broad, extension_logits)
+    )
     eligible = tuple(k for k, r in precision.items() if r["eligible"])
     history["extension_precision"] = precision
     if eligible:
         chosen = replace(broad, extensions=eligible)
-        actual = extension_precision(items, exact_rows(items, chosen, logits))
+        actual = extension_precision(
+            extension_items, exact_rows(extension_items, chosen, extension_logits)
+        )
         history["selected_extension_precision"] = actual
         if all(actual[k]["eligible"] for k in eligible):
             stage("C_extensions", [chosen], fast=False)
-    slash = replace(current, slash=True)
-    slash_rows = exact_rows(items, slash, logits)
-    if objective(slash_rows, ("majmin_inv",)) > objective(current_rows, ("majmin_inv",)) and all(
-        a["candidate"]["majmin"] == b["candidate"]["majmin"]
-        for a, b in zip(slash_rows, current_rows)
-    ):
-        current = slash
-    history["slash"] = {
-        "before": objective(current_rows, ("majmin_inv",)),
-        "after": objective(slash_rows, ("majmin_inv",)),
-        "selected": current.slash,
-    }
+    # Only GuitarSet has inversion annotations in these tuning datasets.
+    guitar = [
+        (i, scores) for i, scores in zip(items, logits) if dataset_group(i.record) == "guitar"
+    ]
+    if guitar:
+        slash = replace(current, slash=True)
+        slash_rows = exact_rows([i for i, _ in guitar], slash, [s for _, s in guitar])
+        baseline = [r for r in current_rows if dataset_group(r) == "guitar"]
+        before, after = objective(baseline, ("majmin_inv",)), objective(slash_rows, ("majmin_inv",))
+        if after > before and all(
+            a["candidate"]["majmin"] == b["candidate"]["majmin"]
+            for a, b in zip(slash_rows, baseline)
+        ):
+            current = slash
+        history["slash"] = {"before": before, "after": after, "selected": current.slash}
+    else:
+        history["slash"] = {"selected": False, "reason": "No inversion labels in the tune groups"}
     return current, history
 
 
@@ -317,6 +360,41 @@ def guitar_fold(items: list[Item], group: str, *, test: bool) -> list[Item]:
     return [i for i in items if i.record["group"].endswith(group) == test]
 
 
+def fit_fold(
+    train_dsp: list[Item],
+    tune_dsp: list[Item],
+    train_auto: list[Item],
+    output: Path,
+) -> tuple[Record, Audio, Audio, Audio]:
+    # Round one's refit used DSP training/tuning even for the supplied-auto test.
+    receipt = {
+        "baseline_train": [i.record["id"] for i in train_dsp],
+        "baseline_tune": [i.record["id"] for i in tune_dsp],
+        "candidate_train": [i.record["id"] for i in train_auto],
+        "baseline_tune_steps": tune_dsp[0].cache["source"]["steps_per_beat"],
+    }
+    receipt_file = output / "fit-receipt.json"
+    if receipt_file.is_file():
+        if json.loads(receipt_file.read_text()) != receipt:
+            raise ValueError("Existing fold fit uses different recordings or grid")
+        return (
+            json.loads((output / "baseline.json").read_text()),
+            np.asarray(json.loads((output / "baseline-weights.json").read_text())),
+            np.asarray(json.loads((output / "weights.json").read_text())),
+            np.asarray(json.loads((output / "note-weights.json").read_text())),
+        )
+    baseline_weights = fit_model(train_dsp)
+    baseline = tune(tune_dsp, baseline_weights)[0]
+    write(output / "baseline-weights.json", baseline_weights.tolist())
+    write(output / "baseline.json", baseline)
+    weights = fit_model(train_auto)
+    note_weights = fit_model(train_auto, notes=True)
+    write(output / "weights.json", weights.tolist())
+    write(output / "note-weights.json", note_weights.tolist())
+    write(receipt_file, receipt)
+    return baseline, baseline_weights, weights, note_weights
+
+
 def train_fold(
     train_dsp: list[Item],
     tune_dsp: list[Item],
@@ -324,25 +402,21 @@ def train_fold(
     tune_auto: list[Item],
     guard: list[Item],
     output: Path,
+    product_groups: list[Item] | None = None,
 ) -> None:
-    # Round one's refit used DSP training/tuning even for the supplied-auto test.
-    baseline_weights = fit_model(train_dsp)
-    baseline = tune(tune_dsp, baseline_weights)[0]
-    write(output / "baseline-weights.json", baseline_weights.tolist())
-    write(output / "baseline.json", baseline)
-    weights = fit_model(train_auto)
-    note_weights = fit_model(train_auto, notes=True)
+    baseline, baseline_weights, weights, note_weights = fit_fold(
+        train_dsp, tune_dsp, train_auto, output
+    )
     config, history = select(
-        tune_auto,
+        tune_auto + (product_groups or []),
         NoteSettings(
             base=ChordSettings(**baseline["settings"]), model_weight=baseline["model_weight"]
         ),
         weights,
         note_weights,
         guard,
+        multi=bool(product_groups),
     )
-    write(output / "weights.json", weights.tolist())
-    write(output / "note-weights.json", note_weights.tolist())
     write(output / "selection.json", asdict(config))
     tuned = exact_rows(tune_auto, config, prepare(tune_auto, weights, note_weights))
     for row, baseline_row in zip(tuned, evaluate(tune_auto, baseline, baseline_weights)):
@@ -368,26 +442,44 @@ def report_rows(folder: Path, rows: list[Record], baselines: tuple[str, ...]) ->
             write(folder / f"{baseline}-{role}.json", compare(subset, baseline))
 
 
+def verify_frozen(experiment: Path) -> None:
+    for line in (experiment / "FROZEN.sha256").read_text().splitlines():
+        expected, filename = line.split("  ", 1)
+        if hashlib.sha256(Path(filename).read_bytes()).hexdigest() != expected:
+            raise ValueError(f"Frozen hash mismatch: {filename}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("experiment", type=Path)
-    parser.add_argument("--action", choices=("tune", "test"), required=True)
-    parser.add_argument("--fold", choices=("1", "2", "3", "product", "all"), default="all")
+    parser.add_argument("--action", choices=("fit", "tune", "test"), required=True)
+    parser.add_argument("--fold", choices=("1", "2", "3", "product", "multi", "all"), default="all")
+    parser.add_argument(
+        "--results", type=Path, help="Separate result directory for an audit replay"
+    )
     args = parser.parse_args()
     e = args.experiment
     cache = e / "rebuilt-cache"
     output = e / "round2-selection"
     auto = e / "guitarset-auto-manifest.json"
     dsp = e.parent / "chords/guitarset-manifest.json"
-    folds = ("1", "2", "3", "product") if args.fold == "all" else (args.fold,)
+    folds = (
+        ("1", "2", "3", "product")
+        if args.fold == "all"
+        else (() if args.fold == "multi" else (args.fold,))
+    )
+    result_root = args.results or e / "round2-test"
+    multi_requested = args.fold in ("multi", "all")
     warnings.filterwarnings("ignore", message="No reference chords were comparable")
-    if args.action == "tune":
+    if args.action in ("fit", "tune"):
+        if (e / "FROZEN.sha256").exists():
+            raise ValueError("The round is frozen; do not reselect settings")
         guard = []
-        for manifest, name in (
-            (e / "slakh-auto4-tune.json", "slakh-auto4"),
-            (e / "aam-tune-manifest.json", "aam-auto"),
-        ):
-            if manifest.exists() and (cache / name / "commit.txt").exists():
+        if args.action == "tune":
+            for manifest, name in (
+                (e / "slakh-auto4-tune.json", "slakh-auto4"),
+                (e / "aam-tune-manifest.json", "aam-auto"),
+            ):
                 guard.extend(read_items(manifest, cache / name, "tune"))
         sets = [
             read_items(manifest, cache / name, split)
@@ -403,10 +495,24 @@ def main() -> None:
             if group == "product":
                 parts[1] = read_items(e / "guitar-dsp4.json", cache / "guitar-dsp4", "tune")
                 parts[3] = read_items(e / "guitar-auto4.json", cache / "guitar-auto4", "tune")
-            train_fold(parts[0], parts[1], parts[2], parts[3], guard, output / group)
-        if "product" in folds and (
-            sum(i.record["id"].startswith("aam-") for i in guard) == 24
-            and sum(not i.record["id"].startswith("aam-") for i in guard) == 12
+            if args.action == "fit":
+                fit_fold(parts[0], parts[1], parts[2], output / group)
+                continue
+            product_groups = None
+            if group == "product":
+                product_groups = [
+                    i for i in guard if not i.record["id"].startswith("aam-")
+                ] + read_items(e / "aam-tune-dsp-manifest.json", cache / "aam-dsp", "tune")
+            train_fold(
+                parts[0], parts[1], parts[2], parts[3], guard, output / group, product_groups
+            )
+        if (
+            args.action == "tune"
+            and multi_requested
+            and (
+                sum(i.record["id"].startswith("aam-") for i in guard) == 24
+                and sum(not i.record["id"].startswith("aam-") for i in guard) == 12
+            )
         ):
             config, weights, note_weights = load_selection(output / "product")
             config, history = select(
@@ -426,10 +532,7 @@ def main() -> None:
             write(output / "multi" / "note-weights.json", note_weights.tolist())
         return
     # Test command checks the exact frozen configuration before accessing results.
-    for line in (e / "FROZEN.sha256").read_text().splitlines():
-        expected, filename = line.split("  ", 1)
-        if hashlib.sha256(Path(filename).read_bytes()).hexdigest() != expected:
-            raise ValueError(f"Frozen hash mismatch: {filename}")
+    verify_frozen(e)
     pooled: dict[str, list[Record]] = {"auto": [], "dsp": []}
     for group in folds:
         folder = output / group
@@ -449,16 +552,14 @@ def main() -> None:
             baselines = evaluate(items, baseline, w)
             for row, base in zip(rows, baselines):
                 row["round1"] = base["candidate"]
-            report_rows(e / "round2-test" / group / backend, rows, ("round1", "master", "no_slash"))
+            report_rows(result_root / group / backend, rows, ("round1", "master", "no_slash"))
             if group != "product":
                 pooled[backend].extend(rows)
     for backend, rows in pooled.items():
         if rows:
-            report_rows(
-                e / "round2-test" / "pooled" / backend, rows, ("round1", "master", "no_slash")
-            )
+            report_rows(result_root / "pooled" / backend, rows, ("round1", "master", "no_slash"))
 
-    if "product" in folds and (output / "multi" / "selection.json").exists():
+    if multi_requested and (output / "multi" / "selection.json").exists():
         config, weights, note_weights = load_selection(output / "multi")
         for name, manifest in (
             ("slakh-auto4", e / "slakh-test-auto-manifest.json"),
@@ -469,7 +570,7 @@ def main() -> None:
         ):
             items = read_items(manifest, cache / name, "test")
             rows = exact_rows(items, config, prepare(items, weights, note_weights))
-            report_rows(e / "round2-test" / name, rows, ("master", "legacy"))
+            report_rows(result_root / name, rows, ("master", "legacy"))
 
 
 if __name__ == "__main__":

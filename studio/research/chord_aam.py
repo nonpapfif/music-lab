@@ -187,6 +187,10 @@ def main() -> None:
     parser.add_argument("experiment", type=Path)
     parser.add_argument("--split", choices=("tune", "test"), required=True)
     args = parser.parse_args()
+    if args.split == "test":
+        from research.chord_round2 import verify_frozen
+
+        verify_frozen(args.experiment)
     prepare(args.experiment, args.split)
 
 

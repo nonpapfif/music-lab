@@ -172,7 +172,7 @@ def refine_symbol(
     def sustained(pc: int, threshold: float) -> bool:
         return bool(
             mass[pc] >= threshold
-            and np.average(relative[:, pc] >= threshold / 2, weights=weights)
+            and np.average(relative[:, pc] >= threshold / 2, weights=durations)
             >= config.seventh_cells
         )
 

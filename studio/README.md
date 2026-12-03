@@ -72,6 +72,20 @@ pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older scor
 and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
 
+Experimental single-note palm-mute marks are **off by default**. Opt in with
+`studio run --guitar-palm-mute` only for standalone guitar recordings explicitly
+supplied as a guitar stem identical to the reference decoded audio. The measured
+held-out 50 ms TAB precision is **67.35% DI / 66.00% amp**, below the frozen 80% target;
+treat these marks as candidates to review, not reliable playing instructions.
+Distinct supplied stems, separator estimates, and prepared recording manifests abstain
+even when opted in. The evidence stays on the original source attack; a removed,
+edited, held, ambiguous or incompatible written note receives no mark.
+The individual TAB PDFs use step/string cues and the MusicXML uses note-linked technical
+text. This does not change note timing, pitch, fingering, playback or stem audio.
+See [guitar technique evaluation](research/guitar-technique.md) for the frozen gates
+and their limitations. Vibrato, bends, slides, legato and dead notes remain unmarked
+pending reliable independent evidence or string placement.
+
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.
 

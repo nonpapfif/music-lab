@@ -458,8 +458,13 @@ on 960 new held-out IDMT Chester notes from 25.3% to 69.2% (+43.9
 percentage points; paired dry-note cluster 95% interval +40.6 to
 +47.0 pp). All 1,304 controlled predictions, including the original
 AU/separated sets and the separate rate-setting grid, remain equal
-to v3. This candidate does not change the default signal rules, stem
-audio, or any device. Pass the local artifact explicitly:
+to v3. The separately fitted cross-hardware artifact improves fresh
+EGFxSet notes from 9.2% to 26.2% (paired interval +11.3 to +23.1 pp);
+all measured controlled scalar and exact-family metrics remain equal,
+with one improved separated reverb decision. Hardware-note accuracy
+is still weak. Use the conservative mixed candidate for audition;
+neither candidate changes the default signal rules, stem audio, or
+any device. Pass the local artifact explicitly:
 
 ```sh
 experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-4

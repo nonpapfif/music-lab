@@ -267,7 +267,7 @@ def chord_boundaries(source: Record) -> Audio:
 def apply_chord_path(
     source: Record, path: NDArray[np.int64], chroma: Audio, *, preserve_existing: bool = False
 ) -> None:
-    """Replace only bars with spectral chord evidence; retain unsupported legacy bars."""
+    """Replace supported bars without discarding an unreplaced cross-bar pickup."""
     old = source.get("ensemble_chord_candidates", [])
     candidates: list[Record] = []
     covered = set()
@@ -276,10 +276,16 @@ def apply_chord_path(
         if preserve_existing
         else set()
     )
+    offsets: dict[int, int] = {}
+    ends: dict[int, int] = {}
+    positions: list[tuple[int, int]] = []
     offset = 0
     for bar in source["timeline"]:
         number = bar["bar"]
         count = len(bar["cell_starts"])
+        offsets[number] = offset
+        ends[number] = offset + count
+        positions.extend((number, step) for step in range(count))
         if number in preserved:
             offset += count
             continue
@@ -321,11 +327,33 @@ def apply_chord_path(
             )
             covered.add(number)
         offset += count
-    remaining = [
-        chord
-        for chord in old
-        if not covered.intersection(range(chord["bar"], chord["through_bar"] + 1))
-    ]
+    remaining = []
+    suppressed: set[tuple[int, int]] = set()
+    old_starts = sorted({offsets[c["bar"]] + c["step"] for c in old})
+    for chord in old:
+        bar, step, end = chord["bar"], chord["step"], chord["through_bar"]
+        if not covered.intersection(range(bar, end + 1)):
+            remaining.append(chord)
+            continue
+        if end <= bar:
+            continue
+        # Preserve a supported bass pickup wherever spectral evidence does not
+        # replace it. Respect the next legacy onset, if any, inside its span.
+        start = offsets[bar] + step
+        stop = min(ends[end], next((p for p in old_starts if p > start), ends[end]))
+        symbol = chord["symbol"].split("/")[0]
+        active = False
+        for i in range(start, stop):
+            state = int(path[i])
+            compatible = state >= len(SYMBOLS) or SYMBOLS[state] == symbol
+            if compatible:
+                position = positions[i]
+                # Matching spectral evidence must not duplicate the inversion.
+                suppressed.add(position)
+                if not active:
+                    remaining.append({**chord, "bar": position[0], "step": position[1]})
+            active = compatible
+    candidates = [c for c in candidates if (c["bar"], c["step"]) not in suppressed]
     source["ensemble_chord_candidates"] = sorted(
         candidates + remaining, key=lambda chord: (chord["bar"], chord["step"])
     )
@@ -378,6 +406,10 @@ def apply_spectral_harmony(source: Record, audio: HarmonyAudio) -> None:
     # useful than the lowest note of a single guitar. Use the independently
     # selected ensemble parameters, keeping the mix/single-stem route unchanged.
     multi_stem = audio.pitched_stems >= 2
+    # Multi-stem validation used DSP note evidence. The corresponding auto
+    # comparison did not establish a positive paired improvement.
+    if multi_stem and source.get("requested_backend") != "dsp":
+        return
     settings = (
         ChordSettings(bass_weight=0.08, key_weight=0.12, seventh_bias=0.0, switch_cost=0.08)
         if multi_stem

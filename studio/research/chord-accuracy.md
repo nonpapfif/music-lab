@@ -20,6 +20,14 @@ macro mean. The paired bootstrap resamples the 15 progression families, not
 independent cells; the two test guitarists do not establish population-level
 generalization.
 
+Independent review found that transposition-normalized lead sheets form just
+three distinct progressions, each repeated across the player split. The more
+informative human result is a retrospective leave-one-progression-out benchmark
+with each omitted progression excluded from both weight fitting and tuning.
+The fold selections and results are recorded in the external review and
+review-fixes directories. This is evidence for the refitting procedure, not
+independent composition validation of the shipped frozen weights.
+
 The Slakh secondary benchmark reuses the separation worker's clean and live-like
 renders and the official Redux all-source MIDI. The Hugging Face 30-second audio
 excerpts are often **not** from the beginning of the song. Align their isolated
@@ -36,6 +44,11 @@ mirror. The harmonic residual is mix minus bass and drums; this is an
 aligned reference-derived stem, not a separation-model prediction. These tracks
 are disjoint from the live-like excerpt diagnostic. Select ensemble settings
 only on the 12 validation tracks; keep the single-stem/mix candidate frozen.
+The validated ensemble route uses DSP note evidence. The auto/four-step
+multi-stem comparison did not establish positive paired intervals. The product
+therefore keeps the note-grid map for non-DSP inputs with multiple pitched
+stems. Candidate-only research comparisons outside that route do not measure
+the shipped product default.
 
 ## Repeat
 

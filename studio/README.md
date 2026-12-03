@@ -59,7 +59,9 @@ See [development and tests](usage.md#development-and-tests) for setup and separa
 
 Studio's estimated score chords use tuning-corrected harmonic chroma, bass context,
 the estimated global key, and a smoothed chord sequence. The mix/single-stem and
-multiple pitched stem routes use separately selected decoder parameters. They remain hypotheses;
+explicit DSP multiple pitched stem routes use separately selected decoder parameters.
+Other multiple pitched stem backends retain the note-grid harmony map pending validation.
+The estimates remain hypotheses;
 supplied chords and existing score key-spelling rules take precedence. See
 [chord recognition accuracy](research/chord-accuracy.md) for the reproducible
 evaluation commands and data scope.

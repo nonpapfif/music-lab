@@ -13,6 +13,7 @@ from acoustic.chord_estimation import (
     ChordSettings,
     HarmonyAudio,
     apply_chord_path,
+    apply_spectral_harmony,
     decode_chords,
     key_prior,
     model_logits,
@@ -20,6 +21,7 @@ from acoustic.chord_estimation import (
     viterbi,
 )
 from acoustic.features import RATE, Audio
+from acoustic.harmony_map import apply_harmony_map
 from acoustic.transcription import GridTranscriber
 from arrangement.score.clock import ScoreClock
 from arrangement.score.markings import ScoreMarkings
@@ -121,6 +123,128 @@ def test_unsupported_bars_keep_legacy_candidates() -> None:
     apply_chord_path(source, np.array([0, 0, len(SYMBOLS), len(SYMBOLS)]), np.ones((4, 12)) / 12)
     assert [x["symbol"] for x in source["ensemble_chord_candidates"]] == ["C", "Cm"]
     assert source["ensemble_chord_candidates"][1] == old
+
+
+@pytest.mark.parametrize("replacement", ["G", "Am"])
+def test_pickup_same_onset_replaced_or_retained_without_duplicate(replacement: str) -> None:
+    old = {"bar": 1, "step": 1, "through_bar": 2, "symbol": "G/D"}
+    source: dict[str, Any] = {
+        "timeline": [{"bar": 1, "cell_starts": [0, 1]}, {"bar": 2, "cell_starts": [2, 3]}],
+        "ensemble_chord_candidates": [old],
+    }
+    path = np.array([SYMBOLS.index("C"), SYMBOLS.index(replacement)] + [len(SYMBOLS)] * 2)
+    apply_chord_path(source, path, np.ones((4, 12)) / 12)
+    pickups = [c for c in source["ensemble_chord_candidates"] if (c["bar"], c["step"]) == (1, 1)]
+    assert len(pickups) == 1
+    if replacement == "G":
+        assert pickups[0] == old
+    else:
+        assert pickups[0]["symbol"] == "Am"
+        assert pickups[0]["through_bar"] == 1
+
+
+def test_cross_bar_fallback_resumes_after_supported_spectral_change() -> None:
+    old = {"bar": 1, "step": 1, "through_bar": 2, "symbol": "G/D"}
+    source: dict[str, Any] = {
+        "timeline": [
+            {"bar": 1, "cell_starts": [0, 1]},
+            {"bar": 2, "cell_starts": [2, 3, 4, 5]},
+        ],
+        "ensemble_chord_candidates": [old],
+    }
+    gap = len(SYMBOLS)
+    path = np.array([SYMBOLS.index("C"), gap, gap, SYMBOLS.index("Am"), gap, gap])
+    apply_chord_path(source, path, np.ones((6, 12)) / 12)
+    assert [(c["bar"], c["step"], c["symbol"]) for c in source["ensemble_chord_candidates"]] == [
+        (1, 0, "C"),
+        (1, 1, "G/D"),
+        (2, 1, "Am"),
+        (2, 2, "G/D"),
+    ]
+
+
+@pytest.mark.parametrize("steps", [2, 4])
+def test_supported_bass_pickup_survives_spectral_gap(tmp_path: Path, steps: int) -> None:
+    # Four bars: the Cm pad ends before the D pickup into a bass-outlined G chord.
+    # The pad supplies reliable spectral evidence earlier in the same bar.
+    def note(pitches: list[int], level: float, attack: bool) -> Audio:
+        length = round(RATE / 2)
+        t = np.arange(length) / RATE
+        envelope = np.minimum(t / 0.005, 1.0) * np.minimum((length / RATE - t) / 0.012, 1.0)
+        if attack:
+            envelope *= 0.65 + 0.35 * np.exp(-t / 0.1)
+        return np.asarray(
+            envelope
+            * level
+            * sum(np.sin(2 * np.pi * t * 440 * 2 ** ((n - 69) / 12)) for n in pitches)
+        )
+
+    sequence = ([36, 36, 36, 36, 39, 39, 36, 38] + [38, 38, 31, 31, 35, 35, 31, 31]) * 2
+    bass = np.concatenate([note([pitch], 0.4, True) for pitch in sequence])
+    keys = np.concatenate(
+        [
+            note([60, 63, 67], 0.12, False) if i % 16 < 6 else np.zeros(round(RATE / 2))
+            for i in range(len(sequence))
+        ]
+    )
+    stems = {"bass": tmp_path / "bass.wav", "keys": tmp_path / "keys.wav"}
+    mix = tmp_path / "mix.wav"
+    for path, audio in ((stems["bass"], bass), (stems["keys"], keys), (mix, bass + keys)):
+        sf.write(path, audio, RATE, subtype="FLOAT")
+    source = AudioAnalyzer().analyze(
+        mix,
+        tmp_path / "analysis",
+        backend="dsp",
+        bpm=60,
+        first_downbeat=0.0,
+        steps_per_beat=steps,
+        stems=stems,
+    )
+    pickup = 7 * steps // 2
+    chords = source["ensemble_chord_candidates"]
+    pickups = [(c["bar"], c["step"], c["through_bar"]) for c in chords if c["symbol"] == "G/D"]
+    assert (1, pickup, 2) in pickups and (3, pickup, 4) in pickups
+    assert any(c["bar"] == 1 and c["symbol"] == "Cm" and "spectral" in c["basis"] for c in chords)
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, 4))
+    for bar in (1, 3):
+        assert any(m.step == pickup and m.symbol == "G/D" for m in marks.chords[bar])
+
+
+@pytest.mark.parametrize("backend", ["auto", "demucs", "demucs-6s"])
+def test_unvalidated_multi_stem_backends_keep_note_grid_map(backend: str) -> None:
+    bass = tone([36])
+    keys = tone([60, 64, 67])
+    audio = HarmonyAudio(bass + keys)
+    audio.add("bass", bass)
+    audio.add("keys", keys)
+    old = [{"bar": 1, "step": 0, "through_bar": 1, "symbol": "G"}]
+    source: dict[str, Any] = {
+        "requested_backend": backend,
+        "timeline": [{"bar": 1, "cell_starts": [s / 4 for s in range(8)], "end": 2.0}],
+        "ensemble_chord_candidates": old,
+    }
+    apply_spectral_harmony(source, audio)
+    assert source["ensemble_chord_candidates"] == old
+
+
+def test_default_auto_analyzer_preserves_multi_stem_map(tmp_path: Path) -> None:
+    bass, piano = tone([36]), tone([60, 64, 67, 71])
+    stems = {name: tmp_path / f"{name}.wav" for name in ("bass", "piano")}
+    mix = tmp_path / "mix.wav"
+    for path, audio in ((stems["bass"], bass), (stems["piano"], piano), (mix, bass + piano)):
+        sf.write(path, audio, RATE, subtype="FLOAT")
+    source = AudioAnalyzer(transcriber=GridTranscriber()).analyze(
+        mix,
+        tmp_path / "analysis",
+        bpm=120,
+        first_downbeat=0.0,
+        steps_per_beat=4,
+        stems=stems,
+        backend="auto",
+    )
+    old = list(source["ensemble_chord_candidates"])
+    apply_harmony_map(source)
+    assert source["ensemble_chord_candidates"] == old
 
 
 def test_audio_and_bundled_source_paths_emit_same_chords(tmp_path: Path) -> None:

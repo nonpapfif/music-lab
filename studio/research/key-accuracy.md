@@ -141,3 +141,29 @@ estimate. Silence, unpitched audio, and insufficient tonal evidence remain uncla
 The output is still a candidate, not a verified key. The existing chord and local
 key-region logic is preserved; the regional experiment did not establish a robust
 default replacement.
+
+
+### Review corrections
+
+The shipped global estimator additionally requires at least three distinct pitch classes
+with at least 0.30 seconds (or 1.5% of the audio duration, whichever is greater)
+of accumulated stable, narrow spectral peak support each.
+A peak must have at least 0.5% of sub-5 kHz signal power in three adjacent FFT bins and
+at least 60% of its 13-bin neighborhood power; support must persist for three
+consecutive analysis frames. This excludes the concentrated but sweeping peaks in
+drum transients without allowing sparse artifacts to accumulate into a key over a long
+percussion recording. The frozen ranker's features and weights have not changed.
+
+Keep the original selection/score receipts historical. To measure the shipped guard
+directly from all held-out raw audio while verifying previously recorded hashes:
+
+```sh
+"$E/venv/bin/python" -m research.key_accuracy "$E" score-product
+```
+
+This writes separate `key-only/product-guard-summary.json` and
+`key-only/product-guard-predictions.json` receipts. The regional benchmark explicitly
+recomputes the old note-duration global fallback for sources without local regions,
+rather than reading the current analyzer's global field. To reproduce the historical
+regional comparison, run with a new output root linked to the same datasets and copied
+frozen key and regional locks; do not reuse stale regional result rows.

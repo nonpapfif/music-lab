@@ -1,6 +1,8 @@
 """Explicit full-cohort baseline refresh; never used to forgive an acceptance failure."""
 
-from .core import aggregate, digest, load
+import os
+
+from .core import aggregate, digest, load, write
 
 
 def case_map(items):
@@ -101,13 +103,28 @@ def master_entry(area, data, output, master, prior):
     }
 
 
-def baseline_changes(previous, current):
-    """Record both gains and losses, with native metric units and scored counts."""
+def adopted_items(entry, data, area):
+    path = data / entry["inventory"]
+    if digest(path) != entry["sha256"]:
+        raise ValueError(f"Frozen inventory changed: {path}")
+    inventory = load(path)
+    if "current_receipt" not in entry:
+        return case_map(inventory["full"])
+    override = entry["current_receipt"]
+    path = data / override["path"]
+    if digest(path) != override["sha256"]:
+        raise ValueError(f"Current-master baseline receipt changed: {path}")
+    return receipt_items(inventory, load(path), area)
+
+
+def baseline_changes(previous, current, data):
+    """Compare full adopted case eligibility as well as fast/full aggregate values."""
     changes = {}
     for area, entry in current["areas"].items():
+        prior = previous["areas"][area]
         area_changes = {}
         for mode, summary in entry["baseline"].items():
-            old = previous["areas"][area]["baseline"][mode]["metrics"]
+            old = prior["baseline"][mode]["metrics"]
             changed = {}
             for metric in sorted(old.keys() | summary["metrics"].keys()):
                 before = old.get(metric)
@@ -116,6 +133,58 @@ def baseline_changes(previous, current):
                     changed[metric] = {"previous": before, "current": new}
             if changed:
                 area_changes[mode] = changed
+        before, after = adopted_items(prior, data, area), adopted_items(entry, data, area)
+        eligibility = []
+        item_changes = []
+        for (cohort, case_id), metrics in sorted(before.items()):
+            current_metrics = after[(cohort, case_id)]
+            for metric, value in sorted(metrics.items()):
+                new = current_metrics[metric]
+                if value == new:
+                    continue
+                change = {
+                    "cohort": cohort,
+                    "id": case_id,
+                    "metric": metric,
+                    "previous": value,
+                    "current": new,
+                }
+                if (value is None) != (new is None):
+                    eligibility.append(change)
+                else:
+                    item_changes.append(change)
+        if eligibility:
+            area_changes["eligibility_changes"] = eligibility
+        if item_changes:
+            area_changes["item_metric_changes"] = item_changes
         if area_changes:
             changes[area] = area_changes
     return changes
+
+
+def adopt_refresh(previous, candidate, data, output, lock_path, previous_sha, *, accept=False):
+    """Publish the review before replacing the lock; reject unapproved eligibility swaps."""
+    changes = baseline_changes(previous, candidate, data)
+    count = sum(len(area.get("eligibility_changes", [])) for area in changes.values())
+    write(output / "baseline-candidate.json", candidate)
+    write(output / "baseline-changes.json", changes)
+    result = {
+        "baseline_changes": str(output / "baseline-changes.json"),
+        "eligibility_change_count": count,
+        "eligibility_changes_accepted": bool(count and accept),
+        "refresh_adopted": False,
+    }
+    if count and not accept:
+        result["refresh_rejected"] = (
+            "Scoring eligibility changed; inspect baseline-changes.json before explicitly "
+            "rerunning with --accept-eligibility-changes"
+        )
+        return result
+    if digest(lock_path) != previous_sha:
+        raise ValueError("Prior lock changed during refresh; candidate not adopted")
+    pending = lock_path.with_suffix(".json.pending")
+    write(pending, candidate)
+    os.replace(pending, lock_path)
+    result["refresh_adopted"] = True
+    result["refreshed_lock_sha256"] = digest(lock_path)
+    return result

@@ -10,7 +10,13 @@ from unittest.mock import Mock, patch
 
 from accuracy.alias_cases import normalized, xml_semantics
 from accuracy.core import Context, aggregate, digest, identity, regressions, write
-from accuracy.refresh import baseline_changes, invariant_failures, master_entry, validate_inventory
+from accuracy.refresh import (
+    adopt_refresh,
+    baseline_changes,
+    invariant_failures,
+    master_entry,
+    validate_inventory,
+)
 from accuracy.studio_cases import chords, invalid_string_shape
 from accuracy.tone_cases import guitar_numeric_metrics
 
@@ -201,6 +207,8 @@ class RegressionGateTest(unittest.TestCase):
             }
             write(dest / "result.json", record)
             prior = {
+                "inventory": "run/inventory.json",
+                "sha256": digest(dest / "inventory.json"),
                 "noise": {"arrangement/nonband/f1": 1e-9},
                 "noise_basis": "fixed",
                 "baseline": {
@@ -219,8 +227,11 @@ class RegressionGateTest(unittest.TestCase):
             )
             self.assertEqual(entry["baseline"]["full"]["metrics"]["chord/seg"]["value"], 0.547685)
             self.assertEqual(entry["noise"]["chord/seg"], 1e-9)
-            changes = baseline_changes({"areas": {"probe": prior}}, {"areas": {"probe": entry}})
+            changes = baseline_changes(
+                {"areas": {"probe": prior}}, {"areas": {"probe": entry}}, root
+            )
             self.assertEqual(changes["probe"]["full"]["chord/seg"]["previous"]["value"], 0.56)
+            self.assertEqual(len(changes["probe"]["item_metric_changes"]), 2)
             reverted = [
                 {
                     "cohort": "arrangement",
@@ -230,6 +241,81 @@ class RegressionGateTest(unittest.TestCase):
                 }
             ]
             self.assertTrue(regressions(aggregate(reverted), entry["noise"]))
+
+    def test_refresh_rejects_reviewers_two_full_only_conditional_case_swap(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            area, cohort, metric = "score-loss", "bass", "band-live/chord_jaccard"
+            lost, gained = "slakh-Track02069-S11", "slakh-Track02037-S00"
+            # The historical values intentionally differ from the previously adopted
+            # receipt. Comparing against history would miss this exact replacement.
+            historical = [
+                {"cohort": cohort, "id": name, "expected": {metric: value}}
+                for name, value in (
+                    ("fast-case", None),
+                    (lost, None),
+                    (gained, 0.5),
+                    ("retained", 1.0),
+                )
+            ]
+            inv = {"files": {}, "fast": historical[:1], "full": historical}
+            self.assertTrue({lost, gained}.isdisjoint({r["id"] for r in inv["fast"]}))
+            template = {"noise": {}, "noise_basis": "fixed"}
+
+            def entry(folder, values):
+                folder.mkdir()
+                write(folder / "inventory.json", inv)
+                rows = [
+                    {**row, "actual": {metric: value}}
+                    for row, value in zip(historical, values, strict=True)
+                ]
+                write(
+                    folder / "result.json",
+                    {
+                        "area": area,
+                        "mode": "full",
+                        "injected": False,
+                        "refresh": True,
+                        "invariant_failures": [],
+                        "inventory_sha256": digest(folder / "inventory.json"),
+                        "items": rows,
+                    },
+                )
+                return master_entry(area, root, folder, "master", template)
+
+            previous = {"areas": {area: entry(root / "previous", (None, 0.5, None, 1.0))}}
+            candidate = {"areas": {area: entry(root / "new", (None, None, 0.5, 1.0))}}
+            self.assertEqual(
+                previous["areas"][area]["baseline"], candidate["areas"][area]["baseline"]
+            )
+            lock = root / "lock.json"
+            write(lock, previous)
+            sha = digest(lock)
+            rejected = root / "rejected"
+            rejected.mkdir()
+            result = adopt_refresh(previous, candidate, root, rejected, lock, sha)
+            self.assertFalse(result["refresh_adopted"])
+            self.assertEqual(result["eligibility_change_count"], 2)
+            self.assertEqual(digest(lock), sha)
+            changes = json.loads((rejected / "baseline-changes.json").read_text())
+            expected = [
+                {
+                    "cohort": cohort,
+                    "id": gained,
+                    "metric": metric,
+                    "previous": None,
+                    "current": 0.5,
+                },
+                {"cohort": cohort, "id": lost, "metric": metric, "previous": 0.5, "current": None},
+            ]
+            self.assertEqual(changes, {area: {"eligibility_changes": expected}})
+            accepted = root / "accepted"
+            accepted.mkdir()
+            result = adopt_refresh(previous, candidate, root, accepted, lock, sha, accept=True)
+            self.assertTrue(result["refresh_adopted"])
+            self.assertTrue(result["eligibility_changes_accepted"])
+            self.assertEqual(json.loads(lock.read_text()), candidate)
+            self.assertEqual(json.loads((accepted / "baseline-changes.json").read_text()), changes)
 
     def test_refresh_refuses_broken_alias_parity_and_physical_outputs(self):
         self.assertTrue(

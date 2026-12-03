@@ -13,7 +13,7 @@ from pathlib import Path
 
 from accuracy.core import Context, aggregate, digest, load, regressions, write
 from accuracy.refresh import (
-    baseline_changes,
+    adopt_refresh,
     invariant_failures,
     master_entry,
     receipt_items,
@@ -261,8 +261,6 @@ def run(args):
                 for area in AREAS
             },
         }
-        write(output / "baseline-candidate.json", candidate)
-        write(output / "baseline-changes.json", baseline_changes(freeze, candidate))
         if (
             digest(LOCK) != overall["baseline_sha256"]
             or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -270,11 +268,20 @@ def run(args):
             or subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True).strip()
         ):
             raise ValueError("Checkout or prior lock changed during refresh; candidate not adopted")
-        pending = LOCK.with_suffix(".json.pending")
-        write(pending, candidate)
-        os.replace(pending, LOCK)
-        overall["refreshed_lock_sha256"] = digest(LOCK)
-        overall["baseline_changes"] = str(output / "baseline-changes.json")
+        overall.update(
+            adopt_refresh(
+                freeze,
+                candidate,
+                data,
+                output,
+                LOCK,
+                overall["baseline_sha256"],
+                accept=getattr(args, "accept_eligibility_changes", False),
+            )
+        )
+        if not overall["refresh_adopted"]:
+            print(overall["refresh_rejected"], flush=True)
+            bad = True
     write(output / "summary.json", overall)
     print(f"Accuracy suite receipt: {output / 'summary.json'}", flush=True)
     return int(bad)
@@ -298,6 +305,11 @@ def main():
         action="store_true",
         help="Measure all full frozen cohorts on the current rebased master and update the lock",
     )
+    parser.add_argument(
+        "--accept-eligibility-changes",
+        action="store_true",
+        help="Explicitly accept reviewed changes in which full cases score conditional metrics",
+    )
     parser.add_argument("--inventory", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker", choices=AREAS, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
@@ -306,6 +318,8 @@ def main():
         parser.error(
             "--refresh-baseline requires all areas and no injection or inventory-only mode"
         )
+    if args.accept_eligibility_changes and (not args.refresh_baseline or args.worker):
+        parser.error("--accept-eligibility-changes requires a parent baseline refresh")
     if args.worker:
         return worker(
             args.worker,

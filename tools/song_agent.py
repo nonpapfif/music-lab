@@ -153,6 +153,16 @@ def load_evidence(path: Path, config: Record) -> Record:
         )
     ):
         raise ValueError(f"Key receipt disagrees with verified producer output: {path}")
+    if record["step"] == "guitar_tone" and record["status"] in ("complete", "partial"):
+        artifacts = {item["path"] for item in record["artifacts"]}
+        for part in record["data"]["parts"]:
+            if part["status"] != "candidate":
+                continue
+            report = Path(part["report_path"]).resolve()
+            if str(report) not in artifacts or part["report"] != read(report):
+                raise ValueError(
+                    f"Guitar tone receipt disagrees with verified renderer: {path}"
+                )
     return record
 
 

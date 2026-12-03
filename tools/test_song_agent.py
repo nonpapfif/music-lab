@@ -477,6 +477,13 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("QC block candidates", rendered)
         self.assertIn("Tone unavailable", rendered)
         self.assertNotIn("bass-guitar", rendered)
+        receipt = self.root / record["id"] / "evidence.json"
+        agent.load_evidence(receipt, self.config)
+        record["data"]["parts"][0]["report"]["qc"] = {"blocks": [{"name": "invented"}]}
+        receipt.write_text(json.dumps(record))
+        receipt.with_suffix(".sha256").write_text(agent.digest(receipt))
+        with self.assertRaisesRegex(ValueError, "disagrees with verified renderer"):
+            agent.load_evidence(receipt, self.config)
 
     def test_preserved_result_and_provenance(self):
         calls = []

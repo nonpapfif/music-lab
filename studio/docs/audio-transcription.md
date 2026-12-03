@@ -33,7 +33,7 @@ MIDI uses 120 BPM to encode elapsed time. Use the exact stem IDs from `inspect-s
 The flag `--stem` can be repeated. [Model and pilot inventory](transcription-migration-inventory.md)
 covers source versions, local checkpoints, TabCNN, Tsumugi, and MuScriptor.
 
-For explicitly labeled guitar stems, Basic Pitch uses frame threshold 0.47 and onset-peak
+For an isolated explicitly labeled guitar stem, Basic Pitch uses frame threshold 0.47 and onset-peak
 threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder changes only
 note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar
 tuning splits and measured on their separate test splits: GuitarSet onset+pitch F1 0.640 to
@@ -54,6 +54,22 @@ guitar spans, not the revised releases; the arrangement still uses the refined s
 This is a noise-evidence heuristic, not a live-venue classifier.
 The input recording and delivered stems are never rewritten. See the
 [live-condition benchmark](../research/live-transcription.md).
+Those splits are held out from decoder tuning, not from Basic Pitch's published training corpora.
+For guitar in a verified SW Fixed separation bundle or alongside aligned accompaniment,
+use a separate onset-led decoder. Its frame threshold is 0.38, onset-peak threshold 0.70,
+minimum four frames, and release after two consecutive below-threshold frames.
+Strong residual legato activity is retained, and each candidate is anchored to a nearby
+pitch-specific attack within seven frames without crossing the previous same-pitch release.
+Studio also uses this decoder for estimated guitar tracks from its own separator.
+The frozen human Guitar-TECHS/MUSDB controlled mixtures improved separated guitar
+onset+pitch F1 from 0.444 to 0.671 on 26 recordings (paired composition bootstrap
+95% improvement interval +0.174 to +0.287); onset+offset F1 rose from 0.262 to 0.474.
+The 12 official music performances alone improved onset F1 from 0.521 to 0.690.
+This does not assume standard tuning, filter a note solely because of a competing stem,
+or change separation audio. The isolated guitar settings and non-guitar note decoders
+remain unchanged. Full score accuracy, other separators, and actual concert recordings
+remain unverified. See the [guitar mixture benchmark](../research/guitar-mix-notes.md).
+
 For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
 ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
 (32 stems); absolute accuracy remains low and no human-performed synth reference was tested.

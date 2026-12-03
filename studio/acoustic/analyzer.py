@@ -27,6 +27,7 @@ from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
 from .structure import estimate_sections, rank_phrases
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
+from .transcription_instruments import has_guitar_mix_context
 from .transcription_instruments import source_family as transcription_family
 from .tsumugi import transcribe_bass, validate_bass_assets
 
@@ -160,6 +161,7 @@ class AudioAnalyzer:
         residual = mix.copy()
         harmony_audio = HarmonyAudio(mix)
         comparison_tracks = {t.name: t for t in tracks if t.origin.endswith("_estimate")}
+        guitar_mix_context = has_guitar_mix_context(t.name for t in tracks)
         comparisons: dict[str, Audio] = {}
         prefetched: dict[str, list[NoteSpan]] = {}
         nonband_tracks = [t for t in tracks if transcription_family(t.name) in NONBAND_CORE_RATIOS]
@@ -226,6 +228,7 @@ class AudioAnalyzer:
                     and np.array_equal(x, mix)
                 ),
                 guitar_baseline=guitar_baseline,
+                guitar_from_mix=guitar_mix_context or origin.endswith("_estimate"),
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

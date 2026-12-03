@@ -33,6 +33,26 @@ def key_label(label: str | None) -> str | None:
     return f"{root} {mode.lower()}"
 
 
+def reference_chords(item: Record) -> list[list[Any]]:
+    chords = item["chords"]
+    if item["dataset"] == "slakh":
+        # The previous all-source MIDI can include tracks that were never rendered.
+        # Reuse the exact source indices from the frozen separation record.
+        dry_record = json.loads((Path(item["dry"]) / "record.json").read_text())
+        yaml = importlib.import_module("yaml")
+        meta = yaml.safe_load(Path(item["metadata"]).read_text())["stems"]
+        rendered = {
+            index for index, name in enumerate(meta) if name in dry_record["label_assignments"]
+        }
+        chords = midi_chords(
+            Path(item["annotation"]),
+            item["offset"],
+            item["duration"],
+            instrument_indices=rendered,
+        )
+    return chords
+
+
 def harmony_row(item: Record, row: Record, root: Path) -> Record:
     target = root / "harmony" / item["id"] / row["condition"] / "metrics.json"
     if target.exists():
@@ -49,22 +69,7 @@ def harmony_row(item: Record, row: Record, root: Path) -> Record:
         stems={"guitar": path} if guitar else None,
         steps_per_beat=4,
     )
-    chords = item["chords"]
-    if not guitar:
-        # The previous all-source MIDI can include tracks that were never rendered.
-        # Reuse the exact source indices from the frozen separation record.
-        dry_record = json.loads((Path(item["dry"]) / "record.json").read_text())
-        yaml = importlib.import_module("yaml")
-        meta = yaml.safe_load(Path(item["metadata"]).read_text())["stems"]
-        rendered = {
-            index for index, name in enumerate(meta) if name in dry_record["label_assignments"]
-        }
-        chords = midi_chords(
-            Path(item["annotation"]),
-            item["offset"],
-            item["duration"],
-            instrument_indices=rendered,
-        )
+    chords = reference_chords(item)
     reference = adjusted_reference(chords, source["duration_seconds"])
     estimate = markings(source)
     key = key_label(item["key"])

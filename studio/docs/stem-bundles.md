@@ -86,6 +86,11 @@ SonicSets piano excerpts (+1.18 dB SDR and +9.34 dB SI-SDR mean paired).
 The latter mean SI-SDR gain is influenced by one failed SW estimate; the
 median paired gain is +1.20 dB. Direct Mega can beat the blend, and standalone
 synth accuracy remains unresolved. Guitar output is unchanged by this profile.
+Three further piano-only Slakh holdout excerpts did not improve in standard
+SDR; active-reference SDR was essentially unchanged on average, as was
+SI-SDR. Use the existing piano model for known piano-only recordings unless
+an alternate estimate is justified by comparison. The grouped option is
+intended for keyboard mixtures, not a universal replacement for piano.
 See the measured per-item evidence in
 `/Volumes/external/music/experiments/accuracy-20261203/separation-sdr/REPORT.md`.
 

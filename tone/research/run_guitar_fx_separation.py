@@ -38,8 +38,8 @@ def reserve_next(reservation: Path, lines: list[str]) -> None:
         reservation.unlink()
 
 
-def run_one(root: Path) -> int:
-    """Use one exclusive turn; yield after a batch if another worker is waiting."""
+def run_one(root: Path, *, exclusive_window: bool = False) -> int:
+    """Use one turn; a supervisor-granted window may cover multiple batches."""
     shared = root.parent
     lock = shared/"sep.lock"
     reservation = shared/"sep.reserved"
@@ -112,7 +112,7 @@ def run_one(root: Path) -> int:
             lines = queue_lines(queue)
             # Leave a safety margin before the 60-minute turn limit.
             elapsed = time.monotonic()-began
-            if lines or elapsed + max(600, 1.5*duration) >= 3600:
+            if (lines and not exclusive_window) or elapsed + max(600, 1.5*duration) >= 3600:
                 if not any(worker(line) == WORKER for line in lines):
                     lines.append(entry)
                 write_queue(queue, lines)
@@ -132,5 +132,7 @@ def run_one(root: Path) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--exclusive-window", action="store_true",
+                        help="Use only with a supervisor-granted multi-batch turn")
     args = parser.parse_args()
-    raise SystemExit(run_one(args.root))
+    raise SystemExit(run_one(args.root, exclusive_window=args.exclusive_window))

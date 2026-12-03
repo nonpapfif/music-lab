@@ -211,6 +211,8 @@ PYTHONPATH=. uv run --locked python research/guitar_fx_round2_fit.py "$experimen
 
 The separator command requires the shared queue/lock to permit this worker and
 respects queued turns; it may return 75 when another worker is reserved or waiting.
+Only an explicitly supervisor-granted multi-batch turn permits `--exclusive-window`;
+that option still keeps the 60-minute lock limit and requeues pending work.
 Resume pending batches only when authorized by the queue. The 280 prepared mix
 windows have disjoint player and backing-track splits. All receipts, rendered audio,
 fitted models and per-domain scored items remain in `round2/` outside Git.

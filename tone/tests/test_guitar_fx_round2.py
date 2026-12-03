@@ -138,6 +138,26 @@ class Round2Test(unittest.TestCase):
                              "other worker\nacc-guitar-fx guitar-dispatch\n")
             self.assertEqual((shared/"sep.reserved").read_text().strip(), "other worker")
 
+    def test_supervisor_window_can_run_more_than_one_batch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = Path(tmp)
+            root = shared/"guitar-fx"
+            for name in ("train-00", "train-01"):
+                batch = root/"round2"/"sep"/name
+                batch.mkdir(parents=True)
+                (batch/"manifest.json").write_text("[]")
+            (shared/"sep.queue").write_text("acc-guitar-fx guitar-dispatch\nother worker\n")
+            (shared/"sep.reserved").write_text("acc-guitar-fx guitar-dispatch")
+            proc = MagicMock(returncode=0)
+            with (patch.dict(os.environ, {"MCOPY_ASSETS_ROOT": tmp}),
+                  patch("research.run_guitar_fx_separation.subprocess.Popen",
+                        return_value=proc) as process):
+                self.assertEqual(run_one(root, exclusive_window=True), 0)
+                self.assertEqual(process.call_count, 2)
+            self.assertFalse((shared/"sep.lock").exists())
+            self.assertEqual((shared/"sep.queue").read_text(), "other worker\n")
+            self.assertEqual((shared/"sep.reserved").read_text().strip(), "other worker")
+
     def test_reservation_prevents_start(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             shared = Path(tmp)

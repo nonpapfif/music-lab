@@ -58,3 +58,14 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
 
 - Confidence: low on original-song FX attribution; [corrected controlled-render report](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md) documents separated-domain misses, exact harmony ambiguity and weak correction controls. A lag is not a confirmed echo; no positive decision is not evidence of absence.
 - Reviewer: automated exact field read-back through `build_mantra` on the legacy template and all 21 candidate dictionaries on a current 1.2.1 template. Real-song AU playback and human listening remain pending.
+
+## Guitar effects measurement candidates (2026-12-03)
+
+- Existing BS Roformer SW Fixed guitar estimate: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/thornapple-lion-on-the-shore/local/bs-roformer-sw-fixed-installed/guitar.flac`
+- Stem SHA-256: `8190192e9f6eb798cd3e88acb53f4b1600b554f10a124684ea7db1f0e4961685`; analyzed 33/34 fixed windows; last classified window ends at 340.00 s. Quiet windows were not classified.
+- Method: Codex guitar-fx worker, signal features and controlled-render-tuned classifier. Calibration uses human GuitarSet pickup recordings with known effects, not this recording's rig.
+- Model SHA-256: `d8e08776215c3bd514cff7e19245c435a13aaa99dd956fb0ba75451bde519eae`
+- Gain candidates across analyzed windows: crunch: 30/33, clean: 3/33. These are model classifications, not confirmed gain levels.
+- Window-level effect estimates, measurements and QC starting values: `/Volumes/external/music/experiments/accuracy-20261203/guitar-fx/songs/thornapple-lion-on-the-shore.json`
+- Confidence: low for exact original effects or settings. Transfer to Archetype AUs was weaker than fixed rules, and separation reduced controlled-render accuracy. The archived separation review is not listening-verified.
+- Reviewer: pending the user's ear; no human listening or QC hardware validation was performed. No preset was applied.

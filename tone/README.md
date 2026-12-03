@@ -197,6 +197,109 @@ confirmed standard-8 MIDI addressing and scene selection using a one-off sender.
 and its first actual save/reload still require supervised hardware validation; sound and level
 remain unverified.
 
+## Guitar stem effect candidates
+
+Analyze a mono or stereo guitar estimate locally using the existing Tone runtime.
+The command reads one 1–60 second window and emits JSON; no Quad Cortex connection
+or preset write is involved.
+
+```sh
+uv run --locked python -m guitar_fx /path/to/guitar.flac --start 30 --duration 10 --bpm 105
+```
+
+For the measured candidate, pass a locally fitted model JSON explicitly:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+uv run --locked python -m guitar_fx /path/to/guitar.flac --duration 10 \
+  --bpm 105 --model "$experiment/guitar_fx_model.json"
+```
+
+The 2026-12-03 benchmark improved the ten-head mean balanced accuracy from 42.7% to
+68.9% on 560 controlled held-out GuitarSet pickup renders (67.5% on the persisted WAVs,
+versus 42.7% rules). It did not improve the AU
+transfer score (73.4% rules versus 69.6% fitted) and separation reduced the fitted
+score. The model is therefore opt-in and its real-stem output remains pending listening.
+The signal-only rules are a diagnostic baseline, not a verified FX transcription.
+Measurements include crest, spectral envelope and percentiles, side-energy fraction,
+periodicity and echo recurrence. The candidate chain uses the native QC catalog and the
+existing guitar recipe. Its block values require level-matched listening on the user's
+instrument; they are not recovered plugin parameters. Supply recording BPM explicitly
+to derive a potential delay subdivision.
+
+The local benchmark in `research/guitar_fx_evaluate.py` renders published pickup recordings
+through controlled settings with source-disjoint training, tuning and test data.
+Use a separate experiment directory for datasets, render audio, model JSON and results:
+
+```sh
+experiment=/path/to/new/experiment
+mkdir -p "$experiment"/{data,renders,logs}
+python3 research/guitar_fx_data.py "$experiment/data/guitarset"
+PYTHONPATH=. uv run --locked python research/guitar_fx_evaluate.py "$experiment"
+PYTHONPATH=. uv run --locked python research/guitar_fx_evaluate.py "$experiment" --score-files
+```
+
+The data helper uses a pinned CC BY 4.0 GuitarSet pickup mirror; training, tuning and
+test are disjoint by original player. The test metrics and item-level labels/predictions
+are saved under the experiment directory. `--score-files` uses the frozen model and
+persisted held-out WAVs, without fitting. See the experiment's `REPORT.md` for tolerances,
+AU/BS Roformer/agy checks, limitations, and the four existing song-stem candidates.
+The model JSON includes training features and fitted coefficients, so do not put it or
+rendered audio in Git. No device control is implemented in this analyzer.
+
+### Real-plugin and separated-domain benchmark
+
+Round 2 uses the same player-disjoint GuitarSet sources, re-read at four seconds,
+and actual Nolly X, Cory Wong X and Tim Henson X AU settings with exact readback
+receipts. The five shared effect-presence heads have compatible labels across the
+synthetic, AU and separated domains. The independently fitted subtype heads remain
+hypotheses; an AU reverb switch does not supply a room/hall ground truth. Nominal
+amp and cab dial probes do not imply a universal QC gain or physical cabinet setting.
+
+The tuning-selected separation-trained RBF-capable model improved the common
+five-head balanced recall on the 240 held-out real-plugin AU clips from 47.77% to
+72.54%, and on 120 separated held-out clips from 46.06% to 70.04% (60 AU and
+60 synthetic origins). Original comparable-label balanced recall increased from
+64.81% to 76.46% on AU and 36.00% to 59.66% after separation. The experiment
+retains four predeclared alternatives and the frozen Round-1 comparison.
+Exact numeric/subtype parameters are still uncertain, including delay-time accuracy.
+The opt-in artifact is:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+uv run --locked python -m guitar_fx /path/to/guitar.flac --model "$experiment/round2/models/selected-model.json"
+```
+
+The version-2 fitted-model format supports presence gating and optional nonlinear
+ridge heads. The old version-1 artifact remains supported. The CLI uses the saved
+model's benchmark window when no duration is specified; a different window is flagged.
+Nothing applies presets or changes the default separation route.
+
+The experiment uses the established external experiment root and installed runtime:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+for plugin in Nolly 'Cory Wong' 'Tim Henson'; do
+  PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --plugin "$plugin"
+done
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" \
+  --backing /path/to/slakh-test-excerpts
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+PYTHONPATH=. uv run --locked python research/run_guitar_fx_separation.py "$experiment"
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --collect-separated
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_fit.py "$experiment"
+```
+
+The separator command requires the shared queue/lock to permit this worker and
+respects queued turns; it may return 75 when another worker is reserved or waiting.
+Only an explicitly supervisor-granted multi-batch turn permits `--exclusive-window`;
+that option still keeps the 60-minute lock limit and requeues pending work.
+Resume pending batches only when authorized by the queue. The 280 prepared mix
+windows have disjoint player and backing-track splits. All receipts, rendered audio,
+fitted models and per-domain scored items remain in `round2/` outside Git.
+The two-domain `--no-sep` ablation is a separate comparison, not a substitute for
+the measured separated-domain benchmark.
+
 ## Verify
 
 ```sh

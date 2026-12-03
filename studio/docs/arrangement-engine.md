@@ -25,7 +25,10 @@ individual decisions, allocation method and guide paths.
   rhythmic stab, sustain or harmony. It admits complete note spans (octave reductions
   allowed), prioritizing the upper line, musical importance and source note coverage.
   It can add a line to a busy piano or guitar without removing or moving existing notes.
-  The combined physical shape must fit two hands or the guitar's six strings and 21 frets;
+  The combined physical shape must fit two hands or the guitar's six strings and 21 frets.
+  A grandfathered core guitar chord beyond 21 frets is revoiced, or reduced when no legal
+  fingering exists; the source ledger and explicit change mark remain.
+  The
   keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
   limits still apply. A synth carries one suggested sound type, not an assumed split/layer.
   This is a two-stage heuristic, not a proof of globally optimal non-band coverage.

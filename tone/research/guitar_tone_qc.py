@@ -61,6 +61,7 @@ def freeze(root: Path, source: Path, di_dir: Path, labels: Path) -> None:
     save(out/"provenance.json", {"preset_document": str(docs), "preset_sha256": sha(docs),
                                 "levels": str(source/"scene-levels.csv"),
                                 "levels_sha256": sha(source/"scene-levels.csv"),
+                                "labels_sha256": sha(labels),
                                 "split_sha256": sha(out/"split.json"),
                                 "test_only": True,
                                 "capture_chain": "DI P1 -> QC In 1/Out 3 mono; master 50"})
@@ -158,8 +159,9 @@ def run(root: Path, model_path: Path, mode: str, item: str | None) -> None:
 def summarize(root: Path, mode: str) -> None:
     qc = root/"qc-transfer"
     rows = [json.loads(p.read_text()) for p in sorted((qc/mode).glob("*/result.json"))]
-    if not rows:
-        raise ValueError("No results")
+    expected = len(json.loads((qc/"split.json").read_text()))
+    if len(rows) != expected:
+        raise ValueError(f"Incomplete QC transfer {mode}: {len(rows)}/{expected}")
     cluster = [r["row"]["id"][:2] for r in rows]
     out: dict[str, Any] = {"n": len(rows)}
     for metric in ("distance", "logmel_db"):
@@ -187,6 +189,23 @@ def summarize(root: Path, mode: str) -> None:
             values = [e[k] for e in err if k in e]
             out[name+"_conditional_numeric"][k] = {
                 "n": len(values), "mae": float(np.mean(values)) if values else None}
+    out["paired_switch_error_gain"] = {
+        k: paired([r["scores"]["baseline"]["parameter_errors"]["switch_errors"][k] -
+                   r["scores"]["matched"]["parameter_errors"]["switch_errors"][k]
+                   for r in rows], cluster)
+        for k in out["baseline_switch_errors"]}
+    out["paired_numeric_common"] = {}
+    for k in out["baseline_conditional_numeric"]:
+        common = [r for r in rows if all(k in r["scores"][name]["parameter_errors"]
+                                        for name in ("baseline", "matched"))]
+        before = [r["scores"]["baseline"]["parameter_errors"][k] for r in common]
+        after = [r["scores"]["matched"]["parameter_errors"][k] for r in common]
+        out["paired_numeric_common"][k] = {"n": len(common)}
+        if common:
+            out["paired_numeric_common"][k].update(
+                baseline=float(np.mean(before)), matched=float(np.mean(after)),
+                gain=paired([b-a for a, b in zip(after, before, strict=True)],
+                            [r["row"]["id"][:2] for r in common]))
     save(qc/f"{mode}-summary.json", out)
 
 

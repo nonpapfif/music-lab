@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -13,12 +14,128 @@ from acoustic.file_identity import file_sha256
 from acoustic.guitar_mix_decoder import decode_guitar_mix
 from acoustic.note_model import MARGIN, OUTPUT_FRAMES, BasicPitch
 from acoustic.transcription import GridTranscriber
-from acoustic.transcription_instruments import SW_FIXED_SHA256
+from acoustic.transcription_instruments import SW_FIXED_ID, SW_FIXED_SHA256, sw_guitar_stems
 from audio_transcription import inspect_stems
 from research.guitar_mix_notes import STEP, Policy, decode_policy
 from stem_transcription import write_candidates
 
 SELECTED = Policy(frame=0.38, onset=0.70, minimum=4, anchor=7, method="onset", gap=2)
+
+
+def live_model(component: dict[str, Any], route: str = "sw") -> dict[str, Any]:
+    identity = {
+        "profile": "live-video-ensemble",
+        "version": 1,
+        "components": {SW_FIXED_ID: component},
+        "routes": {"guitar": route},
+    }
+    return {
+        "id": "live-video-ensemble",
+        "runner": "local-ensemble",
+        **identity,
+        "sha256": hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest(),
+    }
+
+
+@pytest.fixture
+def alternate_sw(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    from acoustic import transcription_instruments
+    from stem_separation import registry
+    from stem_separation import separation_model_worker as worker
+
+    root = tmp_path / "assets"
+    root.mkdir()
+    (root / "config.yaml").write_text("settings")
+    (root / "weights.ckpt").write_bytes(b"weights")
+    alternate = tmp_path / "alternate-assets"
+    alternate.symlink_to(root, target_is_directory=True)
+    registry_path = tmp_path / "registry.json"
+    registry_path.write_text(
+        json.dumps(
+            {
+                "models": [
+                    {
+                        "id": SW_FIXED_ID,
+                        "runner": "msst",
+                        "model_dir": ".",
+                        "config": "config.yaml",
+                        "checkpoint": "weights.ckpt",
+                        "assets": [{"path": "config.yaml"}, {"path": "weights.ckpt"}],
+                        "device": "mps",
+                    }
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(registry, "PACKAGED_REGISTRY", registry_path)
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(root))
+    original = registry.read_models(registry_path)[0]
+    original_assets = worker.model_asset_hashes(original)
+    native = worker.model_identity_sha256(original, original_assets)
+    portable = worker.model_functional_sha256(original, original_assets, root)
+    monkeypatch.setattr(transcription_instruments, "SW_FIXED_FUNCTIONAL_SHA256", portable)
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(alternate))
+    moved = registry.read_models(registry_path)[0]
+    moved_assets = worker.model_asset_hashes(moved)
+    moved_native = worker.model_identity_sha256(moved, moved_assets)
+    assert native != moved_native
+    assert worker.model_functional_sha256(moved, moved_assets, alternate) == portable
+    return {"id": SW_FIXED_ID, "runner": "msst", "sha256": moved_native}
+
+
+def test_alternate_root_requires_both_native_receipt_and_functional_identity(
+    alternate_sw: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    from stem_separation import registry
+    from stem_separation import separation_model_worker as worker
+
+    bundle = {
+        "model": alternate_sw,
+        "source_audio_sha256": "1" * 64,
+        "stems": {"guitar": {"sha256": "2" * 64}},
+    }
+    assert sw_guitar_stems(bundle) == {"guitar": "2" * 64}
+    assert sw_guitar_stems({**bundle, "model": {**alternate_sw, "sha256": "0" * 64}}) == {}
+    # A changed config with a freshly valid native receipt is still not the evaluated model.
+    (tmp_path / "assets/config.yaml").write_text("changed")
+    changed = registry.read_models(registry.PACKAGED_REGISTRY)[0]
+    new_native = worker.model_sha256(changed)
+    assert new_native != alternate_sw["sha256"]
+    assert sw_guitar_stems({**bundle, "model": {**alternate_sw, "sha256": new_native}}) == {}
+    assert sw_guitar_stems(bundle) == {}
+    (tmp_path / "assets/config.yaml").write_text("settings")
+    (tmp_path / "assets/weights.ckpt").write_bytes(b"different weights")
+    assert (
+        sw_guitar_stems(
+            {**bundle, "model": {**alternate_sw, "sha256": worker.model_sha256(changed)}}
+        )
+        == {}
+    )
+
+
+def test_live_ensemble_requires_declared_sw_route_component_and_output() -> None:
+    sw = {"id": SW_FIXED_ID, "runner": "msst", "sha256": SW_FIXED_SHA256}
+    model = live_model(sw)
+    bundle = {
+        "model": model,
+        "source_audio_sha256": "1" * 64,
+        "stems": {"lead-guitar-1": {"sha256": "2" * 64, "model_output": "guitar"}},
+    }
+    assert sw_guitar_stems(bundle) == {"lead-guitar-1": "2" * 64}
+    assert sw_guitar_stems({**bundle, "model": live_model(sw, "mega")}) == {}
+    assert sw_guitar_stems({**bundle, "model": live_model({**sw, "id": "unknown"})}) == {}
+    assert sw_guitar_stems({**bundle, "model": {**model, "sha256": "0" * 64}}) == {}
+    assert sw_guitar_stems({**bundle, "stems": {"guitar": {"sha256": "2" * 64}}}) == {}
+    assert (
+        sw_guitar_stems(
+            {
+                **bundle,
+                "stems": {"guitar": {"sha256": "2" * 64, "model_output": "piano"}},
+            }
+        )
+        == {}
+    )
 
 
 def model_with_short_note() -> BasicPitch:
@@ -193,11 +310,14 @@ def test_raw_guitar_context_does_not_require_selecting_companion(
 
 
 @pytest.mark.parametrize("companions", [[], ["bass"]])
+@pytest.mark.parametrize("producer", ["direct", "ensemble", "alternate", "alternate-ensemble"])
 def test_studio_cli_imports_verified_bundle(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     companions: list[str],
+    producer: str,
+    request: pytest.FixtureRequest,
 ) -> None:
     from acoustic import analyzer
     from studio import main
@@ -214,7 +334,18 @@ def test_studio_cli_imports_verified_bundle(
     for name in ["lead-guitar-1", *companions]:
         path = tmp_path / f"{name}.flac"
         sf.write(path, np.full((44100, 2), 0.01), 44100)
-        stems[name] = {"path": path.name, "sha256": file_sha256(path)}
+        stems[name] = {
+            "path": path.name,
+            "sha256": file_sha256(path),
+            "model_output": "guitar" if name == "lead-guitar-1" else name,
+        }
+    evidence = (
+        request.getfixturevalue("alternate_sw")
+        if producer.startswith("alternate")
+        else {"id": SW_FIXED_ID, "runner": "msst", "sha256": SW_FIXED_SHA256}
+    )
+    if "ensemble" in producer:
+        evidence = live_model(evidence)
     identity = {
         "recording_id": file_sha256(mix),
         "source_audio_sha256": file_sha256(mix),
@@ -239,13 +370,21 @@ def test_studio_cli_imports_verified_bundle(
                 "sample_rate": 44100,
                 "channels": 2,
                 "frames": 44100,
-                "model": {"id": "guitar-bsroformer", "sha256": SW_FIXED_SHA256},
+                "model": evidence,
                 "stems": stems,
                 "layer_map": {"path": layers.name, "sha256": file_sha256(layers)},
             }
         )
     )
-    assert inspect_stems(manifest)["stem_paths"]["lead-guitar-1"]
+    inspected = inspect_stems(manifest)
+    assert inspected["stem_paths"]["lead-guitar-1"]
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    written = write_candidates(
+        raw, inspected, ["lead-guitar-1"], 1.0, 120, "basic-pitch", model, ([], 0, 0)
+    )
+    record = json.loads((raw / written[0]["notes"]["path"]).read_text())
+    assert [n["pitch"] for n in record["notes"]] == [40]
     assert (
         main(
             [

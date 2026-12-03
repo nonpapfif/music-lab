@@ -57,7 +57,10 @@ improve, so this is an explicit option rather than a default change. The manifes
 `ranking_score` and `factory_ranking`; fine search, original `score`, its components and
 reload validation remain unchanged.
 
-The separated-reference experimental ranker is an explicit option. Pass the raw `synth.wav`
+The separated-reference experimental ranker is an explicit option. The independent
+216-query test tied the baseline in top-1 retrieval (173/216); top-5 increased
+from 195 to 197 and seed parameter MAE decreased from 0.20840 to 0.19859.
+The paired top-1 interval includes zero, so the baseline remains the default. Pass the raw `synth.wav`
 as the reference and provide all nine other model outputs (exactly the same stereo 48 kHz
 sample count, same timeline, and unchanged relative gains). The JSON map uses paths relative
 to its own directory or absolute WAV paths:

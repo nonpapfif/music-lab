@@ -46,6 +46,7 @@ AREAS = {
     "structure": ("studio", "structure_cases", "structure"),
     "nonband-audio": ("studio", "nonband_audio_cases", "nonband_audio"),
     "live-release": ("studio", "live_release_cases", "live_release"),
+    "guitar-technique": ("studio", "guitar_technique_cases", "guitar_technique"),
 }
 HEAVY_AREAS = set()
 

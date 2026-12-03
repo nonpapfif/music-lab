@@ -190,6 +190,16 @@ uv run --locked python -m studio run reference.flac runs --backend auto \
   --stem synth=minifreak.flac --synth-pitch-ranker
 ```
 
+The separately measured general synth combiner is selected instead with
+`--synth-pitch-combined`. Use it for reviewed synth evidence, not as an automatic
+arrangement correction. The two pitch options cannot be combined.
+
+```sh
+uv run --locked python -m studio run reference.flac runs --backend auto \
+  --stem synth=general-synth.flac --synth-pitch-combined
+```
+
+
 This requires an aligned recognized synth-family stem and the existing Basic Pitch checkpoint.
 It is not a default or a general synthesizer MIDI-register correction. The independent MiniFreak
 render benchmark improved raw onset/pitch and register measures, but the frozen Slakh register

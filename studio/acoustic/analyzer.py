@@ -55,6 +55,7 @@ class AudioAnalyzer:
         tsumugi_bass: bool = False,
         synth_pitch_ranker: bool = False,
         guitar_palm_mute: bool = False,
+        synth_pitch_combined: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -66,6 +67,10 @@ class AudioAnalyzer:
             raise ValueError("steps_per_beat must be 1, 2 or 4")
         if tsumugi_bass:
             validate_bass_assets()
+        if synth_pitch_ranker and synth_pitch_combined:
+            raise ValueError("Choose one synth pitch decoder")
+        if synth_pitch_combined and (backend == "dsp" or self.transcriber is not None):
+            raise ValueError("Combined synth pitch decoder requires Basic Pitch analysis")
         if synth_pitch_ranker and (backend == "dsp" or self.transcriber is not None):
             raise ValueError("Synth pitch ranker requires Basic Pitch analysis")
         output.mkdir(parents=True, exist_ok=True)
@@ -145,13 +150,21 @@ class AudioAnalyzer:
                 raise ValueError(f"Synth pitch ranker requires Basic Pitch: {model_status}")
             if not any(transcription_family(t.name) == "synth" for t in tracks):
                 raise ValueError("Synth pitch ranker requires a recognized synth stem")
+        if synth_pitch_combined:
+            if model_status != "ready":
+                raise ValueError(
+                    f"Combined synth pitch decoder requires Basic Pitch: {model_status}"
+                )
+            if not any(transcription_family(t.name) == "synth" for t in tracks):
+                raise ValueError("Combined synth pitch decoder requires a recognized synth stem")
         model = None
         if model_status == "ready":
-            model = (
-                BasicPitch(MODEL, synth_pitch_ranker=True)
-                if synth_pitch_ranker
-                else BasicPitch(MODEL)
-            )
+            if synth_pitch_ranker:
+                model = BasicPitch(MODEL, synth_pitch_ranker=True)
+            elif synth_pitch_combined:
+                model = BasicPitch(MODEL, synth_pitch_combined=True)
+            else:
+                model = BasicPitch(MODEL)
         residual_comparison = (
             [decode(t.path) for t in tracks if transcription_family(t.name) in {"guitar", "keys"}]
             if model and any(transcription_family(t.name) in NONBAND_CORE_RATIOS for t in tracks)
@@ -316,6 +329,7 @@ class AudioAnalyzer:
             "requested_backend": backend,
             "note_model_status": model_status,
             **({"synth_pitch_ranker": True} if synth_pitch_ranker else {}),
+            **({"synth_pitch_combined": True} if synth_pitch_combined else {}),
             "tempo_candidates": candidates,
             "first_downbeat": downbeat,
             "tempo_source": clock,

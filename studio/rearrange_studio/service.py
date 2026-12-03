@@ -46,8 +46,11 @@ class AnalysisOptions:
     tsumugi_bass: bool | None = None
     synth_pitch_ranker: bool | None = None
     guitar_palm_mute: bool | None = None
+    synth_pitch_combined: bool | None = None
 
     def validate(self) -> None:
+        if self.synth_pitch_ranker and self.synth_pitch_combined:
+            raise ValueError("Choose one synth pitch decoder")
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
             raise ValueError("Invalid backend or meter.")
         if self.steps_per_beat not in (1, 2, 4):
@@ -159,6 +162,7 @@ class StudioService:
                 **({"tsumugi_bass": True} if options.tsumugi_bass else {}),
                 **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
+                **({"synth_pitch_combined": True} if options.synth_pitch_combined else {}),
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference
@@ -215,6 +219,16 @@ class StudioService:
             options.guitar_palm_mute or "guitar_palm_mute" in state
         ):
             settings["guitar_palm_mute"] = options.guitar_palm_mute
+        if options.synth_pitch_combined is not None and (
+            options.synth_pitch_combined or "synth_pitch_combined" in state
+        ):
+            settings["synth_pitch_combined"] = options.synth_pitch_combined
+        if settings.get("synth_pitch_ranker", state.get("synth_pitch_ranker")) and settings.get(
+            "synth_pitch_combined", state.get("synth_pitch_combined")
+        ):
+            raise ValueError(
+                "Choose one synth pitch decoder; disable the prior selection explicitly"
+            )
 
         def work() -> Data:
             return {**analyze(directory, {**state, **settings}), **settings}

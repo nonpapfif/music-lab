@@ -1,0 +1,128 @@
+# Separation accuracy experiments
+
+These utilities do not change the production separation configuration. Run them from
+`studio/` with the existing MSST interpreter and model assets. Put the evaluation
+environment, prepared audio, model outputs, metrics, and temporary files on external storage.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export EXP=/Volumes/external/music/experiments/accuracy-20261203/separation-sdr
+UV_CACHE_DIR="$EXP/cache/uv" uv venv --python 3.12 "$EXP/eval-venv"
+UV_CACHE_DIR="$EXP/cache/uv" uv pip install --python "$EXP/eval-venv/bin/python" \
+  museval==0.4.1 numpy soundfile scipy pyyaml
+export TMPDIR="$EXP/tmp" XDG_CACHE_HOME="$EXP/cache" PYTHONDONTWRITEBYTECODE=1
+```
+
+Input is a directory of song directories. Each must contain an aligned, 44.1 kHz
+`mixture.wav` and labelled reference WAVs:
+
+| Dataset mode | Reference stems |
+| --- | --- |
+| `musdb` | vocals, drums, bass, other (MUSDB18-HQ classes) |
+| `slakh` | drums, bass, guitar, piano, other; mono evaluation |
+| `multitrack` | vocals, drums, bass, guitar, piano, other; stereo evaluation |
+
+The last two modes can include independent, possibly overlapping `keys.wav` and
+`synth.wav` references. Use all-zero WAVs for absent additive classes. Do not substitute
+another model's estimate for a labelled reference.
+
+```sh
+"$EXP/eval-venv/bin/python" -m research.live_separation_conditions \
+  --dataset slakh --data "$EXP/datasets/slakh-priority-excerpts" \
+  --output "$EXP/datasets/live-slakh" --condition clean --condition live \
+  --track Track01960 --seconds 30
+"$EXP/eval-venv/bin/python" -m research.separation_benchmark \
+  --dataset slakh --data "$EXP/datasets/live-slakh/live" \
+  --output "$EXP/runs/slakh-live/live" --track Track01960 --priority --sdr-only
+```
+
+Each live-condition receipt records source hashes, sample interval, condition and output
+hashes. All in-mix source contributions undergo the same room/spill/crossfeed and
+compression gain where applicable. Synthetic crowd noise is separate from the instrument
+references. Lossy codecs change the mixture only; their residual counts as distortion.
+The individually isolated conditions are room, crowd, bleed, compression, mono, AAC and
+Opus. The composite conditions `live` and `live-opus` combine the first five with
+AAC and Opus, respectively. These are controlled
+proxies, not measurements of a specific venue.
+
+The separator calls the production Music Copy single-job entry point for SW Fixed and
+the configured isolated MSST worker for Mega 53 and Viper. Viper predicts vocals only, so
+its MUSDB comparison keeps SW for the other classes. ListrA accepts an isolated guitar
+estimate; use `--listra` for a smoke test, not a lead/rhythm accuracy claim without
+role-labelled references. `--priority` adds independent guitar, piano, keys and synth
+scores plus fixed equal-weight/component comparisons.
+
+Per-track metrics contain one-second BSS Eval v4 image SDR frames, median over valid
+frames and zero-mean, single-scale SI-SDR over the complete excerpt.
+`--sdr-only` uses the same museval framing, silent-frame policy and image SDR ratio,
+without calculating the distortion filters needed for ISR/SIR/SAR. The latter cancel
+from the SDR calculation. Validate numerical equivalence against a complete museval
+run when changing versions. Use a separate evaluation run directory for different
+inputs or model settings.
+
+For real recordings with no reference, use `research.real_live_check` to compare two
+overlapping windows. Model agreement and cross-stem correlation are diagnostic proxies,
+not source separation SDR or proof of bleed removal.
+Use `research.live_preprocessing` to compare fixed spectral subtraction, increased
+overlap, or SW vocal subtraction against the same input's SW default; it writes
+experimental copies of configurations and never edits the installed model.
+Use `research.summarize_separation --runs ... --clean ... --priority --output ...`
+for per-track scores, paired deltas, medians, means and population standard deviations.
+`research.active_reference_diagnostics` adds a separate priority-score diagnostic for
+reference-frame RMS >= -100 dBFS. This avoids interpreting floating-point convolution
+tails in otherwise silent frames as instrument activity. It retains the unmodified
+standard SDR rather than replacing it.
+`research.score_profile_bundle` scores a published live-profile bundle against labelled
+references and its retained component renders, accounting for source preparation gain.
+
+## Frozen live-video guitar and keyboard comparison
+
+`research.fetch_slakh_live` downloads a pinned mirror of Slakh2100 redux (CC BY 4.0).
+It freezes eight official validation tracks and 24 different official test tracks with
+active paired guitar/keyboard labels. It checks the full source sum against the
+original mix and takes the first qualifying 15-second window, without using model
+outputs for selection. Each split is balanced by synth presence and AAC/Opus.
+
+```sh
+"$EXP/eval-venv/bin/python" -m research.fetch_slakh_live --output "$EXP/round2"
+"$EXP/eval-venv/bin/python" -m research.live_round2 prepare --root "$EXP/round2"
+# Only run while holding the shared model inference lock.
+"$EXP/eval-venv/bin/python" -m research.live_round2 run --root "$EXP/round2" --minutes 50
+```
+
+Before the run, put the pinned anvuew BS Roformer dereverb
+[`config.yaml` and checkpoint](https://huggingface.co/anvuew/dereverb_bs_roformer/tree/bd5c6b55a429b4b74ce85fe5dcb690cfe36d91ec)
+in `round2/models`. The model is for the experiment only and its checkpoint SHA-256
+is checked. The run compares fixed SW and Mega routes, Mega subtype sums, weighted
+blends, pre/post dereverb chains and SW overlap 4. It freezes candidate choices on
+validation before opening test scores, saves paired track-level deltas, exact sign
+tests and deterministic 10,000-resample bootstrap intervals, and repeats the accepted
+routes on KBS and the verified official live recording. The latter requires the
+original documented video and its 44.1 kHz stereo FLAC in `round2/real-official`.
+The KBS recheck reuses the verified Round 1 component renders. No ground truth exists
+for either live recording.
+
+If the cleanup candidate fails and the blend family warrants confirmation, acquire
+a fresh, disjoint official test sample with `--prior-manifest`. The confirmation
+candidate is selected only from the original validation results (weighted blends,
+positive paired SI-SDR, active SDR margin 0.1 dB), not from the first test's scores:
+
+```sh
+"$EXP/eval-venv/bin/python" -m research.fetch_slakh_live \
+  --output "$EXP/round2b" --prior-manifest "$EXP/round2/frozen-dataset.json"
+"$EXP/eval-venv/bin/python" -m research.live_round2 prepare-confirmation \
+  --root "$EXP/round2b" --prior-tuning-policy "$EXP/round2/selected-policy.json"
+# Only under the shared model inference lock.
+"$EXP/eval-venv/bin/python" -m research.live_round2 run-confirmation \
+  --root "$EXP/round2b" --prior-tuning-policy "$EXP/round2/selected-policy.json"
+```
+
+For a larger independent final replication, use `--test-items 32` and a second
+`--prior-manifest` to exclude the first confirmation as well. Pass that second
+manifest to both confirmation commands via `--previous-confirmation-manifest`.
+Every cohort has its own frozen input/selection receipts. Report failed gates
+as well as positive metrics; do not select a weight from held-out scores.
+
+Run `make check` for offline tests. Check `metrics-*.json` and
+`priority-metrics-*.json` for the measured scores, and the worker jobs and logs for
+input/model identity. No listening or instrument-role verification is implied.

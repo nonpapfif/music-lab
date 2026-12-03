@@ -82,9 +82,18 @@ def transcribe_stems(
     checkpoint: Path | None,
     *,
     synth_pitch_ranker: bool = False,
+    synth_pitch_combined: bool = False,
 ) -> Path:
     if not layer_ids:
         raise ValueError("Select at least one stem")
+    if synth_pitch_ranker and synth_pitch_combined:
+        raise ValueError("Choose one synth pitch decoder")
+    if synth_pitch_combined and (
+        method != "basic-pitch" or not any(source_family(name) == "synth" for name in layer_ids)
+    ):
+        raise ValueError(
+            "Combined synth pitch decoder requires Basic Pitch and a recognized synth stem"
+        )
     if synth_pitch_ranker and (
         method != "basic-pitch" or not any(source_family(name) == "synth" for name in layer_ids)
     ):
@@ -128,11 +137,12 @@ def transcribe_stems(
 
     model = None
     if checkpoint is not None:
-        model = (
-            BasicPitch(checkpoint, stage_error=AudioStageError, synth_pitch_ranker=True)
-            if synth_pitch_ranker
-            else BasicPitch(checkpoint, stage_error=AudioStageError)
-        )
+        if synth_pitch_ranker:
+            model = BasicPitch(checkpoint, stage_error=AudioStageError, synth_pitch_ranker=True)
+        elif synth_pitch_combined:
+            model = BasicPitch(checkpoint, stage_error=AudioStageError, synth_pitch_combined=True)
+        else:
+            model = BasicPitch(checkpoint, stage_error=AudioStageError)
     bars, meter, steps = grid(timeline, duration) if model is None else ([], 0, 0)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as temporary:
@@ -186,6 +196,7 @@ def transcribe_stems(
                     "method": method,
                     "checkpoint_sha256": SHA256 if model else None,
                     **({"synth_pitch_ranker": True} if synth_pitch_ranker else {}),
+                    **({"synth_pitch_combined": True} if synth_pitch_combined else {}),
                 },
                 "midi_tempo_bpm": tempo,
                 "midi_tempo_basis": (

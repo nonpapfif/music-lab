@@ -56,6 +56,60 @@ For the archived ListrA guitar experiment, prepare an already isolated guitar st
 The guitar model runs on CPU and verifies both asset hashes. The rhythm estimate is the input
 guitar minus the predicted lead. The manifest records the distinction for downstream users.
 
+### Experimental live-video keyboard ensemble (opt-in)
+
+Use the explicit local profile when group keyboard separation is needed from a live video:
+
+```sh
+uv run --locked python -m stem_analysis separate /path/to/recording/manifest.json \
+  /path/to/new/live-stems --model live-video-ensemble --targets guitar keys vocals bass
+```
+
+The `keys` stem is an equal sample-aligned average of the usual SW Fixed piano
+output (with its usual delivery headroom) and Mega 53's grouped keys output.
+Guitar, vocals, bass and drums use SW Fixed without blending. The separate
+`piano` and `synth` targets use the existing Mega 53 outputs; no improvement
+in standalone synth accuracy is claimed. Select grouped `keys` **or** individual
+`piano`/`synth`, not both. The profile does not define an `other` stem.
+
+The manifest records each component model hash and target route. Both networks
+run sequentially in the existing MSST interpreter, with the same input clock.
+This option does not alter any existing model, the default Music Copy model,
+or the default separation plan. The controlled live-like benchmark and
+limitations are in [the research utilities](../research/README.md); real video
+stems still require listening and instrument-role review.
+
+In the 2026-12-03 controlled live-condition experiment, grouped keys improved
+against SW piano on all three synth-active Slakh excerpts (mean paired
++0.53 dB SDR and +2.21 dB SI-SDR) and two of three independent provider-labelled
+SonicSets piano excerpts (+1.18 dB SDR and +9.34 dB SI-SDR mean paired).
+The latter mean SI-SDR gain is influenced by one failed SW estimate; the
+median paired gain is +1.20 dB. Direct Mega can beat the blend, and standalone
+synth accuracy remains unresolved. Guitar output is unchanged by this profile.
+Three further piano-only Slakh holdout excerpts did not improve in standard
+SDR; active-reference SDR was essentially unchanged on average, as was
+SI-SDR. Use the existing piano model for known piano-only recordings unless
+an alternate estimate is justified by comparison. The grouped option is
+intended for keyboard mixtures, not a universal replacement for piano.
+
+The larger follow-up used 24 frozen, full-source Slakh test tracks with active
+guitar and keyboard references, balanced synth presence and AAC/Opus live-like
+conditions. The unchanged grouped keys route improved mean paired SDR by
+0.59 dB, SI-SDR by 6.61 dB (95% track-bootstrap CI +2.31 to +11.82 dB;
+19/24 wins), and active-reference SDR by 0.65 dB. On all 80 distinct held-out
+tracks from that test and two subsequent guitar-confirmation cohorts, the
+descriptive mean gains were +0.70, +6.84 and +0.74 dB respectively (median
+paired SI-SDR +1.13 dB). These are virtual-instrument multitracks rendered
+with synthetic room, spill and crowd, not real isolated concert stems.
+The proposed dereverb and guitar subtype ensembles did not pass the
+prespecified all-metric guitar release gate on independent tests, despite
+positive SI-SDR evidence for the subtype ensemble. Keep the existing SW
+guitar route. KBS and Pretender official-live overlap checks are stability
+diagnostics without ground truth, not accuracy measurements.
+
+See the measured per-item evidence in
+`/Volumes/external/music/experiments/accuracy-20261203/separation-sdr/REPORT.md`.
+
 `stem_analysis.py` dispatches to `stem_separation/bundle.py`. A successful run publishes the
 manifest path on standard output and creates a new directory with these files.
 

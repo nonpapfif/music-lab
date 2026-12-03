@@ -80,7 +80,7 @@ def test_onset_backtracking_only_moves_start_and_respects_search_bound() -> None
 
 
 def test_only_synth_enters_pitch_selector_after_release(monkeypatch: pytest.MonkeyPatch) -> None:
-    from acoustic import note_release, synth_pitch
+    from acoustic import general_synth_pitch, note_release, synth_pitch
 
     model = object.__new__(BasicPitch)
     activity = np.zeros((1, OUTPUT_FRAMES, 88), dtype=np.float32)
@@ -92,18 +92,26 @@ def test_only_synth_enters_pitch_selector_after_release(monkeypatch: pytest.Monk
     corrected = [NoteSpan(72, 0.015, 0.18, 0.8)]
     release = Mock(return_value=released)
     pitch = Mock(return_value=corrected)
+    combined = Mock(return_value=corrected)
     monkeypatch.setattr(note_release, "refine_synth_releases", release)
     monkeypatch.setattr(synth_pitch, "refine_synth_pitches", pitch)
+    monkeypatch.setattr(general_synth_pitch, "refine_general_synth_pitches", combined)
     x = np.ones(RATE)
     assert model.predict(x, family="synth") == released
     assert pitch.call_count == 0
     model.synth_pitch_ranker = True
     assert model.predict(x, family="synth") == corrected
     assert pitch.call_args.args[1] == released
+    model.synth_pitch_ranker = False
+    model.synth_pitch_combined = True
+    assert model.predict(x, family="synth") == corrected
+    assert combined.call_args.args[1] == released
+    assert combined.call_args.args[2].shape[1] == 88
     for family in (None, "guitar", "keys", "bass", "other"):
         model.predict(x, family=family)
     assert pitch.call_count == 1
-    assert release.call_count == 2
+    assert combined.call_count == 1
+    assert release.call_count == 3
 
 
 def test_metrics_attribute_wrong_register_intervals_and_extra_layers() -> None:
@@ -137,12 +145,13 @@ def test_calibration_refuses_held_out_manifest(tmp_path: Path) -> None:
     assert not (tmp_path / "weights.json").exists()
 
 
+@pytest.mark.parametrize("mode", ("ranker", "combined"))
 def test_studio_session_records_opt_in_and_preserves_default_on_reanalysis(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     import soundfile as sf
 
-    from acoustic import analyzer, note_release, synth_pitch
+    from acoustic import analyzer, general_synth_pitch, note_release, synth_pitch
     from rearrange_studio.service import AnalysisOptions, Recording, StudioService
 
     # Real routing and service persistence, deterministic model candidates.
@@ -153,8 +162,11 @@ def test_studio_session_records_opt_in_and_preserves_default_on_reanalysis(
     attacks[0, MARGIN + 1, 39] = 0.8
     model.session = Mock(run=Mock(return_value=(activity, attacks)))
 
-    def constructor(path: Path, *, synth_pitch_ranker: bool = False) -> BasicPitch:
+    def constructor(
+        path: Path, *, synth_pitch_ranker: bool = False, synth_pitch_combined: bool = False
+    ) -> BasicPitch:
         model.synth_pitch_ranker = synth_pitch_ranker
+        model.synth_pitch_combined = synth_pitch_combined
         return model
 
     checkpoint = tmp_path / "nmp.onnx"
@@ -165,6 +177,10 @@ def test_studio_session_records_opt_in_and_preserves_default_on_reanalysis(
     corrected = [NoteSpan(72, 0.12, 0.5, 0.8)]
     monkeypatch.setattr(note_release, "refine_synth_releases", Mock(return_value=base))
     monkeypatch.setattr(synth_pitch, "refine_synth_pitches", Mock(return_value=corrected))
+    monkeypatch.setattr(
+        general_synth_pitch, "refine_general_synth_pitches", Mock(return_value=corrected)
+    )
+    key = "synth_pitch_" + mode
     audio = tmp_path / "tone.wav"
     sf.write(audio, 0.2 * np.sin(2 * np.pi * 261.63 * np.arange(RATE) / RATE), RATE)
     service = StudioService(tmp_path / "runs")
@@ -173,21 +189,31 @@ def test_studio_session_records_opt_in_and_preserves_default_on_reanalysis(
             job = service.import_audio(
                 Recording(audio.name, mix),
                 [("synth", Recording(audio.name, stem))],
-                AnalysisOptions(bpm=120, first_downbeat=0, synth_pitch_ranker=True),
+                AnalysisOptions(
+                    bpm=120,
+                    first_downbeat=0,
+                    synth_pitch_ranker=mode == "ranker",
+                    synth_pitch_combined=mode == "combined",
+                ),
             )
         job.future.result(timeout=90)
         state = service.detail(job.key)
         assert state["status"] == "ready", state.get("error")
-        assert state["synth_pitch_ranker"] is True
-        assert state["document"]["synth_pitch_ranker"] is True
+        assert state[key] is True
+        assert state["document"][key] is True
         assert state["document"]["tracks"][0]["model_notes"][0]["pitch"] == 72
         for setting, expected in ((None, True), (False, False)):
-            options = AnalysisOptions(bpm=120, first_downbeat=0, synth_pitch_ranker=setting)
+            options = AnalysisOptions(
+                bpm=120,
+                first_downbeat=0,
+                synth_pitch_ranker=setting if mode == "ranker" else None,
+                synth_pitch_combined=setting if mode == "combined" else None,
+            )
             service.reanalyze(job.key, state["revision"], options).future.result(timeout=90)
             state = service.detail(job.key)
             assert state["status"] == "ready", state.get("error")
-            assert state["synth_pitch_ranker"] is expected
-            assert state["document"].get("synth_pitch_ranker", False) is expected
+            assert state[key] is expected
+            assert state["document"].get(key, False) is expected
             assert state["document"]["tracks"][0]["model_notes"][0]["pitch"] == (
                 72 if expected else 60
             )
@@ -195,8 +221,9 @@ def test_studio_session_records_opt_in_and_preserves_default_on_reanalysis(
         service.jobs.close()
 
 
+@pytest.mark.parametrize("mode", ("ranker", "combined"))
 def test_raw_stem_manifest_records_opt_in_only_when_selected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     import hashlib
 
@@ -224,12 +251,19 @@ def test_raw_stem_manifest_records_opt_in_only_when_selected(
     models = []
 
     def constructor(
-        path: Path, *, stage_error: object, synth_pitch_ranker: bool = False
+        path: Path,
+        *,
+        stage_error: object,
+        synth_pitch_ranker: bool = False,
+        synth_pitch_combined: bool = False,
     ) -> BasicPitch:
         model = object.__new__(BasicPitch)
         model.synth_pitch_ranker = synth_pitch_ranker
+        model.synth_pitch_combined = synth_pitch_combined
         model.predict = Mock(  # type: ignore[method-assign]
-            return_value=[NoteSpan(72 if synth_pitch_ranker else 60, 0.1, 0.6, 0.8)]
+            return_value=[
+                NoteSpan(72 if synth_pitch_ranker or synth_pitch_combined else 60, 0.1, 0.6, 0.8)
+            ]
         )
         models.append(model)
         return model
@@ -246,10 +280,11 @@ def test_raw_stem_manifest_records_opt_in_only_when_selected(
             output,
             "basic-pitch",
             checkpoint,
-            synth_pitch_ranker=enabled,
+            synth_pitch_ranker=enabled and mode == "ranker",
+            synth_pitch_combined=enabled and mode == "combined",
         )
         result = json.loads(path.read_text())
-        assert result["transcription"].get("synth_pitch_ranker", False) is enabled
+        assert result["transcription"].get("synth_pitch_" + mode, False) is enabled
         notes = json.loads((output / result["layers"][0]["notes"]["path"]).read_text())
         assert notes["notes"][0]["pitch"] == (72 if enabled else 60)
     with pytest.raises(ValueError, match="requires Basic Pitch"):
@@ -260,5 +295,6 @@ def test_raw_stem_manifest_records_opt_in_only_when_selected(
             tmp_path / "bad",
             "dsp",
             None,
-            synth_pitch_ranker=True,
+            synth_pitch_ranker=mode == "ranker",
+            synth_pitch_combined=mode == "combined",
         )

@@ -96,3 +96,7 @@ def song_agent(ctx):
             return result
 
         ctx.add("arrangement", row["track"], compact_arrangement(row), evaluate, inputs)
+
+    from .song_round2_cases import song_round2
+
+    song_round2(ctx)

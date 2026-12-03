@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from acoustic.note_model import MARGIN, OUTPUT_FRAMES, BasicPitch
 from acoustic.transcription import GridTranscriber
 from stem_transcription import write_candidates
+from studio import main
 
 
 def fake_model() -> BasicPitch:
@@ -97,7 +100,96 @@ def test_raw_stem_candidates_route_guitar_role(tmp_path: Path) -> None:
         ([], 0, 0),
     )
     assert len(result) == 1
-    import json
-
     record = json.loads((tmp_path / result[0]["notes"]["path"]).read_text())
     assert [n["pitch"] for n in record["notes"]] == [45]
+
+
+@pytest.mark.parametrize(
+    ("stem", "family", "base_role"),
+    [
+        ("guitar", "guitar", "pulse"),
+        ("lead-guitar", "guitar", "harmony"),
+        ("rhythm-guitar", "guitar", "harmony"),
+        ("acoustic-guitar", "guitar", "pulse"),
+        ("electric-guitar", "guitar", "pulse"),
+        ("guitars", "guitar", "pulse"),
+        ("synth", "synth", "harmony"),
+        ("synth-lead", "synth", "harmony"),
+        ("synth-pad", "synth", "harmony"),
+        ("synthesizer", "synth", "harmony"),
+        ("synthesiser", "synth", "harmony"),
+        ("keys", "keys", "harmony"),
+        ("keyboard", "keys", "harmony"),
+        ("keyboards", "keys", "harmony"),
+        ("piano", "keys", "harmony"),
+        ("electric-piano", "keys", "harmony"),
+        ("digital-piano", "keys", "harmony"),
+        ("organ", "keys", "harmony"),
+        ("harpsichord", "keys", "harmony"),
+    ],
+)
+def test_full_studio_run_routes_stem_alias_without_changing_role(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    stem: str,
+    family: str,
+    base_role: str,
+) -> None:
+    from acoustic import analyzer
+
+    model = fake_model()
+    activity, attacks = model.session.run.return_value
+    # Separate all three decoder settings: legacy accepts pitches 40/45/55,
+    # guitar rejects 40, and synth accepts 50 but rejects short pitch 55.
+    activity[0, MARGIN + 1 : MARGIN + 18, 29] = 0.25
+    activity[0, MARGIN + 1 : MARGIN + 9, 34] = 0.80
+    attacks[0, MARGIN + 1, (29, 34)] = 0.80
+    expected = {"guitar": [45, 55], "synth": [40, 45, 50], "keys": [40, 45, 55]}
+
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    constructor = Mock(return_value=model)
+    monkeypatch.setattr(analyzer, "BasicPitch", constructor)
+    predict = Mock(wraps=model.predict)
+    model.predict = predict  # type: ignore[method-assign]
+
+    audio = tmp_path / "audio.flac"
+    tone = 0.3 * np.sin(np.arange(44100) * (2 * np.pi * 110 / 44100))
+    sf.write(audio, np.column_stack((tone, tone)), 44100)
+    assert (
+        main(
+            [
+                "run",
+                str(audio),
+                str(tmp_path / "library"),
+                "--backend",
+                "auto",
+                "--bpm",
+                "120",
+                "--first-downbeat",
+                "0",
+                "--profile",
+                "two-keys",
+                "--stem",
+                f"{stem}={audio}",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    source = json.loads(Path(result["source"]).read_text())
+    assert source["note_model_status"] == "ready"
+    constructor.assert_called_once_with(checkpoint)
+    assert predict.call_args.kwargs == {"family": family}
+    assert [track["name"] for track in source["tracks"]] == [stem]
+    track = source["tracks"][0]
+    assert track["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
+    assert track["midi_kind"] == "raw_model_spans"
+    assert sorted(n["pitch"] for n in track["model_notes"]) == expected[family]
+    phrases = source["phrases"]
+    assert phrases and all(p["instrument"] == stem for p in phrases)
+    assert all(p["base_role"] == base_role for p in phrases)
+    assert all(p["id"].startswith(f"{stem}-") for p in phrases)
+    assert (Path(result["arrangement"]) / "score.musicxml").is_file()

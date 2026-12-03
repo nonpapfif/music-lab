@@ -18,7 +18,7 @@ from minifreak_lab.match_stem_ranker import (
     rank_scores,
     stem_paths,
 )
-from minifreak_lab.matcher import match
+from minifreak_lab.matcher import FactoryRanking, match
 from research.synth_stem_benchmark import TARGETS, category
 from research.synth_stem_holdout import (
     MODEL_SHA,
@@ -85,6 +85,33 @@ class FrozenStemRankerTest(unittest.TestCase):
             manifest.write_text(json.dumps(paths))
             with self.assertRaises(ValueError):
                 stem_paths(manifest, root / "synth.wav")
+
+    def test_stem_map_rejected_without_separated_ranking(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            preset = root / "patch.native"
+            preset.write_bytes(b"preset")
+            midi = root / "phrase.mid"
+            midi.write_bytes(b"midi")
+            target = root / "reference.wav"
+            write_raw_wav(target, np.zeros((2, 4800), dtype=np.float32), 48000)
+            stem_map = root / "stems.json"
+            stem_map.write_text("{}")
+            modes: tuple[FactoryRanking, ...] = ("baseline", "shared")
+            for mode in modes:
+                with self.subTest(mode=mode):
+                    destination = root / mode
+                    cache = root / "cache"
+                    with self.assertRaisesRegex(
+                        ValueError, "--stem-map requires --factory-ranking separated"
+                    ):
+                        match(
+                            target, midi, destination, cache,
+                            presets=(str(preset),),
+                            factory_ranking=mode, stem_map=stem_map,
+                        )
+                    self.assertFalse(destination.exists())
+                    self.assertFalse(cache.exists())
 
     def test_opt_in_changes_only_factory_order_and_records_frozen_features(self) -> None:
         with (

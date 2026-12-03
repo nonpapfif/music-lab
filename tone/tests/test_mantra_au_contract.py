@@ -160,6 +160,28 @@ class MantraAUContractTests(unittest.TestCase):
                         self.assertAlmostEqual(a["Voice 1 L Semitones"], 19 / 24, places=5)
                     self.assertEqual(a["Voice 1 L Active"], 1)
 
+    def test_repeated_label_queries_exit_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            host = folder / "host"
+            source = Path(__file__).parents[1] / "scripts" / "render_fx.swift"
+            subprocess.run(
+                ["swiftc", "-O", "-suppress-warnings", str(source), "-o", str(host)],
+                check=True, timeout=120,
+            )
+            requests = folder / "labels.json"
+            requests.write_text(json.dumps([
+                {"control": "Key Root Note",
+                 "value": harmony_controls(1, 0, 2)["Key Root Note"]},
+            ]))
+            for attempt in range(12):
+                with self.subTest(attempt=attempt):
+                    result = subprocess.run(
+                        [str(host), "--labels", str(requests)],
+                        capture_output=True, check=True, timeout=60,
+                    )
+                    self.assertEqual(json.loads(result.stdout), ["C"])
+
     def test_shelf_active_flags_change_real_audio(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

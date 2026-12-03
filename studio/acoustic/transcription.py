@@ -114,7 +114,9 @@ class GridTranscriber:
         elif isinstance(specialist, BasicPitch):
             if model_family == "guitar" and self.guitar_from_mix:
                 spans = specialist.predict(
-                    x, family=model_family, guitar_from_mix=True,
+                    x,
+                    family=model_family,
+                    guitar_from_mix=True,
                     guitar_baseline=self.guitar_baseline,
                 )
             elif model_family == "guitar" and self.guitar_baseline is not None:

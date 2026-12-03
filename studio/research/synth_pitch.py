@@ -518,8 +518,12 @@ class SavedPitchModel(BasicPitch):
         self.notes = notes
 
     def predict(
-        self, x: Audio, *, family: str | None = None,
-        guitar_baseline: list[NoteSpan] | None = None, guitar_from_mix: bool = False,
+        self,
+        x: Audio,
+        *,
+        family: str | None = None,
+        guitar_baseline: list[NoteSpan] | None = None,
+        guitar_from_mix: bool = False,
     ) -> list[NoteSpan]:
         if family == "guitar" and guitar_baseline is not None:
             guitar_baseline.extend(self.notes)

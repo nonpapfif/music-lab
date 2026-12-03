@@ -101,3 +101,7 @@ pytest -q tests/test_guitar_mix_research.py tests/test_guitar_mix_decoder.py
 The `overlap` split uses the inherited Slakh release test songs for
 descriptive training-overlap diagnostics only. See the external `REPORT.md`
 and frozen input/model receipts for measured results and limitations.
+The frozen sweep scores admission spans before the separately validated live-noise
+release refinement. Product verification checks those exact frozen spans, then scores
+both current master and contextual admission with the same release refinement enabled
+in product-summary.json.

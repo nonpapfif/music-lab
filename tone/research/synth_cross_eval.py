@@ -5,6 +5,7 @@ import concurrent.futures
 import fcntl
 import json
 import shutil
+import time
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -30,6 +31,7 @@ from minifreak_lab.match_render import (
     PatchInspection,
     RawParameter,
     RenderConfig,
+    write_raw_wav,
 )
 from minifreak_lab.matcher import (
     CachedRender,
@@ -38,6 +40,7 @@ from minifreak_lab.matcher import (
     _evaluate,
     _factory_candidates,
 )
+from minifreak_lab.presets import digest
 from research.synth_search_data import RATE, dump
 from research.synth_search_eval import (
     BOOTSTRAP_COUNT,
@@ -109,22 +112,21 @@ def decode_inspection(row: dict[str, Any]) -> PatchInspection:
 
 
 def prior_factory(
-    root: Path,
     bank: dict[str, Any],
     renderer: MiniFreakRenderer,
     midi_sha: str,
-) -> dict[str, CachedRender]:
+) -> tuple[dict[str, CachedRender], bool]:
     prior = Path(bank["cached_factory_root"])
     receipt = prior / "dataset.json"
     if sha(receipt) != bank["cached_dataset_sha256"]:
         raise ValueError("Prior factory cache identity changed")
     dataset = json.loads(receipt.read_text())
-    if (
-        dataset["midi_sha256"] != midi_sha
-        or abs(dataset["tail_seconds"] - renderer.config.tail_seconds) > 1e-8
-        or dataset["plugin"] != renderer.plugin_identity
-    ):
-        return {}
+    if dataset["plugin"] != renderer.plugin_identity:
+        raise ValueError("Prior serialized factory plugin differs")
+    same_performance = (
+        dataset["midi_sha256"] == midi_sha
+        and abs(dataset["tail_seconds"] - renderer.config.tail_seconds) <= 1e-8
+    )
     if dataset["source_paths"] != [r["path"] for r in bank["factory_paths"]]:
         raise ValueError("Prior factory selector does not match default candidate list")
     result = {}
@@ -143,7 +145,7 @@ def prior_factory(
         ):
             raise ValueError("Prior factory artifact changed")
         result[key] = CachedRender(take["preset_sha256"], wav, preset, take["readback"], True, 0.0)
-    return result
+    return result, same_performance
 
 
 def previous_inspections(root: Path, config_path: Path, plugin: str) -> dict[str, dict[str, Any]]:
@@ -158,6 +160,56 @@ def previous_inspections(root: Path, config_path: Path, plugin: str) -> dict[str
             if row["status"] == "rankable" or row["status"] == "external_input":
                 reused.setdefault(row["path"], row)
     return reused
+
+
+def saved_factory_render(
+    folder: Path,
+    cache: RenderCache,
+    source: Path,
+    prior: CachedRender,
+) -> tuple[CachedRender, str]:
+    # Retain any complete native-source cache work from the initial precompute.
+    inputs = {**cache.inputs, "preset_sha256": sha(source), "edits": {}}
+    key = digest(json.dumps(inputs, sort_keys=True, allow_nan=False).encode())
+    if (cache.root / key[:2] / key / "entry.json").is_file():
+        return cache.render(source, {}), "native_serialized_cache"
+    # The earlier experiment already created and freshly reopened this exact
+    # serialized factory state. A new MIDI needs a fresh plugin render, not
+    # another native-to-VST conversion. Exact readback is still mandatory.
+    output = folder / "verified-states" / sha(source)
+    output.mkdir(parents=True, exist_ok=True)
+    receipt, wav = output / "entry.json", output / "raw.wav"
+    identity = {
+        "factory_sha256": sha(source),
+        "preset_sha256": sha(prior.preset),
+        "render_inputs": cache.inputs,
+        "settings": prior.settings,
+    }
+    state_key = digest(json.dumps(identity, sort_keys=True, allow_nan=False).encode())
+    if receipt.exists():
+        record = json.loads(receipt.read_text())
+        if record["inputs"] != identity or sha(wav) != record["wav_sha256"]:
+            raise ValueError("Verified factory render receipt changed")
+        return (
+            CachedRender(state_key, wav, prior.preset, prior.settings, True, 0.0),
+            "saved_state_cached",
+        )
+    # An incomplete prior write stays preserved in its own directory.
+    if wav.exists():
+        return cache.render(source, {}), "native_reload_after_incomplete_saved_state"
+    start = time.monotonic()
+    take = cache.renderer.render(prior.preset)
+    actual = take.raw_readback
+    if actual.keys() != prior.settings.keys() or any(
+        abs(actual[k] - v) > 0.0002 for k, v in prior.settings.items()
+    ):
+        return cache.render(source, {}), "native_reload_after_saved_state_mismatch"
+    elapsed = time.monotonic() - start
+    write_raw_wav(wav, take.audio, take.sample_rate)
+    dump(receipt, {"inputs": identity, "wav_sha256": sha(wav), "render_seconds": elapsed})
+    return CachedRender(
+        state_key, wav, prior.preset, actual, False, elapsed
+    ), "saved_state_fresh_reopen"
 
 
 def render_bank(root: Path, midi: Path, frames: int) -> Path:
@@ -188,7 +240,7 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
             ):
                 raise ValueError("Factory bank identity changed")
             return receipt
-        cached = prior_factory(root, bank, renderer, midi_sha)
+        cached, same_performance = prior_factory(bank, renderer, midi_sha)
         inspections = previous_inspections(root, config_path, renderer.plugin_identity)
         cache = RenderCache(root / "cache", renderer, config, midi_sha)
         rows = []
@@ -218,9 +270,14 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
                 if info.external_input:
                     row.update(status="external_input", external_input=info.external_input)
                     continue
-                artifact = cached.get(str(source))
-                if artifact is None:
+                prior = cached.get(str(source))
+                if prior is None:
                     artifact = cache.render(source, {})
+                    method = "native_serialized_reload"
+                elif same_performance:
+                    artifact, method = prior, "prior_identical_midi"
+                else:
+                    artifact, method = saved_factory_render(folder, cache, source, prior)
                 waveform, rate = read_wav(artifact.wav)
                 usable_features(waveform, rate, frames, phrase.note_spans)
                 row.update(
@@ -232,7 +289,8 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
                     wav_sha256=sha(artifact.wav),
                     preset_sha256=sha(artifact.preset),
                     settings=artifact.settings,
-                    reused_prior_factory=str(source) in cached,
+                    reused_prior_factory=method == "prior_identical_midi",
+                    factory_render_method=method,
                 )
             except (OSError, RuntimeError, ValueError) as exc:
                 row.update(status="unusable", error=str(exc))
@@ -247,6 +305,9 @@ def render_bank(root: Path, midi: Path, frames: int) -> Path:
                 "plugin": renderer.plugin_identity,
                 "factory_rows": rows,
                 "fresh_renders": cache.render_count,
+                "saved_state_fresh_renders": sum(
+                    row.get("factory_render_method") == "saved_state_fresh_reopen" for row in rows
+                ),
                 "cache_hits": cache.hits,
                 "reused_prior_factory": sum(bool(row.get("reused_prior_factory")) for row in rows),
             },

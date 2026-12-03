@@ -3,12 +3,21 @@ import tempfile
 import unittest
 from dataclasses import asdict
 from pathlib import Path
+from unittest.mock import Mock
+
+import numpy as np
 
 from minifreak_lab._file_hash import sha
 from minifreak_lab.match_midi import read_midi
-from minifreak_lab.match_render import EffectSlot, PatchInspection, RawParameter
+from minifreak_lab.match_render import EffectSlot, PatchInspection, RawParameter, RenderedPhrase
+from minifreak_lab.matcher import CachedRender, RenderCache
 from research.synth_cross_data import choose_excerpt, midi_notes, write_notes
-from research.synth_cross_eval import cluster_paired, decode_inspection, summarize
+from research.synth_cross_eval import (
+    cluster_paired,
+    decode_inspection,
+    saved_factory_render,
+    summarize,
+)
 from research.synth_search_data import RATE
 
 
@@ -71,6 +80,43 @@ class CrossSynthDataTest(unittest.TestCase):
         )
         observed = decode_inspection(json.loads(json.dumps(asdict(original))))
         self.assertEqual(observed, original)
+
+    def test_verified_serialized_factory_reopen_reuses_only_exact_state(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "factory.native"
+            preset = root / "factory.vstpreset"
+            source.write_bytes(b"native")
+            preset.write_bytes(b"saved")
+            state = {"Vcf_Cutoff": 0.4}
+            prior = CachedRender("prior", root / "prior.wav", preset, state, True, 0.0)
+            cache = Mock(spec=RenderCache)
+            cache.root = root / "cache"
+            cache.inputs = {"midi_sha256": "test"}
+            cache.renderer = Mock()
+            audio = np.ones((2, 2400), dtype=np.float32) * 0.1
+            cache.renderer.render.return_value = RenderedPhrase(
+                audio, RATE, b"saved", state, "test"
+            )
+            actual, method = saved_factory_render(root / "bank", cache, source, prior)
+            self.assertEqual(method, "saved_state_fresh_reopen")
+            self.assertEqual(actual.preset, preset)
+            self.assertEqual(actual.settings, state)
+            self.assertTrue(actual.wav.is_file())
+            again, method = saved_factory_render(root / "bank", cache, source, prior)
+            self.assertEqual(method, "saved_state_cached")
+            self.assertEqual(again.wav, actual.wav)
+            cache.renderer.render.assert_called_once_with(preset)
+            cache.render.assert_not_called()
+
+            cache.renderer.render.return_value = RenderedPhrase(
+                audio, RATE, b"wrong", {"Vcf_Cutoff": 0.6}, "test"
+            )
+            cache.render.return_value = prior
+            actual, method = saved_factory_render(root / "new-bank", cache, source, prior)
+            self.assertEqual(method, "native_reload_after_saved_state_mismatch")
+            self.assertEqual(actual, prior)
+            cache.render.assert_called_once_with(source, {})
 
 
 class CrossSynthMetricsTest(unittest.TestCase):

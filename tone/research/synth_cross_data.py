@@ -378,13 +378,19 @@ def render_surge(root: Path, plugin_path: Path, license_path: Path) -> None:
             ),
             dtype=np.float32,
         )
-        # Surge exposes engine-dependent parameter names after processing begins.
-        # Keep the original parameter handles and record live readback rather than
-        # incorrectly assuming display-name identity survives an oscillator switch.
-        post_render = {
-            key: {"raw": parameter.raw_value, "label": parameter.string_value}
-            for key, parameter in controls.items()
-        }
+        # Engine changes invalidate some of the old parameter handles. Inspect the
+        # actual post-render control names; renamed controls do not invalidate the
+        # audio reference (this is not a serialized-patch ground-truth experiment).
+        post_render: dict[str, Any] = {}
+        current = plugin.parameters
+        for key, parameter in current.items():
+            if key not in requested and not key.startswith(("a_osc_1_", "a_osc_2_")):
+                continue
+            try:
+                post_render[key] = {"raw": parameter.raw_value, "label": parameter.string_value}
+            except AttributeError as exc:
+                post_render[key] = {"readback_error": str(exc)}
+        missing = sorted(set(requested) - current.keys())
         del controls
         del plugin
         save_target(
@@ -396,6 +402,7 @@ def render_surge(root: Path, plugin_path: Path, license_path: Path) -> None:
                 "requested": requested,
                 "readback": readback,
                 "post_render_readback": post_render,
+                "post_render_requested_keys_missing": missing,
                 "target_preset_sha256": sha(preset),
                 "render_source": "fresh_live_controller_state; preset reopen not claimed",
             },

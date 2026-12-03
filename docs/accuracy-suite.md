@@ -67,6 +67,15 @@ historical tuning alternatives, unrelated research-only diagnostic refits, unmer
 specialist follow-ups, or archived reserved data. It does not validate new
 separator outputs, new AU/VST renders, human listening, or hardware behavior.
 
+The final verified branch ran all 13 areas in fast mode in 262 seconds
+(307 grouped cases; 36.5 seconds for the alias guard). The original 12-area
+fast run took 1,375 seconds under concurrent memory pressure. Full-mode
+validation covered 3,394 grouped cases across separate invocations, with
+7,320 seconds of accumulated evaluator time under shared load. Each grouped
+synth-ranking case can contain many individually identified queries.
+See `accuracy-suite/VERIFICATION.json` on the SSD for the exact receipts,
+their SHA-256 hashes, measured repeated metric differences, and test logs.
+
 ### Alias guard contract
 
 The alias fixtures use the same original audio, clock and profile per family.

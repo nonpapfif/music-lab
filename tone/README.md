@@ -88,7 +88,9 @@ The reviewed schema-3 calibration corrects the AU high-shelf render flags and us
 chromatic/scale interval hypotheses. Effect-presence macro-F1 is 0.685 on 168 held-out
 renders; delay-time MAE is 19.8 ms. On a fresh 64-clip singer-disjoint harmony challenge,
 exact mode-plus-interval accuracy rose from 0.484 to 0.859 and mode accuracy from 0.750
-to 0.859 versus the original calibration. Direction accuracy remained 1.0. These results
+to 0.859 versus the original calibration. On 32 newly separated challenge clips, exact
+mode-plus-interval accuracy rose from 0.469 to 0.844. Direction accuracy remained 1.0.
+These results
 do not establish exact studio settings; see the benchmark recipe and external report.
 
 ## Mantra measurements

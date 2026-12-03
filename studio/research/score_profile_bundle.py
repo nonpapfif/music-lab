@@ -25,6 +25,7 @@ def main() -> None:
     parser.add_argument("--recording", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--mono-evaluation", action="store_true")
     args = parser.parse_args()
     recording = json.loads((args.recording / "manifest.json").read_text())
     result = json.loads((args.bundle / "manifest.json").read_text())
@@ -40,28 +41,44 @@ def main() -> None:
         raise ValueError(f"Prepared mix does not match scaled reference clock: {error}")
     scores: dict[str, dict[str, dict[str, Any]]] = {}
     identity = {}
-    for name in ("guitar", "piano"):
+    for name in ("guitar", "piano", "keys"):
         if name not in result["stems"]:
             continue
+        route = result["model"]["routes"].get(name)
+        if route == "mega":
+            continue
+        if route not in (
+            "sw",
+            "sw-delivery-gain-and-mega-equal-average",
+            "sw-piano-delivery-gain-and-mega-keys-equal-average",
+        ):
+            raise ValueError(f"Unexpected profile route: {route}")
         ref = read_audio(args.references / f"{name}.wav", frames) * gain
         if not np.any(ref):
             continue
+        sw_name = "piano" if name == "keys" else name
         left = read_audio(
-            args.bundle / "local-worker/bs-roformer-sw-fixed-installed" / f"{name}.wav", frames
+            args.bundle / "local-worker/bs-roformer-sw-fixed-installed" / f"{sw_name}.wav", frames
         )
-        right = read_audio(args.bundle / "local-worker/mvsep-mega-53" / f"{name}.wav", frames)
         baseline = left * delivery_gain(left)
         estimate = read_audio(args.bundle / result["stems"][name]["path"], frames)
-        expected = (baseline + right) / 2 * result["stems"][name]["listening_gain"]
+        candidates = [(DEFAULT, baseline), ("live-video-ensemble", estimate)]
+        if route == "sw":
+            expected = baseline
+        else:
+            right = read_audio(args.bundle / "local-worker/mvsep-mega-53" / f"{name}.wav", frames)
+            expected = (baseline + right) / 2 * result["stems"][name]["listening_gain"]
+            candidates.append((MEGA, right * delivery_gain(right)))
         identity[name] = float(np.max(np.abs(expected - estimate)))
         if identity[name] > 2e-6:
             raise ValueError(f"Published profile does not match its retained components: {name}")
-        for method, data in (
-            (DEFAULT, baseline),
-            (MEGA, right * delivery_gain(right)),
-            ("live-video-ensemble", estimate),
-        ):
-            scores.setdefault(method, {}).update(evaluate({name: ref}, {name: data}, sdr_only=True))
+        mono = args.mono_evaluation
+        for method, data in candidates:
+            ref_eval = ref.mean(axis=1, keepdims=True) if mono else ref
+            estimate_eval = data.mean(axis=1, keepdims=True) if mono else data
+            scores.setdefault(method, {}).update(
+                evaluate({name: ref_eval}, {name: estimate_eval}, sdr_only=True)
+            )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     dump(
         args.output,

@@ -67,6 +67,10 @@ overlap, or SW vocal subtraction against the same input's SW default; it writes
 experimental copies of configurations and never edits the installed model.
 Use `research.summarize_separation --runs ... --clean ... --priority --output ...`
 for per-track scores, paired deltas, medians, means and population standard deviations.
+`research.active_reference_diagnostics` adds a separate priority-score diagnostic for
+reference-frame RMS >= -100 dBFS. This avoids interpreting floating-point convolution
+tails in otherwise silent frames as instrument activity. It retains the unmodified
+standard SDR rather than replacing it.
 `research.score_profile_bundle` scores a published live-profile bundle against labelled
 references and its retained component renders, accounting for source preparation gain.
 

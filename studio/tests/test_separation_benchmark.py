@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from research.active_reference_diagnostics import active_frame_diagnostics
 from research.real_live_check import agreement, overlap
 from research.separation_benchmark import (
     DEFAULT,
@@ -77,6 +78,14 @@ def test_paired_summary_uses_only_common_tracks() -> None:
     assert result["delta"]["mean"] == 0.5
     assert result["wins"] == 1
     assert set(result["per_track"]) == {"A", "B"}
+
+
+def test_active_frame_diagnostic_retains_standard_score_separately() -> None:
+    ref = np.concatenate((np.ones((44100, 1)) * 1e-15, np.ones((44100, 1)) * 0.01), axis=0)
+    result = active_frame_diagnostics(ref, [-280.0, 7.0])
+    assert result["below_floor_frames"] == 1
+    assert result["active_reference_frames"] == 1
+    assert result["active_sdr_db"] == 7
 
 
 def test_evaluate_passes_standard_window_and_aggregates_nan(

@@ -65,6 +65,7 @@ class GridTranscriber:
         tsumugi_spans: list[NoteSpan] | None = None,
         residual_comparison: list[Audio] | None = None,
         model_spans: list[NoteSpan] | None = None,
+        dedicated_guitar: bool = False,
     ):
         self.model = model
         self.mix = mix
@@ -74,6 +75,7 @@ class GridTranscriber:
         self.tsumugi_spans = tsumugi_spans
         self.residual_comparison = residual_comparison or []
         self.model_spans = model_spans
+        self.dedicated_guitar = dedicated_guitar
 
     def transcribe(
         self,
@@ -377,6 +379,15 @@ class GridTranscriber:
                     backing, candidate["continuations"], starts, end, bar["beats"], "backing"
                 )
 
+        if (
+            self.dedicated_guitar
+            and isinstance(specialist, BasicPitch)
+            and model_family == "guitar"
+            and origin == "user_supplied"
+        ):
+            from .guitar_techniques import add_technique_evidence
+
+            add_technique_evidence(x, phrases, timeline, spans)
         return {
             "phrases": phrases,
             "chords": chords,

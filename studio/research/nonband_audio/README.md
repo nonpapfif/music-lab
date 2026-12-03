@@ -32,8 +32,8 @@ available to produce the baseline output. Reuse saved inputs only after verifyin
 recorded SHA-256 identities. Use new output directories for new candidate runs.
 
 The measured changes cover the Basic Pitch residual decoder, named strings/brass/woodwind
-decoders, and pitch-specific bleed and overlapping-family attribution checks in Studio analysis. Existing score sources and stem audio
-defaults are unchanged. The raw stem CLI uses the decoder but does not compare other stems.
+decoders, and pitch-specific bleed and overlapping-family attribution checks in Studio analysis.
+Existing score sources and stem audio defaults are unchanged. The raw stem CLI uses the decoder but does not compare other stems.
 
 `family_references` uses the round-two live rendering functions from the separation research
 checkout (recorded revision in REPORT.md), verifies the reconstructed pre-codec mix, and
@@ -49,8 +49,9 @@ installed Mega-53 worker, the frozen mixture, and explicit targets. `extra_manif
 complete output clocks and records hashes without modifying the original manifest.
 `family_routes` evaluates alternative dedicated routes and note-level family attribution,
 tuning only on validation. `combined_trial` selects combined routing and duplicate gates
-on validation using the existing grid and allocator before a production replay. `replay --route route.json` accepts a JSON dictionary of explicit
-source labels to frozen separation-output keys. A generic synth output must not be represented
+on validation using the existing grid and allocator before a production replay.
+`replay --route route.json` accepts a JSON dictionary of explicit source labels to frozen
+separation-output keys. A generic synth output must not be represented
 as pad evidence without an independent source label.
 
 For a new evaluation, preserve track-disjoint tuning and test sets. Raw matching is one-to-one

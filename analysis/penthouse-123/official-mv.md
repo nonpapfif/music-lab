@@ -28,3 +28,20 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 - Instrument candidates await explicit exploratory extraction authorization.
 - Music boundaries and audible regions not listening reviewed.
+
+## Vocal FX measurement candidates (2026-12-03)
+
+- Stem: `/Volumes/external/music/archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/local/PENTHOUSE_123/bs-roformer-sw-fixed-installed/vocals.flac` (SHA-256 `2632bb3a6182d917ef1e70b8d4e3aa424975b6af03b5c2331ec31db814c98f24`).
+- Matched recording source: `/Volumes/external/music/archive/music-copy-lab/runs/penthouse-123/input.flac`; source manifest `/Volumes/external/music/archive/music-copy-lab/runs/kanden-penthouse-fresh-20261020/PENTHOUSE_123/source.json`.
+- Analyst: Codex, local 16 kHz stereo measurements and corrected schema-3 calibration (SHA-256 `11f8dc3db08d547f10294314140b879834a5d14d58b25749f67affe01053b44b`). Prior candidates are archived; this revision uses validated AU EQ labels and joint harmony mode/interval evidence.
+- These are provisional recreation settings, not identified original FX or replacements for prior rehearsal presets.
+- Times below start at the first sample of the retained recording.
+- Two 16-second windows selected by highest stem RMS in each half; section labels are not listening-verified.
+
+| Prepared time (s) | Signal measurements | Mantra starting candidate | Evidence |
+| --- | --- | --- | --- |
+| 32.0–48.0 | Side/mid -10.4 dB; best coherent lag 118 ms (prominence 0.010) | No positive model decision; dry comparison candidate only | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/songs/penthouse-123/official-mv/energy-window-1.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/songs/penthouse-123/official-mv/energy-window-1.xml) |
+| 124.0–140.0 | Side/mid -6.1 dB; best coherent lag 244 ms (prominence 0.018) | No positive model decision; dry comparison candidate only | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/songs/penthouse-123/official-mv/energy-window-2.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/songs/penthouse-123/official-mv/energy-window-2.xml) |
+
+- Confidence: low on original-song FX attribution; [corrected controlled-render report](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md) documents separated-domain misses, exact harmony ambiguity and weak correction controls. A lag is not a confirmed echo; no positive decision is not evidence of absence.
+- Reviewer: automated exact field read-back through `build_mantra` on the legacy template and all 21 candidate dictionaries on a current 1.2.1 template. Real-song AU playback and human listening remain pending.

@@ -69,17 +69,22 @@ class Node:
             yield from child.walk()
 
     def field(self, key: str) -> tuple[Node, str]:
+        name = key
         nodes = [node for node in self.walk() if key in node.attrs]
+        if not nodes and "." in key:
+            tag, name = key.rsplit(".", 1)
+            nodes = [node for node in self.walk() if node.tag == tag and name in node.attrs]
         if len(nodes) != 1:
             raise ValueError(f"Expected one string field named {key}")
-        raw = nodes[0].attrs[key]
+        raw = nodes[0].attrs[name]
         if raw[:1] != b"\x05" or raw[-1:] != b"\0":
             raise ValueError(f"Unexpected value type for {key}")
         return nodes[0], raw[1:-1].decode()
 
     def set(self, key: str, value: str) -> None:
         node, _ = self.field(key)
-        node.attrs[key] = b"\x05" + value.encode() + b"\0"
+        name = key if key in node.attrs else key.rpartition(".")[2]
+        node.attrs[name] = b"\x05" + value.encode() + b"\0"
 
 
 def _decode(raw: bytes, tag: str, path: Path) -> Node:

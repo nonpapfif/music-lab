@@ -6,9 +6,9 @@ The tools read the local Arturia library and write generated files to a separate
 ## Setup
 
 Run from `tone/` with macOS, Python 3.12, uv, and an installed and activated Arturia MiniFreak V VST3.
-Local validation used MiniFreak V 4.0.2.6369 and Pedalboard 0.9.22.
-The parser uses the preset and parameter formats observed in that installation.
-Other versions need separate validation.
+Initial parser validation used MiniFreak V 4.0.2.6369 and Pedalboard 0.9.22.
+The December 3 reload accuracy experiment used MiniFreak V 5.1.2.6282 and Pedalboard 0.9.22.
+Other plugin versions need separate validation.
 
 ```sh
 uv sync --locked --python 3.12
@@ -73,10 +73,13 @@ are excluded, and presets that require external audio are listed separately.
   The score can miss small sound changes in presets that vary a lot between renders. Every
   render's settings are still checked. Each reload's raw RMS is compared to the median pre-save
   RMS in dB. The allowed difference is the greater of 0.1 dB and 1.25 times the largest
-  within-group RMS difference. The median level shift between groups must also be at most the
-  greater of 0.1 dB and three times the median of all 20 within-group RMS differences. Small
-  level changes can be missed in presets that vary a lot. The manifest records the four extra
-  pre-save renders without saving their WAVs.
+  within-group RMS difference. The group RMS gap is the mean of the 25 absolute cross-group
+  dB differences minus the mean of the 20 absolute within-group dB differences. It must not
+  exceed max(0.1 dB, min(1.25 × mean within, 3 × median within)). The median cap prevents a
+  large outlier from inflating the gap limit. The manifest records the new
+  `reload_rms_db_gap` and `reload_rms_db_gap_limit` and retains the two median-shift diagnostics
+  for comparison with earlier runs. Small level changes can be missed in presets that vary a
+  lot. The manifest records the four extra pre-save renders without saving their WAVs.
 - Verification repeats report and check `raw_peak` over every rendered sample, including an
   extra frame at the end. Distances and RMS use the aligned timeline. Search candidates,
   including `pre_save`, and the reference's `raw_peak` report the aligned peak. The reference's
@@ -92,15 +95,22 @@ are excluded, and presets that require external audio are listed separately.
   The comparison reports insufficient evidence of improvement when B stays at the baseline,
   A/B reload ranges overlap, or reload validation fails.
 
-In a limited test with Daft Lead, Nioukoto, Celestial, and Ekol references, nine of ten matches
-passed, and the Celestial-source match passed settings and gap checks but failed RMS (likely a
-false failure given its usual 2–3 dB variation, with no listening check). Across separate plugin
-runs, the worst false failure rate on unchanged saves was about 5% (Nioukoto), and the RMS check
-caught 99% of 3 dB drops in the worst preset (Celestial) and every tested 6 dB drop. A single
-quiet reload out of five almost always went undetected because it widened the limit, and looser
-limits only slightly reduced false failures while missing many more 3 dB drops, so the limits
-stay. Variation mostly follows render order, so repeating a match can produce nearly the same
-audio and repeat the same false failure.
+The previous median-shift gate occasionally rejected Celestial despite matching settings and
+timbre. A December 3 experiment confirmed order-dependent modulation variation: neutralizing
+six active modulation-matrix depths in a test copy reduced the five-take RMS range from
+1.248 dB to 0.000026 dB. The original sound and modulation are unchanged.
+
+On a held-out stratified sample of 96 saved states, two produced silence and 94 were usable.
+Both rules passed all 94 ordered unchanged groups and rejected all 94 deliberate six-step
+volume changes. Across all 23,688 five-versus-five partitions of the real unchanged renders,
+the RMS false-rejection rate fell from 0.637% to 0.380%. All 23,688 comparisons of alternative
+real unchanged baseline groups against the real edited groups still rejected the change.
+The partitions overlap and do not estimate an independent production failure rate. Simulated
+3 dB group-drop misses fell from 2.508% to 2.343%; 6 dB group misses stayed at 0.080%.
+An isolated 6 dB quiet reload remains nearly undetectable (99.747% to 99.949% simulated
+misses), and two unchanged partitions of one preset newly failed. The exact earlier Celestial
+ordered failure was not reproduced. The measured improvement is a reduction in partition
+sensitivity, not a proven reduction in the observed ordered failure rate.
 
 Use a new output directory when repeating a run. The reusable local cache keys raw renders by
 preset hash, edits, MIDI hash, plugin build, renderer revision, and render settings. The matcher

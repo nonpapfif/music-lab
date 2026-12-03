@@ -165,6 +165,12 @@ class Renderer:
         # Pre-roll silence allows parameter smoothing; discard it from the comparison.
         padded = np.pad(di, ((0, 0), (RATE//2, 0)))
         result = np.asarray(p(padded, RATE, reset=True)[:, RATE//2:], np.float32)
+        for key, value in actual.items():
+            got = getattr(p, key)
+            unchanged = (abs(float(got)-value) < 1e-6 if isinstance(value, float)
+                         else str(got) == str(value))
+            if not unchanged:
+                raise ValueError(f"AU state changed during render: {key} {got} != {value}")
         self.readback = actual
         if s.chorus_mix:
             result = np.asarray(Chorus(rate_hz=s.chorus_rate, depth=.65, centre_delay_ms=8,

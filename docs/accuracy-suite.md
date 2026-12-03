@@ -74,8 +74,12 @@ fast run took 1,375 seconds under concurrent memory pressure. Its full-mode
 validation covered 3,394 grouped cases across separate invocations, with
 7,320 seconds of accumulated evaluator time under shared load. Each grouped
 synth-ranking case can contain many individually identified queries.
-See `accuracy-suite/VERIFICATION.json` on the SSD for the exact receipts,
-their SHA-256 hashes, measured repeated metric differences, and test logs.
+See `accuracy-suite/VERIFICATION.json` on the SSD for those original receipts.
+The first current-master refresh on 9434f52 plus the independently reviewed
+alias fix (later merged in #57) measured 3,406 full grouped cases in 3,051 seconds.
+Fast mode now includes 311 case IDs. See `accuracy-suite/revision2/REPORT.md`
+and the refresh run's `baseline-changes.json` for the current measurements,
+data hashes, independent false-pass reproductions, and test logs.
 
 ### Alias guard contract
 
@@ -134,14 +138,18 @@ independently pinned; missing cases, missing/changed files, nonfinite values,
 malformed metrics, or a worker that fails to publish a result all fail the run.
 An improved metric does not cancel a decreased metric in another cohort.
 
-The song-agent lock preserves the historical PR #45 record and also pins the
-19-case current-master replay. Later merged PRs #46 and #47 deliberately
-changed the musical output: core arrangement F1 .355084 to .394157 and raw
-note F1 .613566 to .615741, with a small non-band F1 trade-off .170881 to
-.170724. All 19 direct-vs-integrated comparisons remain exact and both
-arrangements have zero physical violations. The new master values are the
-regression targets, not wider noise thresholds; the old values remain visible
-in the historical receipt.
+The lock retains the historical PR #45 values and fully pins the refreshed
+master measurements. At 9434f52, song-agent's two arrangement cases have
+core F1 .394157 and non-band F1 .244625, compared with the previous
+78cdb90 non-band floor .170724. Both arrangements are now in fast mode;
+all 19 direct-vs-integrated comparisons remain exact with zero physical
+violations. PR #54 changed the residual-other decoder, which also changes
+the auto multi-stem note-based chord map. Independent raw replays on all
+24 Slakh auto4 recordings establish the before/after trade-off: majmin
+.771292 to .751661, sevenths .692899 to .676494, root .734309 to .713700,
+segmentation .503344 to .496591. Bass and drum note/event lists remained
+equal. The refreshed current values are regression targets, not an enlarged
+noise band; original values and raw source receipts remain available.
 
 Do not change the lock or replace an inventory to suppress a real regression.
 If an intentional product change improves a frozen measure but loses another,
@@ -160,7 +168,7 @@ python3 -B tools/accuracy_suite.py --refresh-baseline
 This is a deliberate full measurement, **not** an acceptance run or a way to
 silence regressions. The command captures the local `origin/master` revision and
 executing suite commit; it refuses a dirty checkout or a master not in the branch
-history. It revalidates every previously frozen file, case and historical metric,
+history. It revalidates every previously frozen file, fast/full case and historical metric,
 allows explicitly added cohorts/metrics, and measures the current production path
 on all full cases. It refuses broken alias equality, integration parity, and
 physical artifact validity. Each area's complete result and fresh inventory are
@@ -197,5 +205,5 @@ The alias mutation drops one formerly matching raw track projection.
 Each area must publish a metric failure (exit 1); a successful mutation,
 input error, or missing receipt is not proof of sensitivity.
 
-For the original PR numbers, observed runtimes, repeat measurements, and actual
-mutation verification, see the external `accuracy-suite/REPORT.md`.
+For the original PR numbers see `accuracy-suite/REPORT.md`; for current-master
+refresh and targeted review regressions see `accuracy-suite/revision2/REPORT.md`.

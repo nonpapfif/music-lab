@@ -28,7 +28,7 @@ MICS = ("Dynamic 57", "Dynamic 421", "Ribbon 121")
 AU = Path("/Library/Audio/Plug-Ins/Components/Archetype Nolly X.component")
 # Selected on the disjoint tuning split by the benchmark; never changes guitar_fx defaults.
 WEIGHTS = (1., 1., 1., 1., 1.)
-BUDGET = 48
+BUDGET = 36
 DISABLED = (
     "gate_active", "doubler_active", "overdrive_2_active", "delay_1_active",
     "room_l_active", "room_r_active",

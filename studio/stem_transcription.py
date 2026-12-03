@@ -277,6 +277,11 @@ def write_candidates(
                 "source": bundle["stems"][layer_id],
                 "note_count": len(spans),
                 "note_kind": kind,
+                **(
+                    {"guitar_from_mix": True}
+                    if model is not None and layer_id in mixed_guitars
+                    else {}
+                ),
                 "notes": {"path": notes_path.name, "sha256": _digest(notes_path)},
                 "midi": {"path": midi_path.name, "sha256": _digest(midi_path)},
             }

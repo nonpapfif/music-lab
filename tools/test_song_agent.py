@@ -340,18 +340,12 @@ class EvidenceTest(unittest.TestCase):
         matcher = tone / "minifreak_lab/matcher.py"
         matcher.parent.mkdir(parents=True)
         matcher.write_text("# Baseline matcher, no shared ranking interface")
-        studio = self.root / "studio"
-        bundle = studio / "stem_separation/bundle.py"
-        bundle.parent.mkdir(parents=True)
-        bundle.write_text("# Baseline six-stem separation")
-        self.config["separation_model"] = agent.LIVE_MODEL
         runner = self.runner()
         runner.results["recording"] = {
             "data": {"manifest_path": "/recording/manifest.json"}
         }
         with (
             patch.object(agent, "TONE", tone),
-            patch.object(agent, "STUDIO", studio),
             patch.object(runner, "command") as command,
         ):
             with self.assertRaisesRegex(agent.Unavailable, "Guitar FX"):
@@ -360,9 +354,129 @@ class EvidenceTest(unittest.TestCase):
                 agent.Unavailable, "Synth tone ranking interface"
             ):
                 runner.synth(self.root)
-            with self.assertRaisesRegex(agent.Unavailable, "Live separation profile"):
-                runner.separation(self.root)
             command.assert_not_called()
+
+    def test_live_profile_uses_component_cli(self):
+        self.config.update(
+            separation_model=agent.LIVE_MODEL, targets=agent.LIVE_TARGETS
+        )
+        runner = self.runner()
+        runner.results["recording"] = {
+            "data": {"manifest_path": "/recording/manifest.json"}
+        }
+        with (
+            patch.object(
+                runner, "command", side_effect=RuntimeError("stop")
+            ) as command,
+            self.assertRaisesRegex(RuntimeError, "stop"),
+        ):
+            runner.separation(self.root)
+        self.assertEqual(
+            command.call_args.args[2],
+            [
+                "-m",
+                "stem_analysis",
+                "separate",
+                "/recording/manifest.json",
+                str(self.root / "bundle"),
+                "--model",
+                agent.LIVE_MODEL,
+                "--targets",
+                *agent.LIVE_TARGETS,
+            ],
+        )
+        self.assertTrue(command.call_args.kwargs["heavy"])
+
+    def test_synth_opt_in_matches_component_aliases_and_leaves_other_stems(self):
+        runner = self.runner()
+        self.assertEqual(runner.synth_pitch_args(["synth"]), [])
+        for option in ("combined", "ranker"):
+            self.config["synth_pitch"] = option
+            self.assertEqual(
+                runner.synth_pitch_args(["synth-lead-2", "piano"]),
+                [f"--synth-pitch-{option}"],
+            )
+            self.assertEqual(runner.synth_pitch_args(["piano", "keys", "other"]), [])
+
+    def test_guitar_tone_projects_each_named_part_and_retries_failure(self):
+        probe = self.root / "dry.wav"
+        probe.write_bytes(b"independent dry")
+        library = self.root / "library.json"
+        library.write_text(json.dumps([{"path": probe.name}]))
+        self.config.update(
+            guitar_probe_library=agent.file_record(library),
+            guitar_probe_files=agent.probe_files(library),
+        )
+        parts = ["lead-guitar", "rhythm-guitar-2", "bass-guitar"]
+        stems = {}
+        for name in parts:
+            path = self.root / f"{name}.wav"
+            path.write_bytes(name.encode())
+            stems[name] = agent.file_record(path)
+        runner = self.runner()
+        runner.results = {
+            "recording": {"data": {"audio": {"duration_seconds": 8.0}}},
+            "separation": {
+                "data": {
+                    "stem_paths": {n: row["path"] for n, row in stems.items()},
+                    "stems": stems,
+                    "layer_evidence": {
+                        "layers": [
+                            {
+                                "layer_id": "lead-guitar",
+                                "regions": [
+                                    {
+                                        "start_seconds": 0,
+                                        "end_seconds": 4,
+                                        "rms_dbfs": -40,
+                                    },
+                                    {
+                                        "start_seconds": 4,
+                                        "end_seconds": 8,
+                                        "rms_dbfs": -10,
+                                    },
+                                ],
+                            },
+                        ]
+                    },
+                }
+            },
+        }
+
+        def command(work, component, args):
+            target = Path(args[3])
+            if target.name == "part-001":
+                raise RuntimeError("Tone unavailable")
+            target.mkdir()
+            report = {
+                "source_sha256": stems["lead-guitar"]["sha256"],
+                "di_sha256": agent.digest(probe),
+                "start_s": 4.0,
+                "duration_s": 4.0,
+                "qc": {"blocks": [{"name": "candidate"}]},
+                "model_sha256": None,
+                "status": "pending_user_listening",
+                "probe_mode": "library_di",
+                "probe_independence": "unverified",
+                "di": str(probe),
+                "initial_loss": 0.5,
+                "matched_reload_loss": 0.3,
+                "renderer_binary_sha256": "a" * 64,
+            }
+            agent.save(target / "match.json", report)
+            return target / "match.json"
+
+        with patch.object(runner, "command", side_effect=command) as mock:
+            runner.stage("guitar_tone", (), "guitar_tone_match", [], runner.guitar_tone)
+        record = runner.results["guitar_tone"]
+        self.assertEqual(mock.call_count, 2)
+        self.assertEqual(record["status"], "partial")
+        self.assertEqual([p["stem"] for p in record["data"]["parts"]], parts[:2])
+        evidence = agent.claims({"guitar_tone": record})
+        rendered = agent.note(self.config, evidence, list(evidence))
+        self.assertIn("QC block candidates", rendered)
+        self.assertIn("Tone unavailable", rendered)
+        self.assertNotIn("bass-guitar", rendered)
 
     def test_preserved_result_and_provenance(self):
         calls = []
@@ -623,6 +737,14 @@ class EvidenceTest(unittest.TestCase):
             "mix_sha256": "audio-id",
             "requested_backend": "auto",
             "note_model_status": "ready",
+            "tracks": [{"name": "guitar", "guitar_from_mix": True}],
+            "phrases": [
+                {
+                    "instrument": "guitar",
+                    "bar": 2,
+                    "guitar_technique_evidence": [{"kind": "palm_mute", "step": 1}],
+                }
+            ],
         }
         agent.save(source, source_data)
         agent.save(
@@ -657,8 +779,34 @@ class EvidenceTest(unittest.TestCase):
             ],
         )
         self.assertTrue(data["non_band_coverage_available"])
+        self.assertEqual(data["separated_guitar_decoder_parts"], ["guitar"])
+        self.assertEqual(
+            data["guitar_technique_candidates"],
+            [
+                {
+                    "instrument": "guitar",
+                    "bar": 2,
+                    "marks": [{"kind": "palm_mute", "step": 1}],
+                }
+            ],
+        )
         self.assertEqual(model_hash, agent.digest(checkpoint))
         self.assertIn(source, artifacts)
+        projected = agent.claim_lines(
+            "arrangement",
+            data
+            | {
+                "non_band_coverage": "candidate",
+                "source_decisions": {
+                    "guitar": {"decisions": {"assigned": 1}, "assignments": []},
+                    "bass": {"decisions": {"assigned": 2}, "assignments": []},
+                },
+            },
+        )
+        self.assertTrue(any("guitar: " in line for line in projected))
+        self.assertTrue(any("bass: " in line for line in projected))
+        self.assertTrue(any("palm_mute" in line for line in projected))
+        self.assertTrue(any("decoder parts: guitar" in line for line in projected))
         source_data["timeline_revision"] = "wrong-revision"
         source.write_text(json.dumps(source_data))
         with (

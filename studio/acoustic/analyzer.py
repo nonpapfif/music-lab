@@ -296,6 +296,11 @@ class AudioAnalyzer:
                     "midi_kind": midi_kind,
                     "sha256": _digest(dest),
                     **track_evidence(result),
+                    **(
+                        {"guitar_from_mix": True}
+                        if model is not None and name in mixed_guitars
+                        else {}
+                    ),
                     "mix_relative_rms_db": round(_db(x[:n]) - mix_db, 2),
                 }
             )

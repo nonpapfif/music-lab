@@ -90,9 +90,7 @@ def technique_source(
                     or candidate["continuations"] != phrase["continuations"]
                 ):
                     raise ValueError("Technique grid differs from frozen score")
-                phrase["guitar_technique_evidence"] = candidate[
-                    "guitar_technique_evidence"
-                ]
+                phrase["guitar_technique_evidence"] = candidate["guitar_technique_evidence"]
     else:
         source = {
             "title": item["id"],
@@ -167,13 +165,7 @@ def guitar_technique(ctx):
                 else "eval-strict-test-" + cohort
             )
             folder = pm / label
-            verify = (
-                "verified-"
-                + ("" if broader else "strict-")
-                + "test-"
-                + cohort
-                + ".json"
-            )
+            verify = "verified-" + ("" if broader else "strict-") + "test-" + cohort + ".json"
             prior = {r["id"]: r for r in ctx.read(folder / "per-item.json")}
             written = {r["id"]: r for r in ctx.read(pm / verify)}
             if prior.keys() != written.keys():
@@ -181,17 +173,13 @@ def guitar_technique(ctx):
             ctx.fast_limits[prefix + "/" + cohort] = (
                 0 if cohort.startswith("p2-") else 2 if cohort == "idmt-negative" else 1
             )
-            selected = sorted(
-                prior, key=lambda ident: sha256(ident.encode()).hexdigest()
-            )
+            selected = sorted(prior, key=lambda ident: sha256(ident.encode()).hexdigest())
             if cohort == "idmt-negative":
                 selected = selected[:120]
             strict_rows = (
                 {
                     r["id"]: r
-                    for r in ctx.read(
-                        pm / ("eval-strict-test-" + cohort) / "per-item.json"
-                    )
+                    for r in ctx.read(pm / ("eval-strict-test-" + cohort) / "per-item.json")
                 }
                 if broader and cohort != "agpt"
                 else {}
@@ -209,9 +197,7 @@ def guitar_technique(ctx):
                     raise ValueError("Missing frozen written score evidence")
                 expected = pm_metrics(item, old_marks, old_marks, broader, True)
                 if counts_metrics(old["endpoints"]["tab"]["candidate"]) != {
-                    k.removeprefix("on/"): v
-                    for k, v in expected.items()
-                    if k.startswith("on/")
+                    k.removeprefix("on/"): v for k, v in expected.items() if k.startswith("on/")
                 }:
                     raise ValueError("Technique reference count changed")
                 if not broader:
@@ -234,14 +220,10 @@ def guitar_technique(ctx):
                         }
                     )
 
-                def evaluate(
-                    r=item, f=frozen, marks=old_marks, b=broader, pinned_off=off_score
-                ):
+                def evaluate(r=item, f=frozen, marks=old_marks, b=broader, pinned_off=off_score):
                     source = technique_source(r, f, broader=b, inject=ctx.inject)
                     actual = tab_marks(r, profile, source, "palm_mute")
-                    result = pm_metrics(
-                        r, actual, marks, b, source.get("guitar_palm_mute") is True
-                    )
+                    result = pm_metrics(r, actual, marks, b, source.get("guitar_palm_mute") is True)
                     off_doc = technique_source(r, f, broader=b, inject=True)
                     off = tab_marks(r, profile, off_doc, "palm_mute")
                     if pinned_off is not None:
@@ -249,9 +231,7 @@ def guitar_technique(ctx):
                             counts_metrics(count(r, off, "palm_mute", 0.05)),
                             counts_metrics(count(r, actual, "palm_mute", 0.05)),
                         )
-                        result.update(
-                            {k: v for k, v in paired.items() if k.startswith("gain/")}
-                        )
+                        result.update({k: v for k, v in paired.items() if k.startswith("gain/")})
                     return result
 
                 inputs = [(item["audio"], item["audio_sha256"])]
@@ -267,9 +247,7 @@ def pull_count(item, written):
     from research.guitar_technique import count
 
     if "beats" in item:
-        return window_count(
-            item, [{**r, "kind": "pull_off"} for r in written], "pull_off"
-        )
+        return window_count(item, [{**r, "kind": "pull_off"} for r in written], "pull_off")
     if "category" in item:
         positive = item["category"] == "pull_off"
         present = bool(written)
@@ -316,9 +294,9 @@ def pull_off(ctx, root, profile):
             raise ValueError("Independent EG-IPT holdout differs")
         ctx.fast_limits["pull-off/" + cohort] = 1 if cohort != "idmt-negative" else 2
         if cohort == "idmt-negative":
-            old_rows = sorted(
-                old_rows, key=lambda row: sha256(row["id"].encode()).hexdigest()
-            )[:120]
+            old_rows = sorted(old_rows, key=lambda row: sha256(row["id"].encode()).hexdigest())[
+                :120
+            ]
         for old in old_rows:
             ident = old["id"]
             item = ctx.read(root / f"test-{cohort}" / (ident + ".json"))
@@ -339,13 +317,9 @@ def pull_off(ctx, root, profile):
                 }
             )
             old_score = old["results"]["tab"]["pull_off"]
-            old_score = old_score.get(
-                "window", old_score.get("clip", old_score.get("onset50"))
-            )
+            old_score = old_score.get("window", old_score.get("clip", old_score.get("onset50")))
             if counts_metrics(old_score) != {
-                k.removeprefix("on/"): v
-                for k, v in expected.items()
-                if k.startswith("on/")
+                k.removeprefix("on/"): v for k, v in expected.items() if k.startswith("on/")
             }:
                 raise ValueError("Pull-off reference count differs")
 
@@ -376,10 +350,7 @@ def scope_and_controls(ctx, root, profile):
     pm = root / "pm"
     # The exact smallest positive P2 recording is fixed by the published class,
     # not by the current prediction. Both scope controls must emit no written cue.
-    positives = [
-        ctx.read(p)
-        for p in sorted((pm / "test-agpt-confirm").glob("*_palmmute_*.json"))
-    ]
+    positives = [ctx.read(p) for p in sorted((pm / "test-agpt-confirm").glob("*_palmmute_*.json"))]
     item = min(positives, key=lambda r: (r["seconds"], r["id"]))
     for name in ("separated", "non-dedicated-alias"):
 
@@ -413,9 +384,7 @@ def scope_and_controls(ctx, root, profile):
                 steps_per_beat=4,
                 **options,
             )
-            return {
-                "negative_written_marks": -len(tab_marks(r, profile, doc, "palm_mute"))
-            }
+            return {"negative_written_marks": -len(tab_marks(r, profile, doc, "palm_mute"))}
 
         ctx.add(
             "scope",

@@ -52,8 +52,9 @@ def live_successor(old):
 
 
 def differences(old, new, fields, ident):
-    changed = {key: {"previous": old[key], "successor": new[key]} for key in fields
-               if old[key] != new[key]}
+    changed = {
+        key: {"previous": old[key], "successor": new[key]} for key in fields if old[key] != new[key]
+    }
     return {"id": ident, "changes": changed} if changed else None
 
 
@@ -75,7 +76,8 @@ def reviewed_live(ctx, prior_path, prior):
     receipt = load(ctx.file(path))
     projected = [live_successor(row) for row in prior]
     changes = [
-        change for old, new in zip(prior, projected, strict=True)
+        change
+        for old, new in zip(prior, projected, strict=True)
         if (change := differences(old, new, ("keys", "xml"), old["condition"] + "/" + old["id"]))
     ]
     if (

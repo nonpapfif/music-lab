@@ -6,10 +6,7 @@ def paired_metrics(off, on):
         raise ValueError("Paired metrics differ")
     return {
         **{f"on/{k}": v for k, v in on.items()},
-        **{
-            f"gain/{k}": None if v is None or off[k] is None else v - off[k]
-            for k, v in on.items()
-        },
+        **{f"gain/{k}": None if v is None or off[k] is None else v - off[k] for k, v in on.items()},
     }
 
 

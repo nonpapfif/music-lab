@@ -39,9 +39,7 @@ def paired_detail(truth, before, after):
     return {
         **{f"on/{k}": v for k, v in on.items()},
         **{
-            f"gain/{k.replace('/', '_')}": None
-            if v is None or off[k] is None
-            else v - off[k]
+            f"gain/{k.replace('/', '_')}": None if v is None or off[k] is None else v - off[k]
             for k, v in on.items()
         },
     }
@@ -53,9 +51,7 @@ def detail_replay(row, old_model, detail, inject):
     actual = compare(
         row if "features" in row or "error" in row else measure(row), old_model, detail
     )
-    return paired_detail(
-        row["truth"], actual["v2"], actual["v2"] if inject else actual["detail"]
-    )
+    return paired_detail(row["truth"], actual["v2"], actual["v2"] if inject else actual["detail"])
 
 
 def guitar_detail(ctx):
@@ -68,9 +64,7 @@ def guitar_detail(ctx):
             "f7cb73292e8dfc88192ee401e10028c4fb280a04769422c28d2effe80ed6dfec",
         )
     )
-    model = with_gain_probe(
-        ctx.read(ctx.root / "guitar-fx/round2/models/selected-model.json")
-    )
+    model = with_gain_probe(ctx.read(ctx.root / "guitar-fx/round2/models/selected-model.json"))
     rows = {r["id"]: r for r in ctx.read(root / "features-test.json")}
     for group in ("test", "idmt", "egfx", "marshall"):
         for old in ctx.read(root / f"{group}-items.json"):
@@ -79,11 +73,7 @@ def guitar_detail(ctx):
             row = (
                 rows[old["id"]]
                 if group == "test"
-                else {
-                    k: v
-                    for k, v in old.items()
-                    if k not in ("v2", "detail") and v is not None
-                }
+                else {k: v for k, v in old.items() if k not in ("v2", "detail") and v is not None}
             )
             if group == "marshall":
                 row["start_s"] = int(old["id"].rsplit(":", 1)[1])

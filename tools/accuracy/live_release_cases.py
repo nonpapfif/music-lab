@@ -101,8 +101,7 @@ def live_release(ctx):
     receipt = {r["id"]: r for r in ctx.read(root / "review-fix/human-rows.json")}
     prior_keys = root / "review-fix/key-product/rows.json"
     keys = {
-        (r["id"], r["condition"]): r
-        for r in reviewed_live(ctx, prior_keys, ctx.read(prior_keys))
+        (r["id"], r["condition"]): r for r in reviewed_live(ctx, prior_keys, ctx.read(prior_keys))
     }
     ctx.file(root / "FROZEN.md")
     ctx.file(root / "release/FROZEN.md")
@@ -135,9 +134,7 @@ def live_release(ctx):
                 "key-schedule/" + row["condition"],
                 row["song"],
                 {"key_schedule_equal": 1.0},
-                lambda r=row, e=old: replay_key(
-                    r, ctx.output / "key" / r["id"], profile, e
-                ),
+                lambda r=row, e=old: replay_key(r, ctx.output / "key" / r["id"], profile, e),
                 inputs,
                 quick=False,
             )

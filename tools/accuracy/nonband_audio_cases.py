@@ -78,9 +78,7 @@ def replay_route(row, output, profile, route, inject):
 
     with (
         patch.object(analyzer, "residual_notes", wrapper(analyzer.residual_notes)),
-        patch.object(
-            transcription, "residual_notes", wrapper(transcription.residual_notes)
-        ),
+        patch.object(transcription, "residual_notes", wrapper(transcription.residual_notes)),
     ):
         replay.run(row, output, profile, route=route)
     return replay.score(row, output, profile), removed_matches(row, removed)
@@ -121,19 +119,14 @@ def nonband_audio(ctx):
     }
     if any(p.keys() != rows.keys() for p in prior.values()):
         raise ValueError("Non-band receipt coverage differs")
-    bleed = {
-        r["track"]: r for r in ctx.read(root / "bleed-heldout-ablation.json")["tracks"]
-    }
+    bleed = {r["track"]: r for r in ctx.read(root / "bleed-heldout-ablation.json")["tracks"]}
     legacy = {
         r["track"]: r["transcription"]["nonband"]
         for r in ctx.read(root / "decoder-only-ablation.json")["legacy"]["tracks"]
     }
     route = {
         "residual": DEFAULT_ROUTE,
-        **{
-            name: ctx.read(root / f"{name}-route.json")
-            for name in ("dedicated", "combined")
-        },
+        **{name: ctx.read(root / f"{name}-route.json") for name in ("dedicated", "combined")},
     }
     profile = json.loads(Path("profiles/band-live.json").read_text())
     residual_results = {}
@@ -160,9 +153,7 @@ def nonband_audio(ctx):
                 for key in route[name].values()
             )
             if name == "residual":
-                expected = residual_metrics(
-                    prior[name][track], legacy[track], bleed[track]
-                )
+                expected = residual_metrics(prior[name][track], legacy[track], bleed[track])
 
                 def evaluate(t=track, r=row):
                     actual, removed = residual(t)
@@ -178,12 +169,8 @@ def nonband_audio(ctx):
                     if ctx.inject:
                         actual = baseline
                     else:
-                        actual, _ = replay_route(
-                            r, ctx.output / n / t, profile, route[n], False
-                        )
-                    return paired_metrics(
-                        score_metrics(baseline), score_metrics(actual)
-                    )
+                        actual, _ = replay_route(r, ctx.output / n / t, profile, route[n], False)
+                    return paired_metrics(score_metrics(baseline), score_metrics(actual))
 
             ctx.add(
                 name + "/test",

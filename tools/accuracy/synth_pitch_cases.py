@@ -11,9 +11,7 @@ def synth_metrics(row):
     return {
         "onset_f1": row["onset_f1"],
         "offset_f1": row["offset_f1"],
-        "negative_register_mae": None
-        if row["register_mae"] is None
-        else -row["register_mae"],
+        "negative_register_mae": None if row["register_mae"] is None else -row["register_mae"],
     }
 
 
@@ -127,10 +125,7 @@ def synth_pitch(ctx):
             )
             halves[condition] = {r["id"] for r in rows[: (len(rows) + 1) // 2]}
         for item in items:
-            if (
-                item["condition"] in halves
-                and item["id"] not in halves[item["condition"]]
-            ):
+            if item["condition"] in halves and item["id"] not in halves[item["condition"]]:
                 continue
             if item["split"] != "test":
                 raise ValueError("Synth pitch receipt includes non-test data")
@@ -143,8 +138,7 @@ def synth_pitch(ctx):
             cohort = f"{route}/{group}/{condition}"
             ctx.fast_limits[cohort] = 1
             quick = (
-                group == "primary"
-                and condition in ("slakh-lead", "slakh-pad", "mf-clean")
+                group == "primary" and condition in ("slakh-lead", "slakh-pad", "mf-clean")
                 if route == "ranker"
                 else group == "fresh"
                 and condition
@@ -182,12 +176,8 @@ def synth_pitch(ctx):
     # reaches the production decoder and appears in the output manifest.
     manifest = root / "raw-cli-input/stems.json"
     bundle = ctx.read(manifest)
-    inputs = [
-        (manifest.parent / r["path"], r["sha256"]) for r in bundle["stems"].values()
-    ]
-    inputs.append(
-        (manifest.parent / bundle["layer_map"]["path"], bundle["layer_map"]["sha256"])
-    )
+    inputs = [(manifest.parent / r["path"], r["sha256"]) for r in bundle["stems"].values()]
+    inputs.append((manifest.parent / bundle["layer_map"]["path"], bundle["layer_map"]["sha256"]))
     for route, receipt in (
         ("ranker", root / "raw-cli-ranker"),
         ("combined", combined / "cli-guarded"),

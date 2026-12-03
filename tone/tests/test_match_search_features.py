@@ -1,13 +1,21 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
 from minifreak_lab.match_features import measure
+from minifreak_lab.match_midi import MidiPhrase
+from minifreak_lab.match_render import PatchInspection, RenderedPhrase, write_raw_wav
 from minifreak_lab.match_search_features import (
     classify_sound,
+    factory_ranking_score,
     measure_search,
     search_components,
 )
+from minifreak_lab.matcher import match
 
 
 class MatchSearchFeatureTests(unittest.TestCase):
@@ -78,6 +86,62 @@ class MatchSearchFeatureTests(unittest.TestCase):
         labels = {"a": "pad", "b": "pad", "c": "pad", "d": "pad", "e": "lead", "f": "lead"}
         classification = classify_sound(components, labels)
         self.assertLess(classification["pad"], classification["lead"])
+
+    def test_ranking_score_uses_the_frozen_tuning_weights(self) -> None:
+        a = measure(self.signal, self.rate, self.spans)
+        b = measure(self.signal * np.cos(2 * np.pi * 260 * self.timeline), self.rate, self.spans)
+        components = search_components(a, b, measure_search(a), measure_search(b))
+        self.assertAlmostEqual(
+            factory_ranking_score(a, b, components["baseline"]),
+            0.5 * (components["baseline"] + components["shared"]),
+        )
+
+    def test_match_uses_retrieval_score_without_changing_reference_score(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
+            patch("minifreak_lab.matcher.factory_ranking_score", side_effect=(0.9, 0.1)) as ranking,
+        ):
+            root = Path(temporary)
+            source_a, source_b = root / "a.native", root / "b.native"
+            source_a.write_bytes(b"a")
+            source_b.write_bytes(b"b")
+            midi, target = root / "phrase.mid", root / "reference.wav"
+            midi.write_bytes(b"midi")
+            audio = np.stack((self.signal, self.signal)).astype(np.float32)
+            write_raw_wav(target, audio, self.rate)
+            other = np.stack([0.15 * np.sin(2 * np.pi * 560 * self.timeline)] * 2).astype(
+                np.float32
+            )
+            original = RenderedPhrase(audio, self.rate, b"a", {"Vcf_Cutoff": 0.4}, "test")
+            selected = RenderedPhrase(other, self.rate, b"b", {"Vcf_Cutoff": 0.5}, "test")
+            renderer = renderer_type.return_value.__enter__.return_value
+            renderer.plugin_identity = "test"
+            renderer.plugin_version = "test"
+            renderer.midi_info = MidiPhrase((), self.spans, 0.8)
+            renderer.inspect.return_value = PatchInspection("Test", {}, {}, (), ())
+            renderer.render_candidate.side_effect = [original, selected] + [selected] * 8
+            renderer.render.return_value = selected
+            out = root / "match"
+            status = match(
+                target,
+                midi,
+                out,
+                root / "cache",
+                presets=(str(source_a), str(source_b)),
+                tail_seconds=0.2,
+                max_trials=0,
+            )
+            self.assertEqual(status, "partial_shortlist")
+            self.assertEqual(ranking.call_count, 2)
+            manifest = json.loads((out / "manifest.json").read_text())
+            self.assertEqual(manifest["selected_source"]["source"], str(source_b))
+            self.assertEqual(manifest["shortlist"][0]["ranking_score"], 0.1)
+            self.assertEqual(manifest["factory_candidates"][0]["score"], 0.0)
+            self.assertGreater(manifest["tuning"]["baseline_score"], 0.0)
+            self.assertEqual(
+                manifest["factory_ranking"]["weights"], {"baseline": 0.5, "shared": 0.5}
+            )
 
 
 if __name__ == "__main__":

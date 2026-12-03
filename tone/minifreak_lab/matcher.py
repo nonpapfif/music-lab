@@ -34,6 +34,11 @@ from .match_render import (
     SilentRenderError,
     write_raw_wav,
 )
+from .match_search_features import (
+    FACTORY_RANKING_METHOD,
+    FACTORY_RANKING_WEIGHTS,
+    factory_ranking_score,
+)
 from .presets import LIBRARY, catalog, digest, resolve_preset
 
 CACHE_FORMAT = "minifreak-lab.match-render.v2"
@@ -908,6 +913,10 @@ def match(
         "format": REPORT_FORMAT,
         "status": "failed",
         "feature_weights": WEIGHTS,
+        "factory_ranking": {
+            "method": FACTORY_RANKING_METHOD,
+            "weights": FACTORY_RANKING_WEIGHTS,
+        },
         "candidate_audio_source": "fresh_reload_of_serialized_state",
         "factory_candidates": [],
         "shortlist": [],
@@ -1006,7 +1015,11 @@ def match(
                         )
                         continue
                     row["status"] = "ranked"
-                    ranked.append((candidate.score["score"], row, candidate, source, info))
+                    ranking_score = factory_ranking_score(
+                        reference, candidate.features, candidate.score["score"]
+                    )
+                    row["ranking_score"] = ranking_score
+                    ranked.append((ranking_score, row, candidate, source, info))
                 except SilentRenderError:
                     row["status"] = "silence"
                 except BadZipFile as exc:

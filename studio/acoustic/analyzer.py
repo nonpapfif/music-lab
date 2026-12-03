@@ -21,6 +21,7 @@ from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
 from .structure import rank_phrases, section_candidates
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
+from .transcription_instruments import source_family as transcription_family
 from .tsumugi import transcribe_bass, validate_bass_assets
 
 
@@ -112,7 +113,7 @@ class AudioAnalyzer:
         manifest: list[dict[str, Any]] = []
 
         eligible = any(
-            source_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in bass_spans
+            transcription_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in bass_spans
             for t in tracks
         )
         if self.transcriber:

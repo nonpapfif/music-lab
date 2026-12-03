@@ -331,6 +331,32 @@ class EvidenceTest(unittest.TestCase):
         ):
             runner.arrangement(work)
 
+    def test_harmony_reuses_dsp_provenance_not_current_key_weights(self):
+        runner = self.runner()
+        dsp = self.root / "dsp"
+        dsp.mkdir()
+        agent.save(
+            dsp / "source.json",
+            {
+                "key_candidate": "A minor",
+                "ensemble_chord_candidates": [{"symbol": "Am"}],
+            },
+        )
+        runner.results["dsp"] = {
+            "git_commit": "original-dsp-commit",
+            "data": {"manifest_path": str(dsp / "manifest.json")},
+        }
+        current = self.root / "current"
+        (current / "acoustic").mkdir(parents=True)
+        (current / "acoustic/key_model.py").write_text("# New checkout weights")
+        with patch.object(agent, "STUDIO", current):
+            data, files, model_hash = runner.harmony(self.root)
+        self.assertEqual(data["source_dsp_commit"], "original-dsp-commit")
+        self.assertEqual(data["key_candidate"], "A minor")
+        self.assertEqual(files, [dsp / "source.json"])
+        # Reading prior DSP evidence is not a new inference with current model weights.
+        self.assertIsNone(model_hash)
+
 
 if __name__ == "__main__":
     unittest.main()

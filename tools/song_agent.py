@@ -340,6 +340,7 @@ class Pipeline:
             {
                 "sections": timeline["sections"],
                 "basis": timeline["section_basis"],
+                "source_timeline_commit": self.results["recording"]["git_commit"],
             },
             [],
             None,
@@ -463,7 +464,6 @@ class Pipeline:
     def harmony(self, work: Path) -> tuple[Record, list[Path], Any]:
         source = Path(self.data("dsp")["manifest_path"]).parent / "source.json"
         result = read(source)
-        model = STUDIO / "acoustic/key_model.py"
         return (
             {
                 "key_candidate": result.get("key_candidate"),
@@ -476,9 +476,10 @@ class Pipeline:
                     "ensemble_chord_candidates", []
                 ),
                 "source_path": str(source),
+                "source_dsp_commit": self.results["dsp"]["git_commit"],
             },
             [source],
-            digest(model) if model.is_file() else None,
+            None,
         )
 
     def refined_sections(self, work: Path) -> tuple[Record, list[Path], Any]:
@@ -808,7 +809,9 @@ class Pipeline:
         self.stage(
             "recording",
             (),
-            "recording_timeline; stem_analysis inspect-timeline",
+            "stem_analysis inspect-timeline; prior recording bundle evidence review"
+            if self.config.get("recording_bundle")
+            else "recording_timeline; stem_analysis inspect-timeline",
             ["Source identity is verified; musical grid and meter remain candidates."],
             self.recording,
         )
@@ -829,7 +832,9 @@ class Pipeline:
         self.stage(
             "separation",
             ("recording",),
-            "stem_analysis separate; inspect-stems",
+            "audio_transcription inspect-stems; prior stem bundle evidence review"
+            if self.config.get("stem_bundle")
+            else "stem_analysis separate; inspect-stems",
             [
                 "Model output labels do not establish audible instrument presence.",
                 "Bleed, mix residual and unselected layers require review.",
@@ -848,14 +853,15 @@ class Pipeline:
             ("recording", "separation"),
             "audio_transcription dsp",
             [
-                "Quantized source candidates used for arrangement, not raw model pitches."
+                "Independent quantized source candidates for chord and section evidence, "
+                "not raw model pitches or the separate model-assisted arrangement analysis."
             ],
             lambda work: self.transcribe(work, "dsp"),
         )
         self.stage(
             "harmony",
             ("dsp",),
-            "Studio source.json harmony evidence",
+            "Studio DSP source.json harmony evidence review",
             [
                 "Global key may be unconfirmed; chord and local key estimates need review."
             ],

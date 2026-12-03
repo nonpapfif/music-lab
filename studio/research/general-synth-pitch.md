@@ -103,3 +103,12 @@ and `research.general_synth_data "$E" "$D" fresh-slakh`. Re-render each new synt
 with `--seed-offset 40000` into `dexed-fresh-test` and `surge-fresh-test`, then run
 `research.general_synth_data "$E" "$D" fresh-manifest`. Collect `fresh-test.json`, then evaluate
 using `guarded/calibration.json`; do not use the preceding test metrics for selection.
+
+The independent new-engine mixture was actually separated with the pinned Mega53 model in the
+shared exclusive window. On 14 aligned separated slices, the guarded decoder increased onset F1
+from 0.391 to 0.854 (paired cluster interval +0.328 to +0.586) and reduced paired conditional
+register MAE from 2.995 to 0.857 semitones (interval -3.343 to -1.010). No adverse subset
+interval was established in the fresh confirmation or the separated engine test.
+The clean Slakh scores and re-rendered human MIDI bass tests remain distinct from actual separated
+plugin renders; the cached GM38/39 Slakh entries were unrendered. Human listening, real keyboard
+performances and broader arrangement confirmation are still pending.

@@ -28,8 +28,8 @@ from .source_midi import SourceMidiWriter
 from .structure import estimate_sections, rank_phrases
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
 from .transcription_instruments import source_family as transcription_family
-from .transcription_instruments import sw_guitar_stems
-from .tsumugi import transcribe_bass, validate_bass_assets
+from .transcription_instruments import sw_guitar_stems, validate_transcription_choices
+from .tsumugi import transcribe_bass, transcribe_part, validate_bass_assets, validate_part_assets
 
 
 class AudioAnalyzer:
@@ -60,6 +60,9 @@ class AudioAnalyzer:
         guitar_mix_provenance: dict[str, Any] | None = None,
         guitar_pull_off: bool = False,
         synth_pitch_combined: bool = False,
+        tsumugi_guitar: bool = False,
+        tsumugi_synth: bool = False,
+        tsumugi_keys: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -69,14 +72,32 @@ class AudioAnalyzer:
             raise ValueError("beats_per_bar must be in 1..16")
         if type(steps_per_beat) is not int or steps_per_beat not in {1, 2, 4}:
             raise ValueError("steps_per_beat must be 1, 2 or 4")
+        validate_transcription_choices(
+            tsumugi_synth=tsumugi_synth,
+            synth_pitch_ranker=synth_pitch_ranker,
+            synth_pitch_combined=synth_pitch_combined,
+            tsumugi_guitar=tsumugi_guitar,
+            guitar_palm_mute=guitar_palm_mute,
+            guitar_pull_off=guitar_pull_off,
+        )
+        requested = {
+            family: part
+            for family, part, enabled in (
+                ("bass", "bass", tsumugi_bass),
+                ("guitar", "guitar", tsumugi_guitar),
+                ("synth", "keyboard", tsumugi_synth),
+                ("keys", "keyboard", tsumugi_keys),
+            )
+            if enabled
+        }
         if tsumugi_bass:
             validate_bass_assets()
-        if synth_pitch_ranker and synth_pitch_combined:
-            raise ValueError("Choose one synth pitch decoder")
         if synth_pitch_combined and (backend == "dsp" or self.transcriber is not None):
             raise ValueError("Combined synth pitch decoder requires Basic Pitch analysis")
         if synth_pitch_ranker and (backend == "dsp" or self.transcriber is not None):
             raise ValueError("Synth pitch ranker requires Basic Pitch analysis")
+        for part in dict.fromkeys(p for p in requested.values() if p != "bass"):
+            validate_part_assets(part)
         output.mkdir(parents=True, exist_ok=True)
         folder = output / "audio"
         folder.mkdir(exist_ok=True)
@@ -125,29 +146,38 @@ class AudioAnalyzer:
                     or _digest(track.path) != expected
                 ):
                     raise ValueError(f"Guitar separation provenance differs from stem {name}")
-        bass_spans: dict[str, list[NoteSpan]] = {}
-        if tsumugi_bass:
-            bass_tracks = [t for t in tracks if source_family(t.name) == "bass"]
-            if not bass_tracks:
-                raise ValueError("Tsumugi bass transcription requires a bass stem")
-            if self.transcriber is not None:
-                raise ValueError("Tsumugi bass cannot be combined with a custom transcriber")
-            # Complete the isolated model runs before loading Basic Pitch.
-            for track in bass_tracks:
-                if abs(len(decode(track.path)) - len(mix)) > 0.10 * RATE:
-                    raise ValueError(
-                        f"Stem {track.name} has different duration; supply time-aligned audio"
-                    )
-                bass_spans[track.name] = transcribe_bass(
-                    track.path, folder / f"{track.name}-tsumugi.json", seconds
+        specialist_spans: dict[str, list[NoteSpan]] = {}
+        specialist_tracks: list[tuple[EvidenceTrack, str]] = []
+        for requested_family, part in requested.items():
+            matching = [t for t in tracks if transcription_family(t.name) == requested_family]
+            if not matching:
+                raise ValueError(
+                    f"Tsumugi {requested_family} transcription requires a {requested_family} stem"
                 )
+            if self.transcriber is not None:
+                raise ValueError(
+                    f"Tsumugi {requested_family} cannot be combined with a custom transcriber"
+                )
+            specialist_tracks.extend((track, part) for track in matching)
+        # Finish the isolated workers before loading Basic Pitch.
+        for track, part in specialist_tracks:
+            if abs(len(decode(track.path)) - len(mix)) > 0.10 * RATE:
+                raise ValueError(
+                    f"Stem {track.name} has different duration; supply time-aligned audio"
+                )
+            notes_path = folder / f"{track.name}-tsumugi.json"
+            specialist_spans[track.name] = (
+                transcribe_bass(track.path, notes_path, seconds)
+                if part == "bass"
+                else transcribe_part(track.path, notes_path, seconds, part)
+            )
         evidence = SourceEvidence(mix, timeline)
         key_tracks: list[dict[str, Any]] = []
         refined_guitar = False
         manifest: list[dict[str, Any]] = []
 
         eligible = any(
-            transcription_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in bass_spans
+            transcription_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in specialist_spans
             for t in tracks
         )
         if self.transcriber:
@@ -242,7 +272,7 @@ class AudioAnalyzer:
                 model,
                 mix=mix if origin.endswith("_estimate") else None,
                 ambiguous_bass=bass_evidence,
-                tsumugi_spans=bass_spans.get(name),
+                tsumugi_spans=specialist_spans.get(name),
                 residual_comparison=residual_comparison,
                 model_spans=prefetched.get(name),
                 guitar_from_mix=name in mixed_guitars,
@@ -277,7 +307,12 @@ class AudioAnalyzer:
                 refined_guitar = True
             else:
                 key_tracks.append(result)
-            if model is not None and transcription_family(name) == "guitar":
+            if (
+                self.transcriber is None
+                and transcription_family(name) == "guitar"
+                and result["transcription_backend"]
+                in {"basic_pitch_onnx_and_spectrum", "tsumugi_and_spectrum"}
+            ):
                 add_string_evidence(dest, result["phrases"], timeline)
             evidence.add_track(result)
             n = min(len(mix), len(x))

@@ -70,6 +70,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Opt into the measured general synth timing and pitch combiner",
     )
+    pipeline.add_argument(
+        "--tsumugi-guitar", action="store_true", help="Use Music Copy's local guitar transcription"
+    )
+    pitch_decoder.add_argument(
+        "--tsumugi-synth",
+        action="store_true",
+        help="Use Music Copy's local keyboard model for synth",
+    )
+    pipeline.add_argument(
+        "--tsumugi-keys", action="store_true", help="Use Music Copy's local keyboard transcription"
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -147,6 +158,9 @@ def main(argv: list[str] | None = None) -> int:
                     guitar_mix_provenance=provenance,
                     guitar_pull_off=args.guitar_pull_off,
                     synth_pitch_combined=args.synth_pitch_combined,
+                    tsumugi_guitar=args.tsumugi_guitar,
+                    tsumugi_synth=args.tsumugi_synth,
+                    tsumugi_keys=args.tsumugi_keys,
                 ),
             )
         key = job.key

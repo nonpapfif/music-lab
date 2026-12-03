@@ -109,8 +109,8 @@ class GridTranscriber:
         )
         # Model aliases must not replace the original arrangement family or role.
         model_family = transcription_family(name) if isinstance(self.model, BasicPitch) else family
-        specialist = self.model if model_family in PITCHED_MODEL_TRACKS else None
         tsumugi = self.tsumugi_spans is not None
+        specialist = self.model if not tsumugi and model_family in PITCHED_MODEL_TRACKS else None
         if self.tsumugi_spans is not None:
             spans = self.tsumugi_spans
         elif isinstance(specialist, BasicPitch) and self.model_spans is not None:

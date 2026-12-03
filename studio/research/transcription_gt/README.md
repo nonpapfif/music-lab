@@ -92,8 +92,12 @@ GuitarSet is human-performed acoustic guitar with hexaphonic-pickup-derived anno
 not a commercial electric guitar stem. Slakh is synthesized from MIDI and certain bass
 patches sound an octave below the original MIDI. These public corpora may overlap model
 training data; the tuning/test split is held out from **threshold selection**, not guaranteed
-held out from model training. No listening review, separated mixtures, notation-grid
-postprocessing, or playing feasibility is assessed by the raw note metrics.
+held out from model training. Basic Pitch documents both GuitarSet and Slakh in training;
+Tsumugi and MuScriptor both disclose Lakh MIDI training ancestry (Slakh's composition source).
+Exact membership in these held-out items is unknown, so the public-corpus results are retrospective.
+The controlled separated condition below retains the original
+Slakh note labels. No listening review, notation-grid postprocessing, or playing feasibility
+is assessed by the raw note metrics.
 
 Verify the harness with `make check` (with the evaluator dependency on PYTHONPATH for metric
 unit tests).
@@ -111,3 +115,116 @@ supports this intentional decoder change, not an assertion of general arranged-s
 Model eligibility and decoder selection both use transcription aliases, including lead-guitar,
 rhythm-guitar, synth-lead, synth-pad and cataloged keyboard labels. The arrangement family and
 original layer ID are preserved. Ordinary keyboard labels retain the legacy decoder thresholds.
+
+## Same-clock separated-stem condition
+
+The separated scenario is a deterministic subset of the existing frozen Slakh test items:
+three guitar, three synth lead, three synth pad, two piano, two organ, and two bass
+(after the priority instruments). The selection uses only label count, distinct song
+identity, and aligned active distractor availability, not transcription scores.
+For each target clip we retain its original reference intervals and audio sample clock,
+add the existing full-length stems of the other broad instrument families at that
+exact original offset, and optionally a rendered drum stem from the same public song.
+A single common gain avoids clipping. No additional same-family target notes are mixed.
+This is a controlled multi-instrument condition, not a commercial or full-song live
+mixture. The plan records source identities, common gain, exact original offsets and hashes.
+
+Prepare the plan once, under the same experiment root:
+
+```sh
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.separated "$E" prepare
+```
+
+The separator uses the ordinary Studio recording timeline and stem bundle commands.
+SW Fixed provides guitar, piano, and bass; Mega-53 provides synth and organ. These
+model conditions are intentionally reported separately rather than claiming a single
+separator wins. The original frozen note reference is unchanged; the prepared bundle
+must retain the exact 44.1 kHz frame count. The chosen isolated settings are applied
+without tuning on the separated test set.
+
+Run all covered models only in an authorized, exclusive shared-machine lock window.
+Each invocation has a bounded item-boundary deadline (default 35 minutes), and
+completed bundle/score receipts are reused. Add `--include-bass` only after the
+priority conditions:
+
+```sh
+"$A/.venv/bin/python" -m research.transcription_gt.separated "$E" separate
+"$A/.venv/bin/python" -m research.transcription_gt.separated "$E" basic
+"$A/.venv/bin/python" -m research.transcription_gt.separated "$E" tabcnn
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.separated "$E" tsumugi
+PYTHONPATH="$E/muscriptor-src:$PYTHONPATH" HF_HUB_OFFLINE=1 \
+  "$E/muscriptor-env/bin/python" -m research.transcription_gt.separated \
+  "$E" muscriptor --weights "$WEIGHTS"
+```
+
+MuScriptor's original held-out sweep can be resumed with `--minutes 45 --parts guitar keyboard`
+and then `--parts bass`. This bounds each invocation without changing the frozen model
+configuration or item order. Its cache verifies both the model hash and the input hash.
+
+## Independent new-performance panel
+
+The independent review generated 20 new SoundFont performances after checkpoint publication,
+freezing labels and waveforms before inference, and separated ten mixtures made from the
+first performance of every patch. Macro onset+pitch / onset+offset F1, current Basic Pitch
+master `8dc32be` versus stock Tsumugi:
+
+| Condition | Clips | Basic Pitch | Tsumugi |
+| --- | ---: | ---: | ---: |
+| Isolated synth | 8 | 0.794/0.360 | 0.982/0.946 |
+| Separated synth | 4 | 0.476/0.185 | 0.633/0.507 |
+| Isolated piano/organ | 8 | 0.602/0.059 | 0.653/0.653 |
+| Separated piano/organ | 4 | 0.475/0.060 | 0.585/0.540 |
+| Isolated acoustic guitar | 4 | 0.924/0.502 | 1.000/1.000 |
+| SW-separated guitar | 2 | 0.796/0.515 | 0.910/0.868 |
+
+All four isolated synth patches improved on both metrics; one church-organ patch regressed
+in onset F1 (0.344 to 0.181). The new sequences reduce composition overlap risk but two
+SoundFonts are not played instruments or microphone recordings. The separated panel reuses
+the new isolated performances; it was designed after isolated inference without score-based
+exclusions. Keep Basic Pitch as the default; the synth/keys/guitar specialists remain opt-ins
+and MuScriptor stays research-only. See the external experiment review/REVIEW.md and REPORT.md
+for item identities, provenance disclosures, model rankings and limitations.
+
+## Historical specialist comparison
+
+All frozen isolated and controlled-separated items were evaluated. The full results,
+paired item/group statistics, device-equivalence receipts, and source hashes reside
+in the external experiment REPORT.md and followup-comparison.json. The supported
+product opt-ins use stock Tsumugi (bias 0.0); the research tuning selections remain
+recorded separately. The Basic Pitch rows below refer to the earlier `36eea5d` decoder,
+not the current production baseline. The measured improvement relative to master `8dc32be`
+(PR 47 synth release refinement, PR 58 guitar release refinement and PR 63 verified SW
+guitar decoder) is recorded separately. Run the current full default path without altering
+the frozen parameter sweep or old predictions:
+
+```sh
+"$A/.venv/bin/python" -m research.transcription_gt.product_basic "$E" "$E/current-master-8dc32be"
+```
+
+Use a new output directory for each revision. It records the current checkout revision,
+model hash, all raw note/score rows, and verifies the frozen source, label and separated
+bundle identities. The verified SW guitar outputs use the provenance-specific decoder.
+
+- GuitarSet: Tsumugi has the strongest overall onset F1 (0.865 tuned); Basic Pitch
+  has the strongest offset F1 (0.553). Acoustic accompaniment improves on both
+  metrics with stock Tsumugi, while solo duration F1 declines. On isolated Slakh
+  guitar, MuScriptor leads onset F1 (0.789) and Tsumugi leads offset (0.484).
+- Slakh synth and piano/organ: Tsumugi leads both pooled metrics (0.372/0.245 and
+  0.825/0.616). MuScriptor is worse on isolated synth.
+- Controlled separated guitar (three clips): MuScriptor leads onset (0.567),
+  Basic Pitch leads offset (0.228), and Tsumugi loses to Basic Pitch on every clip.
+  The six separated synth clips favor MuScriptor descriptively (0.298/0.243);
+  stock Tsumugi (0.270/0.193) still improves both metrics vs Basic Pitch (0.188/0.081).
+  Four separated piano/organ clips are inconclusive. Do not generalize these small
+  synthetic conditions to live recordings or switch the default.
+- Slakh bass label-register sensitivity: on 49 isolated stems, metadata-corrected
+  onset/offset F1 favors stock Tsumugi (0.873/0.829), not the raw octave-shifted MIDI
+  score (0.000). On the two separated bass clips the corrected results are mixed.
+  The existing `--tsumugi-bass` remains opt-in.
+
+The new `--tsumugi-guitar`, `--tsumugi-synth`, and `--tsumugi-keys` product choices
+use the established Music Copy worker, not a new model or checkpoint. Full Studio
+real-worker smoke tests exactly reproduce the stock benchmark candidate lists.
+MuScriptor remains research-only because its broader isolated results and duration
+tradeoffs do not support replacing the product choices. No default stem or note
+decoder is changed by the follow-up.

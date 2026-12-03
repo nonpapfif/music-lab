@@ -219,6 +219,59 @@ field, so Studio uses a fixed, uncalibrated weight of 0.5. The session manifest 
 the opt-in and the bass track identifies its transcription backend. Missing assets
 or a failed worker stop the run; there is no fallback for the opted-in bass track.
 
+For the same isolated Music Copy worker, the other explicit family options are:
+
+| Option | Eligible stem labels | Required checkpoint |
+| --- | --- | --- |
+| `--tsumugi-guitar` | guitar, lead-guitar, rhythm-guitar and recognized guitar aliases | guitar_v1_5.pth |
+| `--tsumugi-synth` | synth, synth-lead, synth-pad and recognized synthesizer aliases | other_v1_5.pth |
+| `--tsumugi-keys` | keys, piano, organ, digital-piano, harpsichord and recognized keyboard aliases | other_v1_5.pth |
+
+The synth and keys options use the existing Music Copy keyboard model and instrument filter.
+They select separate source families, so selecting synth does not change other keyboard tracks.
+All options use the stock checkpoint decoder (note bias 0.0); they require at least one aligned
+stem of each requested family. Different Tsumugi families can be combined and persist through
+retries and reanalysis. `--tsumugi-synth`, `--synth-pitch-ranker` and `--synth-pitch-combined`
+are mutually exclusive; the latter two remain compatible with `--tsumugi-keys`.
+`--tsumugi-guitar` allows optional TabCNN string evidence from its own guitar stem, independent
+of other tracks' decoders. The strict palm-mute default and experimental technique cues were
+validated for Basic Pitch guitar notes, not Tsumugi. No automatic technique cues are inferred for
+Tsumugi guitar, and combining it with `--guitar-palm-mute` or `--guitar-pull-off` is rejected.
+When reanalyzing through `AnalysisOptions`, explicitly disable an incompatible saved option
+before switching; an omitted setting inherits the saved choice.
+Unselected tracks still use the requested Studio backend. A missing asset or failed specialist
+stops the run rather than silently falling back. These are opt-ins, not new defaults.
+
+```sh
+uv run --locked python -m studio run reference.flac runs --backend auto \
+  --stem rhythm-guitar=guitar.flac --stem synth-pad=synth.flac --stem keys=piano.flac \
+  --tsumugi-guitar --tsumugi-synth --tsumugi-keys
+```
+
+**Measured recommendation:** prefer the Tsumugi synth opt-in for reviewed tonal lead/pad
+stems. The independent new-performance panel (generated and frozen after model publication)
+improved raw onset+pitch / onset+offset F1 from 0.794/0.360 to 0.982/0.946 on eight isolated
+synth clips, and from 0.476/0.185 to 0.633/0.507 on four separated synth clips. All four
+isolated synth patches improved both metrics. On eight isolated piano/organ clips the pooled
+score increased from 0.602/0.059 to 0.653/0.653, but church-organ onset F1 declined from
+0.344 to 0.181 on one patch. Review keyboard results by patch. The panel uses two SoundFonts,
+not microphone recordings or played keyboards; it does not establish a new default.
+
+The retrospective public-corpus comparison uses current Basic Pitch at master `8dc32be`
+(including PR 47 release refinement and PR 63 verified SW-guitar decoding). The 32 isolated
+Slakh synth clips score 0.232/0.068 with Basic Pitch and 0.372/0.243 with stock Tsumugi;
+six separated synth clips score 0.190/0.075 and 0.270/0.193 respectively. Both Tsumugi and
+MuScriptor have Lakh MIDI training ancestry, the source of Slakh's compositions; exact
+track overlap is unknown. Basic Pitch documents GuitarSet and Slakh training data. These
+public-corpus scores are held out from threshold selection, not verified training-held-out
+accuracy. The 38 isolated Slakh piano/organ stems improve from 0.671/0.336 to 0.824/0.615.
+GuitarSet accompaniment improves from 0.696/0.337 to 0.805/0.361, but solo offset F1 declines
+from 0.768 to 0.663. Keep Basic Pitch as the default for guitar, synth and keys, and for separated
+guitar: on the three retrospective verified SW clips, current Basic Pitch scores 0.503/0.346
+versus stock Tsumugi 0.197/0.178. MuScriptor remains research-only. The small independent
+synthetic guitar panel cannot validate live guitar or microphone recordings. See the
+[benchmark methodology](research/transcription_gt/README.md).
+
 ### Experimental MiniFreak pitch hypotheses
 
 For a known MiniFreak synth stem, opt into the harmonic-layer pitch ranker:
@@ -230,7 +283,8 @@ uv run --locked python -m studio run reference.flac runs --backend auto \
 
 The separately measured general synth combiner is selected instead with
 `--synth-pitch-combined`. Use it for reviewed synth evidence, not as an automatic
-arrangement correction. The two pitch options cannot be combined.
+arrangement correction. Both pitch options are mutually exclusive with each other and with
+`--tsumugi-synth`.
 
 ```sh
 uv run --locked python -m studio run reference.flac runs --backend auto \

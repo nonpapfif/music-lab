@@ -24,6 +24,9 @@ def analyze_audio(
     guitar_mix_provenance: dict[str, Any] | None = None,
     guitar_pull_off: bool = False,
     synth_pitch_combined: bool = False,
+    tsumugi_guitar: bool = False,
+    tsumugi_synth: bool = False,
+    tsumugi_keys: bool = False,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(
         path,
@@ -42,4 +45,7 @@ def analyze_audio(
         guitar_mix_provenance=guitar_mix_provenance,
         guitar_pull_off=guitar_pull_off,
         synth_pitch_combined=synth_pitch_combined,
+        tsumugi_guitar=tsumugi_guitar,
+        tsumugi_synth=tsumugi_synth,
+        tsumugi_keys=tsumugi_keys,
     )

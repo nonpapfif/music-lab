@@ -127,6 +127,21 @@ EQ presence and original sustained-vowel transfer regressed. Use schema 3 for it
 previously validated domains. The [second-round recipe](documentation/vocal-fx-analysis.md#second-round)
 records the singer splits and the commands for the clean and separated-domain evaluations.
 
+For separated vocal phrases, the independently frozen second-round asset is
+`/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-v4.json`.
+On 72 held-out separated clips, Tune F1 increased from 0 to 0.476 and EQ presence
+F1 from 0 to 0.386. Tune attack MAE decreased from 0.290 to 0.132.
+Paired singer-bootstrap 95% improvement intervals were [0.222, 0.667],
+[0.282, 0.480] and [0.125, 0.189], respectively. Harmony joint accuracy remained
+1.0 on the 24 separated examples. EQ gain MAE increased from 6.17 to 6.83 dB;
+its presence head produced 43 false positives among 48 negatives. This calibration
+is opt-in for the measured separated-phrase domain. Its SHA-256 and complete
+evaluation are in the experiment's `freeze-v4.json` and `REPORT.md`.
+The legacy replay recovered one of four original Major cases, but worsened Tune
+and EQ on the original sustained-vowel domain and reduced the earlier separated
+harmony challenge's joint accuracy from 0.844 to 0.812. Retain schema 3 for
+those validated uses.
+
 With a confirmed Natural Minor key, use `--key 9 --key-mode minor` for A minor.
 The known tonic and scale are used for the degree histogram and preset fields.
 Without a known key the analyzer can compare diatonic and chromatic interval evidence,

@@ -89,7 +89,12 @@ TAB pitches, independent vocal parts and sample-aligned mix-minus files.
 ## Source fidelity and rehearsal markings
 
 A flexible player keeps the rhythm of a vocal, hook or drum phrase. Intermediate and advanced
-bass players also keep bass attacks. When a double stop is physically impossible, the bass
+bass players also keep bass attacks. For an intermediate or advanced guitar setup, a measured
+native guitar pulse retains its attacks when the attack density fits the player's level, even
+if chord width, register motion or offbeat activity raises the overall difficulty estimate.
+The chord, range and fingering constraints still apply. Edited phrases do not use the original
+density evidence, and faster pulses and beginner setups keep the usual simplification.
+When a double stop is physically impossible, the bass
 retains its lower note. The review flags protected rhythms above the player's declared level.
 For the default profiles, a backing vocal from a named vocal source needs a vocal setup.
 The live coverage profile can instead play an unsung backing harmony on an available instrument. The lead singer retains the lead

@@ -371,8 +371,8 @@ def score_note_values(root: Path) -> None:
         supported = [row for row in rows if row["truth"] is not None]
         report[method] = {
             "accuracy": sum(r[method] == r["truth"] for r in rows)/len(rows),
-            "supported_note_accuracy": sum(r[method] == r["truth"] for r in supported)
-            / len(supported),
+            "supported_note_accuracy": (sum(r[method] == r["truth"] for r in supported)
+                                        / len(supported) if supported else None),
             "n": len(rows), "supported_notes_n": len(supported),
         }
     (root/"delay_note_metrics.json").write_text(json.dumps({"summary": report, "items": rows},
@@ -382,9 +382,24 @@ def score_note_values(root: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("--reuse", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reuse", action="store_true")
+    mode.add_argument("--score-files", action="store_true",
+                      help="Score saved held-out WAVs with the frozen model; no fitting")
     args = parser.parse_args()
     root = args.root
+    if args.score_files:
+        rows = json.loads((root/"render_features.json").read_text())
+        model = json.loads((root/"guitar_fx_model.json").read_text())
+        test = []
+        for row in rows:
+            if row["split"] != "test":
+                continue
+            vector, measurement = features(read_audio(Path(row["path"]), 0, 10))
+            test.append(dict(row, features=vector, measurements=measurement))
+        result = evaluate(test, model, root, "test_files")
+        print({k: v["class_macro_mean"] for k, v in result.items()})
+        return
     rows = (json.loads((root/"render_features.json").read_text()) if args.reuse else collect(root))
     model = fit_model(rows)
     (root/"guitar_fx_model.json").write_text(json.dumps(model))

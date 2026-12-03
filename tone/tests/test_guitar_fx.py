@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 from pedalboard.io import AudioFile
 
-from guitar_fx import SR, VERSION, candidate, delay_note, features, predict, rules
+from guitar_fx import CLASSES, NUMERIC, SR, VERSION, candidate, delay_note, features, predict, rules
 from quad_cortex.qc_catalog import load_catalog
 from research.guitar_fx_evaluate import validate_split
 
@@ -118,6 +118,24 @@ class GuitarEffectsTest(unittest.TestCase):
             self.assertEqual(data["source"], str(path))
             self.assertEqual(data["quad_cortex"]["status"], "pending_user_listening")
             self.assertIsNone(data["model"])
+            vector, _ = features(x)
+            model_path = Path(tmp)/"model.json"
+            model = {
+                "version": VERSION, "mean": [0.] * len(vector),
+                "scale": [1.] * len(vector), "features": [[0.] * len(vector)],
+                "heads": {name: {"method": "rules"} for name in CLASSES},
+                "numeric": {name: {"method": "rules", "min": -12000., "max": 12000.}
+                            for name in NUMERIC},
+            }
+            model_path.write_text(json.dumps(model))
+            proc = subprocess.run(
+                [sys.executable, "-m", "guitar_fx", str(path), "--duration", "2",
+                 "--model", str(model_path)],
+                check=True, capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1],
+            )
+            trained = json.loads(proc.stdout)
+            self.assertEqual(trained["model"], str(model_path))
+            self.assertEqual(trained["quad_cortex"]["status"], "pending_user_listening")
 
 
 if __name__ == "__main__":

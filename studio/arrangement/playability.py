@@ -12,6 +12,7 @@ from arrangement.domain import Cells, InstrumentSetup, Performer, Record
 SOURCE_FAMILIES = instruments.SOURCE_FAMILIES
 source_family = instruments.source_family
 source_name = instruments.source_name
+MAX_HAND_NOTES = 5
 
 
 def fretting_fingers(shape: list[list[int]]) -> int:
@@ -72,19 +73,43 @@ def fret_assignment(
     return None
 
 
+def hand_span(level: int) -> int:
+    return 9 if level < 3 else 12
+
+
 def hand_split(
     notes: list[int], level: int, fixed: dict[int, int] | None = None
 ) -> list[list[int]] | None:
     ordered = sorted(notes)
-    limit = 9 if level < 3 else 12
+    limit = hand_span(level)
     preferred = sum(n < 60 for n in ordered)
     for split in sorted(range(len(notes) + 1), key=lambda n: abs(n - preferred)):
         hands = [ordered[:split], ordered[split:]]
         if fixed and any(n in fixed and fixed[n] != i for i, h in enumerate(hands) for n in h):
             continue
-        if all(len(h) <= 5 and (not h or h[-1] - h[0] <= limit) for h in hands):
+        if all(len(h) <= MAX_HAND_NOTES and (not h or h[-1] - h[0] <= limit) for h in hands):
             return hands
     return None
+
+
+def max_keyboard_notes(notes: list[int], level: int) -> int:
+    """Largest subset that can fit two ordered hands under the existing shape constraints."""
+    ordered = sorted(notes)
+    span = hand_span(level)
+
+    def one_hand_prefix(pitches: list[int]) -> list[int]:
+        best = [0]
+        start = 0
+        for end, pitch in enumerate(pitches):
+            while pitch - pitches[start] > span:
+                start += 1
+            best.append(max(best[-1], min(MAX_HAND_NOTES, end - start + 1)))
+        return best
+
+    left = one_hand_prefix(ordered)
+    right = one_hand_prefix([-p for p in reversed(ordered)])[::-1]
+    # Every legal split separates the two hands at one cut in pitch order.
+    return max(a + b for a, b in zip(left, right))
 
 
 def drum_limbs_fit(notes: set[int]) -> bool:
@@ -257,6 +282,10 @@ def realize(
                 drop = min(
                     ordered,
                     key=lambda n: (
+                        # Do not sacrifice another playable voice by deleting the wrong octave.
+                        -min(
+                            limit, max_keyboard_notes([p for p in ordered if p != n], setup.level)
+                        ),
                         classes[n % 12] == 1,
                         index > 0 and n in cells[-1] and origins[n] <= held,
                         n in origins[n],

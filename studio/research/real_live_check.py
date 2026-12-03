@@ -85,10 +85,16 @@ def process_clip(
         MEGA: {name: read_audio(path, frames) for name, path in mega_paths.items()},
     }
     results = priority_estimates(systems)
-    results["live-profile"] = {
+    results["initial-live-candidate"] = {
         "guitar": results["average-sw-mega"]["guitar"],
         "piano": results["average-sw-mega"]["piano"],
         "keys": results[MEGA]["keys"],
+        "synth": results[MEGA]["synth"],
+    }
+    results["live-video-ensemble"] = {
+        "guitar": results[DEFAULT]["guitar"],
+        "piano": results[MEGA]["piano"],
+        "keys": results["average-sw-mega"]["keys"],
         "synth": results[MEGA]["synth"],
     }
     return results

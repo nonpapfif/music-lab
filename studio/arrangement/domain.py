@@ -170,10 +170,20 @@ class InstrumentSetup:
     simplify: bool
     effects: frozenset[str]
     processor: str | None
+    max_fret: int = 24
+    # Unique within the performer: equipment denotes an optional shared resource, not a setup.
+    index: int = 0
 
     @classmethod
-    def from_record(cls, data: Record) -> "InstrumentSetup":
+    def from_record(cls, data: Record, index: int = 0) -> "InstrumentSetup":
         low, high = data["range"]
+        max_fret = (
+            21
+            if data["instrument"] == "guitar" and data.get("model") == "Fender Miyavi Telecaster"
+            else 24
+        )
+        if max_fret < 24:
+            high = min(high, 64 + max_fret)
         return cls(
             data["instrument"],
             frozenset(data["roles"]),
@@ -185,6 +195,8 @@ class InstrumentSetup:
             data.get("simplify", False),
             frozenset(data.get("available_effects", [])),
             data.get("processor"),
+            max_fret,
+            index,
         )
 
 
@@ -197,8 +209,8 @@ class Performer:
     @classmethod
     def from_record(cls, data: Record) -> "Performer":
         setups = tuple(
-            InstrumentSetup.from_record({**data, **alt})
-            for alt in [{}, *data.get("alternates", [])]
+            InstrumentSetup.from_record({**data, **alt}, index)
+            for index, alt in enumerate([{}, *data.get("alternates", [])])
         )
         return cls(data["id"], setups, data.get("switch_rest_bars", 1))
 

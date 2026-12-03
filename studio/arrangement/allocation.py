@@ -157,6 +157,7 @@ def decision(phrase: Record, choice: Choice | None, options: list[Choice]) -> Re
         "status": status,
         "source_cells": cells,
         "equipment": choice.setup.equipment if choice else None,
+        "_setup_index": choice.setup.index if choice else None,
         "available_effects": sorted(choice.setup.effects) if choice else [],
         "processor": choice.setup.processor if choice else None,
         "player_level": choice.setup.level if choice else None,
@@ -219,15 +220,14 @@ def arrange(source: Record, profile: Record) -> list[Record]:
                 if c.setup.instrument == "vocals" and c.player not in lead_singers
             ]
         options = state.candidates(phrase, roster, steps, rests[phrase["bar"]])
-        if cover:
-            options = [
-                c
-                for c in options
-                if c.setup.instrument != "guitar"
-                or c.setup.simplify
-                or all(shape_for(cell, c.setup, {}) is not None for cell in c.cells)
-            ]
-        return options
+        return [
+            c
+            for c in options
+            if c.setup.instrument != "guitar"
+            or not (cover or c.setup.max_fret < 24)
+            or c.setup.simplify
+            or all(shape_for(cell, c.setup, {}) is not None for cell in c.cells)
+        ]
 
     decisions = []
     one_drummer = sum(any(s.instrument == "drums" for s in p.setups) for p in roster) == 1
@@ -260,9 +260,12 @@ def arrange(source: Record, profile: Record) -> list[Record]:
             row["reason"] = "Combined with source percussion on one playable drum staff."
     maintain_holds(decisions)
     decisions = split_guitar_voices(source, roster, decisions)
+    enforce_live_frets(roster, decisions, cover)
     if cover:
-        enforce_live_frets(roster, decisions)
         cover_sources(source, roster, decisions)
+    # Setup identity is needed during realization, not in the published decision ledger.
+    for row in decisions:
+        row.pop("_setup_index")
     return decisions
 
 

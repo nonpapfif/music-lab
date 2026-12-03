@@ -67,17 +67,21 @@ def run_args(recording: Path, library: Path, *stems: str) -> list[str]:
     ]
 
 
+@pytest.mark.parametrize("steps", [2, 4])
 def test_opt_in_bass_only(
     tmp_path: Path,
     recording: Path,
     worker: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
+    steps: int,
 ) -> None:
     for name in ("OPENAI_API_KEY", "GEMINI_API_KEY", "MVSEP_API_TOKEN"):
         monkeypatch.setenv(name, "fake")
     library = tmp_path / "runs"
     args = run_args(recording, library, "bass", "guitar")
+    if steps == 2:
+        args.extend(["--steps-per-beat", "2"])
     assert main(args) == 0
     default_result = json.loads(capsys.readouterr().out)
     assert main([*args, "--tsumugi-bass"]) == 0
@@ -85,6 +89,7 @@ def test_opt_in_bass_only(
     source = json.loads(Path(result["source"]).read_text())
     default = json.loads(Path(default_result["source"]).read_text())
     assert source["timeline"] == default["timeline"]
+    assert source["steps_per_beat"] == steps
     bass, guitar = source["tracks"]
     default_bass, default_guitar = default["tracks"]
     assert bass["sha256"] == default_bass["sha256"]
@@ -100,8 +105,29 @@ def test_opt_in_bass_only(
         {"pitch": 43, "start": 1.75, "end": 2.0, "score": 0.5},
     ]
     phrase = next(p for p in source["phrases"] if p["instrument"] == "bass")
-    assert phrase["cells"] == [[], [40], [40], [40], [], [], [], [43]]
-    assert phrase["continuations"] == [[], [], [], [40], [], [], [], []]
+    if steps == 2:
+        assert phrase["cells"] == [[], [40], [40], [40], [], [], [], [43]]
+        assert phrase["continuations"] == [[], [], [], [40], [], [], [], []]
+    else:
+        assert phrase["cells"] == [[], [], *[[40]] * 6, *[[]] * 6, [43], [43]]
+        assert phrase["continuations"] == [
+            [],
+            [],
+            [],
+            [40],
+            [],
+            [40],
+            [40],
+            [40],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [43],
+        ]
     state = json.loads((library / result["session"] / "session.json").read_text())
     assert state["tsumugi_bass"] is True
     old = json.loads((library / default_result["session"] / "session.json").read_text())

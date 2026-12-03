@@ -115,3 +115,42 @@ simultaneous tuning top-1, top-5 and edited-key MAE gains over baseline, then to
 The held-out evaluator rejects source path or source hash overlap. It records exact paired
 rank/parameter errors and source-cluster bootstrap intervals; fixed-budget fine replay omits
 the target edited candidate and duplicate state. It is not an adaptive full plugin search.
+
+
+## Round 3: one-shot validation of the frozen separated ranker
+
+The `separated_ranker_v1.json` configuration is the exact Round 2 exploratory fit,
+committed with its SHA-256 before creating any Round 3 data. The independent evaluator
+checks the immutable feature implementation and original normalization, and scores
+only baseline, the frozen category route, and this ranker. No fitting or selection is
+performed on this split.
+
+```sh
+python -m research.synth_stem_holdout ROUND3 --stage select \
+  --prior PREVIOUS_SYNTH_EXPERIMENT PREVIOUS_RELOAD_EXPERIMENT
+python -m research.synth_stem_holdout ROUND3 --stage audit-cache \
+  --cache-root HISTORICAL_CACHE --cache-receipt PREVIOUS_SYNTH_EXPERIMENT/cached/verified-artifacts.json
+python -m research.synth_stem_holdout ROUND3 --stage render
+python -m research.synth_stem_holdout ROUND3 --stage validate
+python -m research.synth_stem_benchmark ROUND3/heldout-eligible ROUND3/test \
+  --split test --accompaniment INDEPENDENT_BACKING_STEMS --model-job VERIFIED_MEGA53_JOB
+# Separate each job with the same model under the shared heavy-job queue and lock.
+python -m research.synth_stem_rank ROUND3/test --stage matrix
+python -m research.synth_stem_holdout ROUND3 --stage test
+```
+
+The exclusion receipt covers prior source names, paths, byte hashes, and complete
+parameter map fingerprints from saved copies. The cache audit checks the archived
+153 VST3 states used in the prior cache benchmark. Selection is deterministic and
+recorded before rendering. The technical-eligibility step requires complete factory,
+repeat, single-edit and complex-edit renders, and excludes prior or cross-source
+parameter-state overlaps before any separation or ranking. At least 60 distinct
+eligible sources with exactly three independent separated queries each are required.
+The same installed Mega53 checkpoint and all ten raw outputs are required. Use a
+backing recording never used in the earlier synth benchmarks.
+
+The evaluator scores once, emits per-query, aggregate and per-category results,
+and checks runtime ranker parity. Default acceptance requires a positive top-1
+difference, source-cluster 95% paired interval entirely above zero, with no
+decrease in top-5 or increase in edited-axis seed MAE. Otherwise the factory
+default remains baseline and the frozen ranker is explicit opt-in.

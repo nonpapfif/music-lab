@@ -213,9 +213,9 @@ def canonical_key(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     parts = value.strip().replace("♭", "b").replace("♯", "#").split()
-    if len(parts) != 2 or parts[1] not in ("major", "minor"):
+    if len(parts) != 2 or parts[1].lower() not in ("major", "minor"):
         return None
-    name = parts[0]
+    name = parts[0][0].upper() + parts[0][1:]
     flats = {
         "Db": "C#",
         "Eb": "D#",
@@ -227,7 +227,7 @@ def canonical_key(value: Any) -> str | None:
         "E#": "F",
         "B#": "C",
     }
-    return f"{flats.get(name, name)} {parts[1]}"
+    return f"{flats.get(name, name)} {parts[1].lower()}"
 
 
 def evaluate_item(item: Record, root: Path, output: Path, assets: Path) -> Record:

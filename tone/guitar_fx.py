@@ -279,7 +279,11 @@ def candidate(prediction: dict[str, Any], measurements: dict[str, Any]) -> dict[
 
 def delay_note(ms: float, bpm: float) -> str | None:
     """Nearest supported note if within 0.08 beats of a supplied tempo."""
-    durations = {"quarter": 1., "eighth": .5, "dotted eighth": .75, "triplet eighth": 1/3}
+    durations = {
+        "half": 2., "dotted quarter": 1.5, "quarter": 1., "dotted eighth": .75,
+        "triplet quarter": 2/3, "eighth": .5, "triplet eighth": 1/3,
+        "sixteenth": .25,
+    }
     beat = ms * bpm / 60000
     nearest = min(durations, key=lambda k: abs(durations[k] - beat))
     return nearest if abs(durations[nearest] - beat) < .08 else None
@@ -308,12 +312,14 @@ def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | N
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audio", type=Path)
+    parser.add_argument("--model", type=Path, help="Locally fitted JSON; omit for signal rules")
     parser.add_argument("--start", type=float, default=0)
     parser.add_argument("--duration", type=float, default=12)
     parser.add_argument("--bpm", type=float, help="Known recording tempo (not inferred)")
     args = parser.parse_args()
-    record = analyze(args.audio, args.start, args.duration, bpm=args.bpm)
-    record["model"] = None
+    model = json.loads(args.model.read_text()) if args.model else None
+    record = analyze(args.audio, args.start, args.duration, model, args.bpm)
+    record["model"] = str(args.model) if args.model else None
     print(json.dumps(record, indent=2))
 
 

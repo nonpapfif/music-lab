@@ -130,7 +130,7 @@ confirmed standard-8 MIDI addressing and scene selection using a one-off sender.
 and its first actual save/reload still require supervised hardware validation; sound and level
 remain unverified.
 
-## Guitar stem measurements
+## Guitar stem effect candidates
 
 Analyze a mono or stereo guitar estimate locally using the existing Tone runtime.
 The command reads one 1–60 second window and emits JSON; no Quad Cortex connection
@@ -140,6 +140,19 @@ or preset write is involved.
 uv run --locked python -m guitar_fx /path/to/guitar.flac --start 30 --duration 10 --bpm 105
 ```
 
+For the measured candidate, pass a locally fitted model JSON explicitly:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+uv run --locked python -m guitar_fx /path/to/guitar.flac --duration 10 \
+  --bpm 105 --model "$experiment/guitar_fx_model.json"
+```
+
+The 2026-12-03 benchmark improved the ten-head mean balanced accuracy from 42.7% to
+68.9% on 560 controlled held-out GuitarSet pickup renders (67.5% on the persisted WAVs,
+versus 42.7% rules). It did not improve the AU
+transfer score (73.4% rules versus 69.6% fitted) and separation reduced the fitted
+score. The model is therefore opt-in and its real-stem output remains pending listening.
 The signal-only rules are a diagnostic baseline, not a verified FX transcription.
 Measurements include crest, spectral envelope and percentiles, side-energy fraction,
 periodicity and echo recurrence. The candidate chain uses the native QC catalog and the
@@ -149,7 +162,23 @@ to derive a potential delay subdivision.
 
 The local benchmark in `research/guitar_fx_evaluate.py` renders published pickup recordings
 through controlled settings with source-disjoint training, tuning and test data.
-Use a separate experiment directory for datasets, render audio, model JSON and results.
+Use a separate experiment directory for datasets, render audio, model JSON and results:
+
+```sh
+experiment=/path/to/new/experiment
+mkdir -p "$experiment"/{data,renders,logs}
+python3 research/guitar_fx_data.py "$experiment/data/guitarset"
+PYTHONPATH=. uv run --locked python research/guitar_fx_evaluate.py "$experiment"
+PYTHONPATH=. uv run --locked python research/guitar_fx_evaluate.py "$experiment" --score-files
+```
+
+The data helper uses a pinned CC BY 4.0 GuitarSet pickup mirror; training, tuning and
+test are disjoint by original player. The test metrics and item-level labels/predictions
+are saved under the experiment directory. `--score-files` uses the frozen model and
+persisted held-out WAVs, without fitting. See the experiment's `REPORT.md` for tolerances,
+AU/BS Roformer/agy checks, limitations, and the four existing song-stem candidates.
+The model JSON includes training features and fitted coefficients, so do not put it or
+rendered audio in Git. No device control is implemented in this analyzer.
 
 ## Verify
 

@@ -35,3 +35,14 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 ## Rehearsal tones
 
 The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6songs-20261128/02-sakanaction-wasurerarenaino`. Its cue sheet is the Markdown file at the root of `~/Music/mantra-rehearsal-6songs-20261128`. These settings are rehearsal choices.
+
+## Guitar effects measurement candidates (2026-12-03)
+
+- Existing BS Roformer SW Fixed guitar estimate: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/local/bs-roformer-sw-fixed-installed/guitar.flac`
+- Stem SHA-256: `a3f8121f4b2085d6efff65f5c4f3419bce1914c582f5e6780d562a11beb0afb3`; analyzed 23/25 fixed windows; last classified window ends at 248.69 s. Quiet windows were not classified.
+- Method: Codex guitar-fx worker, signal features and controlled-render-tuned classifier. Calibration uses human GuitarSet pickup recordings with known effects, not this recording's rig.
+- Model SHA-256: `d8e08776215c3bd514cff7e19245c435a13aaa99dd956fb0ba75451bde519eae`
+- Gain candidates across analyzed windows: crunch: 16/23, edge: 4/23, clean: 3/23. These are model classifications, not confirmed gain levels.
+- Window-level effect estimates, measurements and QC starting values: `/Volumes/external/music/experiments/accuracy-20261203/guitar-fx/songs/sakanaction-wasurerarenaino.json`
+- Confidence: low for exact original effects or settings. Transfer to Archetype AUs was weaker than fixed rules, and separation reduced controlled-render accuracy. The archived separation review is not listening-verified.
+- Reviewer: pending the user's ear; no human listening or QC hardware validation was performed. No preset was applied.

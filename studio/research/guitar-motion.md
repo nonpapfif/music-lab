@@ -68,3 +68,53 @@ clock fixtures explicitly simulate pitch motion; they are not recorded guitarist
 Evaluate these endpoints separately, never combine them into a purported note-event F1.
 The separator replay lacks technique labels; count candidate marks, not accuracy,
 and leave the product origin gate closed. All media and model weights remain outside Git.
+
+## Palm-mute precision extension
+
+The default strict policy uses the same physical damping measurements as the broader
+experimental rule, plus an audible attack anchor estimated from a short RMS envelope.
+The strict rule requires raw-note/grid distance <= 10 ms and 35%-peak attack/grid
+distance <= 20 ms. The broader opt-in rule permits 50 ms and 30 ms respectively.
+Both operate on the existing score clock without moving a note. Their note-linked
+evidence has distinct method IDs; pre-clock evidence is rejected on reopening.
+
+The primary fresh human onset+pitch benchmark is [AG-PT-set v1](https://zenodo.org/records/10159492),
+precisely annotated acoustic-guitar pickup notes. Tuning players 0/1/2, test players
+3/4/10; strings 1 and 6, mezzo, palm mute + ordinary/harmonic negative controls.
+An additional confirmation on untouched strings 2 and 5 of the same test players
+uses a stricter tuning-only policy. It is recording-disjoint, not new-player relative
+to the first test. Exact published SHA-256 verification excludes inconsistent files.
+The electric P2 and FS/LP captures and normal controls are reused; P2 and FS/LP are
+repeated transfer diagnostics, not new independent performances. See external
+`PM-SPLIT.md`, `PM-FOLLOWUP.md` and `REPORT.md` for split, hashes, paired
+metrics and all failed gates. Never use the test features in tuning.
+
+```sh
+D=/Volumes/external/music/experiments/accuracy-20261203/guitar-technique-2
+cd studio
+python -m research.guitar_pm_precision "$D/data/agpt" "$D/pm/tune-agpt" \
+  --selection "$D/data/agpt-selection.json" --split tune
+python -m research.guitar_pm_precision "$D/../guitar-technique/tune-idmt" "$D/pm/tune-idmt"
+python -m research.guitar_pm_precision "$D/../guitar-technique/tune-p1-di" "$D/pm/tune-p1-di"
+python -m research.guitar_pm_precision "$D/../guitar-technique/tune-p1-amp" "$D/pm/tune-p1-amp"
+python -m research.guitar_pm_precision "$D/pm" "$D/pm/tuning.json" --tune
+python -m research.guitar_pm_precision "$D/pm" "$D/pm/tuning-strict.json" \
+  --tune --minimum .95 --min-tp 5 --tight-clock
+python -m research.guitar_pm_precision "$D/data/agpt" "$D/pm/test-agpt" \
+  --selection "$D/data/agpt-selection.json" --split test
+python -m research.guitar_pm_precision "$D/pm/test-agpt" "$D/pm/eval-test-agpt" \
+  --policy "$D/pm/tuning.json" --profile profiles/band-live.json --tabcnn
+python -m research.guitar_pm_precision "$D/data/agpt-confirm" "$D/pm/test-agpt-confirm" \
+  --selection "$D/data/agpt-confirm-selection.json" --split test
+python -m research.guitar_pm_precision "$D/pm/test-agpt-confirm" "$D/pm/eval-strict-agpt-confirm" \
+  --policy "$D/pm/tuning-strict.json" --profile profiles/band-live.json --tabcnn
+python -m research.guitar_pm_precision "$D/pm/test-agpt-confirm" "$D/pm/verified-strict-agpt.json" \
+  --verify-product "$D/pm/eval-strict-agpt-confirm" --strict-product \
+  --profile profiles/band-live.json
+```
+
+The benchmark renders frozen competing policies through the existing note-linked
+writer using a controlled research-only legacy evidence method. It separately
+replays the **actual production detector and current evidence-method gate** with
+`--verify-product`; projected mark identities and written note intervals must
+match the frozen candidate. Neither route changes the allocated notes or fingerings.

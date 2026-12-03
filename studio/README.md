@@ -75,19 +75,27 @@ pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older scor
 and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
 
-Experimental single-note palm-mute marks are **off by default**. Opt in with
-`studio run --guitar-palm-mute` only for standalone guitar recordings explicitly
-supplied as a guitar stem identical to the reference decoded audio. The measured
-held-out 50 ms TAB precision is **67.35% DI / 66.00% amp**, below the frozen 80% target;
-treat these marks as candidates to review, not reliable playing instructions.
-Distinct supplied stems, separator estimates, and prepared recording manifests abstain
-even when opted in. The evidence stays on the original source attack; a removed,
-edited, held, ambiguous or incompatible written note receives no mark.
-The individual TAB PDFs use step/string cues and the MusicXML uses note-linked technical
-text. This does not change note timing, pitch, fingering, playback or stem audio.
-See [guitar technique evaluation](research/guitar-technique.md) for the frozen gates
-and their limitations. Vibrato, bends, slides, legato and dead notes remain unmarked
-pending reliable independent evidence or string placement.
+On a model-assisted standalone guitar recording explicitly supplied as a guitar stem
+with the same decoded samples as the reference, Studio can add conservative pull-off
+and strict palm-mute cues. Pull-off requires two retained monophonic attacks on the
+same realized string, with no intervening attack. On fresh player-disjoint Oslo
+protocol windows its actual TAB F1 is 0.320 (4 correct, 0 wrong), corroborated by
+EG-IPT DI/micamp clip F1 0.400 and exact artificial 50 ms note F1 0.560.
+
+Strict default `P.M.` requires the physical damping gate and both raw-note and
+measured attack clocks to agree with the written grid. Fresh recording-disjoint
+AG-PT confirmation gives 16 correct / 0 wrong (50 ms pitch+onset F1 0.086);
+electric Guitar-TECHS P2 DI/amp precision is 83.33% in each, with low recall.
+The broader experimental `--guitar-palm-mute` policy reaches 85.37% DI / 91.18%
+amp precision and 81.13% on the fresh AG-PT split, but some hardware transfers
+remain below 80%. Reanalysis is required for older palm-mute evidence.
+Distinct supplied stems, neural estimates, prepared recording manifests and DSP-only
+analysis abstain. Treat all cues as evidence to review, not verified playing
+instructions. TAB PDFs use step/string cues and MusicXML uses note-linked technical
+text. Notes, timing, fingering, playback and stem audio are unchanged.
+See [round-two guitar motion and palm-mute evaluation](research/guitar-motion.md)
+and the [historical round-one evaluation](research/guitar-technique.md).
+Bends, slides, hammer-ons, vibrato and dead notes remain unmarked.
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

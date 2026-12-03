@@ -394,10 +394,16 @@ class GridTranscriber:
             and model_family == "guitar"
             and origin == "user_supplied"
         ):
-            from .guitar_techniques import add_motion_evidence, add_technique_evidence
+            from .guitar_techniques import (
+                add_motion_evidence,
+                add_strict_palm_evidence,
+                add_technique_evidence,
+            )
 
             if self.guitar_palm_mute:
                 add_technique_evidence(x, phrases, timeline, spans)
+            else:
+                add_strict_palm_evidence(x, phrases, timeline, spans)
             add_motion_evidence(x, phrases, timeline, spans)
         return {
             "phrases": phrases,

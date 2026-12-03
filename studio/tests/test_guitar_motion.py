@@ -10,7 +10,7 @@ from pypdf import PdfReader
 
 from acoustic.features import RATE
 from acoustic.guitar_motion import MOTION_KINDS, MOTION_METHOD, _oscillation, motions
-from acoustic.guitar_techniques import project
+from acoustic.guitar_techniques import METHOD, project
 from acoustic.note_model import NoteSpan
 from acoustic.transcription import GridTranscriber
 from arrangement.allocation import arrange, parts
@@ -164,8 +164,9 @@ def test_protocol_labels_pair_at_most_one_mark_per_window() -> None:
 @pytest.mark.parametrize(
     "origin", ["user_supplied", "demucs_estimate", "aligned_stem", "unseparated_mix"]
 )
+@pytest.mark.parametrize("dedicated", [False, True])
 def test_motion_route_uses_shared_guitar_alias_and_isolation_gate(
-    alias: str, origin: str, monkeypatch: pytest.MonkeyPatch
+    alias: str, origin: str, dedicated: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[object, ...]] = []
 
@@ -185,9 +186,11 @@ def test_motion_route_uses_shared_guitar_alias_and_isolation_gate(
             "cell_starts": [0.0, 0.25, 0.5, 0.75],
         }
     ]
-    result = GridTranscriber(CachedBasicPitch(notes)).transcribe(alias, origin, x, timeline, 2, 2)
+    result = GridTranscriber(CachedBasicPitch(notes), dedicated_guitar=dedicated).transcribe(
+        alias, origin, x, timeline, 2, 2
+    )
     assert result["model_notes"] and result["model_notes"][0]["pitch"] == 69
-    assert bool(calls) == (origin == "user_supplied")
+    assert bool(calls) == (dedicated and origin == "user_supplied")
 
 
 @pytest.mark.parametrize(
@@ -203,7 +206,7 @@ def test_realized_mark_accepts_transcription_guitar_aliases(alias: str) -> None:
             "pitch": 69,
             "kind": "palm_mute",
             "score": 1.0,
-            "method": "guitar-articulation-v1",
+            "method": METHOD,
         },
         {"step": 0, "pitch": 69, "kind": "vibrato", "score": 1.0, "method": MOTION_METHOD},
     ]

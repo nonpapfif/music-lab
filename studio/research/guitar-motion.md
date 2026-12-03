@@ -2,8 +2,9 @@
 
 Round-one palm-mute detection is independent of the round-two motion candidate. The
 normal model-assisted Studio guitar-stem route uses the existing Basic Pitch guitar
-decoder, source grid and allocation. New motion cues require a dedicated user-supplied
-guitar track. Aligned/estimated separator outputs and mix-only transcription cannot
+decoder, source grid and allocation. Only pull-off passed the independent precision gate. Its cue is available on a
+dedicated user-supplied guitar recording whose decoded waveform equals the direct
+reference; prepared/bundled/estimated and mix inputs abstain. Aligned/estimated separator outputs and mix-only transcription cannot
 emit round-two motion cues until independent labelled separation precision is measured.
 All six documented guitar aliases use shared transcription-family resolution.
 

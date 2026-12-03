@@ -56,3 +56,10 @@ raw note candidates against public annotated audio/MIDI on separate tuning and t
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.
+
+Studio's estimated score chords use tuning-corrected harmonic chroma, bass context,
+the estimated global key, and a smoothed chord sequence. The mix/single-stem and
+multiple pitched stem routes use separately selected decoder parameters. They remain hypotheses;
+supplied chords and existing score key-spelling rules take precedence. See
+[chord recognition accuracy](research/chord-accuracy.md) for the reproducible
+evaluation commands and data scope.

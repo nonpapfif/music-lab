@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy import ndimage
 
+from .chord_model import WEIGHTS
 from .features import RATE, Audio
 from .key_estimation import key_frames
 
@@ -339,10 +340,12 @@ class HarmonyAudio:
         self.bass = np.zeros_like(mix)
         self.has_harmonic = False
         self.has_bass = False
+        self.pitched_stems = 0
 
     def add(self, family: str | None, audio: Audio) -> None:
         if family not in {"bass", "keys", "piano", "synth", "guitar", "other"}:
             return
+        self.pitched_stems += 1
         count = min(len(audio), len(self.mix))
         self.harmonic[:count] += audio[:count]
         if family == "bass":
@@ -365,3 +368,24 @@ class HarmonyAudio:
             _, stem_low, _ = aggregate(extractor(self.bass), boundaries)
             low = np.where(stem_low.sum(axis=1, keepdims=True) > 0, stem_low, low)
         return chroma, low, strength
+
+
+def apply_spectral_harmony(source: Record, audio: HarmonyAudio) -> None:
+    """Add the frozen spectral chord map without changing the note or key candidates."""
+    if not source["timeline"]:
+        return
+    # For explicitly separated pitched sources, an isolated bass chroma is more
+    # useful than the lowest note of a single guitar. Use the independently
+    # selected ensemble parameters, keeping the mix/single-stem route unchanged.
+    multi_stem = audio.pitched_stems >= 2
+    settings = (
+        ChordSettings(bass_weight=0.08, key_weight=0.12, seventh_bias=0.0, switch_cost=0.08)
+        if multi_stem
+        else ChordSettings(bass_weight=0.0, key_weight=0.12, seventh_bias=-0.02, switch_cost=0.16)
+    )
+    chroma, bass, strength = audio.features(chord_boundaries(source))
+    learned = (0.02 if multi_stem else 0.01) * model_logits(
+        rotated_features(chroma, bass), np.asarray(WEIGHTS)
+    )
+    path = decode_chords(chroma, bass, strength, source.get("key_candidate"), settings, learned)
+    apply_chord_path(source, path, chroma)

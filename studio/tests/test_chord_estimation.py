@@ -1,8 +1,13 @@
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+import soundfile as sf
 
+from acoustic.analyzer import AudioAnalyzer
+from acoustic.arrangement_source import build_source
 from acoustic.chord_estimation import (
     SYMBOLS,
     ChordSettings,
@@ -15,6 +20,7 @@ from acoustic.chord_estimation import (
     viterbi,
 )
 from acoustic.features import RATE, Audio
+from acoustic.transcription import GridTranscriber
 from arrangement.score.clock import ScoreClock
 from arrangement.score.markings import ScoreMarkings
 
@@ -115,3 +121,75 @@ def test_unsupported_bars_keep_legacy_candidates() -> None:
     apply_chord_path(source, np.array([0, 0, len(SYMBOLS), len(SYMBOLS)]), np.ones((4, 12)) / 12)
     assert [x["symbol"] for x in source["ensemble_chord_candidates"]] == ["C", "Cm"]
     assert source["ensemble_chord_candidates"][1] == old
+
+
+def test_audio_and_bundled_source_paths_emit_same_chords(tmp_path: Path) -> None:
+    guitar = tone([60, 64, 67])
+    bass = 0.5 * tone([36])
+    paths = {name: tmp_path / f"{name}.wav" for name in ("guitar", "bass", "mix")}
+    for name, audio in (("guitar", guitar), ("bass", bass), ("mix", guitar + bass)):
+        sf.write(paths[name], audio, RATE, subtype="FLOAT")
+    source = AudioAnalyzer().analyze(
+        paths["mix"],
+        tmp_path / "analysis",
+        backend="dsp",
+        bpm=120,
+        first_downbeat=0.0,
+        stems={name: paths[name] for name in ("guitar", "bass")},
+    )
+    marks = source["ensemble_chord_candidates"]
+    assert marks[0]["symbol"] == "C"
+    assert "spectral" in marks[0]["basis"]
+
+    layers = []
+    for name, audio in (("guitar", guitar), ("bass", bass)):
+        evidence = GridTranscriber().transcribe(
+            name, "aligned_stem", audio, source["timeline"], 4, 2
+        )
+        note_file = tmp_path / f"{name}.json"
+        note_file.write_text(json.dumps({k: v for k, v in evidence.items() if k != "hist"}))
+        layers.append(
+            {
+                "layer_id": name,
+                "notes": {"path": note_file.name},
+                "source": {"sha256": "a" * 64},
+                "midi": {"path": f"{name}.mid"},
+                "note_kind": "quantized_source_candidates",
+            }
+        )
+    recording = {
+        "title": "C major",
+        "timeline": {
+            "bars": source["timeline"],
+            "tempo": source["tempo"],
+            "beats_per_bar": 4,
+            "steps_per_beat": 2,
+            "sections": source["sections"],
+        },
+    }
+    bundle = {
+        "stem_paths": {name: str(paths[name]) for name in ("guitar", "bass")},
+        "frames": len(guitar),
+        "sample_rate": RATE,
+        "recording_id": "b" * 64,
+        "source_audio_sha256": source["mix_sha256"],
+        "timeline_revision": "c" * 64,
+    }
+    bundled = build_source(tmp_path, recording, paths["mix"], bundle, layers)
+    assert bundled["ensemble_chord_candidates"] == marks
+    assert bundled["timeline"] == source["timeline"]
+    assert bundled["key_candidate"] == source["key_candidate"]
+
+
+def test_frozen_single_stem_path_prints_seventh(tmp_path: Path) -> None:
+    path = tmp_path / "guitar.wav"
+    sf.write(path, tone([60, 64, 67, 71]), RATE, subtype="FLOAT")
+    source = AudioAnalyzer().analyze(
+        path,
+        tmp_path / "analysis",
+        backend="dsp",
+        bpm=120,
+        first_downbeat=0.0,
+        stems={"guitar": path},
+    )
+    assert source["ensemble_chord_candidates"][0]["symbol"] == "Cmaj7"

@@ -65,6 +65,9 @@ harmonic-layer and register hypothesis selector. The regular Basic Pitch synth d
 release estimator remain the default: the selector improved the independent MiniFreak
 render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
 for the split, commands, measured limitations and review status.
+The [guitar mixture benchmark](research/guitar-mix-notes.md) measures those
+raw notes after default guitar separation on controlled, independently annotated
+electric guitar performances.
 
 The [live-condition benchmark](research/live-transcription.md) adds paired room, crowd,
 spill and codec ablations, and replays aligned cached separator outputs.

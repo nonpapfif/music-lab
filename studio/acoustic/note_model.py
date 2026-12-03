@@ -78,9 +78,13 @@ class BasicPitch:
         activity = np.concatenate(notes)[:count]
         attacks = np.concatenate(onsets)[:count]
         spans: list[NoteSpan] = []
-        # The guitar thresholds were selected on GuitarSet and Slakh tuning
-        # cohorts and improved both held-out datasets.
-        frame_threshold, onset_threshold = (0.47, 0.70) if family == "guitar" else (0.29, 0.52)
+        # Instrument settings were selected before scoring held-out examples.
+        if family == "guitar":
+            frame_threshold, onset_threshold, minimum_frames = 0.47, 0.70, 7
+        elif family == "synth":
+            frame_threshold, onset_threshold, minimum_frames = 0.20, 0.70, 10
+        else:
+            frame_threshold, onset_threshold, minimum_frames = 0.29, 0.52, 7
         for k in range(activity.shape[1]):
             mask = activity[:, k] >= frame_threshold
             edges = np.flatnonzero(np.diff(np.r_[False, mask, False]))
@@ -90,7 +94,7 @@ class BasicPitch:
             for a, b in edges.reshape(-1, 2):
                 cuts = [a, *attack_peaks[(attack_peaks > a + 6) & (attack_peaks < b - 6)], b]
                 for begin, end in itertools.pairwise(cuts):
-                    if end - begin < 7:
+                    if end - begin < minimum_frames:
                         continue
                     score = float(np.mean(activity[begin:end, k]))
                     if (

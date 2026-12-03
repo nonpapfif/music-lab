@@ -40,14 +40,16 @@ def align_excerpt(full: Audio, clip: Audio) -> tuple[float, float]:
     return index * 5 / RATE, float(similarity[index])
 
 
-def midi_chords(path: Path, start: float, duration: float) -> list[list[Any]]:
+def midi_chords(
+    path: Path, start: float, duration: float, *, instrument_indices: set[int] | None = None
+) -> list[list[Any]]:
     """Label exact simultaneous pitch-class sets; ambiguous sets remain X."""
     midi = pretty_midi.PrettyMIDI(str(path))
     end = start + duration
     notes = [
         note
-        for instrument in midi.instruments
-        if not instrument.is_drum
+        for index, instrument in enumerate(midi.instruments)
+        if not instrument.is_drum and (instrument_indices is None or index in instrument_indices)
         for note in instrument.notes
         if note.start < end and note.end > start
     ]

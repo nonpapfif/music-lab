@@ -1,0 +1,105 @@
+# Live-condition transcription benchmark
+
+This offline benchmark tests raw Basic Pitch notes and the actual Studio chord/key
+analysis on paired clean and live-like excerpts. It does not measure listening
+quality or recommend a change to delivered stem audio.
+
+## Data and execution
+
+Use the existing experiment folders from the 2026-12-03 round on the external
+SSD. No audio or model download is needed.
+
+- GuitarSet v1.1.0: mono microphone audio and JAMS from the chord benchmark.
+  Note annotations are human performance labels. Chords use the manually
+  verified accompaniment annotations and key uses the lead sheet. Choose 24
+  deterministic comp examples from players 00–02, progressions 1–2, for tuning.
+  Test all 30 comp examples from players 03–05, progression 3. Clip to the first
+  20 seconds. The repeated transposed progression is not 30 independent works.
+- Slakh2100 Redux: the frozen separation round-2 split (8 validation, 24 test
+  songs; aligned 15-second excerpts). Use the official all-source MIDI archive
+  already acquired by the arrangement worker. Check MIDI instrument programs
+  and order against the metadata, and group rendered MIDI sources by guitar,
+  piano/organ/synth (keys), and synth. The latter overlaps keys. Exact-set
+  chord labels exclude unsupported or ambiguous pitch-class sets from the
+  comparable duration. MIDI key signatures, where present and unchanging, are
+  a symbolic diagnostic, not verified keys. Slakh notes are rendered MIDI,
+  not human-instrument ground truth.
+- Three additional Slakh round-1 clean/live pairs contain actual cached
+  separation outputs. The prior chord benchmark aligned them to the full MIDI
+  clock using bass waveform correlation greater than 0.90. The full SW stems
+  are replayed through the Studio analyzer, with Mega synth as a separate
+  diagnostic. The round-2 live-only SW/Mega outputs are also scored.
+
+The generator is pinned to the separation worker's source revision
+`59dd1d0284836f55c10d844ad93ec651dd138578`. Export the two files to the experiment
+root, even if the live separation branch is not merged into the benchmark
+checkout. The harness validates their SHA-256 values and the frozen upstream
+render receipts.
+
+```sh
+BASE=/Volumes/external/music/experiments/accuracy-20261203
+E="$BASE/live-transcription"
+PY="$BASE/tempo-key/venv/bin/python"
+R=59dd1d0284836f55c10d844ad93ec651dd138578
+mkdir -p "$E/renderer/research"
+for f in separation_benchmark live_separation_conditions; do
+  git show "$R:studio/research/$f.py" > "$E/renderer/research/$f.py"
+done
+cd studio
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export PYTHONDONTWRITEBYTECODE=1 XDG_CACHE_HOME="$E/cache" NUMBA_CACHE_DIR="$E/cache/numba"
+export OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1
+"$PY" -m research.live_transcription "$E" prepare
+"$PY" -m research.live_transcription "$E" tune
+"$PY" -m research.live_transcription "$E" refresh-selection
+```
+
+The clean, room, crowd, bleed, AAC, Opus and composite live conditions reuse the
+previous renderer. Composite Slakh mixes reuse its original frozen AAC/Opus
+renders. For target note decoding, Slakh proxy stem estimates use independently
+rendered target audio with target-relative crowd noise and a fixed 0.125 RMS
+fraction of other instruments in the bleed/composite conditions. These proxies
+are controlled note-input ablations, **not** separation-model predictions.
+No original or stem is modified. The actual separator output comparisons are
+separate.
+
+The baseline must be the harness commit preceding any product change. Capture
+the exact Basic Pitch inference calls, sweep decoder settings (four frame
+thresholds, two attack thresholds, three minimum durations, plus master),
+and compare the original waveform with stationary noise, local broadband
+noise, late-tail and combined suppression. The two detector features measure
+local broadband energy and the stationary spectral floor. Select the best
+mean noisy tuning onset F1 gain subject to a threshold above every clean
+tuning feature. The broadband ratio excludes frames with negligible energy
+in the measured band. The refresh command records the selection before
+refresh and reuses the same tuning scores with the final feature definition.
+Never tune on the test rows.
+
+After freezing `selection.json`, run:
+
+```sh
+"$PY" -m research.live_transcription "$E" test
+"$PY" -m research.live_transcription_harmony "$E" harmony --split test
+"$PY" -m research.live_transcription_harmony "$E" separated
+"$PY" -m research.live_transcription_harmony "$E" round1
+"$PY" -m research.live_transcription_summary "$E"
+"```
+
+Test inference and harmony may be sharded by `--dataset guitarset` and
+`--dataset slakh`; then run the unsharded command to assemble cached rows.
+Test score receipts are under `test/<song>/<condition>/<target>/` and
+`harmony/<song>/<condition>/`. Summary JSON includes means, sample standard
+deviation, wins/losses, clean-to-condition losses and paired percentile
+intervals from 5,000 song-group bootstrap samples (seed 20261203).
+
+Use mir_eval 0.8.2 one-to-one note matching with inclusive 50 ms onset
+tolerance, 50 cents pitch tolerance, and offset tolerance of max(50 ms,
+20% of duration). Exclude the first 100 ms of a clip from both reference and
+estimated onsets to avoid cut-edge ambiguity. Chords use the actual printed
+four-step grid marks and duration-weighted majmin/sevenths. Keys use the
+standard mir_eval weighted score. For GuitarSet, the chord/key analyzer uses
+the supplied guitar route. For Slakh ablations, it uses the mix-only DSP
+route (no additional model separation).
+
+See the external `REPORT.md` and `provenance.txt` for actual results, source
+hashes, accepted policy, and limitations.

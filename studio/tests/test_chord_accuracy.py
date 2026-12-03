@@ -6,7 +6,7 @@ import pytest
 
 def test_duration_weighted_chords_and_out_of_gamut() -> None:
     pytest.importorskip("mir_eval")
-    from research.chord_accuracy import metrics
+    from research.chord_accuracy import metrics, symbol_label
 
     result = metrics(
         [[0, 1, "C:maj7"], [1, 3, "D:min"], [3, 4, "X"]],
@@ -16,6 +16,7 @@ def test_duration_weighted_chords_and_out_of_gamut() -> None:
     assert result["majmin"] == pytest.approx(1)
     assert result["sevenths"] == pytest.approx(2 / 3)
     assert result["sevenths_seconds"] == pytest.approx(3)
+    assert symbol_label("Gbmaj7/Bb") == "Gb:maj7/3"
 
 
 def test_exact_midi_chord_intervals_and_verified_audio_offset(tmp_path: Path) -> None:

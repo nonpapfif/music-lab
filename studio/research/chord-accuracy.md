@@ -29,6 +29,14 @@ sets; use X for ambiguous or unsupported sets, and N for empty sets.
 These are symbolic labels, not human chord annotations. Segmentation here
 includes the boundaries of these exact-match and ambiguous regions.
 
+For ensemble-specific tuning and independent confirmation, reuse the arrangement
+worker's 12 validation and 24 test track IDs, first 12 complete bars. Obtain
+the complete mix and the available source bass/drums from the pinned Slakh
+mirror. The harmonic residual is mix minus bass and drums; this is an
+aligned reference-derived stem, not a separation-model prediction. These tracks
+are disjoint from the live-like excerpt diagnostic. Select ensemble settings
+only on the 12 validation tracks; keep the single-stem/mix candidate frozen.
+
 ## Repeat
 
 Run from `studio/`, using a local experiment environment with Studio's runtime
@@ -66,6 +74,43 @@ majmin and sevenths on tune data. No classifier is fitted on the test split.
 "$PY" -m research.chord_tuning "$E/guitarset-manifest.json" \
   "$E/guitar-cache-final" "$E/tuning-final" --action evaluate
 ```
+
+For the ensemble route, compare bass/key weights, seventh biases, Viterbi
+transition costs, the fixed GuitarSet classifier blend, and replacement versus
+fill-only of legacy ensemble bars. Re-rank the leading validation candidates
+using the exact score marking evaluation before freezing:
+
+```sh
+"$PY" -m research.chord_datasets "$BASE" "$E" --full validation
+"$PY" -m research.chord_accuracy cache "$E/slakh-full-validation-manifest.json" \
+  "$E/slakh-full-cache" --split tune
+"$PY" -m research.chord_tuning "$E/slakh-full-validation-manifest.json" \
+  "$E/slakh-full-cache" "$E/slakh-multistem-tuning" --action tune --multi-stem \
+  --weights "$E/tuning-final/weights.json"
+# Freeze the selection before running these independent test tracks.
+"$PY" -m research.chord_datasets "$BASE" "$E" --full test
+"$PY" -m research.chord_accuracy cache "$E/slakh-full-test-manifest.json" \
+  "$E/slakh-full-cache" --split test
+"$PY" -m research.chord_tuning "$E/slakh-full-test-manifest.json" \
+  "$E/slakh-full-cache" "$E/slakh-multistem-tuning" --action evaluate
+```
+
+The publisher supplies McGill Billboard 2.0.1 LAB labels and 2.0 Chordino
+features, but not the original audio. The optional feature-only check is not a
+Studio waveform benchmark. It uses the first 100 unique artist/title entries
+by SHA-256 of chart-slot ID, 250 ms cells, publisher bass/treble NNLS chroma
+and the frozen single-stem decoder without an estimated key:
+
+```sh
+"$PY" -m research.chord_billboard \
+  "$E/annotations/billboard/McGill-Billboard" \
+  "$E/annotations/billboard-index.csv" "$E/tuning-final" "$E/billboard-proxy-verified"
+```
+
+The [McGill release page](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/)
+links the data archives and documents the acquisition limitation. Isophonics
+reference annotations are available from [its publisher](https://isophonics.net/datasets.html);
+the corresponding commercial CD audio was not available for this round.
 
 For additional manifests, copy the frozen selection and weights into a separate
 result directory before evaluating. The per-item JSON records baseline and

@@ -181,3 +181,103 @@ def test_named_core_guitar_and_synth_lead_are_not_extra_sources() -> None:
     for name in ("lead guitar", "rhythm guitar", "synth lead"):
         assert not additional_source(phrase("core", name, "hook", [[65]] * 4))
     assert additional_source(phrase("extra", "synth pad", "harmony", [[65]] * 4))
+
+
+def test_required_backing_never_takes_lead_or_solo_lead_singer() -> None:
+    lead = phrase("lead", "vocals", "melody", [[72], [74], [76], [74]])
+    backing = phrase("backing", "backing vocals", "backing", [[60], [62], [64], [62]])
+    for alternates in (True, False):
+        roster = live_profile()
+        if not alternates:
+            for player in roster["players"]:
+                player["alternates"] = []
+        rows = {r["phrase"]: r for r in arrange(passage(lead, backing), roster)}
+        assert rows["lead"]["player"] == "Vocals"
+        assert rows["backing"]["instrument"] in {"guitar", "keys", "synth"}
+        solo = arrange(passage(backing), roster)[0]
+        assert solo["instrument"] in {"guitar", "keys", "synth"}
+        assert solo["cover_sound"]
+
+
+def test_declared_backing_only_singer_still_covers_backing() -> None:
+    roster = live_profile()
+    roster["players"].append(
+        {**roster["players"][0], "id": "Backing vocalist", "roles": ["backing"]}
+    )
+    lead = phrase("lead", "vocals", "melody", [[72]] * 4)
+    backing = phrase("backing", "backing vocals", "backing", [[65]] * 4)
+    rows = {r["phrase"]: r for r in arrange(passage(lead, backing), roster)}
+    assert rows["lead"]["player"] == "Vocals"
+    assert rows["backing"]["player"] == "Backing vocalist"
+
+
+def test_shared_guitar_never_requires_five_distinct_frets() -> None:
+    from research.arrangement_cover.evaluate import playability_violations
+
+    roster = live_profile("guitar")
+    roster["players"][0]["alternates"] = []
+    core = phrase("guitar", "guitar", "harmony", [[53, 56, 61]] * 4)
+    strings = phrase("strings", "strings", "harmony", [[51, 68]] * 4)
+    source = passage(core, strings)
+    rows = arrange(source, roster)
+    anchor = next(r for r in rows if r["phrase"] == "guitar")
+    assert anchor["cells"] == core["cells"]
+    combined = performed_bars(rows)[("Guitar / Keys", 1)]
+    assert all(
+        len({fret for _, fret in shape["string_fret"] if fret}) <= 4
+        for shape in combined["technique"]
+    )
+    assert not playability_violations(source, roster, rows)
+
+    # Independent validator must reject the exact illegal shape from the review,
+    # even when its pitches, strings, fret span and polyphony are otherwise valid.
+    invalid = deepcopy(rows)
+    anchor = next(r for r in invalid if r["phrase"] == "guitar")
+    anchor["cover_performance"]["cells"][0] = [51, 53, 56, 61, 68]
+    anchor["cover_performance"]["technique"][0] = {
+        "string_fret": [[5, 6], [4, 3], [3, 1], [2, 2], [1, 4]]
+    }
+    assert "Guitar / Keys:1:0: physical shape" in playability_violations(source, roster, invalid)
+
+
+def test_barre_cannot_cross_a_lower_played_fret() -> None:
+    from arrangement.playability import fretting_fingers
+
+    assert fretting_fingers([[1, 3], [2, 4], [3, 3]]) == 2
+    assert fretting_fingers([[1, 3], [2, 0], [3, 3]]) == 2
+    assert fretting_fingers([[1, 3], [2, 2], [3, 3]]) == 3
+
+
+def test_cover_requires_declared_phrase_role_independently_of_skill() -> None:
+    roster = live_profile("keys")
+    roster["players"][0].update(roles=["pulse"], alternates=[], simplify=False, level=5)
+    material = phrase("strings", "strings", "harmony", [[60, 64, 67], [], [], []])
+    assert arrange(passage(material), roster)[0]["status"] != "assigned"
+    roster["players"][0]["roles"] = ["harmony"]
+    assert arrange(passage(material), roster)[0]["cells"] == material["cells"]
+
+
+def test_cover_respects_strict_skill_independently_of_role() -> None:
+    roster = live_profile("keys")
+    roster["players"][0].update(roles=["harmony"], alternates=[], simplify=False, level=1)
+    material = {**phrase("strings", "strings", "harmony", [[60], [], [], []]), "level": 5}
+    assert arrange(passage(material), roster)[0]["status"] != "assigned"
+    material["level"] = 1
+    assert arrange(passage(material), roster)[0]["cells"] == material["cells"]
+
+
+def test_backing_cover_requires_an_explicit_backing_role() -> None:
+    roster = live_profile("guitar")
+    roster["players"][0].update(roles=["harmony"], alternates=[])
+    source = passage(phrase("backing", "backing vocals", "backing", [[65]] * 4))
+    assert arrange(source, roster)[0]["status"] != "assigned"
+    roster["players"][0]["roles"].append("backing")
+    assert arrange(source, roster)[0]["instrument"] == "guitar"
+
+
+def test_strict_core_guitar_rejects_unplayable_chord_without_reduction() -> None:
+    roster = live_profile("guitar")
+    roster["players"][0].update(alternates=[], simplify=False)
+    chord = [59, 62, 68, 69, 84]
+    source = passage(phrase("original guitar chord", "guitar", "harmony", [chord, [], [], []]))
+    assert arrange(source, roster)[0]["status"] != "assigned"

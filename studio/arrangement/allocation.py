@@ -5,7 +5,12 @@ from dataclasses import dataclass, field, replace
 
 from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
 from arrangement.guitar_voicing import split_guitar_voices
-from arrangement.nonband_cover import additional_source, cover_sources, enforce_live_frets
+from arrangement.nonband_cover import (
+    additional_source,
+    cover_sources,
+    enforce_live_frets,
+    shape_for,
+)
 from arrangement.percussion_parts import performed_bars, share_percussion
 from arrangement.playability import (
     Choice,
@@ -195,6 +200,14 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     rests = {bar: source_rests(group) for bar, group in by_bar.items()}
     state = EnsembleState()
     cover = profile.get("cover_non_band", False)
+    lead_singers = {
+        player.name
+        for player in roster
+        if any(
+            setup.instrument == "vocals" and setup.roles & {"melody", "hook"}
+            for setup in player.setups
+        )
+    }
 
     def options_for(phrase: Record) -> list[Choice]:
         if cover and additional_source(phrase):
@@ -203,9 +216,18 @@ def arrange(source: Record, profile: Record) -> list[Record]:
             return [
                 c
                 for c in state.candidates(phrase, roster, steps, rests[phrase["bar"]])
-                if c.setup.instrument == "vocals"
+                if c.setup.instrument == "vocals" and c.player not in lead_singers
             ]
-        return state.candidates(phrase, roster, steps, rests[phrase["bar"]])
+        options = state.candidates(phrase, roster, steps, rests[phrase["bar"]])
+        if cover:
+            options = [
+                c
+                for c in options
+                if c.setup.instrument != "guitar"
+                or c.setup.simplify
+                or all(shape_for(cell, c.setup, {}) is not None for cell in c.cells)
+            ]
+        return options
 
     decisions = []
     one_drummer = sum(any(s.instrument == "drums" for s in p.setups) for p in roster) == 1

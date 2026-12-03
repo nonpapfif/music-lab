@@ -1,4 +1,5 @@
 import unittest
+from typing import Any
 
 import numpy as np
 
@@ -59,28 +60,51 @@ class VocalFXRefinementTests(unittest.TestCase):
 
     def test_versioned_calibration_preserves_baseline_head_and_presets(self) -> None:
         audio = echo()
-        base = {"schema": SCHEMA, "features": sorted(features(audio)),
+        base: dict[str, Any] = {"schema": SCHEMA, "features": sorted(features(audio)),
                 "targets": {"delay": [[[-2, 0, -1, -1, .8]]],
                             "delay_ms": [[[-2, 0, -1, -1, 300]]],
-                            "tune": [[[-2, 0, -1, -1, .1]]]},
-                "thresholds": {"delay": .7, "tune": .5}}
+                            "tune": [[[-2, 0, -1, -1, .1]]],
+                            "eq": [[[-2, 0, -1, -1, .1]]],
+                            "eq_tilt_db": [[[-2, 0, -1, -1, 3]]],
+                            "harmony": [[[-2, 0, -1, -1, 1]]],
+                            "harmony_scale": [[[-2, 0, -1, -1, 1]]],
+                            "harmony_interval": [[[-2, 0, -1, -1, -4]]],
+                            "comp_amount": [[[-2, 0, -1, -1, .25]]],
+                            "reverb_pre_ms": [[[-2, 0, -1, -1, 25]]]},
+                "thresholds": {"delay": .7, "tune": .5, "eq": .5}}
         model = {
-            "schema": 4, "base": base, "thresholds": base["thresholds"],
+            "schema": 4, "base": base, "thresholds": {**base["thresholds"], "eq": 0.},
             "dry_prior": {"inputs": ["ltas_400_mean"], "outputs": ["ltas_5000_mean"],
                           "center": [0.], "intercept": [0.], "coefficients": [[0.]]},
             "heads": {"tune": {"features": ["grid_1280_stable_within6"],
                                "center": [0.], "scale": [1.], "weights": [0.],
-                               "intercept": .85, "range": [0., 1.], "method": "ridge-10"}},
-            "harmony_known": {"enabled": False}, "harmony_unknown": {"enabled": False},
+                               "intercept": .85, "range": [0., 1.], "method": "ridge-10"},
+                      "eq": {"unusable": True}, "eq_tilt_db": {"unusable": True},
+                      "comp_amount": {"unusable": True}, "reverb_pre_ms": {"unusable": True}},
+            "harmony_known": {"enabled": True}, "harmony_unknown": {"enabled": True},
         }
-        old, new = analyze(audio, base), analyze(audio, model)
+        old, new = analyze(audio, base, key=5), analyze(audio, model, key=5)
         self.assertEqual(new["schema"], 4)
         self.assertEqual(old["estimates"]["delay_ms"], new["estimates"]["delay_ms"])
         self.assertEqual(new["mantra_fields"]["delayTime"], "300")
         self.assertFalse(old["presence"]["tune"])
         self.assertTrue(new["presence"]["tune"])
+        self.assertEqual(new["presence"]["eq"], old["presence"]["eq"])
+        self.assertEqual(new["mantra_fields"]["EQActive"], "false")
+        self.assertEqual(new["mantra_fields"]["parameters.scale"], "1")
+        self.assertEqual(new["mantra_fields"]["voicePair1.voice1Interval"], "-4")
+        for target in ("eq_tilt_db", "comp_amount", "reverb_pre_ms", "harmony_interval",
+                       "harmony_scale"):
+            self.assertEqual(new["estimates"][target], old["estimates"][target])
         self.assertIn("measured-calibrated", new["parameter_methods"]["tune"])
         self.assertFalse(old["measurements"].keys() >= new["measurements"].keys())
+
+        base["targets"]["eq"][0][0][-1] = .9
+        old, new = analyze(audio, base, key=5), analyze(audio, model, key=5)
+        eq_fields = {k: v for k, v in old["mantra_fields"].items() if k.startswith("EQ")}
+        self.assertEqual(eq_fields["EQActive"], "true")
+        self.assertEqual(eq_fields["EQBandHighShelf.EQGain"], "3")
+        self.assertEqual(eq_fields, {k: new["mantra_fields"][k] for k in eq_fields})
 
 
 if __name__ == "__main__":

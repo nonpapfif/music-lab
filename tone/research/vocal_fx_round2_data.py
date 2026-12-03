@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pedalboard as pb
 
+from mantra_presets import harmony_controls
 from research.render_vocal_fx import (
     au_settings,
     hash_file,
@@ -104,9 +105,7 @@ def render(job: tuple[Path, Path, str, str, str, int]) -> None:
         elif name.startswith("harm-"):
             assert isinstance(value, tuple)
             mode, interval = value
-            settings.update({"Scale": mode, "Key Root Note": (tonic + 3) % 12,
-                             "Voice 1 L Semitones": (interval + 12) / 24 if not mode else .5,
-                             "Voice 1 L Interval": (interval + 7) / 14 if mode else .5})
+            settings.update(harmony_controls(mode, tonic, interval))
             truth.update(harmony_scale=float(mode), harmony_interval=float(interval),
                          harmony_above=float(interval > 0))
         jobs.append({"id": f"job-{name}", "settings": settings, "midi": False})
@@ -188,9 +187,7 @@ def render_extra(job: tuple[Path, Path, str, str, str, int]) -> None:
             name = f"minor-{index}"
             settings, truth = au_settings(("harmony",), rng)
             minor = (int(meta["key"]) + 9) % 12
-            settings.update({"Scale": 2, "Key Root Note": (minor + 3) % 12,
-                             "Voice 1 L Semitones": .5,
-                             "Voice 1 L Interval": (interval + 7) / 14})
+            settings.update(harmony_controls(2, minor, interval))
             truth.update(harmony_scale=1., harmony_interval=float(interval),
                          harmony_above=float(interval > 0), harmony_plugin_scale=2.)
             jobs.append({"id": f"job-{name}", "settings": settings, "midi": False})

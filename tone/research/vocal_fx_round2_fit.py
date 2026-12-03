@@ -404,10 +404,27 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("calibration", type=Path)
-    p.add_argument("action", choices=("fit", "score"))
+    p.add_argument("action", choices=("fit", "score", "export-tune"))
     p.add_argument("--clean-only", action="store_true")
     args = p.parse_args()
-    if args.action == "fit":
+    if args.action == "export-tune":
+        model = json.loads(args.calibration.read_text())
+        digest = hash_file(args.calibration)
+        frozen = json.loads((args.root / "freeze-v4.json").read_text())
+        if model["schema"] != 4 or digest != frozen["model_sha256"]:
+            raise ValueError("Expected frozen schema-4 research calibration")
+        model["heads"] = {k: model["heads"][k] for k in ("tune", "tune_strength")}
+        model["thresholds"] = {**model["base"]["thresholds"], "tune": model["thresholds"]["tune"]}
+        model["harmony_known"] = {"enabled": False}
+        model["harmony_unknown"] = {"enabled": False}
+        model["source_calibration_sha256"] = digest
+        model["validated_domain"] = (
+            "seven-second separated vocal phrases; opt-in Tune presence and attack only"
+        )
+        target = args.root / "calibration-tune-separated-v4.json"
+        with target.open("x") as stream:
+            json.dump(model, stream, separators=(",", ":"), allow_nan=False)
+    elif args.action == "fit":
         calibrate(args.root, args.calibration, args.clean_only)
     else:
         model = json.loads(args.calibration.read_text())

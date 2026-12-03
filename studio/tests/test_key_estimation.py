@@ -1,12 +1,20 @@
 """Synthetic key evidence and rotation invariance checks."""
 
+import hashlib
+from collections.abc import Sequence
+from pathlib import Path
+
 import numpy as np
 import pytest
+import soundfile as sf
 
+from acoustic.analyzer import AudioAnalyzer
+from acoustic.arrangement_source import build_source
 from acoustic.clock_features import RATE, Audio
 from acoustic.key_estimation import (
     KeyEvidence,
     collect_evidence,
+    estimate_key,
     key_frames,
     key_scores,
     likely_key,
@@ -14,7 +22,7 @@ from acoustic.key_estimation import (
 )
 
 
-def progression(chords: list[tuple[int, ...]], *, semitones: float = 0.0) -> Audio:
+def progression(chords: Sequence[tuple[int, ...]], *, semitones: float = 0.0) -> Audio:
     time = np.arange(RATE, dtype=float) / RATE
     return np.concatenate(
         [
@@ -82,3 +90,62 @@ def test_regions_use_source_time_not_whole_song_histogram() -> None:
     second = collect_evidence(frames, start=9.0, end=18.0)
     assert likely_key(key_scores(first, "krumhansl", 0.4, 0.2), first) == "C major"
     assert likely_key(key_scores(second, "krumhansl", 0.4, 0.2), second) == "F# major"
+
+
+MINOR_A = [
+    (45, 57, 60, 64),
+    (45, 57, 60, 64),
+    (41, 53, 57, 60),
+    (40, 52, 56, 59),
+    (45, 57, 60, 64),
+    (50, 62, 65, 69),
+    (40, 52, 56, 59),
+    (45, 57, 60, 64),
+    (45, 57, 60, 64),
+]
+
+
+@pytest.mark.parametrize(
+    ("chords", "offset", "key"),
+    [(MAJOR_C, 0.0, "C major"), (MAJOR_C, 6.23, "F# major"), (MINOR_A, 0.0, "A minor")],
+)
+def test_frozen_ranker_key_candidate(
+    chords: Sequence[tuple[int, ...]], offset: float, key: str
+) -> None:
+    assert estimate_key(progression(chords, semitones=offset)) == key
+
+
+def test_both_source_paths_use_the_same_mix_key(tmp_path: Path) -> None:
+    x = progression(MAJOR_C)
+    audio = tmp_path / "reference.wav"
+    sf.write(audio, x, RATE)
+    sha = hashlib.sha256(audio.read_bytes()).hexdigest()
+    analyzer = AudioAnalyzer()
+    first = analyzer.analyze(audio, tmp_path / "first", bpm=120, backend="dsp")
+    second = analyzer.analyze(audio, tmp_path / "second", bpm=160, backend="dsp")
+    assert first["key_candidate"] == second["key_candidate"] == "C major"
+    assert first["tempo"] == 120 and second["tempo"] == 160
+    assert first["mix_sha256"] == second["mix_sha256"] == sha
+
+    recording = {
+        "title": "Known progression",
+        "timeline": {
+            "bars": first["timeline"],
+            "tempo": first["tempo"],
+            "beats_per_bar": 4,
+            "steps_per_beat": 2,
+            "sections": first["sections"],
+        },
+    }
+    bundle = {
+        "recording_id": "a" * 64,
+        "timeline_revision": "b" * 64,
+        "source_audio_sha256": sha,
+        "frames": len(x),
+        "sample_rate": RATE,
+        "stem_paths": {},
+    }
+    source = build_source(tmp_path, recording, audio, bundle, [])
+    assert source["key_candidate"] == first["key_candidate"]
+    assert source["timeline"] == first["timeline"]
+    assert source["mix_sha256"] == sha

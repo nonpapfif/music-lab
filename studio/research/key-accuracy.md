@@ -2,7 +2,8 @@
 
 Evaluate the existing Studio note-duration key candidate and a tempo-independent spectral key
 estimator. The reference version is Music Lab master `cb6621bcf138e86690e272b4359ef0bef9448365`.
-All evaluation media, split manifests, weights, outputs and logs stay outside Git.
+All evaluation media, split manifests, training receipts, outputs and logs stay outside Git.
+The product includes only the frozen 98 scalar coefficients, not an audio dataset or checkpoint.
 
 ## Data
 
@@ -128,3 +129,15 @@ From Studio, run `make check` and the supplemental metric tests with the experim
 ```sh
 "$E/venv/bin/python" -m pytest -q tests/test_key_estimation.py tests/test_key_accuracy_metrics.py
 ```
+
+## Product key candidate
+
+The default global key estimate uses the selected mode-specific ranker in
+`acoustic/key_model.py` and `acoustic/key_estimation.py`. Both
+`AudioAnalyzer.analyze` and the aligned-bundle `arrangement_source.build_source`
+publish the same key candidate from the prepared mix audio. No additional runtime,
+model download, separation, tempo inference, or audio writes are needed for the key
+estimate. Silence, unpitched audio, and insufficient tonal evidence remain unclassified.
+The output is still a candidate, not a verified key. The existing chord and local
+key-region logic is preserved; the regional experiment did not establish a robust
+default replacement.

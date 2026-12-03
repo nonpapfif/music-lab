@@ -103,3 +103,8 @@ route (no additional model separation).
 
 See the external `REPORT.md` and `provenance.txt` for actual results, source
 hashes, accepted policy, and limitations.
+
+After adopting an independently validated policy, run `verify-product
+--adopted guitar` (or the adopted family names from the report) from the
+product commit. It reproduces the exact frozen note-list hashes using the
+production predictor, not the sweep decoder.

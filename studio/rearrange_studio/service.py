@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, TypedDict
 
+from acoustic.transcription_instruments import validate_transcription_choices
 from rearrange_studio.audit import AuditLog, safe_message
 from rearrange_studio.store import MAX_BYTES, Data, JobExecutor, RunRepository, SessionSummary, read
 from rearrange_studio.workflow import analyze, arrange, reviewed_source, staff_map
@@ -44,11 +45,24 @@ class AnalysisOptions:
     steps_per_beat: int = 2
     prepared_reference: Data | None = None
     tsumugi_bass: bool | None = None
+    synth_pitch_ranker: bool | None = None
+    guitar_palm_mute: bool | None = None
+    guitar_mix_provenance: Data | None = None
+    guitar_pull_off: bool | None = None
+    synth_pitch_combined: bool | None = None
     tsumugi_guitar: bool | None = None
     tsumugi_synth: bool | None = None
     tsumugi_keys: bool | None = None
 
     def validate(self) -> None:
+        validate_transcription_choices(
+            tsumugi_synth=self.tsumugi_synth,
+            synth_pitch_ranker=self.synth_pitch_ranker,
+            synth_pitch_combined=self.synth_pitch_combined,
+            tsumugi_guitar=self.tsumugi_guitar,
+            guitar_palm_mute=self.guitar_palm_mute,
+            guitar_pull_off=self.guitar_pull_off,
+        )
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
             raise ValueError("Invalid backend or meter.")
         if self.steps_per_beat not in (1, 2, 4):
@@ -157,6 +171,15 @@ class StudioService:
                 meter=options.meter,
                 first_downbeat=options.first_downbeat,
                 steps_per_beat=options.steps_per_beat,
+                **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
+                **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
+                **({"guitar_pull_off": True} if options.guitar_pull_off is True else {}),
+                **({"synth_pitch_combined": True} if options.synth_pitch_combined else {}),
+                **(
+                    {"guitar_mix_provenance": options.guitar_mix_provenance}
+                    if options.guitar_mix_provenance
+                    else {}
+                ),
                 **{
                     flag: True
                     for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_synth", "tsumugi_keys")
@@ -207,14 +230,41 @@ class StudioService:
         if state.get("prepared_reference") and any(
             state.get(name) != settings[name] for name in settings if name != "backend"
         ):
+            # Keep the key: a null prepared clock still identifies prepared input.
             settings["prepared_reference"] = None
+        if options.synth_pitch_ranker is not None and (
+            options.synth_pitch_ranker or "synth_pitch_ranker" in state
+        ):
+            settings["synth_pitch_ranker"] = options.synth_pitch_ranker
+        if options.guitar_palm_mute is not None and (
+            options.guitar_palm_mute or "guitar_palm_mute" in state
+        ):
+            settings["guitar_palm_mute"] = options.guitar_palm_mute
+        if options.guitar_pull_off is not None and (
+            options.guitar_pull_off or "guitar_pull_off" in state
+        ):
+            settings["guitar_pull_off"] = options.guitar_pull_off
+        if options.synth_pitch_combined is not None and (
+            options.synth_pitch_combined or "synth_pitch_combined" in state
+        ):
+            settings["synth_pitch_combined"] = options.synth_pitch_combined
         for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_synth", "tsumugi_keys"):
             selected = getattr(options, flag)
             if selected is not None and (selected or flag in state):
                 settings[flag] = selected
 
+        effective = {**state, **settings}
+        validate_transcription_choices(
+            tsumugi_synth=effective.get("tsumugi_synth"),
+            synth_pitch_ranker=effective.get("synth_pitch_ranker"),
+            synth_pitch_combined=effective.get("synth_pitch_combined"),
+            tsumugi_guitar=effective.get("tsumugi_guitar"),
+            guitar_palm_mute=effective.get("guitar_palm_mute"),
+            guitar_pull_off=effective.get("guitar_pull_off"),
+        )
+
         def work() -> Data:
-            return {**analyze(directory, {**state, **settings}), **settings}
+            return {**analyze(directory, effective), **settings}
 
         return self.submit(directory, "analyzing", work, revision, options.backend)
 

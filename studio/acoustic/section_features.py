@@ -10,6 +10,7 @@ import numpy as np
 from scipy import signal
 from scipy.spatial.distance import cdist
 
+from .audio_sections import bar_descriptors, sections_from_descriptors
 from .features import Audio
 
 
@@ -160,3 +161,41 @@ def section_candidates(
         if timeline[a].get("kind") in {"pickup", "preroll"}:
             current["name"] = timeline[a]["kind"].title()
     return sections
+
+
+def estimate_sections(
+    timeline: list[dict[str, Any]],
+    energies: list[float],
+    phrases: list[dict[str, Any]],
+    audio: Audio,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Use spectral recurrence on full songs while retaining short-passage evidence."""
+    if (
+        not 12 <= len(timeline) <= 1024
+        or timeline[-1]["end"] - timeline[0]["start"] < 60
+        or max(energies) < -60
+    ):
+        return section_candidates(timeline, energies, phrases), None
+    descriptors = bar_descriptors(audio, timeline)
+    phrase_distance = (
+        BarSimilarity.from_phrases(phrases, len(timeline)).distance if phrases else None
+    )
+    sections = sections_from_descriptors(timeline, energies, phrases, descriptors, phrase_distance)
+    basis = "beat-synchronous chroma, MFCC, band activity and spectral recurrence"
+    if sections[0]["evidence"]["functional_model_sha256"] is not None:
+        basis += "; local functional role model"
+    if phrases:
+        basis += "; supporting phrase similarity"
+    return sections, basis
+
+
+def key_section_ranges(
+    timeline: list[dict[str, Any]],
+    energies: list[float],
+    phrases: list[dict[str, Any]],
+) -> list[dict[str, int]]:
+    """Retain the established local-key windows independently of rehearsal sections."""
+    return [
+        {"start_bar": section["start_bar"], "end_bar": section["end_bar"]}
+        for section in section_candidates(timeline, energies, phrases)
+    ]

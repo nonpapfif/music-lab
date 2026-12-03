@@ -34,10 +34,12 @@ recorded format have been checked. Its original trim offset is retained. This mo
 new trim arguments. When no original file SHA-256 was recorded, the prepared audio hash is
 used for identity with `identity_basis: "prepared-sha256"`.
 
-Section candidates can use bar-level activity alone. For the existing phrase-similarity and
-recurring-hook analysis, pass the matching Studio `source.json` with `--section-evidence`.
-The file must identify the same prepared audio and include the same bar and subdivision
-clock. Its phrase evidence changes the timeline revision.
+Full-song section candidates use beat-synchronous spectral novelty, recurring passages and
+functional role cues. The boundaries use the existing bar clock. For supporting phrase
+similarity and recurring-hook analysis, pass the matching Studio `source.json` with
+`--section-evidence`. The file must identify the same prepared audio and include the same
+bar and subdivision clock. Its phrase evidence changes the timeline revision.
+See the [section benchmark](../research/structure-accuracy.md) for the validated scope.
 
 ## Manifest v1
 
@@ -50,6 +52,15 @@ clock. Its phrase evidence changes the timeline revision.
   candidates, meter, downbeat evidence, and the bars and section candidates. Each bar has
   its beat and subdivision starts. Add `source.trim_offset_seconds` to convert a prepared
   timestamp to the original timeline.
+- A spectral section candidate can contain `evidence.repeat_group`,
+  `evidence.functional_label` and `evidence.functional_model_sha256`. The repeat group
+  identifies related passages within the recording. A null role is unconfirmed, and all
+  named roles and repeat groups require review. Earlier manifests and the short-passage
+  estimator can omit these evidence fields.
+- A spectral timeline also records `key_sections`, the prior activity/phrase section
+  bar ranges used by the existing regional key estimator. These ranges cover the same
+  bar clock and keep key-signature decisions independent of the new rehearsal boundaries.
+  Earlier timelines use their published sections for regional key windows.
 - `timeline_revision` is SHA-256 of the UTF-8 timeline object serialized with sorted keys,
   separators `(",", ":")`, literal Unicode, and no non-finite numbers.
 - The bundle can be relocated as a directory. A consumer checks the relative path, audio

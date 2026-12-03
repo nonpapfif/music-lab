@@ -1,0 +1,698 @@
+"""Offline contract and integrity checks for the song evidence entry point."""
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
+
+import song_agent as agent
+from song_agent_arrangement_eval import normalized_source
+
+
+class EvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.audio = self.root / "source.wav"
+        self.audio.write_bytes(b"source")
+        self.config = {
+            "audio": agent.file_record(self.audio),
+            "title": "Test song",
+            "artist_song": "test-song",
+            "kind": "studio",
+            "version": "test-version",
+            "assets": str(self.root),
+            "start": 2.0,
+            "end": 6.0,
+        }
+
+    def runner(self):
+        return agent.Pipeline(self.root, self.config, None)
+
+    def test_section_claims_retain_repeat_group_and_candidate_label(self):
+        data = {
+            "basis": "beat-synchronous spectral recurrence",
+            "sections": [
+                {
+                    "name": "Chorus candidate",
+                    "start_bar": 5,
+                    "end_bar": 12,
+                    "start": 8.0,
+                    "end": 24.0,
+                    "evidence": {"repeat_group": 2, "functional_label": "chorus"},
+                },
+                {
+                    "name": "Section 2",
+                    "start_bar": 13,
+                    "end_bar": 16,
+                    "start": 24.0,
+                    "end": 32.0,
+                },
+            ],
+        }
+        for step in ("sections", "refined_sections"):
+            lines = agent.claim_lines(step, data)
+            self.assertIn("Chorus candidate", lines[1])
+            self.assertIn("repeat group 2", lines[1])
+            self.assertIn("8.000–24.000 s", lines[1])
+            self.assertNotIn("repeat group", lines[2])
+        self.assertIsNone(agent.section_model_hash(data["sections"]))
+        for section in data["sections"]:
+            section.setdefault("evidence", {})["functional_model_sha256"] = "a" * 64
+        self.assertEqual(agent.section_model_hash(data["sections"]), "a" * 64)
+        data["sections"][1]["evidence"]["functional_model_sha256"] = "b" * 64
+        self.assertIsNone(agent.section_model_hash(data["sections"]))
+        data["sections"][1]["evidence"] = None
+        self.assertIsNone(agent.section_model_hash(data["sections"]))
+        self.assertNotIn("repeat group", agent.claim_lines("sections", data)[2])
+
+    def key_report(self, candidate):
+        return {
+            "key_candidate": candidate,
+            "source_path": str(self.audio.resolve()),
+            "source_sha256": agent.digest(self.audio),
+            "model_sha256": "a" * 64,
+            "human_listening": "not_verified",
+        }
+
+    def test_saved_receipt_cannot_invent_unmeasured_key(self):
+        def action(work):
+            report = work / "001.stdout"
+            data = self.key_report(None)
+            agent.save(report, data)
+            return data, [report], data["model_sha256"]
+
+        runner = self.runner()
+        runner.stage("key", (), "song_key", [], action)
+        record = runner.results["key"]
+        receipt = self.root / record["id"] / "evidence.json"
+        raw = Path(record["artifacts"][0]["path"])
+        raw_hash = agent.digest(raw)
+        agent.save(self.root / "run.json", self.config)
+        evidence = agent.claims(runner.results)
+        draft = agent.draft(self.root, self.config, evidence, None, None)
+        selection = self.root / "selection.json"
+        agent.save(selection, {"evidence_order": list(evidence)})
+        argv = ["song_agent.py", "synthesize", str(draft.parent), str(selection)]
+        record["data"]["key_candidate"] = "E major"
+        receipt.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "Saved evidence receipt changed"):
+            self.runner().stage("key", (), "song_key", [], action)
+        with (
+            patch.object(sys, "argv", argv),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            agent.main()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertFalse(list(draft.parent.glob("agent-*.md")))
+        self.assertEqual(agent.digest(raw), raw_hash)
+        self.assertIsNone(agent.read(raw)["key_candidate"])
+        self.assertIn("Global key candidate: unconfirmed", draft.read_text())
+
+        # Even a matching receipt checksum does not justify a contradictory key.
+        receipt.with_suffix(".sha256").write_text(agent.digest(receipt))
+        with self.assertRaisesRegex(ValueError, "disagrees with verified producer"):
+            self.runner().stage("key", (), "song_key", [], action)
+        receipt.with_suffix(".sha256").unlink()
+        with self.assertRaisesRegex(ValueError, "Unverified evidence receipt"):
+            self.runner().stage("key", (), "song_key", [], action)
+
+    def test_recoverable_fx_window_is_partial_and_retried(self):
+        self.config.update(vocal_calibration=None, bpm=None)
+        calls = []
+
+        def run_fx():
+            runner = self.runner()
+            runner.results["recording"] = {
+                "data": {"audio": {"duration_seconds": 32.0}}
+            }
+            runner.results["separation"] = {
+                "data": {"stem_paths": {"vocals": str(self.audio)}}
+            }
+
+            def command(work, component, args):
+                start = float(args[args.index("--start") + 1])
+                duration = float(args[args.index("--duration") + 1])
+                calls.append(start)
+                if len(calls) == 2:
+                    raise RuntimeError("Tool exited 75")
+                report = Path(args[3])
+                agent.save(
+                    report, {"start": start, "duration": duration, "presence": {}}
+                )
+                return report
+
+            with patch.object(runner, "command", side_effect=command):
+                runner.stage(
+                    "vocal_fx", (), "vocal_fx", [], lambda p: runner.fx(p, "vocal")
+                )
+            return runner.results["vocal_fx"]
+
+        first = run_fx()
+        self.assertEqual(first["status"], "partial")
+        self.assertEqual(first["data"]["windows"][1]["status"], "unconfirmed")
+        draft_values = agent.claims({"vocal_fx": first})[first["id"]]["values"]
+        self.assertIn("Tool exited 75", str(draft_values))
+        path = self.root / first["id"] / "evidence.json"
+        before = path.read_bytes()
+        second = run_fx()
+        self.assertEqual(second["status"], "complete")
+        self.assertNotEqual(second["id"], first["id"])
+        self.assertEqual(calls, [0.0, 30.0, 0.0, 30.0])
+        self.assertEqual(path.read_bytes(), before)
+        self.assertTrue(
+            all(w["status"] == "candidate" for w in second["data"]["windows"])
+        )
+
+    def test_fallback_grid_is_not_a_musical_tempo_candidate(self):
+        runner = self.runner()
+        runner.stage(
+            "recording",
+            (),
+            "timeline",
+            [],
+            lambda work: (
+                {
+                    "recording_id": self.config["audio"]["sha256"],
+                    "source": {"trim_offset_seconds": 0, "trim_end_seconds": 2.0},
+                    "audio": {"duration_seconds": 2.0},
+                    "timeline": {
+                        "tempo": 120.0,
+                        "tempo_source": "fallback",
+                        "tempo_candidates": [],
+                    },
+                },
+                [],
+                None,
+            ),
+        )
+        evidence = agent.claims(runner.results)
+        values = next(iter(evidence.values()))["values"]
+        self.assertIsNone(values["tempo_candidate"])
+        self.assertEqual(values["tempo_source"], "fallback")
+        note = agent.note(self.config, evidence, list(evidence))
+        self.assertIn("Musical tempo: unconfirmed; fallback grid only: 120.0 BPM", note)
+        self.assertNotIn("Tempo candidate", note)
+
+    def test_v1_grid_without_tempo_provenance_is_unconfirmed_on_resume(self):
+        def action(work):
+            return (
+                {
+                    "recording_id": self.config["audio"]["sha256"],
+                    "source": {"trim_offset_seconds": 0, "trim_end_seconds": 2.0},
+                    "audio": {"duration_seconds": 2.0},
+                    "timeline": {"tempo": 120.0, "tempo_candidates": []},
+                },
+                [],
+                None,
+            )
+
+        first = self.runner()
+        first.stage("recording", (), "timeline", [], action)
+        agent.save(self.root / "run.json", self.config)
+        first_evidence = agent.claims(first.results)
+        initial = agent.draft(self.root, self.config, first_evidence, None, None)
+
+        resumed = self.runner()
+        resumed.stage(
+            "recording",
+            (),
+            "timeline",
+            [],
+            lambda work: self.fail("Recording must be reused"),
+        )
+        evidence = agent.claims(resumed.results)
+        self.assertEqual(evidence, first_evidence)
+        values = next(iter(evidence.values()))["values"]
+        self.assertIsNone(values["tempo_candidate"])
+        self.assertIsNone(values["tempo_source"])
+        self.assertEqual(values["grid_tempo"], 120.0)
+        draft = agent.draft(self.root, self.config, evidence, None, None)
+        self.assertNotEqual(draft, initial)
+        for path in (initial, draft):
+            note = path.read_text()
+            self.assertIn(
+                "Musical tempo: unconfirmed; grid only: 120.0 BPM (unknown provenance)",
+                note,
+            )
+            self.assertNotIn("Tempo candidate", note)
+            self.assertNotIn("fallback grid", note)
+
+    def test_malformed_successful_key_report_fails_and_retries(self):
+        def run_key(data):
+            runner = self.runner()
+            runner.results["recording"] = {
+                "data": {
+                    "audio_path": str(self.audio),
+                    "audio": {"sha256": agent.digest(self.audio)},
+                }
+            }
+
+            def command(work, component, args):
+                path = work / "001.stdout"
+                agent.save(path, data)
+                return path
+
+            with patch.object(runner, "command", side_effect=command):
+                runner.stage("key", (), "song_key", [], runner.key)
+            return runner.results["key"]
+
+        malformed = run_key({"model_sha256": "a" * 64})
+        self.assertEqual(malformed["status"], "failed")
+        evidence = agent.claims({"key": malformed})
+        self.assertIn(
+            "Unconfirmed: Malformed key report",
+            agent.note(self.config, evidence, list(evidence)),
+        )
+        healthy = run_key(self.key_report(None))
+        self.assertEqual(healthy["status"], "complete")
+        self.assertNotEqual(healthy["id"], malformed["id"])
+
+    def test_missing_checkpoint_does_not_block_independent_key(self):
+        self.config["checkpoint"] = None
+        runner = self.runner()
+        runner.results["recording"] = {
+            "data": {
+                "manifest_path": "/recording/manifest.json",
+                "audio_path": str(self.audio),
+                "audio": {"sha256": agent.digest(self.audio)},
+            }
+        }
+        runner.results["separation"] = {
+            "data": {
+                "stems": {"vocals": {}},
+                "stem_paths": {"vocals": str(self.audio)},
+                "manifest_path": "/stems/manifest.json",
+            }
+        }
+        with patch.object(runner, "command") as command:
+            runner.stage(
+                "notes",
+                (),
+                "basic-pitch",
+                [],
+                lambda work: runner.transcribe(work, "basic-pitch"),
+            )
+            runner.stage("arrangement", (), "band-live", [], runner.arrangement)
+            command.assert_not_called()
+        for name in ("notes", "arrangement"):
+            self.assertEqual(runner.results[name]["status"], "unconfirmed")
+            self.assertIn("checkpoint not installed", runner.results[name]["reason"])
+        report = self.root / "key-report.json"
+        agent.save(report, self.key_report(None))
+        with patch.object(runner, "command", return_value=report):
+            runner.stage("key", (), "song_key", [], runner.key)
+        self.assertEqual(runner.results["key"]["status"], "complete")
+
+    def test_arrangement_parity_normalizes_only_run_paths(self):
+        def source(run_id):
+            folder = self.root / run_id
+            folder.mkdir()
+            (folder / "mix.flac").write_bytes(b"mix")
+            (folder / "bass.mid").write_bytes(b"notes")
+            document = folder / "source.json"
+            agent.save(
+                document,
+                {
+                    "mix_path": f"../{run_id}/mix.flac",
+                    "tracks": [{"midi_path": f"../{run_id}/bass.mid", "role": "bass"}],
+                },
+            )
+            return document
+
+        left, right = source("integrated"), source("direct")
+        self.assertNotEqual(agent.read(left), agent.read(right))
+        self.assertEqual(normalized_source(left), normalized_source(right))
+        (right.parent / "bass.mid").write_bytes(b"different notes")
+        self.assertNotEqual(normalized_source(left), normalized_source(right))
+
+    def test_unmerged_capabilities_do_not_run_baseline_or_snapshot_tools(self):
+        tone = self.root / "tone"
+        matcher = tone / "minifreak_lab/matcher.py"
+        matcher.parent.mkdir(parents=True)
+        matcher.write_text("# Baseline matcher, no shared ranking interface")
+        studio = self.root / "studio"
+        bundle = studio / "stem_separation/bundle.py"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_text("# Baseline six-stem separation")
+        self.config["separation_model"] = agent.LIVE_MODEL
+        runner = self.runner()
+        runner.results["recording"] = {
+            "data": {"manifest_path": "/recording/manifest.json"}
+        }
+        with (
+            patch.object(agent, "TONE", tone),
+            patch.object(agent, "STUDIO", studio),
+            patch.object(runner, "command") as command,
+        ):
+            with self.assertRaisesRegex(agent.Unavailable, "Guitar FX"):
+                runner.fx(self.root, "guitar")
+            with self.assertRaisesRegex(
+                agent.Unavailable, "Synth tone ranking interface"
+            ):
+                runner.synth(self.root)
+            with self.assertRaisesRegex(agent.Unavailable, "Live separation profile"):
+                runner.separation(self.root)
+            command.assert_not_called()
+
+    def test_preserved_result_and_provenance(self):
+        calls = []
+
+        def action(work):
+            artifact = work / "artifact.json"
+            agent.save(artifact, {"count": 42})
+            calls.append(work)
+            return {"count": 42}, [artifact], "model-hash"
+
+        first = self.runner()
+        first.stage("measurement", (), "test-cli", ["not listening verified"], action)
+        second = self.runner()
+        second.stage("measurement", (), "test-cli", [], action)
+        self.assertEqual(first.results, second.results)
+        self.assertEqual(len(calls), 1)
+        record = second.results["measurement"]
+        self.assertEqual(record["model_hash"], "model-hash")
+        self.assertEqual(record["source_time_range"]["start"], 2.0)
+        self.assertEqual(record["source_time_range"]["end"], 6.0)
+        self.assertEqual(record["data"], {"count": 42})
+        self.assertEqual(record["human_listening"], "not_verified")
+        self.assertIsNone(record["confidence"])
+        self.assertEqual(record["source_sha256"], self.config["audio"]["sha256"])
+        self.assertEqual(len(record["git_commit"]), 40)
+        with self.assertRaises(FileExistsError):
+            agent.save(calls[0] / "evidence.json", {"replacement": True})
+        self.assertEqual(agent.read(calls[0] / "evidence.json"), record)
+        (calls[0] / "artifact.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "Saved evidence changed"):
+            self.runner().stage("measurement", (), "test-cli", [], action)
+
+    def test_unavailable_then_resume_with_dependency(self):
+        def unavailable(work):
+            raise agent.Unavailable("not available on this checkout")
+
+        def available(work):
+            return {"value": 3}, [], None
+
+        first = self.runner()
+        first.stage("upstream", (), "measurement", [], unavailable)
+        first.stage("downstream", ("upstream",), "consumer", [], available)
+        self.assertEqual(first.results["upstream"]["status"], "unconfirmed")
+        self.assertEqual(first.results["downstream"]["status"], "unconfirmed")
+        first_files = list(self.root.glob("*/*/evidence.json"))
+        before = {path: path.read_bytes() for path in first_files}
+        second = self.runner()
+        second.stage("upstream", (), "measurement", [], available)
+        second.stage("downstream", ("upstream",), "consumer", [], available)
+        self.assertEqual(second.results["downstream"]["status"], "complete")
+        self.assertEqual(second.results["upstream"]["data"], {"value": 3})
+        self.assertEqual(
+            second.results["downstream"]["dependencies"],
+            [second.results["upstream"]["id"]],
+        )
+        self.assertEqual(before, {path: path.read_bytes() for path in first_files})
+
+    def test_evidence_synthesis_order_only(self):
+        runner = self.runner()
+        runner.stage(
+            "known",
+            (),
+            "detector",
+            ["candidate"],
+            lambda work: (
+                {"pitch": 65, "fx": None},
+                [],
+                "digest",
+            ),
+        )
+        runner.stage(
+            "missing",
+            ("known",),
+            "unavailable",
+            [],
+            lambda work: (
+                {},
+                [],
+                None,
+            ),
+        )
+        evidence = agent.claims(runner.results)
+        order = list(reversed(evidence))
+        draft = agent.note(self.config, evidence, order)
+        self.assertIn('"pitch": 65', draft)
+        self.assertIn('"fx": null', draft)
+        self.assertIn("Null means unconfirmed", draft)
+        self.assertLess(draft.index("### Missing"), draft.index("### Known"))
+        for selection in (
+            {"evidence_order": order, "pitch": 72},
+            {"evidence_order": [order[0], order[0]]},
+            {"evidence_order": ["unknown-id", order[1]]},
+            {"evidence_order": [order[0]]},
+            {"evidence_order": [None, order[1]]},
+        ):
+            with self.assertRaises(ValueError):
+                agent.validate_order(selection, evidence)
+        with patch.object(
+            agent,
+            "local_synthesis",
+            return_value={"evidence_order": order, "pitch": 100},
+        ):
+            path = agent.draft(
+                self.root, self.config, evidence, "http://localhost", "model"
+            )
+        self.assertIn('"pitch": 65', path.read_text())
+        self.assertNotIn('"pitch": 100', path.read_text())
+        self.assertIn("local_error", agent.read(path.parent / "synthesis.json"))
+
+    def test_shared_lock_never_removes_another_owner(self):
+        (self.root / "sep.reserved").write_text("another worker")
+        with self.assertRaises(agent.Unavailable), agent.model_lock(self.root):
+            self.fail("Should not acquire a reservation")
+        (self.root / "sep.reserved").unlink()
+        lock = self.root / "sep.lock"
+        lock.mkdir()
+        (lock / "owner").write_text("another worker")
+        with self.assertRaises(agent.Unavailable), agent.model_lock(self.root):
+            self.fail("Should not acquire another worker's lock")
+        self.assertEqual((lock / "owner").read_text(), "another worker")
+        (lock / "owner").unlink()
+        lock.rmdir()
+        with self.assertRaises(RuntimeError), agent.model_lock(self.root):
+            self.assertIn(str(os.getpid()), (lock / "owner").read_text())
+            raise RuntimeError("job failed")
+        self.assertFalse(lock.exists())
+
+    def test_local_endpoint_refuses_public_host(self):
+        for endpoint in (
+            "https://api.openai.com/v1/chat/completions",
+            "https://8.8.8.8/",
+        ):
+            with self.assertRaises(ValueError):
+                agent.local_synthesis(endpoint, "example", "test")
+
+    def test_local_openai_compatible_endpoint(self):
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(
+                    json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                )
+                payload = json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": '{"evidence_order":["recording/1"]}',
+                                }
+                            }
+                        ]
+                    }
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                result = agent.local_synthesis(
+                    f"http://127.0.0.1:{server.server_port}/v1/chat/completions",
+                    "test-mlx",
+                    "measured evidence only",
+                )
+            finally:
+                server.shutdown()
+                worker.join()
+        self.assertEqual(result, {"evidence_order": ["recording/1"]})
+        self.assertEqual(received[0]["model"], "test-mlx")
+        self.assertEqual(
+            received[0]["messages"][0]["content"], "measured evidence only"
+        )
+
+    def test_no_overwrite_publish(self):
+        path = self.root / "evidence.json"
+        agent.save(path, {"x": 1})
+        with self.assertRaises(FileExistsError):
+            agent.save(path, {"x": 2})
+        self.assertEqual(json.loads(path.read_text()), {"x": 1})
+
+    def test_calling_agent_cannot_modify_claim_snapshot(self):
+        runner = self.runner()
+
+        def action(work):
+            report = work / "key.json"
+            data = self.key_report("A minor")
+            agent.save(report, data)
+            return data, [report], data["model_sha256"]
+
+        runner.stage(
+            "key",
+            (),
+            "key-estimator",
+            [],
+            action,
+        )
+        agent.save(self.root / "run.json", self.config)
+        evidence = agent.claims(runner.results)
+        path = agent.draft(self.root, self.config, evidence, None, None)
+        order_path = self.root / "order.json"
+        agent.save(order_path, {"evidence_order": list(evidence)})
+        self.assertIn("Global key candidate: A minor", path.read_text())
+        argv = ["song_agent.py", "synthesize", str(path.parent), str(order_path)]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()):
+            self.assertEqual(agent.main(), 0)
+        original = list(path.parent.glob("agent-*.md"))
+        self.assertEqual(len(original), 1)
+        self.assertIn("Global key candidate: A minor", original[0].read_text())
+
+        value = next(iter(evidence.values()))
+        value["values"]["key_candidate"] = "E major"
+        (path.parent / "claims.json").write_text(json.dumps(evidence))
+        with (
+            patch.object(sys, "argv", argv),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            agent.main()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertEqual(list(path.parent.glob("agent-*.md")), original)
+
+    def test_arrangement_uses_model_assisted_studio_path_and_checks_identity(self):
+        checkpoint = self.root / "model.onnx"
+        checkpoint.write_bytes(b"model")
+        self.config["checkpoint"] = agent.file_record(checkpoint)
+        runner = self.runner()
+        runner.results = {
+            "recording": {
+                "data": {
+                    "manifest_path": "/recording/manifest.json",
+                    "recording_id": "recording-id",
+                    "timeline_revision": "revision-id",
+                    "audio": {"sha256": "audio-id"},
+                }
+            },
+            "separation": {
+                "data": {
+                    "stem_paths": {"guitar": "/stem/guitar.flac"},
+                    "manifest_path": "/stem/manifest.json",
+                }
+            },
+        }
+        work = self.root / "attempt"
+        variant = work / "library/session/variant"
+        variant.mkdir(parents=True)
+        source = variant / "source.json"
+        source_data = {
+            "recording_id": "recording-id",
+            "timeline_revision": "revision-id",
+            "mix_sha256": "audio-id",
+            "requested_backend": "auto",
+            "note_model_status": "ready",
+        }
+        agent.save(source, source_data)
+        agent.save(
+            variant / "review.json",
+            {
+                "allocation": {
+                    "status": "candidate",
+                    "non_band_coverage": {"method": "cover"},
+                },
+                "decisions": [],
+                "practice_tracks": [],
+            },
+        )
+        receipt = work / "receipt.json"
+        agent.save(receipt, {"source": str(source), "arrangement": str(variant)})
+        with patch.object(runner, "command", return_value=receipt) as command:
+            data, artifacts, model_hash = runner.arrangement(work)
+        self.assertEqual(
+            command.call_args.args[2],
+            [
+                "-m",
+                "studio",
+                "run",
+                "/recording/manifest.json",
+                str(work / "library"),
+                "--backend",
+                "auto",
+                "--profile",
+                "band-live",
+                "--stem-bundle",
+                "/stem/manifest.json",
+            ],
+        )
+        self.assertTrue(data["non_band_coverage_available"])
+        self.assertEqual(model_hash, agent.digest(checkpoint))
+        self.assertIn(source, artifacts)
+        source_data["timeline_revision"] = "wrong-revision"
+        source.write_text(json.dumps(source_data))
+        with (
+            patch.object(runner, "command", return_value=receipt),
+            self.assertRaises(ValueError),
+        ):
+            runner.arrangement(work)
+
+    def test_harmony_reuses_dsp_provenance_not_current_key_weights(self):
+        runner = self.runner()
+        dsp = self.root / "dsp"
+        dsp.mkdir()
+        agent.save(
+            dsp / "source.json",
+            {
+                "key_candidate": "A minor",
+                "ensemble_chord_candidates": [{"symbol": "Am"}],
+            },
+        )
+        runner.results["dsp"] = {
+            "git_commit": "original-dsp-commit",
+            "data": {"manifest_path": str(dsp / "manifest.json")},
+        }
+        current = self.root / "current"
+        (current / "acoustic").mkdir(parents=True)
+        (current / "acoustic/key_model.py").write_text("# New checkout weights")
+        with patch.object(agent, "STUDIO", current):
+            data, files, model_hash = runner.harmony(self.root)
+        self.assertEqual(data["source_dsp_commit"], "original-dsp-commit")
+        self.assertEqual(data["key_candidate"], "A minor")
+        self.assertEqual(files, [dsp / "source.json"])
+        # Reading prior DSP evidence is not a new inference with current model weights.
+        self.assertIsNone(model_hash)
+
+
+if __name__ == "__main__":
+    unittest.main()

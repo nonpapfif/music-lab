@@ -1,0 +1,237 @@
+# Integrated song analysis
+
+## Execution
+
+Status: on demand. The root Python 3.11+ command is `tools/song_agent.py`.
+Run from the checkout root with FFmpeg, the installed Studio and Tone environments
+and local model assets. The component directories are the **executing checkout**,
+not the main asset checkout. The Studio environment runs timeline, separation,
+transcription, key and arrangement commands. Studio's separation CLI starts the
+isolated MSST interpreter. Tone's environment runs guitar and vocal FX and the
+installed MiniFreak V matcher. The root orchestrator imports neither component.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+python3 tools/song_agent.py run /path/to/reference.flac /path/to/new-run \
+  --artist-song artist-song --title "Artist - Song" --version official-audio \
+  --kind studio --source-url 'https://example.com/recording'
+```
+
+The source can be an existing audio or local video file supported by the timeline
+decoder. `--start` and `--end` select an interval in input seconds; the default
+uses the full recording. Give the actual recording version, not just the song.
+The existing `tools/song_analysis.py` lookup remains unchanged. Check that note
+and its earlier evidence before choosing a new run.
+
+Use `--studio-python` or `--tone-python` to select another installed interpreter
+without syncing or reinstalling dependencies. Supply a known BPM with `--bpm`
+only when independently confirmed. The generated grid is otherwise a candidate.
+
+The studio separation default is the installed six-source BS Roformer SW model.
+For a live source, `--kind live` selects the local live-video ensemble when
+available; no automatic fallback to the studio separator is made. Explicitly
+choose another local model and compatible targets when the sound inventory
+warrants it. In particular, the six-source default does not isolate synth
+independently of piano and other. A named-synth/non-band extraction can use:
+
+```sh
+python3 tools/song_agent.py run /path/to/reference.flac /path/to/named-run \
+  --artist-song artist-song --title "Artist - Song" --version official-audio \
+  --kind studio --separation-model mvsep-mega-53 \
+  --targets vocal drums bass guitar piano synth brass strings
+```
+
+These are **model output candidates**, not evidence that all named instruments
+are present. Do not select overlapping aggregate and component labels (such as
+keys with piano/synth or strings with individual string instruments) for an
+arrangement. The live profile may support fewer named layers than the complete
+Mega registry. For an already prepared recording and aligned stems, give
+`--recording-bundle` and `--stem-bundle` pointing to their v1 manifests. Both
+are verified against the original input hash, version, timeline and exact audio
+clock. Reused bundles are evidence review, not new separation.
+
+The standalone Basic Pitch and DSP transcription manifests retain their
+independent raw and quantized candidate evidence. For the final rehearsal
+package, the agent calls the normal `studio run --backend auto --profile
+band-live` path with `--stem-bundle` and the exact recording manifest.
+This preserves the separation model and guitar output hashes rather than
+treating the stems as unclassified uploads. Studio's own model-assisted grid, score-loss mitigations and
+non-band coverage are therefore used when available rather than substituting
+the standalone DSP-only grid for the arrangement. Its model status and
+source/chord evidence are recorded separately.
+
+The initial full-song section map uses beat-synchronous chroma, MFCC, band
+activity and spectral recurrence on the proposed bar grid. Its repeating
+groups and functional role names are candidates for rehearsal review.
+After DSP transcription, the agent runs the timeline command with its
+existing section-evidence option against the exact prepared audio and bar
+clock, adding phrase similarity and hook evidence. It records this alternate
+candidate revision separately and preserves the original timeline revision
+and stem identities. See the [section accuracy benchmark](../studio/research/structure-accuracy.md)
+for the evaluated scope and remaining label uncertainty.
+
+When available, pass the independently fitted guitar/vocal JSON calibrations
+matching the executing component schema. The merged vocal FX analyzer uses
+schema 3; a schema-2 calibration is not compatible.
+
+```sh
+  --guitar-calibration /path/to/guitar_fx_model.json \
+  --vocal-calibration /path/to/vocal_calibration.json
+```
+
+Without calibration, the component commands use their signal-only rules.
+Guitar and vocal FX cover successive windows using the respective CLI
+analysis durations. The last short window is explicitly unconfirmed.
+A tool failure in a usable window leaves the step partial (or unconfirmed
+when none succeed), so resume retries it in a new immutable attempt.
+The guitar FX and shared synth ranking entry points must be present in the
+executing checkout. A baseline MiniFreak matcher alone does not make the
+shared ranking capability available. Until the relevant branches merge,
+these stages are explicitly unconfirmed rather than running a branch snapshot.
+The MiniFreak matcher receives an exact 12-second (or shorter whole-second) stem
+window and raw candidate notes from that same clock. The window with greatest
+summed fully contained candidate note duration is selected, leaving a 100 ms
+trailing reference window. Boundary-crossing candidates are excluded rather than
+given invented note releases; the receipt records the excluded count. This is a representative audition,
+not evidence for the patch throughout a song. An explicit
+`--synth-factory-list` limits the factory list; the matcher otherwise selects
+its own candidates. No device or MIDI hardware is accessed.
+
+When sharing a heavy-model host, `--model-lock /path/to/work-root` respects
+`sep.lock` and `sep.reserved`. An occupied or reserved window leaves the
+step unconfirmed for a subsequent resume. If a supervisor uses a queue, obtain
+the window through that queue before starting the batch; the orchestrator can
+run inside an already acquired exclusive window without taking a second lock.
+
+## Evidence and resume
+
+The run directory is new on the first invocation. `run.json` records the
+selected input, asset/checkpoint hashes, model choices and options. Each step
+publishes a separate immutable `<step>/<attempt>/evidence.json` and its
+`evidence.sha256` receipt checksum. Its record
+contains source path and SHA-256, exact source interval, dependency evidence IDs,
+the tool and executing commit, model hash (or null), commands and streams,
+confidence (null when uncalibrated), analyst, reviewer, listening status, limits,
+status, original measured values and artifact hashes. Prepared-clock timestamps
+are not original-video timestamps; add the recording trim offset.
+
+Completed steps are reused only after both the receipt and its artifacts have
+been checked against the saved hashes. The key receipt must also match its
+verified producer report. An unsealed receipt from an earlier implementation
+is not reusable; start a fresh run, optionally with its verified input bundles.
+With the same arguments and `--resume`, unavailable, partial,
+or failed steps are attempted in a fresh attempt folder. Prior results remain
+untouched. Successful measurements from an earlier checkout retain their
+original commit; start a new run to compare two tool versions. If the input,
+calibration, checkpoint or other frozen options differ, resume is refused.
+If the Basic Pitch checkpoint is not installed, the dependent raw-note and
+model-assisted arrangement steps remain unconfirmed; independent measurements
+still run. Start a fresh run if the checkpoint becomes available.
+
+The draft and its evidence index are in the newest `drafts/<attempt>/`. A
+missing component, model, unsupported layer or failed command is visible.
+An invalid key report is a failed, retryable step. A fallback timing grid is
+not a measured musical tempo and is labeled separately in the draft.
+A verified v1 bundle without tempo provenance remains usable; its grid is
+labeled as such with unknown provenance, and the musical tempo is unconfirmed.
+The note links to full underlying measurement files, raw note candidates and
+arrangement decisions. Only machine candidates are asserted. In particular,
+all instrument presence, score accuracy, exact FX and human listening remain
+subject to review. Band coverage is only coverage of modeled source phrases;
+it is not a guarantee of coverage of every sound in the mix.
+
+- Exit 0: every requested evidence step completed.
+- Exit 2: a draft was delivered with unavailable, failed or partial steps.
+- Exit 1: input/configuration/integrity error, or a fatal publication error.
+
+## Synthesis
+
+The default writes a complete deterministic draft and a
+`synthesis-prompt.txt` for the calling Codex/Claude Code session. The LLM may
+prioritize verified evidence, but is not allowed to introduce new measured
+musical claims. It returns only a JSON object with all exact evidence IDs:
+
+```json
+{"evidence_order": ["recording/...", "sections/...", "separation/..."]}
+```
+
+Use the **actual** IDs in the prompt, not these example placeholders. Render
+the response in the same draft directory:
+
+```sh
+python3 tools/song_agent.py synthesize /path/to/run/drafts/ATTEMPT /path/to/order.json
+```
+
+The renderer checks the source evidence and artifact hashes, rejects extra
+fields, missing IDs, duplicate IDs and unknown IDs, and regenerates values
+from evidence rather than trusting the model response. No raw LLM prose is
+published as a measured finding. Manual listening or reviewed narrative can
+be appended to the eventual song note with its own method and attribution.
+This command does not write into `analysis/`.
+
+For an optional local OpenAI-compatible MLX endpoint, use both
+`--local-endpoint http://PRIVATE_IP:PORT/v1/chat/completions` and
+`--local-model MODEL_ID`. Only measured claim text, not audio, is sent. The
+endpoint must be localhost or a private/link-local IP; no public API, proxy,
+or HTTP redirect is used. Invalid output leaves the deterministic draft and
+an error receipt. MOSS and agy are not integrated into product inference.
+The 2026-12-03 matched listening gate found no demonstrated incremental
+accuracy: MOSS's apparent guitar accuracy was an always-negative prediction
+that missed all three positive effect labels, and agy's perfect isolated
+instrument-family score had no blind mixture comparator. The evaluation
+tools remain available for a larger, independently labeled comparison.
+
+## Verify
+
+Run from the root:
+
+```sh
+python3 -m unittest discover -s tools
+```
+
+Run `make check` in Studio. The independent test
+`studio/tests/test_song_synth_reference.py` verifies audio and MIDI excerpt
+alignment. The 2026-12-03 reusable evaluation entry points are:
+
+```sh
+python tools/song_agent_eval.py --round-root /path/to/accuracy-20261203 \
+  --output /path/to/new-parity-run --assets-root "$MCOPY_ASSETS_ROOT" \
+  --types key notes vocal_fx \
+  --vocal-benchmark-root /path/to/accuracy-20261203/vocal-fx/revision-2
+python tools/song_agent_arrangement_eval.py --round-root /path/to/accuracy-20261203 \
+  --output /path/to/new-arrangement-parity-run --assets-root "$MCOPY_ASSETS_ROOT"
+python tools/song_agent_audio_eval.py prepare /path/to/accuracy-20261203 /path/to/new-listening-run
+```
+
+The parity harness requires NumPy and mir_eval in its own testing environment.
+It uses held-out source labels only for scoring and directly compares the
+independent component CLI on the same prepared input. Isolated benchmark
+stems are explicitly supplied, so this is an integration test, not a new
+separation-accuracy score. The listening harness creates anonymous test clips;
+MOSS inference requires its own environment and an exclusive shared model
+window. Neither benchmark writes into the canonical song notes.
+
+The MOSS harness uses the installed local weight directory and a dedicated
+Python environment with Torch 2.9.1, Torchaudio 2.9.1 and Transformers 4.57.1.
+After acquiring the shared heavy-model window, run:
+
+```sh
+/path/to/eval-env/bin/python tools/song_agent_audio_eval.py moss \
+  /path/to/listening-run \
+  "$MCOPY_ASSETS_ROOT/models/music-understanding/MOSS-Music-8B-Instruct" \
+  /path/to/sep.lock OWNER_ID --device mps
+```
+
+The installed checkpoint's audio-config mapping is adapted in memory to
+WhisperConfig; the installed model files are not changed. The harness
+checks lock ownership and saves all model file hashes, raw responses,
+strict category scores and running receipts. Use a new attempt name to
+retain a failed prior run. This experiment does not enable audio-model
+inference in the song-agent product.
+
+For the two archived full-song demonstrations, the experiment helper
+`studio/research/song_agent_legacy_bundle.py` adopts the retained input FLAC and
+stages exact copies of prior local stems. It validates input identity, each
+model job and raw-manifest identity, delivered FLAC SHA-256 and sample clock,
+then measures the delivered-layer map and validates the new v1 bundle.
+These runs reuse earlier separations; they are not fresh live-profile validation.

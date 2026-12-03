@@ -1,0 +1,64 @@
+{
+  "schema": "minifreak-lab.separated-ranker.v1",
+  "source_receipt_sha256": "d5cf48ee59dbdbfe75f5ef33ed5f53dc0509e6c35b3868aa3a12d11c1c227cb2",
+  "tune_features_sha256": "17e1ee2ba03afd6ecdc7a0f3bed0833194206c88455dd00bbd42505dbda827a1",
+  "columns": [
+    "synth",
+    "shared",
+    "general",
+    "routed",
+    "routed_shared",
+    "best_compatible",
+    "masked_spectral",
+    "masked_envelope",
+    "missing_support",
+    "embedding",
+    "general_masked",
+    "route_level_penalty"
+  ],
+  "rank_weights": [
+    0.10114571534532198,
+    0.1136071681598128,
+    0.10897989792448949,
+    0.08790314645314812,
+    0.036120353268011024,
+    0.13611620546161995,
+    0.12364434159212673,
+    0.14964464007125533,
+    0.0148038482980807,
+    0.0579324456049843,
+    0.06468027350324937,
+    0.00542196431790031
+  ],
+  "normalization": {
+    "center": "median",
+    "quartiles": [
+      0.25,
+      0.75
+    ],
+    "minimum_iqr": 0.03,
+    "clip": [
+      -12,
+      12
+    ]
+  },
+  "route_column": "routed",
+  "baseline_column": "synth",
+  "implementation_sha256": {
+    "minifreak_lab/match_stem_features.py": "6545d29905438c44f60a319c2c0bd6b456495a197782ecbcf0d78d1f7e8af857",
+    "minifreak_lab/match_features.py": "973346a007228ce3dbeecd9a75408492f813cd7b9f6f26267a203a8d248ac595",
+    "minifreak_lab/match_search_features.py": "1f5e5b90d6295a2d9d5ecf15d3c96d55f11e473887a48f3606ed9df67b96487b",
+    "research/synth_stem_rank.py": "f08b795835e1bed392f5bfeda0bbb75c44b670d71fe6be68a6054744d7bb8b25"
+  },
+  "holdout_acceptance": {
+    "top1_delta_gt": 0,
+    "top1_paired_source_cluster_95_lower_gt": 0,
+    "top5_delta_ge": 0,
+    "seed_mae_delta_le": 0
+  },
+  "paired_bootstrap": {
+    "samples": 2000,
+    "seed": 2026120302,
+    "cluster": "source identity"
+  }
+}

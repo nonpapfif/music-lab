@@ -14,7 +14,7 @@ import soundfile as sf
 
 from acoustic.analyzer import AudioAnalyzer
 from acoustic.features import RATE
-from rearrange_studio.service import AnalysisOptions, StudioService
+from rearrange_studio.service import AnalysisOptions, Recording, StudioService
 from studio import main
 
 
@@ -233,3 +233,227 @@ def test_combined_opt_ins_keep_basic_pitch_for_unselected_bass(
         "tsumugi_and_spectrum",
         "basic_pitch_onnx_and_spectrum",
     ]
+
+
+@pytest.mark.parametrize("mode", ["ranker", "combined"])
+@pytest.mark.parametrize("with_keys", [False, True])
+def test_conflicting_synth_options_are_rejected_before_workers(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    with_keys: bool,
+) -> None:
+    from acoustic import analyzer
+
+    basic = Mock()
+    monkeypatch.setattr(analyzer, "BasicPitch", basic)
+    names = ("synth-pad", "digital-piano") if with_keys else ("synth-pad",)
+    args = run_args(recording, tmp_path / "cli", *names)
+    args[args.index("dsp")] = "auto"
+    with pytest.raises(SystemExit) as error:
+        main([*args, "--tsumugi-synth", f"--synth-pitch-{mode}"])
+    assert error.value.code == 2
+    assert "not allowed with argument" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="Choose one synth pitch decoder"):
+        AudioAnalyzer().analyze(
+            recording,
+            tmp_path / "analysis",
+            stems=dict.fromkeys(names, recording),
+            tsumugi_synth=True,
+            synth_pitch_ranker=mode == "ranker",
+            synth_pitch_combined=mode == "combined",
+        )
+    service = StudioService(tmp_path / "service")
+    try:
+        with (
+            recording.open("rb") as mix,
+            recording.open("rb") as stem,
+            pytest.raises(ValueError, match="Choose one synth pitch decoder"),
+        ):
+            service.import_audio(
+                Recording(recording.name, mix),
+                [(name, Recording(recording.name, stem)) for name in names],
+                AnalysisOptions(
+                    tsumugi_synth=True,
+                    synth_pitch_ranker=mode == "ranker",
+                    synth_pitch_combined=mode == "combined",
+                ),
+            )
+    finally:
+        service.jobs.close()
+    assert not worker.exists()
+    basic.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["ranker", "combined"])
+@pytest.mark.parametrize("with_keys", [False, True])
+def test_switching_saved_synth_decoder_requires_explicit_disable(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    with_keys: bool,
+) -> None:
+    from acoustic import analyzer
+    from acoustic.note_model import BasicPitch, NoteSpan
+
+    model = object.__new__(BasicPitch)
+    model.predict = Mock(return_value=[NoteSpan(72, 0.24, 0.75, 0.8)])  # type: ignore[method-assign]
+    constructor = Mock(return_value=model)
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    monkeypatch.setattr(analyzer, "BasicPitch", constructor)
+    library = tmp_path / "runs"
+    names = ("synth-pad", "digital-piano") if with_keys else ("synth-pad",)
+    args = run_args(recording, library, *names)
+    args[args.index("dsp")] = "auto"
+    assert main([*args, "--tsumugi-synth"]) == 0
+    key = json.loads(capsys.readouterr().out)["session"]
+    flag = f"synth_pitch_{mode}"
+    service = StudioService(library)
+    options = AnalysisOptions(bpm=120, first_downbeat=0, steps_per_beat=4)
+    pitch_options = replace(
+        options, synth_pitch_ranker=mode == "ranker", synth_pitch_combined=mode == "combined"
+    )
+    try:
+        state = service.detail(key)
+        before = worker.read_text()
+        constructor.reset_mock()
+        with pytest.raises(ValueError, match="disable the prior selection explicitly"):
+            service.reanalyze(key, state["revision"], pitch_options)
+        assert service.detail(key) == state
+        assert worker.read_text() == before
+        constructor.assert_not_called()
+
+        service.reanalyze(
+            key, state["revision"], replace(pitch_options, tsumugi_synth=False)
+        ).future.result(timeout=90)
+        state = service.detail(key)
+        assert state["status"] == "ready", state.get("error")
+        assert state[flag] is True and state["tsumugi_synth"] is False
+        assert state["document"][flag] is True
+        assert state["document"]["tracks"][0]["model_notes"][0]["pitch"] == 72
+
+        constructor.reset_mock()
+        with pytest.raises(ValueError, match="disable the prior selection explicitly"):
+            service.reanalyze(key, state["revision"], replace(options, tsumugi_synth=True))
+        assert service.detail(key) == state
+        assert worker.read_text() == before
+        constructor.assert_not_called()
+        service.reanalyze(
+            key,
+            state["revision"],
+            replace(
+                options,
+                tsumugi_synth=True,
+                synth_pitch_ranker=False,
+                synth_pitch_combined=False,
+            ),
+        ).future.result(timeout=90)
+        state = service.detail(key)
+        assert state["status"] == "ready", state.get("error")
+        assert state[flag] is False and state["tsumugi_synth"] is True
+        assert flag not in state["document"]
+        assert state["document"]["tracks"][0]["transcription_backend"] == "tsumugi_and_spectrum"
+    finally:
+        service.jobs.close()
+
+
+def test_tsumugi_guitar_evidence_independent_of_other_family_decoders(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from acoustic import analyzer, guitar_techniques
+    from acoustic.guitar_string_evidence import project_scores
+    from acoustic.note_model import BasicPitch, NoteSpan
+
+    model = object.__new__(BasicPitch)
+    model.predict = Mock(return_value=[NoteSpan(72, 0.24, 0.75, 0.8)])  # type: ignore[method-assign]
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    monkeypatch.setattr(analyzer, "BasicPitch", Mock(return_value=model))
+    # Exercise the real projection and metadata contract without loading TabCNN.
+    strings = Mock(
+        side_effect=lambda _, phrases, timeline: project_scores(
+            phrases, timeline, np.full((100, 6, 21), 1 / 21, dtype=np.float32)
+        )
+    )
+    monkeypatch.setattr(analyzer, "add_string_evidence", strings)
+    strict, palm, pull = Mock(), Mock(), Mock()
+    monkeypatch.setattr(guitar_techniques, "add_strict_palm_evidence", strict)
+    monkeypatch.setattr(guitar_techniques, "add_technique_evidence", palm)
+    monkeypatch.setattr(guitar_techniques, "add_motion_evidence", pull)
+    evidence = []
+    for names, additional, status in (
+        (("rhythm-guitar",), [], "no_eligible_instrument"),
+        (("rhythm-guitar", "digital-piano"), [], "ready"),
+        (("rhythm-guitar", "digital-piano"), ["--tsumugi-keys"], "no_eligible_instrument"),
+    ):
+        args = run_args(recording, tmp_path / "runs", *names)
+        args[args.index("dsp")] = "auto"
+        assert main([*args, "--tsumugi-guitar", *additional]) == 0
+        result = json.loads(capsys.readouterr().out)
+        source = json.loads(Path(result["source"]).read_text())
+        assert source["note_model_status"] == status
+        assert source["tracks"][0]["transcription_backend"] == "tsumugi_and_spectrum"
+        assert "guitar_palm_mute" not in source and "guitar_pull_off" not in source
+        phrases = [p for p in source["phrases"] if p["instrument"] == "rhythm-guitar"]
+        assert any(p.get("guitar_string_evidence") for p in phrases)
+        evidence.append(
+            (
+                source["tracks"][0]["model_notes"],
+                [(p["id"], p["cells"], p.get("guitar_string_evidence")) for p in phrases],
+            )
+        )
+    assert evidence[0] == evidence[1] == evidence[2]
+    assert strings.call_count == 3
+    strict.assert_not_called()
+    palm.assert_not_called()
+    pull.assert_not_called()
+    assert len(worker.read_text().splitlines()) == 4
+
+
+@pytest.mark.parametrize("cue", ["palm-mute", "pull-off"])
+@pytest.mark.parametrize("with_keys", [False, True])
+def test_tsumugi_guitar_rejects_unsupported_technique_opt_in(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    capsys: pytest.CaptureFixture[str],
+    cue: str,
+    with_keys: bool,
+) -> None:
+    library = tmp_path / "runs"
+    names = ("rhythm-guitar", "digital-piano") if with_keys else ("rhythm-guitar",)
+    args = run_args(recording, library, *names)
+    assert main([*args, "--tsumugi-guitar", f"--guitar-{cue}"]) != 0
+    assert "these cues require Basic Pitch guitar notes" in capsys.readouterr().err
+    assert not worker.exists()
+    assert main([*args, "--tsumugi-guitar"]) == 0
+    key = json.loads(capsys.readouterr().out)["session"]
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        before = worker.read_text()
+        with pytest.raises(ValueError, match="these cues require Basic Pitch guitar notes"):
+            service.reanalyze(
+                key,
+                state["revision"],
+                AnalysisOptions(
+                    "dsp", guitar_palm_mute=cue == "palm-mute", guitar_pull_off=cue == "pull-off"
+                ),
+            )
+        assert service.detail(key) == state
+        assert worker.read_text() == before
+    finally:
+        service.jobs.close()

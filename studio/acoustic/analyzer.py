@@ -17,6 +17,7 @@ from .guitar_string_evidence import add_string_evidence
 from .harmony_map import apply_harmony_map
 from .key_estimation import estimate_key
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
+from .nonband import NONBAND_CORE_RATIOS, attribute_notes, residual_notes
 from .note_model import MODEL, BasicPitch, NoteSpan
 from .rhythm import _grid, source_timeline
 from .source_evidence import SourceEvidence, track_evidence
@@ -133,13 +134,39 @@ class AudioAnalyzer:
         model = BasicPitch(MODEL) if model_status == "ready" else None
         residual_comparison = (
             [decode(t.path) for t in tracks if source_family(t.name) in {"guitar", "keys"}]
-            if model and any(transcription_family(t.name) == "other" for t in tracks)
+            if model and any(transcription_family(t.name) in NONBAND_CORE_RATIOS for t in tracks)
             else []
         )
         residual = mix.copy()
         harmony_audio = HarmonyAudio(mix)
         comparison_tracks = {t.name: t for t in tracks if t.origin.endswith("_estimate")}
         comparisons: dict[str, Audio] = {}
+        prefetched: dict[str, list[NoteSpan]] = {}
+        nonband_tracks = [t for t in tracks if transcription_family(t.name) in NONBAND_CORE_RATIOS]
+        # Multi-output attribution is only possible when named family evidence is supplied.
+        if (
+            model
+            and len(nonband_tracks) > 1
+            and any(transcription_family(t.name) != "other" for t in nonband_tracks)
+        ):
+            groups: dict[str, tuple[str, list[NoteSpan], Audio]] = {}
+            for t in nonband_tracks:
+                family = transcription_family(t.name)
+                assert family is not None
+                wave = decode(t.path)
+                if abs(len(wave) - len(mix)) > 0.10 * RATE:
+                    raise ValueError(
+                        f"Stem {t.name} has different duration; supply time-aligned audio"
+                    )
+                spans = residual_notes(
+                    model.predict(wave, family=family),
+                    wave,
+                    residual_comparison,
+                    minimum_ratio=NONBAND_CORE_RATIOS[family],
+                )
+                groups[t.name] = (family, spans, wave)
+                comparisons[t.name] = wave
+            prefetched = attribute_notes(groups, residual_ratio=0.25)
         for track in tracks:
             name, dest, origin = track.name, track.path, track.origin
             x = mix if origin == "unseparated_mix" else comparisons.pop(name, None)
@@ -166,6 +193,7 @@ class AudioAnalyzer:
                 ambiguous_bass=bass_evidence,
                 tsumugi_spans=bass_spans.get(name),
                 residual_comparison=residual_comparison,
+                model_spans=prefetched.get(name),
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

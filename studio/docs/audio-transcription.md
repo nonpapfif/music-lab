@@ -68,6 +68,26 @@ or keyboard evidence. This is a conservative leakage heuristic, not source ident
 The same 24 held-out live-like Slakh mixtures improved pooled residual exact-pitch onset
 F1 from 0.095 to 0.141, with unchanged guitar/keyboard note counts and matching.
 The band-live pooled pitch-class arrangement F1 improved from 0.169 to 0.209.
+Explicit strings and woodwind evidence uses the sustained residual settings; brass uses
+frame threshold 0.20, onset threshold 0.70, and a ten-frame minimum. Named strings
+(including bowed_strings), brass and woodwind (including the wind alias) are now
+eligible for Basic Pitch without changing the source identifier. In Studio auto analysis,
+guitar/keyboard dominance gates use amplitude ratios 0.125 for strings/brass and 0.50
+for woodwind. When several additional family stems are supplied, coincident same-pitch
+notes are attributed to the stronger named candidate if the weaker named candidate is
+less than half its amplitude. A named candidate with at least one quarter of the aligned
+residual pitch amplitude takes precedence over the redundant residual candidate. The
+attack tolerance is 100 ms, with at least half of the shorter note overlapping.
+Independent same-family source identities and nonoverlapping notes are preserved.
+Unknown residual content stays unknown; no automatic pad, organ, or backing-voice label
+is inferred from a generic separated output.
+
+The evaluated combined route used SW Fixed guitar/piano/other and Mega-53 bowed_strings,
+brass and woodwind. With the same named stems on 24 held-out live-like Slakh excerpts,
+raw pooled exact-pitch F1 improved from 0.074 to 0.150 and band-live performed pitch-class
+F1 from 0.125 to 0.199, with identical core matching. The combined route is optional;
+the simpler residual route achieved 0.209 performed pitch-class F1 on this cohort.
+Brass and woodwind led the named-family gains; strings remain weak.
 Stem audio and existing saved sources are unchanged. See the
 [evaluation harness and method](../research/transcription_gt/README.md).
 

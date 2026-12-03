@@ -3,6 +3,7 @@
 import argparse
 import importlib
 import json
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -52,6 +53,20 @@ def prepare(root: Path, output: Path) -> None:
                 "source_sha256": row["source_sha256"],
             }
         )
+    # Fresh anonymous factory renders from the synth worker's fixed category batch.
+    synth = root / "synth-tone/agy-listening-5.1.2"
+    for filename, row in load(synth / "truth.json").items():
+        items.append(
+            {
+                "id": f"synth-{filename}",
+                "type": "sound_type",
+                "path": str(synth / filename),
+                "truth": row["label"],
+                "attack_truth": row["attack"],
+                "source_sha256": row["source_sha256"],
+                "label": str(synth / "truth.json"),
+            }
+        )
     model = load(root / "guitar-fx/guitar_fx_model.json")
     prepared = []
     for index, item in enumerate(items):
@@ -61,25 +76,28 @@ def prepare(root: Path, output: Path) -> None:
         if item.get("source_sha256") and source["sha256"] != item["source_sha256"]:
             raise ValueError(f"Changed source: {item['id']}")
         # PCM conversion preserves stereo; no labels or truth appear in the anonymous paths.
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-nostdin",
-                "-v",
-                "error",
-                "-n",
-                "-i",
-                source["path"],
-                "-vn",
-                "-map_metadata",
-                "-1",
-                "-c:a",
-                "pcm_s16le",
-                str(target),
-            ],
-            check=True,
-        )
         kind = item["type"]
+        if kind == "sound_type":
+            shutil.copyfile(source["path"], target)
+        else:
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-n",
+                    "-i",
+                    source["path"],
+                    "-vn",
+                    "-map_metadata",
+                    "-1",
+                    "-c:a",
+                    "pcm_s16le",
+                    str(target),
+                ],
+                check=True,
+            )
         if kind == "guitar_fx":
             choices = {
                 field: model["heads"][field]["classes"] for field in item["truth"]
@@ -94,6 +112,13 @@ def prepare(root: Path, output: Path) -> None:
                 "Listen to this isolated vocal. Detect added effects. Return only a JSON object "
                 "with a true, false or null value (uncertain) for each of these fields: "
                 f"{', '.join(item['truth'])}."
+            )
+        elif kind == "sound_type":
+            prompt = (
+                "Listen to this rendered synth. Return only JSON, for example "
+                '{"answer":"bass","attack":"fast"}. Choose a sound class from bass, brass, '
+                "ep, lead, organ, pad, pluck, strings, or null. Classify the attack as "
+                "fast, gradual, or null."
             )
         else:
             prompt = KEY_PROMPT if kind == "key" else INSTRUMENT_PROMPT
@@ -131,7 +156,7 @@ def parse(text: str) -> Any:
 
 def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
     summary: Record = {}
-    for kind in ("key", "instrument", "guitar_fx", "vocal_fx"):
+    for kind in ("key", "instrument", "sound_type", "guitar_fx", "vocal_fx"):
         actual = [
             row for row in rows if row["type"] == kind and row["clip_id"] in predictions
         ]
@@ -143,7 +168,7 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
                     prediction.get("answer") if isinstance(prediction, dict) else None
                 )
                 correct = float(canonical_key(answer) == canonical_key(row["truth"]))
-            elif kind == "instrument":
+            elif kind in ("instrument", "sound_type"):
                 answer = (
                     prediction.get("answer") if isinstance(prediction, dict) else None
                 )
@@ -153,7 +178,10 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
                     key: prediction.get(key) if isinstance(prediction, dict) else None
                     for key in row["truth"]
                 }
-                correct = mean(float(answer[k] == v) for k, v in row["truth"].items())
+                correct = mean(
+                    float(type(answer[k]) is type(v) and answer[k] == v)
+                    for k, v in row["truth"].items()
+                )
             items.append(
                 {
                     "id": row["clip_id"],
@@ -162,6 +190,15 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
                     "accuracy": correct,
                 }
             )
+            if kind == "sound_type":
+                attack = (
+                    prediction.get("attack") if isinstance(prediction, dict) else None
+                )
+                items[-1].update(
+                    attack_truth=row["attack_truth"],
+                    attack_prediction=attack,
+                    attack_correct=attack == row["attack_truth"],
+                )
         if not items:
             continue
         values = [row["accuracy"] for row in items]
@@ -188,6 +225,10 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
                 )
                 f1.append(2 * tp / (2 * tp + fp + fn) if tp + fp + fn else 0)
             result["macro_f1"] = mean(f1)
+        if kind == "sound_type":
+            result["attack_accuracy"] = mean(
+                float(row["attack_correct"]) for row in items
+            )
         summary[kind] = result
     return summary
 

@@ -132,6 +132,9 @@ Paired singer-bootstrap 95% improvement intervals were [0.222, 0.667] and
 positives overall. Its evidence supports auditioning strong correction on
 similar separated phrases. Use schema 3 for the earlier sustained-vowel domain.
 The asset SHA-256 is recorded in the experiment's `REPORT.md`.
+The corrected-key separated rerun retained the same Tune counts and attack MAE.
+The corrected experimental known-key harmony joint result fell from 24/24 to
+22/24, supporting retention of schema-3 harmony.
 
 The full second-round and clean-only calibrations remain research artifacts.
 The working EQ and harmony controls continue to use schema 3. See the

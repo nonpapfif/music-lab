@@ -8,6 +8,7 @@ from typing import Any
 
 from .features import RATE, mix_support
 from .harmony_map import apply_harmony_map
+from .key_estimation import estimate_key
 from .source_evidence import SourceEvidence, track_evidence
 from .structure import rank_phrases
 from .transcription_instruments import source_family
@@ -73,6 +74,7 @@ def build_source(
         "tempo_candidates": timeline.get("tempo_candidates", []),
         "first_downbeat": timeline.get("first_downbeat"),
         "tempo_source": timeline.get("tempo_source"),
+        "key_candidate": estimate_key(mix),
         "chord_candidates": source_evidence.chords,
         "uncertain_regions": source_evidence.uncertain,
         "section_basis": timeline.get("section_basis"),

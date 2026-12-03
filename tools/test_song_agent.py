@@ -37,6 +37,43 @@ class EvidenceTest(unittest.TestCase):
     def runner(self):
         return agent.Pipeline(self.root, self.config, None)
 
+    def test_section_claims_retain_repeat_group_and_candidate_label(self):
+        data = {
+            "basis": "beat-synchronous spectral recurrence",
+            "sections": [
+                {
+                    "name": "Chorus candidate",
+                    "start_bar": 5,
+                    "end_bar": 12,
+                    "start": 8.0,
+                    "end": 24.0,
+                    "evidence": {"repeat_group": 2, "functional_label": "chorus"},
+                },
+                {
+                    "name": "Section 2",
+                    "start_bar": 13,
+                    "end_bar": 16,
+                    "start": 24.0,
+                    "end": 32.0,
+                },
+            ],
+        }
+        for step in ("sections", "refined_sections"):
+            lines = agent.claim_lines(step, data)
+            self.assertIn("Chorus candidate", lines[1])
+            self.assertIn("repeat group 2", lines[1])
+            self.assertIn("8.000–24.000 s", lines[1])
+            self.assertNotIn("repeat group", lines[2])
+        self.assertIsNone(agent.section_model_hash(data["sections"]))
+        for section in data["sections"]:
+            section.setdefault("evidence", {})["functional_model_sha256"] = "a" * 64
+        self.assertEqual(agent.section_model_hash(data["sections"]), "a" * 64)
+        data["sections"][1]["evidence"]["functional_model_sha256"] = "b" * 64
+        self.assertIsNone(agent.section_model_hash(data["sections"]))
+        data["sections"][1]["evidence"] = None
+        self.assertIsNone(agent.section_model_hash(data["sections"]))
+        self.assertNotIn("repeat group", agent.claim_lines("sections", data)[2])
+
     def key_report(self, candidate):
         return {
             "key_candidate": candidate,

@@ -169,6 +169,25 @@ def validate_timeline(timeline: Record, duration: float) -> None:
         ):
             raise ValueError(f"{label} times must match its first and last bars")
 
+    if "key_sections" in timeline:
+        regions = timeline["key_sections"]
+        if not isinstance(regions, list) or not regions:
+            raise ValueError("timeline.key_sections must be a nonempty array")
+        next_bar = 1
+        for value in regions:
+            region = record(value, "timeline.key_sections")
+            first, last = region.get("start_bar"), region.get("end_bar")
+            if (
+                type(first) is not int
+                or type(last) is not int
+                or first != next_bar
+                or not first <= last <= len(bars)
+            ):
+                raise ValueError("timeline.key_sections must cover consecutive bars")
+            next_bar = last + 1
+        if next_bar != len(bars) + 1:
+            raise ValueError("timeline.key_sections must cover all bars")
+
 
 def inspect_timeline(manifest_path: Path) -> Record:
     path = manifest_path.resolve(strict=True)

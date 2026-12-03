@@ -208,7 +208,8 @@ def apply_harmony_map(
             basis="pooled triad with a mix-supported bass anticipation across the barline",
         )
     keys = []
-    for section in source.get("sections", []):
+    sections = source["key_sections"] if "key_sections" in source else source.get("sections", [])
+    for section in sections:
         for first in range(section["start_bar"], section["end_bar"] + 1, 8):
             last = min(first + 7, section["end_bar"])
             group = [triads[b] for b in range(first, last + 1) if b in triads]

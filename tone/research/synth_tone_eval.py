@@ -116,13 +116,15 @@ def random_edits(info: PatchInspection, seed: int, complex_edit: bool) -> dict[s
     return edits
 
 
-def build(root: Path) -> None:
+def build(
+    root: Path, *, factory_paths: list[Path] | None = None, fixed_split: str | None = None
+) -> None:
     root.mkdir(parents=True, exist_ok=True)
     midi = root / "performance.mid"
     if not midi.exists():
         performance(midi)
     metadata = {Path(row["file_path"]): row for row in catalog()}
-    paths = _factory_candidates((), None)
+    paths = _factory_candidates((), None) if factory_paths is None else factory_paths
     # One fixed stratified split of source patch identities, not individual renders.
     groups: dict[str, list[Path]] = {}
     for path in paths:
@@ -134,6 +136,10 @@ def build(root: Path) -> None:
             sorted(group, key=lambda p: hashlib.sha256(str(p).encode()).digest())
         )
     }
+    if fixed_split is not None:
+        if fixed_split not in {"tune", "test"}:
+            raise ValueError("Unknown dataset split")
+        split = dict.fromkeys(paths, fixed_split)
     config = RenderConfig(tail_seconds=0.85)
     renderer = MiniFreakRenderer(midi_path=midi, config=config)
     identity = {
@@ -163,6 +169,7 @@ def build(root: Path) -> None:
             "name": metadata[path]["name"],
             "label": labeled_category(metadata[path]),
             "category": metadata[path]["category"],
+            "factory_comment": metadata[path]["comment"],
             "split": split[path],
             "takes": {},
         }

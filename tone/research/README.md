@@ -73,3 +73,45 @@ measured gains on mixed references. Neither mode changes render-cache keys, relo
 comparisons or RMS validation. The song-candidate command copies cached VST3 preset states and WAVs into a fresh
 directory, using the archived reference/MIDI pair. Its receipts explicitly mark fresh plugin
 validation and human listening as pending.
+
+## Round 2: separated-only multi-stem calibration
+
+Use a completed Round 1 fresh dataset as calibration source only; it is not a new holdout.
+The new deterministic 80-patch selection excludes all previously rendered source paths and
+hashes. A supplementary Digital EP patch is included if it is outside the selection
+(Arturia's comment identifies it as electric piano). Combine by verified artifact references,
+not by changing the existing item receipts.
+
+```sh
+python -m research.synth_stem_benchmark OLD_FRESH_DATASET ROUND2 --render-heldout
+python -m research.synth_stem_benchmark OLD_FRESH_DATASET ROUND2/tune \
+  --split tune --accompaniment TUNE_BACKING_STEMS --model-job PRIOR_VERIFIED_MEGA53_JOB
+python -m research.synth_stem_benchmark ROUND2/heldout-combined ROUND2/test \
+  --split test --accompaniment TEST_BACKING_STEMS --model-job PRIOR_VERIFIED_MEGA53_JOB
+```
+
+The two backing directories must be different recordings. Each source contributes repeat,
+single and complex edit takes. Seeded -6/0/+6 dB target-to-backing mixtures use batches of
+24 clips, approximately 97 seconds each. Use the existing Mega-53 worker on every
+`batch-*/job.json` under the shared heavy-model lock/queue; the job requests synth, keys,
+digital-piano, piano, organ, bass, brass, strings, bowed_strings and bells. Do not change the
+separator or the recordings. Retain its raw manifests and original outputs.
+
+```sh
+python -m research.synth_stem_rank ROUND2/tune --stage matrix
+python -m research.synth_stem_rank ROUND2/tune --stage select
+# Only after the frozen tuning receipt exists:
+python -m research.synth_stem_rank ROUND2/test --stage matrix
+python -m research.synth_stem_rank ROUND2/test --stage test --frozen ROUND2/frozen-ranking.json
+```
+
+The twelve score approaches compare the common synth output, general compatible output sum,
+candidate category routes, best compatible individual stem, noise-floor-subtracted masked
+spectral and envelope errors, fixed cepstral embedding, ridge-calibrated embedding and a
+nonnegative pairwise ranker. Candidate categories are known catalog metadata, never the
+query truth when scoring an unknown reference. Learned methods use source-group three-fold
+out-of-fold calibration on separated tuning outputs only. The frozen selection prioritizes
+simultaneous tuning top-1, top-5 and edited-key MAE gains over baseline, then top-1/top-5/MAE/rank.
+The held-out evaluator rejects source path or source hash overlap. It records exact paired
+rank/parameter errors and source-cluster bootstrap intervals; fixed-budget fine replay omits
+the target edited candidate and duplicate state. It is not an adaptive full plugin search.

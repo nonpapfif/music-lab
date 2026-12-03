@@ -96,52 +96,78 @@ class MatchSearchFeatureTests(unittest.TestCase):
             0.5 * (components["baseline"] + components["shared"]),
         )
 
-    def test_match_uses_retrieval_score_without_changing_reference_score(self) -> None:
-        with (
-            tempfile.TemporaryDirectory() as temporary,
-            patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
-            patch("minifreak_lab.matcher.factory_ranking_score", side_effect=(0.9, 0.1)) as ranking,
-        ):
-            root = Path(temporary)
-            source_a, source_b = root / "a.native", root / "b.native"
-            source_a.write_bytes(b"a")
-            source_b.write_bytes(b"b")
-            midi, target = root / "phrase.mid", root / "reference.wav"
-            midi.write_bytes(b"midi")
-            audio = np.stack((self.signal, self.signal)).astype(np.float32)
-            write_raw_wav(target, audio, self.rate)
-            other = np.stack([0.15 * np.sin(2 * np.pi * 560 * self.timeline)] * 2).astype(
-                np.float32
-            )
-            original = RenderedPhrase(audio, self.rate, b"a", {"Vcf_Cutoff": 0.4}, "test")
-            selected = RenderedPhrase(other, self.rate, b"b", {"Vcf_Cutoff": 0.5}, "test")
-            renderer = renderer_type.return_value.__enter__.return_value
-            renderer.plugin_identity = "test"
-            renderer.plugin_version = "test"
-            renderer.midi_info = MidiPhrase((), self.spans, 0.8)
-            renderer.inspect.return_value = PatchInspection("Test", {}, {}, (), ())
-            renderer.render_candidate.side_effect = [original, selected] + [selected] * 8
-            renderer.render.return_value = selected
-            out = root / "match"
-            status = match(
-                target,
-                midi,
-                out,
-                root / "cache",
-                presets=(str(source_a), str(source_b)),
-                tail_seconds=0.2,
-                max_trials=0,
-            )
-            self.assertEqual(status, "partial_shortlist")
-            self.assertEqual(ranking.call_count, 2)
-            manifest = json.loads((out / "manifest.json").read_text())
-            self.assertEqual(manifest["selected_source"]["source"], str(source_b))
-            self.assertEqual(manifest["shortlist"][0]["ranking_score"], 0.1)
-            self.assertEqual(manifest["factory_candidates"][0]["score"], 0.0)
-            self.assertGreater(manifest["tuning"]["baseline_score"], 0.0)
-            self.assertEqual(
-                manifest["factory_ranking"]["weights"], {"baseline": 0.5, "shared": 0.5}
-            )
+    def test_match_preserves_baseline_and_accepts_opt_in_ranking(self) -> None:
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                with (
+                    tempfile.TemporaryDirectory() as temporary,
+                    patch("minifreak_lab.matcher.MiniFreakRenderer") as renderer_type,
+                    patch(
+                        "minifreak_lab.matcher.factory_ranking_score", side_effect=(0.9, 0.1)
+                    ) as ranking,
+                ):
+                    root = Path(temporary)
+                    source_a, source_b = root / "a.native", root / "b.native"
+                    source_a.write_bytes(b"a")
+                    source_b.write_bytes(b"b")
+                    midi, target = root / "phrase.mid", root / "reference.wav"
+                    midi.write_bytes(b"midi")
+                    audio = np.stack((self.signal, self.signal)).astype(np.float32)
+                    write_raw_wav(target, audio, self.rate)
+                    other = np.stack([0.15 * np.sin(2 * np.pi * 560 * self.timeline)] * 2).astype(
+                        np.float32
+                    )
+                    original = RenderedPhrase(audio, self.rate, b"a", {"Vcf_Cutoff": 0.4}, "test")
+                    selected = RenderedPhrase(other, self.rate, b"b", {"Vcf_Cutoff": 0.5}, "test")
+                    renderer = renderer_type.return_value.__enter__.return_value
+                    renderer.plugin_identity = "test"
+                    renderer.plugin_version = "test"
+                    renderer.midi_info = MidiPhrase((), self.spans, 0.8)
+                    renderer.inspect.return_value = PatchInspection("Test", {}, {}, (), ())
+                    expected = selected if enabled else original
+                    renderer.render_candidate.side_effect = [original, selected] + [expected] * 8
+                    renderer.render.return_value = expected
+                    out = root / "match"
+                    if enabled:
+                        status = match(
+                            target,
+                            midi,
+                            out,
+                            root / "cache",
+                            presets=(str(source_a), str(source_b)),
+                            tail_seconds=0.2,
+                            max_trials=0,
+                            factory_ranking="shared",
+                        )
+                    else:
+                        status = match(
+                            target,
+                            midi,
+                            out,
+                            root / "cache",
+                            presets=(str(source_a), str(source_b)),
+                            tail_seconds=0.2,
+                            max_trials=0,
+                        )
+                    self.assertEqual(status, "partial_shortlist")
+                    self.assertEqual(ranking.call_count, 2 if enabled else 0)
+                    manifest = json.loads((out / "manifest.json").read_text())
+                    self.assertEqual(
+                        manifest["selected_source"]["source"],
+                        str(source_b if enabled else source_a),
+                    )
+                    self.assertEqual(
+                        manifest["shortlist"][0]["ranking_score"], 0.1 if enabled else 0.0
+                    )
+                    self.assertEqual(manifest["factory_candidates"][0]["score"], 0.0)
+                    if enabled:
+                        self.assertGreater(manifest["tuning"]["baseline_score"], 0.0)
+                    else:
+                        self.assertEqual(manifest["tuning"]["baseline_score"], 0.0)
+                    self.assertEqual(
+                        manifest["factory_ranking"]["weights"],
+                        {"baseline": 0.5, "shared": 0.5} if enabled else {"baseline": 1.0},
+                    )
 
 
 if __name__ == "__main__":

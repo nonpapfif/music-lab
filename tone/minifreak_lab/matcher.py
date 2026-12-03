@@ -64,6 +64,7 @@ FX_RADIUS = 0.24
 SCORE_MARGIN = 0.0001
 MIN_OSCILLATOR_LEVEL = 0.02
 SearchMode = Literal["full", "filter"]
+FactoryRanking = Literal["baseline", "shared"]
 
 
 @dataclass(frozen=True)
@@ -896,11 +897,14 @@ def match(
     max_trials: int = 24,
     search_mode: SearchMode = "full",
     blind_seed: int | None = None,
+    factory_ranking: FactoryRanking = "baseline",
 ) -> str:
     if max_trials < 0 or (presets and factory_list is not None):
         raise ValueError("Use one factory selection and a nonnegative trial budget")
     if search_mode not in {"full", "filter"}:
         raise ValueError("Search mode must be full or filter")
+    if factory_ranking not in {"baseline", "shared"}:
+        raise ValueError("Factory ranking must be baseline or shared")
     if tail_seconds is not None and (not math.isfinite(tail_seconds) or tail_seconds < 0):
         raise ValueError("Tail duration must be nonnegative and finite")
     if target.suffix.lower() != ".wav" or midi.suffix.lower() not in {".mid", ".midi"}:
@@ -913,10 +917,11 @@ def match(
         "format": REPORT_FORMAT,
         "status": "failed",
         "feature_weights": WEIGHTS,
-        "factory_ranking": {
-            "method": FACTORY_RANKING_METHOD,
-            "weights": FACTORY_RANKING_WEIGHTS,
-        },
+        "factory_ranking": (
+            {"method": FACTORY_RANKING_METHOD, "weights": FACTORY_RANKING_WEIGHTS}
+            if factory_ranking == "shared"
+            else {"method": "baseline_v1", "weights": {"baseline": 1.0}}
+        ),
         "candidate_audio_source": "fresh_reload_of_serialized_state",
         "factory_candidates": [],
         "shortlist": [],
@@ -1015,8 +1020,12 @@ def match(
                         )
                         continue
                     row["status"] = "ranked"
-                    ranking_score = factory_ranking_score(
-                        reference, candidate.features, candidate.score["score"]
+                    ranking_score = (
+                        factory_ranking_score(
+                            reference, candidate.features, candidate.score["score"]
+                        )
+                        if factory_ranking == "shared"
+                        else candidate.score["score"]
                     )
                     row["ranking_score"] = ranking_score
                     ranked.append((ranking_score, row, candidate, source, info))
@@ -1148,6 +1157,12 @@ def main() -> int:
         help="Include oscillators (full) or use the filter, envelope and FX control",
     )
     parser.add_argument("--blind-seed", type=int, help="Optional repeatable A/B shuffle")
+    parser.add_argument(
+        "--factory-ranking",
+        choices=("baseline", "shared"),
+        default="baseline",
+        help="Original ranking or shared-activity ranking for mixed/residual-heavy references",
+    )
     args = parser.parse_args()
     try:
         status = match(
@@ -1162,6 +1177,7 @@ def main() -> int:
             max_trials=args.max_trials,
             search_mode=args.search_mode,
             blind_seed=args.blind_seed,
+            factory_ranking=args.factory_ranking,
         )
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")

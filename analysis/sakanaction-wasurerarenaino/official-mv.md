@@ -115,3 +115,9 @@ original reference distance fell from 0.27454 to 0.24595, with nonoverlapping re
 ranges. The fresh A/B, blind WAVs, and manifest are under
 `/Volumes/external/music/experiments/accuracy-20261203/synth-tone/wasure-live-match-5.1.2/`.
 The receipt is measured render evidence, not a human ear or hardware approval.
+
+The final explicit `--factory-ranking shared` mode reproduced the same A/B improvement
+with all 37 search cache entries reused and 18 fresh verification renders. Its separate
+receipt is `/Volumes/external/music/experiments/accuracy-20261203/synth-tone/wasure-shared-mode-5.1.2/`.
+The original ranking remains the default because separated held-out exact top-1 results
+did not consistently improve.

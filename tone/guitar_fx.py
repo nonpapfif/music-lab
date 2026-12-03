@@ -349,6 +349,17 @@ def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | N
             estimates["mod_rate_hz"] = predict_modulation_rate(
                 vector, extra, mod_vector.tolist(), direct, model["modulation_detail"],
                 estimates["mod_rate_hz"])
+        if "real_family_detail" in model:
+            from guitar_fx_real import FAMILIES, adapted_families
+
+            estimates, gate, routed = adapted_families(
+                vector, extra, estimates, model["real_family_detail"])
+            measured["real_family_route_score"] = gate
+            measured["real_family_route_active"] = routed
+            if routed:
+                for family in FAMILIES:
+                    scores.pop(family, None)
+                    scores.pop(f"presence_{family}", None)
         nominal_gain = estimates.pop("amp_gain_fraction", None)
         # Original classifier margins no longer apply to overridden heads.
         for name in model["detail"]["heads"]:

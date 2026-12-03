@@ -26,7 +26,7 @@ from arrangement.allocation import arrange, parts
 from arrangement.score.notation import score_xml
 from arrangement.score.tablature import tab_xml
 from research.guitar_legato_eval import window_count
-from research.guitar_technique import count, load, summarize
+from research.guitar_technique import count, load, pairs, summarize
 from research.guitar_technique_score import (
     CachedBasicPitch,
     block_counts,
@@ -136,6 +136,28 @@ def render(
     return [n for n in written if n["kinds"]]
 
 
+def synthetic_subtypes(item: Record, predictions: list[Record]) -> Record:
+    result = {}
+    for kind in ("bend", "slide"):
+        refs = [r for r in item["reference"] if kind in r["kinds"] and "exact" in r]
+        marks = [r for r in predictions if r["kind"] == kind]
+        match = pairs(refs, marks, 0.05)
+        exact = 0
+        for i, j in match:
+            ref, mark = refs[i], marks[j]
+            if kind == "bend":
+                correct = mark["amount"] == (1 if ref["exact"] == "bend_half" else 2) and mark[
+                    "release"
+                ] == (ref["exact"] == "bend_release")
+            else:
+                correct = mark["target_pitch"] - mark["pitch"] == (
+                    2 if ref["exact"] == "slide_up" else -2
+                )
+            exact += int(correct)
+        result[kind] = {"matched": len(match), "exact_subtype": exact, "reference": len(refs)}
+    return result
+
+
 def evaluate(
     items: list[Record],
     output: Path,
@@ -163,6 +185,10 @@ def evaluate(
                 else []
             )
         row = {"id": item["id"], "seconds": item["seconds"], "predictions": pred, "results": {}}
+        if "player" in item:
+            row["player"] = item["player"]
+        if any("exact" in r for r in item.get("reference", [])):
+            row["synthetic_subtypes"] = synthetic_subtypes(item, marks)
         for endpoint, predictions in pred.items():
             row["results"][endpoint] = {}
             for kind in KINDS:
@@ -219,6 +245,16 @@ def evaluate(
                 }
                 if (endpoint, kind, rule) in blocks:
                     m["paired16s95"] = bootstrap(blocks[endpoint, kind, rule])
+                if rule == "window":
+                    groups: dict[str, list[Record]] = defaultdict(list)
+                    for row, value in zip(rows, values):
+                        groups[row["player"]].append(value)
+                    by_player = {
+                        player: {k: sum(v[k] for v in vals) for k in ("tp", "fp", "fn", "seconds")}
+                        for player, vals in groups.items()
+                    }
+                    m["by_player"] = {k: summarize([v]) for k, v in by_player.items()}
+                    m["paired_player95"] = bootstrap(list(by_player.values()))
                 summary[endpoint][kind][rule] = m
     (output / "per-item.json").write_text(json.dumps(rows, indent=2))
     (output / "summary.json").write_text(json.dumps(summary, indent=2))

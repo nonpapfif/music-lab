@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
-from arrangement.playability import fret_assignment, fretting_fingers, hand_split, source_family
+from arrangement.playability import (
+    fret_assignment,
+    fretting_fingers,
+    hand_split,
+    source_family,
+    transcription_family,
+)
 from arrangement.score.clock import ScoreClock
 
 CORE = {"vocals", "drums", "bass", "guitar", "keys", "synth"}
@@ -15,15 +21,10 @@ GUITAR_TUNING = (40, 45, 50, 55, 59, 64)
 
 
 def additional_source(phrase: Record) -> bool:
-    family = source_family(phrase.get("instrument"))
+    family = transcription_family(phrase.get("instrument"))
     if family == "vocals":
         return phrase.get("base_role", phrase["role"]) == "backing"
-    return family is not None and family not in CORE | {
-        "mix",
-        "lead guitar",
-        "rhythm guitar",
-        "synth lead",
-    }
+    return family is not None and family not in CORE | {"mix"}
 
 
 @dataclass(frozen=True)
@@ -241,7 +242,7 @@ def reduce_into(
 ) -> Realization | None:
     """Admit whole note spans while keeping existing attacks, fingering and hand allocation."""
     if occupied:
-        current = occupied.get("cover_performance", occupied)
+        current = occupied.get("cover_performance") or occupied.get("layer_performance") or occupied
         physical = {key: deepcopy(current[key]) for key in ("cells", "continuations", "technique")}
         cells, holds, shapes = (physical[k] for k in ("cells", "continuations", "technique"))
     else:
@@ -346,7 +347,12 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
     phrases = {p["id"]: p for p in source["phrases"]}
     count = max(max(p["bar"] for p in phrases.values()), len(source.get("timeline", [])))
     clock = ScoreClock.from_source(source, count)
-    bookings = {(r["player"], r["bar"]): r for r in rows if r["status"] == "assigned"}
+    bookings = {
+        (r["player"], r["bar"]): r
+        for r in rows
+        if r["status"] == "assigned"
+        and not (r.get("shared_layers") and not r.get("layer_performance"))
+    }
     gear = {(r["equipment"], r["bar"]) for r in bookings.values() if r.get("equipment")}
     pending: dict[int, list[tuple[Record, Record, list[CoverNote], str]]] = defaultdict(list)
     endings: dict[tuple[str, str, int], tuple[Record, dict[int, int]]] = {}

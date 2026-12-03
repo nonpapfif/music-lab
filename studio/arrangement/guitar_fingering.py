@@ -209,6 +209,13 @@ def evidence_at(phrase: Record, step: int) -> Evidence:
     return result
 
 
+def shared_staff(row: Record) -> bool:
+    return any(
+        row.get(field)
+        for field in ("cover_performance", "shared_cover", "layer_performance", "shared_layers")
+    )
+
+
 def assign_run(
     rows: list[Record], setup: InstrumentSetup, phrases: dict[str, Record], clock: ScoreClock
 ) -> None:
@@ -228,14 +235,14 @@ def assign_run(
                     evidence_at(phrase, step),
                     lengths[step] if step < len(lengths) else 0.125,
                     # Do not disrupt the already admitted multi-source performance.
-                    bool(row.get("cover_performance") or row.get("shared_cover")),
+                    shared_staff(row),
                 )
             )
     path = optimize(cells, 3 if setup.level < 3 else 5, setup.max_fret, True)
     index = 0
     for row in rows:
         for technique in row["technique"]:
-            if not (row.get("cover_performance") or row.get("shared_cover")):
+            if not shared_staff(row):
                 technique["string_fret"] = [list(pair) for pair in path[index]]
             index += 1
 

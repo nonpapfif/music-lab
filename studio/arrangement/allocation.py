@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
 from arrangement.guitar_fingering import assign_guitar_positions
 from arrangement.guitar_voicing import split_guitar_voices
+from arrangement.keyboard_layers import layer_options, refit_keyboard_rows, share_keyboard_layers
 from arrangement.nonband_cover import (
     additional_source,
     cover_sources,
@@ -20,6 +21,7 @@ from arrangement.playability import (
     sings_lead,
     source_family,
     source_name,
+    transcription_family,
 )
 
 Resource = tuple[str, str]
@@ -77,6 +79,9 @@ def source_rests(phrases: list[Record]) -> dict[str, set[int]]:
     rests: dict[str, set[int]] = {}
     for phrase in phrases:
         family = source_family(phrase.get("instrument"))
+        if transcription_family(phrase.get("instrument")) in {"keys", "synth"}:
+            # Keyboard and synth aliases protect the same rests as their canonical labels.
+            family = transcription_family(phrase.get("instrument"))
         if not family:
             continue
         cells = phrase["cells"] or []
@@ -238,7 +243,11 @@ def arrange(source: Record, profile: Record) -> list[Record]:
 
         timeline = [p for _, group in sorted(by_bar.items()) for p in group]
         all_options = [options_for(p) for p in timeline]
-        selections = schedule(timeline, all_options, roster)
+        from arrangement.score.clock import ScoreClock
+
+        count = max(max(p["bar"] for p in timeline), len(source.get("timeline", [])))
+        layers = layer_options(timeline, all_options, ScoreClock.from_source(source, count))
+        selections = schedule(timeline, all_options, roster, layers)
         if one_drummer:
             shared = share_percussion(timeline, selections, all_options)
         for phrase, selection, candidates in zip(timeline, selections, all_options):
@@ -264,6 +273,9 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     enforce_live_frets(roster, decisions, cover)
     if cover:
         cover_sources(source, roster, decisions)
+    # Core keyboard parts are refitted and layered after non-band cover keeps its capacity.
+    refit_keyboard_rows(source, roster, decisions)
+    share_keyboard_layers(source, roster, decisions)
     assign_guitar_positions(source, roster, decisions)
     # Setup identity is needed during realization, not in the published decision ledger.
     for row in decisions:

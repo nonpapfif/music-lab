@@ -1,5 +1,6 @@
 import copy
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -303,3 +304,32 @@ def test_no_note_evidence_keeps_shipped_marks() -> None:
         == expected
     )
     assert chart["ensemble_chord_candidates"] == [old]
+
+
+def test_idmt_activation_batch_preserves_global_frame_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from research import chord_idmt_activation as batch
+
+    class FakeSession:
+        def run(self, names: list[str], values: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
+            assert len(names) == 2
+            data = values["serving_default_input_2:0"]
+            assert data.shape == (1, batch.WINDOW, 1)
+            output = np.full((1, batch.OUTPUT_FRAMES, 1), data[0, 0, 0])
+            return output, output + 1
+
+    class FakeModel:
+        session = FakeSession()
+
+    monkeypatch.setattr(batch, "BasicPitch", FakeModel)
+    padded = np.arange(batch.WINDOW + 3 * batch.ADVANCE, dtype=np.float32)
+    path, output = tmp_path / "padded.npy", tmp_path / "activation.npz"
+    np.save(path, padded)
+    batch.activation_batch(path, 1, 3, output)
+    with np.load(output) as arrays:
+        count = batch.OUTPUT_FRAMES - 2 * batch.MARGIN
+        assert arrays["activity"].shape == (2 * count, 1)
+        assert np.all(arrays["activity"][:count] == batch.ADVANCE)
+        assert np.all(arrays["activity"][count:] == 2 * batch.ADVANCE)
+        np.testing.assert_array_equal(arrays["attacks"], arrays["activity"] + 1)

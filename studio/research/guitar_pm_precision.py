@@ -187,24 +187,36 @@ def summary(data: tuple[Record, np.ndarray, int, float], mask: np.ndarray) -> Re
     return summarize([{"tp": tp, "fp": fp, "fn": number - tp, "seconds": seconds}])
 
 
-def tune(root: Path, output: Path) -> None:
+def tune(
+    root: Path, output: Path, minimum: float = 0.85, min_tp: int = 1, tight_clock: bool = False
+) -> None:
     names = ("tune-idmt", "tune-p1-di", "tune-p1-amp", "tune-agpt")
     cohorts = {n: arrays(load(root / n)) for n in names}
 
     def assess(preds: Record) -> tuple[Record, list[float], bool]:
         stats = {n: summary(v, preds[n]) for n, v in cohorts.items()}
         rank = [min(s["f1"] for s in stats.values()), sum(s["f1"] for s in stats.values())]
-        return stats, rank, all(s["precision"] >= 0.85 for s in stats.values())
+        return (
+            stats,
+            rank,
+            all(s["precision"] >= minimum and s["tp"] >= min_tp for s in stats.values()),
+        )
 
     best: Record = {"rank": [-1, -1]}
     best_unrestricted: Record = {"rank": [-1, -1]}
     best_clock: Record = {"rank": [-1, -1]}
     baseline, _, _ = assess({n: physical(v[0], BASE) for n, v in cohorts.items()})
     clock_options: list[tuple[str | None, float | None, float]] = [(None, None, 0.065)]
-    for grid in (0.02, 0.03, 0.04, 0.05, 0.065):
+    for grid in (
+        (0.01, 0.02, 0.03, 0.04, 0.05, 0.065) if tight_clock else (0.02, 0.03, 0.04, 0.05, 0.065)
+    ):
         clock_options.append((None, None, grid))
         for anchor_name in ("attack10", "attack20", "attack35"):
-            for gap in (0.02, 0.03, 0.04, 0.05):
+            for gap in (
+                (0.008, 0.012, 0.016, 0.02, 0.03, 0.04, 0.05)
+                if tight_clock
+                else (0.02, 0.03, 0.04, 0.05)
+            ):
                 clock_options.append((anchor_name, gap, grid))
     clocks = {
         n: [(v[0]["grid_delta"] <= g) & (v[0][a] <= t if a else True) for a, t, g in clock_options]
@@ -246,7 +258,11 @@ def tune(root: Path, output: Path) -> None:
         ranks = np.stack((fs.min(axis=0), fs.sum(axis=0)), axis=1)
         for label, eligible in (
             ("unrestricted", np.ones(len(clock_options), dtype=bool)),
-            ("selected", np.all(ps >= 0.85, axis=0)),
+            (
+                "selected",
+                np.all(ps >= minimum, axis=0)
+                & np.all(np.array([a for a, _, _, _ in counts.values()]) >= min_tp, axis=0),
+            ),
         ):
             inds = np.flatnonzero(eligible)
             if not len(inds):
@@ -471,6 +487,9 @@ if __name__ == "__main__":
     parser.add_argument("--selection", type=Path)
     parser.add_argument("--split", choices=("tune", "test"))
     parser.add_argument("--tune", action="store_true")
+    parser.add_argument("--minimum", type=float, default=0.85)
+    parser.add_argument("--min-tp", type=int, default=1)
+    parser.add_argument("--tight-clock", action="store_true")
     parser.add_argument("--policy", type=Path)
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--saved", type=Path)
@@ -479,7 +498,7 @@ if __name__ == "__main__":
     if a.selection and a.split:
         agpt_extract(a.selection, a.split, a.input, a.output)
     elif a.tune:
-        tune(a.input, a.output)
+        tune(a.input, a.output, a.minimum, a.min_tp, a.tight_clock)
     elif a.policy:
         policy = json.loads(a.policy.read_text())["selected"]["policy"]
         evaluate(

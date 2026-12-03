@@ -63,7 +63,7 @@ def select_paths(root: Path, limit: int, seed: int) -> list[Path]:
 
 
 def volume_edit(current: float) -> float:
-    # MiniFreak V 4.0.2: the V3.9.0 volume table is -12 to +16 dB in 1 dB steps.
+    # MiniFreak V 5.1.2 uses the V3.9.0 volume table, -12 to +16 dB in 1 dB steps.
     index = round(current * VOLUME_STEPS)
     return (index - 6 if index >= 6 else index + 6) / VOLUME_STEPS
 

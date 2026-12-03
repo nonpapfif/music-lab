@@ -312,7 +312,7 @@ def compare(row: dict[str, Any], v2: dict[str, Any],
            if old else {})
     return {k: row.get(k) for k in ("id", "source", "domain", "path", "split", "truth",
                                    "source_domain", "plugin", "error", "tempo_bpm",
-                                   "original_label")} | {
+                                   "original_label", "start_s", "case")} | {
         "v2": old, "detail": new,
     }
 

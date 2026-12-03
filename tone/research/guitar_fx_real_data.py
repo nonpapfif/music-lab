@@ -51,6 +51,10 @@ def extract_member(data: bytes, offset: int, member: dict[str, Any]) -> bytes:
     if data[start:start+4] != b"PK\x03\x04":
         raise ValueError("Invalid local ZIP signature")
     h = struct.unpack_from("<5H3I2H", data, start+4)
+    name_start = start+30
+    name = data[name_start:name_start+h[-2]].decode()
+    if name != member["name"] or h[2] not in (0, 8):
+        raise ValueError("Unexpected local ZIP name or compression method")
     start += 30+h[-2]+h[-1]
     compressed = data[start:start+member["size"]]
     decoded = zlib.decompress(compressed, -15) if h[2] == 8 else compressed

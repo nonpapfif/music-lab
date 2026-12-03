@@ -80,8 +80,18 @@ def read_grid(output: Path, split: str) -> list[dict[str, Any]]:
     paths = sorted((output/"renders").glob(f"grid3-*-{split}-*.json"))
     if len(paths) != len(NAMES)*COUNTS[split]:
         raise ValueError("Incomplete fresh AU configuration grid")
+    expected = {"train": 12, "tune": 4, "test": 8}[split]
+    seen = set()
     for path in paths:
-        rows.extend(json.loads(path.read_text())["rows"])
+        receipt = json.loads(path.read_text())
+        current = receipt["rows"]
+        if len(current) != expected:
+            raise ValueError(f"Incomplete AU receipt: {path}")
+        for row in current:
+            if row["split"] != split or row["id"] in seen:
+                raise ValueError(f"Duplicate or wrong-split AU row: {row['id']}")
+            seen.add(row["id"])
+        rows.extend(current)
     return rows
 
 

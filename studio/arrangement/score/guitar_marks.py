@@ -17,6 +17,7 @@ def guitar_marks(
     durations: tuple[float, ...],
     *,
     enabled: bool = False,
+    pull_off_enabled: bool = False,
 ) -> dict[tuple[int, int], list[str]]:
     if (
         not assignment
@@ -47,7 +48,7 @@ def guitar_marks(
             or not isinstance(kind, str)
             or (method == METHOD and (not enabled or kind != "palm_mute"))
             or (method == STRICT_METHOD and (not STRICT_PALM_ENABLED or kind != "palm_mute"))
-            or (method == MOTION_METHOD and kind not in MOTION_KINDS)
+            or (method == MOTION_METHOD and (not pull_off_enabled or kind not in MOTION_KINDS))
             or not isinstance(score, (int, float))
             or isinstance(score, bool)
             or not isfinite(score)

@@ -68,6 +68,7 @@ class GridTranscriber:
         dedicated_guitar: bool = False,
         guitar_baseline: list[NoteSpan] | None = None,
         guitar_palm_mute: bool = False,
+        guitar_pull_off: bool = False,
     ):
         self.model = model
         self.mix = mix
@@ -80,6 +81,7 @@ class GridTranscriber:
         self.dedicated_guitar = dedicated_guitar
         self.guitar_baseline = guitar_baseline
         self.guitar_palm_mute = guitar_palm_mute
+        self.guitar_pull_off = guitar_pull_off
 
     def transcribe(
         self,
@@ -404,7 +406,8 @@ class GridTranscriber:
                 add_technique_evidence(x, phrases, timeline, spans)
             else:
                 add_strict_palm_evidence(x, phrases, timeline, spans)
-            add_motion_evidence(x, phrases, timeline, spans)
+            if self.guitar_pull_off:
+                add_motion_evidence(x, phrases, timeline, spans)
         return {
             "phrases": phrases,
             "chords": chords,

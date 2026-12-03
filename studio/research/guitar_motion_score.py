@@ -72,15 +72,17 @@ def build_source(item: Record, saved: Path | None, tabcnn: bool) -> tuple[Record
                 m for m in p.get("guitar_technique_evidence", []) if m["method"] != MOTION_METHOD
             ]
         baseline = deepcopy(source)
+        baseline.pop("guitar_pull_off", None)
+        source["guitar_pull_off"] = True
         project(source["phrases"], source["timeline"], notes, candidate_marks(item))
         return baseline, source
     x = decode(Path(item["audio"]))
     timeline = fixed_grid(item["seconds"])
     cached = (Motion(NoteSpan(**r["note"]), r["values"]) for r in item["motion"])
     with patch("acoustic.guitar_techniques.motions", return_value=cached):
-        result = GridTranscriber(CachedBasicPitch(notes), dedicated_guitar=True).transcribe(
-            "guitar", "user_supplied", x, timeline, 4, 4
-        )
+        result = GridTranscriber(
+            CachedBasicPitch(notes), dedicated_guitar=True, guitar_pull_off=True
+        ).transcribe("guitar", "user_supplied", x, timeline, 4, 4)
     evidence = SourceEvidence(x, timeline)
     evidence.add_track(result)
     phrases = evidence.phrases
@@ -94,8 +96,10 @@ def build_source(item: Record, saved: Path | None, tabcnn: bool) -> tuple[Record
         "steps_per_beat": 4,
         "timeline": timeline,
         "phrases": phrases,
+        "guitar_pull_off": True,
     }
     baseline = deepcopy(source)
+    baseline.pop("guitar_pull_off", None)
     for p in baseline["phrases"]:
         p["guitar_technique_evidence"] = [
             m for m in p.get("guitar_technique_evidence", []) if m["method"] != MOTION_METHOD

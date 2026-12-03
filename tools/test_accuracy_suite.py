@@ -697,6 +697,22 @@ class RegressionGateTest(unittest.TestCase):
                 load(root / entry["current_receipt"]["path"]), {"score": 1}
             )
 
+    def test_new_coverage_requires_exact_receipt_reproduction(self):
+        from accuracy.refresh import new_coverage_failures
+
+        old = {
+            "full": [{"cohort": "probe", "id": "one", "expected": {"historical": 1}}]
+        }
+        row = {
+            "cohort": "probe",
+            "id": "one",
+            "expected": {"historical": 1, "new": 0.5},
+            "actual": {"historical": 0.9, "new": 0.5},
+        }
+        self.assertEqual(new_coverage_failures(old, [row]), [])
+        row["actual"]["new"] = 0.5000000001
+        self.assertIn("New coverage differs", new_coverage_failures(old, [row])[0])
+        self.assertEqual(len(new_coverage_failures(None, [row])), 2)
 
 if __name__ == "__main__":
     unittest.main()

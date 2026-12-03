@@ -37,6 +37,201 @@ class EvidenceTest(unittest.TestCase):
     def runner(self):
         return agent.Pipeline(self.root, self.config, None)
 
+    def key_report(self, candidate):
+        return {
+            "key_candidate": candidate,
+            "source_path": str(self.audio.resolve()),
+            "source_sha256": agent.digest(self.audio),
+            "model_sha256": "a" * 64,
+            "human_listening": "not_verified",
+        }
+
+    def test_saved_receipt_cannot_invent_unmeasured_key(self):
+        def action(work):
+            report = work / "001.stdout"
+            data = self.key_report(None)
+            agent.save(report, data)
+            return data, [report], data["model_sha256"]
+
+        runner = self.runner()
+        runner.stage("key", (), "song_key", [], action)
+        record = runner.results["key"]
+        receipt = self.root / record["id"] / "evidence.json"
+        raw = Path(record["artifacts"][0]["path"])
+        raw_hash = agent.digest(raw)
+        agent.save(self.root / "run.json", self.config)
+        evidence = agent.claims(runner.results)
+        draft = agent.draft(self.root, self.config, evidence, None, None)
+        selection = self.root / "selection.json"
+        agent.save(selection, {"evidence_order": list(evidence)})
+        argv = ["song_agent.py", "synthesize", str(draft.parent), str(selection)]
+        record["data"]["key_candidate"] = "E major"
+        receipt.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "Saved evidence receipt changed"):
+            self.runner().stage("key", (), "song_key", [], action)
+        with (
+            patch.object(sys, "argv", argv),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            agent.main()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertFalse(list(draft.parent.glob("agent-*.md")))
+        self.assertEqual(agent.digest(raw), raw_hash)
+        self.assertIsNone(agent.read(raw)["key_candidate"])
+        self.assertIn("Global key candidate: unconfirmed", draft.read_text())
+
+        # Even a matching receipt checksum does not justify a contradictory key.
+        receipt.with_suffix(".sha256").write_text(agent.digest(receipt))
+        with self.assertRaisesRegex(ValueError, "disagrees with verified producer"):
+            self.runner().stage("key", (), "song_key", [], action)
+        receipt.with_suffix(".sha256").unlink()
+        with self.assertRaisesRegex(ValueError, "Unverified evidence receipt"):
+            self.runner().stage("key", (), "song_key", [], action)
+
+    def test_recoverable_fx_window_is_partial_and_retried(self):
+        self.config.update(vocal_calibration=None, bpm=None)
+        calls = []
+
+        def run_fx():
+            runner = self.runner()
+            runner.results["recording"] = {
+                "data": {"audio": {"duration_seconds": 32.0}}
+            }
+            runner.results["separation"] = {
+                "data": {"stem_paths": {"vocals": str(self.audio)}}
+            }
+
+            def command(work, component, args):
+                start = float(args[args.index("--start") + 1])
+                duration = float(args[args.index("--duration") + 1])
+                calls.append(start)
+                if len(calls) == 2:
+                    raise RuntimeError("Tool exited 75")
+                report = Path(args[3])
+                agent.save(
+                    report, {"start": start, "duration": duration, "presence": {}}
+                )
+                return report
+
+            with patch.object(runner, "command", side_effect=command):
+                runner.stage(
+                    "vocal_fx", (), "vocal_fx", [], lambda p: runner.fx(p, "vocal")
+                )
+            return runner.results["vocal_fx"]
+
+        first = run_fx()
+        self.assertEqual(first["status"], "partial")
+        self.assertEqual(first["data"]["windows"][1]["status"], "unconfirmed")
+        draft_values = agent.claims({"vocal_fx": first})[first["id"]]["values"]
+        self.assertIn("Tool exited 75", str(draft_values))
+        path = self.root / first["id"] / "evidence.json"
+        before = path.read_bytes()
+        second = run_fx()
+        self.assertEqual(second["status"], "complete")
+        self.assertNotEqual(second["id"], first["id"])
+        self.assertEqual(calls, [0.0, 30.0, 0.0, 30.0])
+        self.assertEqual(path.read_bytes(), before)
+        self.assertTrue(
+            all(w["status"] == "candidate" for w in second["data"]["windows"])
+        )
+
+    def test_fallback_grid_is_not_a_musical_tempo_candidate(self):
+        runner = self.runner()
+        runner.stage(
+            "recording",
+            (),
+            "timeline",
+            [],
+            lambda work: (
+                {
+                    "recording_id": self.config["audio"]["sha256"],
+                    "source": {"trim_offset_seconds": 0, "trim_end_seconds": 2.0},
+                    "audio": {"duration_seconds": 2.0},
+                    "timeline": {
+                        "tempo": 120.0,
+                        "tempo_source": "fallback",
+                        "tempo_candidates": [],
+                    },
+                },
+                [],
+                None,
+            ),
+        )
+        evidence = agent.claims(runner.results)
+        values = next(iter(evidence.values()))["values"]
+        self.assertIsNone(values["tempo_candidate"])
+        self.assertEqual(values["tempo_source"], "fallback")
+        note = agent.note(self.config, evidence, list(evidence))
+        self.assertIn("Musical tempo: unconfirmed; fallback grid only: 120.0 BPM", note)
+        self.assertNotIn("Tempo candidate", note)
+
+    def test_malformed_successful_key_report_fails_and_retries(self):
+        def run_key(data):
+            runner = self.runner()
+            runner.results["recording"] = {
+                "data": {
+                    "audio_path": str(self.audio),
+                    "audio": {"sha256": agent.digest(self.audio)},
+                }
+            }
+
+            def command(work, component, args):
+                path = work / "001.stdout"
+                agent.save(path, data)
+                return path
+
+            with patch.object(runner, "command", side_effect=command):
+                runner.stage("key", (), "song_key", [], runner.key)
+            return runner.results["key"]
+
+        malformed = run_key({"model_sha256": "a" * 64})
+        self.assertEqual(malformed["status"], "failed")
+        evidence = agent.claims({"key": malformed})
+        self.assertIn(
+            "Unconfirmed: Malformed key report",
+            agent.note(self.config, evidence, list(evidence)),
+        )
+        healthy = run_key(self.key_report(None))
+        self.assertEqual(healthy["status"], "complete")
+        self.assertNotEqual(healthy["id"], malformed["id"])
+
+    def test_missing_checkpoint_does_not_block_independent_key(self):
+        self.config["checkpoint"] = None
+        runner = self.runner()
+        runner.results["recording"] = {
+            "data": {
+                "manifest_path": "/recording/manifest.json",
+                "audio_path": str(self.audio),
+                "audio": {"sha256": agent.digest(self.audio)},
+            }
+        }
+        runner.results["separation"] = {
+            "data": {
+                "stems": {"vocals": {}},
+                "stem_paths": {"vocals": str(self.audio)},
+                "manifest_path": "/stems/manifest.json",
+            }
+        }
+        with patch.object(runner, "command") as command:
+            runner.stage(
+                "notes",
+                (),
+                "basic-pitch",
+                [],
+                lambda work: runner.transcribe(work, "basic-pitch"),
+            )
+            runner.stage("arrangement", (), "band-live", [], runner.arrangement)
+            command.assert_not_called()
+        for name in ("notes", "arrangement"):
+            self.assertEqual(runner.results[name]["status"], "unconfirmed")
+            self.assertIn("checkpoint not installed", runner.results[name]["reason"])
+        report = self.root / "key-report.json"
+        agent.save(report, self.key_report(None))
+        with patch.object(runner, "command", return_value=report):
+            runner.stage("key", (), "song_key", [], runner.key)
+        self.assertEqual(runner.results["key"]["status"], "complete")
+
     def test_arrangement_parity_normalizes_only_run_paths(self):
         def source(run_id):
             folder = self.root / run_id
@@ -277,16 +472,19 @@ class EvidenceTest(unittest.TestCase):
 
     def test_calling_agent_cannot_modify_claim_snapshot(self):
         runner = self.runner()
+
+        def action(work):
+            report = work / "key.json"
+            data = self.key_report("A minor")
+            agent.save(report, data)
+            return data, [report], data["model_sha256"]
+
         runner.stage(
             "key",
             (),
             "key-estimator",
             [],
-            lambda work: (
-                {"key_candidate": "A minor"},
-                [],
-                "hash",
-            ),
+            action,
         )
         agent.save(self.root / "run.json", self.config)
         evidence = agent.claims(runner.results)

@@ -1,0 +1,103 @@
+"""Targeted estimates, split, archive integrity and opt-in candidate behavior."""
+
+from __future__ import annotations
+
+import io
+import unittest
+import zipfile
+
+import numpy as np
+
+from guitar_fx import SR
+from guitar_fx_detail import (
+    detail_features,
+    evaluate_detail,
+    parameter_candidates,
+    spectral_features,
+)
+from research.guitar_fx_real_data import directory, extract_member
+from research.guitar_fx_real_evaluate import physical_values, real_row
+from research.guitar_fx_round3 import metrics, validate_training_players
+
+
+class GuitarDetailTest(unittest.TestCase):
+    def test_exact_echo_and_feedback(self) -> None:
+        rng = np.random.default_rng(19)
+        dry = rng.normal(size=2000).astype(np.float32)
+        lag = round(.237*SR)
+        signal = np.zeros((1, 4*SR), np.float32)
+        signal[0, :len(dry)] = .6*dry
+        for i in range(1, 10):
+            signal[0, i*lag:i*lag+len(dry)] = .4*.35**(i-1)*dry
+        extra, m = detail_features(signal)
+        self.assertAlmostEqual(m["detail_echo_ms"], 237, delta=1)
+        self.assertAlmostEqual(m["detail_echo_feedback"], .35, delta=.06)
+        lags, local = parameter_candidates("delay_ms", extra, 350.)
+        self.assertEqual(len(lags), len(local))
+        self.assertLess(np.min(abs(lags-237)), 1)
+
+    def test_modulation_and_harmonic_measurements(self) -> None:
+        t = np.arange(4*SR)/SR
+        clean = np.asarray(np.sin(2*np.pi*220*t)[None, :], np.float32)
+        mod = np.asarray(clean*(.6+.4*np.cos(2*np.pi*3*t)), np.float32)
+        extra, _ = detail_features(mod)
+        rates, local = parameter_candidates("mod_rate_hz", extra, 1.)
+        self.assertLess(np.min(abs(rates-3)), .1)
+        self.assertEqual(len(rates), len(local))
+        harmonic = spectral_features(np.asarray(np.tanh(4*clean), np.float32))[1]
+        reference = spectral_features(clean)[1]
+        self.assertGreater(harmonic["detail_upper_harmonic_ratio"],
+                           reference["detail_upper_harmonic_ratio"]+.05)
+
+    def test_overridden_gate_and_numeric_clamp(self) -> None:
+        model = {
+            "version": 1, "mean": [0., 0.], "scale": [1., 1.],
+            "heads": {
+                "presence_delay": {"method": "constant", "classes": ["none", "on"],
+                                   "value": "none"},
+                "active_delay": {"method": "constant", "classes": ["on"], "value": "on"},
+                "delay_ms": {"method": "direct", "key": "echo", "min": 100., "max": 600.},
+            },
+        }
+        old = {"presence_delay": "on", "delay": "on", "delay_ms": 350., "gain": "clean"}
+        new = evaluate_detail([0.], [1.], {"echo": 900.}, old, model)
+        self.assertEqual(new["delay"], "none")
+        self.assertEqual(new["delay_ms"], 600.)
+        self.assertEqual(new["gain"], "clean")
+        self.assertEqual(old["delay"], "on")
+
+    def test_crc_and_metadata(self) -> None:
+        buff = io.BytesIO()
+        with zipfile.ZipFile(buff, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("Chorus/Bridge/1-0.wav", b"example")
+        payload = buff.getvalue()
+        members = directory(payload)
+        self.assertEqual(extract_member(payload, 0, members[0]), b"example")
+        with self.assertRaises(ValueError):
+            extract_member(payload, 0, dict(members[0], crc=0))
+        self.assertEqual(physical_values({"Delay": "0.23 s", "Mix": "40%"}, "delay"),
+                         {"delay_ms": 230., "delay_mix": .4})
+        self.assertEqual(physical_values(
+            {"Time": "397 ms", "Feedback Level": "39%%", "Mix": "0.7:1.3"}, "delay"),
+            {"delay_ms": 397., "delay_feedback": .39, "delay_mix": .65})
+        item = {"archive": "Digital-Delay", "name": "test.wav", "path": "/example",
+                "instrument": "strat"}
+        row = real_row(item, "egfx")
+        self.assertEqual(row["truth"]["delay_ms"], 500.)
+        self.assertNotIn("delay_feedback", row["truth"])
+
+    def test_reject_leak_and_count_missing_estimates(self) -> None:
+        with self.assertRaises(ValueError):
+            validate_training_players([{"source": "04_song", "split": "test"}])
+        with self.assertRaises(ValueError):
+            validate_training_players([{"source": "01_a", "split": "train"},
+                                       {"source": "01_b", "split": "tune"}])
+        result = metrics([
+            {"truth": {"delay_ms": 300.}, "v2": {"delay_ms": 300.}, "tempo_bpm": None},
+            {"truth": {"delay_ms": 300.}, "v2": {}, "tempo_bpm": None},
+        ], "v2")
+        self.assertEqual(result["delay_ms"]["tolerance_rate"], .5)
+
+
+if __name__ == "__main__":
+    unittest.main()

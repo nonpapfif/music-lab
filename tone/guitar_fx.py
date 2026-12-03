@@ -15,7 +15,7 @@ from pedalboard.io import AudioFile
 
 Audio = NDArray[np.float32]
 SR = 24000
-VERSION = 1
+VERSION = 2
 CLASSES = (
     "gain", "drive", "eq", "cab", "compression", "modulation", "delay",
     "reverb", "wah", "pitch",
@@ -167,35 +167,64 @@ def rules(m: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _head_prediction(name: str, head: dict[str, Any], x: np.ndarray,
+                     rbf: np.ndarray | None, distance: np.ndarray,
+                     signal_rules: dict[str, Any] | None) -> tuple[str, float | None]:
+    method = head["method"]
+    if method == "rules":
+        if signal_rules is None:
+            raise ValueError("Signal measurements required by this model")
+        if name.startswith("presence_"):
+            return ("none" if signal_rules[name.removeprefix("presence_")] == "none" else "on",
+                    None)
+        return str(signal_rules[name]), None
+    if method == "constant":
+        return str(head["value"]), None
+    if method in {"ridge", "rbf_ridge"}:
+        if method == "rbf_ridge" and rbf is None:
+            raise ValueError("Missing model projection")
+        vector = rbf if method == "rbf_ridge" else x
+        values = np.r_[1., vector] @ np.asarray(head["weights"])
+        index = int(np.argmax(values))
+        return str(head["classes"][index]), float(np.sort(values)[-1] - np.sort(values)[-2])
+    if method != "knn":
+        raise ValueError(f"Unknown classifier: {method}")
+    labels = np.asarray(head["labels"])
+    neighbors = np.argsort(distance)[:head["k"]]
+    votes = np.bincount(labels[neighbors], minlength=len(head["classes"]))
+    index = int(np.argmax(votes))
+    return str(head["classes"][index]), float(votes[index] / len(neighbors))
+
+
 def predict(vector: list[float], model: dict[str, Any],
             measurements: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, float]]:
-    """Predict independently by head; coefficients and neighbours are fitted offline."""
-    if model.get("version") != VERSION or len(vector) != len(model["mean"]):
+    """Predict independent heads or a presence/subtype pair; no device state is read."""
+    if model.get("version") not in (1, VERSION) or len(vector) != len(model["mean"]):
         raise ValueError("Incompatible guitar effect model")
     x = np.clip((np.asarray(vector) - model["mean"]) / model["scale"], -8, 8)
     training = np.asarray(model["features"])
-    distance = np.mean((training - x) ** 2, axis=1)
+    distance = np.mean((training - x) ** 2, axis=1) if training.size else np.empty(0)
+    projection = model.get("rbf")
+    rbf = None
+    if projection is not None:
+        matrix = np.asarray(projection["matrix"])
+        rbf = np.sqrt(2 / matrix.shape[1]) * np.cos(x @ matrix + projection["phase"])
     signal_rules = rules(measurements) if measurements is not None else None
     result: dict[str, Any] = {}
     scores: dict[str, float] = {}
     for name, head in model["heads"].items():
-        if head["method"] == "rules":
-            if signal_rules is None:
-                raise ValueError("Signal measurements required by this model")
-            result[name] = signal_rules[name]
-        elif head["method"] == "ridge":
-            values = np.r_[1., x] @ np.asarray(head["weights"])
-            index = int(np.argmax(values))
-            result[name] = head["classes"][index]
-            # Margin, not a calibrated probability.
-            scores[name] = float(np.sort(values)[-1] - np.sort(values)[-2])
+        result[name], score = _head_prediction(name, head, x, rbf, distance, signal_rules)
+        if score is not None:
+            scores[name] = score
+    # Round-2 models separate plugin switch presence from uncertain subtype.
+    # A false presence gate cannot leak an active subtype into a QC candidate.
+    for name, head in model.get("active_heads", {}).items():
+        if result[f"presence_{name}"] == "none":
+            result[name] = "none"
         else:
-            labels = np.asarray(head["labels"])
-            neighbors = np.argsort(distance)[:head["k"]]
-            votes = np.bincount(labels[neighbors], minlength=len(head["classes"]))
-            index = int(np.argmax(votes))
-            result[name] = head["classes"][index]
-            scores[name] = float(votes[index] / len(neighbors))
+            result[name], score = _head_prediction(name, head, x, rbf, distance, signal_rules)
+            if score is not None:
+                scores[name] = score
     for name, head in model["numeric"].items():
         if head["method"] == "rules":
             if signal_rules is None:
@@ -203,8 +232,13 @@ def predict(vector: list[float], model: dict[str, Any],
             value = signal_rules[name]
         elif head["method"] == "octave_class":
             value = {"up": 12., "down": -12., "none": 0.}[result["pitch"]]
-        elif head["method"] == "ridge":
-            value = float(np.r_[1., x] @ np.asarray(head["weights"]))
+        elif head["method"] in {"ridge", "rbf_ridge"}:
+            if head["method"] == "rbf_ridge" and rbf is None:
+                raise ValueError("Missing model projection")
+            representation = rbf if head["method"] == "rbf_ridge" else x
+            value = float(np.r_[1., representation] @ np.asarray(head["weights"]))
+        elif head["method"] == "constant":
+            value = head["value"]
         else:
             idx = np.asarray(head["indices"])
             neighbors = np.argsort(distance[idx])[:head["k"]]
@@ -226,7 +260,9 @@ def candidate(prediction: dict[str, Any], measurements: dict[str, Any]) -> dict[
         .1, measurements["dynamics_db"], None,
     )[0]
     chain["status"] = "pending_user_listening"
-    chain["basis"] = "Effect family estimates, not exact original gear or settings."
+    chain["basis"] = "Effect family and subtype candidates, not exact original gear or settings."
+    if "presence_reverb" in prediction:
+        chain["basis"] += " Active reverb subtype is inferred from controlled synthetic data."
     extras: list[dict[str, Any]] = []
 
     def add(block: str, settings: dict[str, Any], *, front: bool = False) -> None:
@@ -304,9 +340,15 @@ def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | N
     for key, (family, states) in NUMERIC.items():
         if estimates[family] not in states:
             estimates[key] = None
-    return {"source": str(path), "start_s": start, "duration_s": audio.shape[1] / SR,
-            "known_bpm": bpm, "measurements": measured, "estimates": estimates, "scores": scores,
-            "quad_cortex": candidate(estimates, measured)}
+    record = {"source": str(path), "start_s": start, "duration_s": audio.shape[1] / SR,
+              "known_bpm": bpm, "measurements": measured, "estimates": estimates, "scores": scores,
+              "quad_cortex": candidate(estimates, measured)}
+    if model is not None and model.get("window_seconds"):
+        trained_window = float(model["window_seconds"])
+        record["model_window_seconds"] = trained_window
+        if abs(audio.shape[1] / SR - trained_window) > .5:
+            record["window_warning"] = "Analysis window differs from the fitted-model benchmark."
+    return record
 
 
 def main() -> None:
@@ -314,11 +356,13 @@ def main() -> None:
     parser.add_argument("audio", type=Path)
     parser.add_argument("--model", type=Path, help="Locally fitted JSON; omit for signal rules")
     parser.add_argument("--start", type=float, default=0)
-    parser.add_argument("--duration", type=float, default=12)
+    parser.add_argument("--duration", type=float, help="Defaults to model window or 12 seconds")
     parser.add_argument("--bpm", type=float, help="Known recording tempo (not inferred)")
     args = parser.parse_args()
     model = json.loads(args.model.read_text()) if args.model else None
-    record = analyze(args.audio, args.start, args.duration, model, args.bpm)
+    duration = (args.duration if args.duration is not None else
+                float(model.get("window_seconds", 12)) if model else 12.)
+    record = analyze(args.audio, args.start, duration, model, args.bpm)
     record["model"] = str(args.model) if args.model else None
     print(json.dumps(record, indent=2))
 

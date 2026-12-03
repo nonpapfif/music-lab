@@ -110,10 +110,13 @@ def run(experiment: Path) -> None:
             )
             apply_chord_path(baseline, path, chroma)
             candidate = copy.deepcopy(source)
-            path = decode_with_notes(
-                candidate, features, config, *learned_scores(features, weights, note_weights)
-            )
-            apply_refined_path(candidate, path, features, config)
+            if notes.any():
+                path = decode_with_notes(
+                    candidate, features, config, *learned_scores(features, weights, note_weights)
+                )
+                apply_refined_path(candidate, path, features, config)
+            else:
+                candidate = copy.deepcopy(baseline)
             ref = adjusted_reference(reference, duration)
             row: Record = {
                 "id": item,

@@ -273,3 +273,29 @@ def test_extension_gate_counts_ninths_in_reference_octave() -> None:
     assert receipt["seconds"] == 40
     assert receipt["precision"] == 0.75
     assert receipt["eligible"]
+
+
+def test_no_note_evidence_keeps_shipped_marks() -> None:
+    pytest.importorskip("mir_eval")
+    from research.chord_accuracy import markings
+    from research.chord_round2 import estimate
+    from research.chord_tuning import Item
+
+    chart = source()
+    old = {"bar": 1, "step": 0, "through_bar": 2, "symbol": "Bm"}
+    shipped = {"bar": 1, "step": 0, "through_bar": 2, "symbol": "C#m7"}
+    chart["ensemble_chord_candidates"] = [old]
+    item = Item(
+        {"id": "example"},
+        {"source": chart, "product": {"marks": [shipped]}},
+        {"note_chroma": np.zeros((16, 12))},
+        np.zeros(0),
+        np.zeros(0),
+        np.zeros(0),
+    )
+    expected = markings({**chart, "ensemble_chord_candidates": [shipped]})
+    assert (
+        estimate(item, NoteSettings(note_blend=1, bar_pool=1), (np.zeros(0), np.zeros(0)))
+        == expected
+    )
+    assert chart["ensemble_chord_candidates"] == [old]

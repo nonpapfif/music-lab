@@ -84,7 +84,7 @@ def matcher_ranking(output, pair, inject):
                 tail_seconds=0.2,
                 max_trials=0,
                 factory_ranking="baseline" if inject else "separated",
-                stem_map=stem_map,
+                stem_map=None if inject else stem_map,
             )
         except Ranked:
             pass

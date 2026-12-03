@@ -13,6 +13,7 @@ from .instruments import source_family, source_name
 from .note_grid import NearestNoteGrid
 from .note_model import BasicPitch, NoteModel, NoteSpan
 from .percussion import percussion_grid
+from .transcription_instruments import source_family as transcription_family
 
 PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
 
@@ -91,12 +92,14 @@ class GridTranscriber:
             if backing_stem
             else ROLES.get(family, "melody" if family == "mix" else "harmony")
         )
-        specialist = self.model if family in PITCHED_MODEL_TRACKS else None
+        # Model aliases must not replace the original arrangement family or role.
+        model_family = transcription_family(name) if isinstance(self.model, BasicPitch) else family
+        specialist = self.model if model_family in PITCHED_MODEL_TRACKS else None
         tsumugi = self.tsumugi_spans is not None
         if self.tsumugi_spans is not None:
             spans = self.tsumugi_spans
         elif isinstance(specialist, BasicPitch):
-            spans = specialist.predict(x, family=family)
+            spans = specialist.predict(x, family=model_family)
         else:
             spans = specialist.predict(x) if specialist else []
         grid = (

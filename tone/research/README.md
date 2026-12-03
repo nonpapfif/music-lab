@@ -161,3 +161,61 @@ top-1 173/216 for both baseline and ranker (paired 95% interval -5.09 to +5.09
 percentage points); top-5 195/216 to 197/216 and edited-axis seed MAE 0.20840 to
 0.19859. The plain category route regressed to 159/216 top-1. The ranker therefore
 remains an explicit opt-in, not a changed default.
+
+## Render-in-loop parameter recovery
+
+Create a new output root under external storage. The benchmark excludes all earlier
+synth-tone sources, states and archived cache states, and stratifies independent
+factory source identities by the requested edit group (15 tuning, 30 test).
+Each source contributes a fresh unchanged candidate and an independently reopened
+edited target. The six controlled edit families are oscillator engine/shape, filter,
+ADSR/filter-envelope amount, LFO rate/wave/fixed-matrix destination, unison voice
+mode/count/spread, and effect enable/controls. Unusable or duplicate states retain
+failure receipts without substitution.
+
+```sh
+python -m research.synth_search_data DATA_ROOT PRIOR_EXPERIMENT_ROOT --stage select
+python -m research.synth_search_data DATA_ROOT PRIOR_EXPERIMENT_ROOT --stage render
+python -m research.synth_search_data DATA_ROOT PRIOR_EXPERIMENT_ROOT --stage prepare
+```
+
+Mixtures use different existing Slakh backing performances for tuning and test, with
+guitar, bass and drums only, fixed SNR choices of -6, 0 and +6 dB, and one second of
+silence between excerpts. Run each generated job through the default installed
+Mega53 worker in Studio under the shared queue and exclusive heavy-model lock.
+The resulting raw synth output is the only reference available to the search.
+The clean target and exact edited readback are evaluation evidence only.
+
+```sh
+# Optional: populate first-probe cache from tuning factory presets without reference audio.
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage precache-tune
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage tune-objective
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage tune-budget
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage freeze
+# Do not run this stage before the tuning-derived freeze receipt exists.
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage test
+```
+
+The independent factories in each split are ranked by the existing default score.
+The original coarse ranking and reload gate are not modified by this evaluation.
+The search screens legal axes around the retrieved state, combines promising
+single-axis edits and performs sensitivity-guided coordinate descent. The score
+floor comes from two independent seed reopens and the original seed render.
+Each shortlisted finalist must improve on two additional fresh reopens, with
+exact control readback and usable audio. Every trial uses the existing fresh
+serialized-state render cache; no persistent-host approximation participates.
+
+The preregistered objective ablation compares the baseline spectral/envelope
+score, balanced hybrid and masked-spectrum-heavy hybrid at 36 trials. Both
+hybrids include the existing multi-resolution spectral and envelope distance,
+noise-floor-adjusted masked distances and a compact local cepstral embedding
+(not a learned audio model). The best hybrid on tuning clean balanced distance
+is compared at 36 versus 72 trials; the lower tuning delta wins. Edited-axis
+MAE and smaller budget break ties. The held-out test uses only that frozen
+configuration. The primary success criterion is a negative paired difference
+in clean balanced distance with a 95% paired bootstrap interval entirely below
+zero, non-increasing mean clean baseline and separated balanced distances, and
+no failed fresh finalist readbacks. Parameter MAE (continuous normalized error,
+categorical mismatch), all covered group errors, and clean-distance ratios are
+reported separately. The ratio is a level-insensitive blind-comparison proxy,
+not a human listening result.

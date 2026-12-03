@@ -38,6 +38,14 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.add_argument(
         "--tsumugi-bass", action="store_true", help="Use Music Copy's local bass transcription"
     )
+    pipeline.add_argument(
+        "--guitar-palm-mute",
+        action="store_true",
+        help=(
+            "Experimental P.M. marks for standalone guitar (default off); "
+            "held-out 50 ms TAB precision 67.35%% DI / 66.00%% amp, below 80%% target"
+        ),
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -89,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.steps_per_beat,
                     reference,
                     tsumugi_bass=args.tsumugi_bass,
+                    guitar_palm_mute=args.guitar_palm_mute,
                 ),
             )
         key = job.key

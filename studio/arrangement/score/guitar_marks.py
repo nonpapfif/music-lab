@@ -10,10 +10,15 @@ LABELS = {"palm_mute": "P.M."}
 
 
 def guitar_marks(
-    phrase: Record, assignment: Record | None, durations: tuple[float, ...]
+    phrase: Record,
+    assignment: Record | None,
+    durations: tuple[float, ...],
+    *,
+    enabled: bool = False,
 ) -> dict[tuple[int, int], list[str]]:
     if (
-        not assignment
+        not enabled
+        or not assignment
         or assignment["instrument"] != "guitar"
         or source_family(assignment.get("source_instrument")) != "guitar"
         or source_family(phrase.get("instrument")) != "guitar"

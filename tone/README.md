@@ -131,6 +131,11 @@ Paired singer-bootstrap 95% improvement intervals were [0.222, 0.667] and
 [0.125, 0.189]. The detector missed all eight weak/medium attacks and eleven
 positives overall. Its evidence supports auditioning strong correction on
 similar separated phrases. Use schema 3 for the earlier sustained-vowel domain.
+False positives are singer-dependent: at 30-second analysis duration, one of six
+earlier clean-phrase singers (vocadito_2) triggered Tune on 10 of 24 untuned clips,
+and two of four earlier clean sustained-vowel singers triggered Tune on untuned clips.
+The vocadito_2 false-positive rate after separation is unverified. Treat each
+positive Tune detection as a candidate to audition.
 The asset SHA-256 is recorded in the experiment's `REPORT.md`.
 The corrected-key separated rerun retained the same Tune counts and attack MAE.
 The corrected experimental known-key harmony joint result fell from 24/24 to

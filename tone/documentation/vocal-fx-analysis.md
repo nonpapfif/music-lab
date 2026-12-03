@@ -318,3 +318,11 @@ asset through the original `--calibration` option. It is derived byte-for-byte i
 its Tune heads from the original frozen calibration; the full model is research-only. Supply `--key-mode minor` only
 with a confirmed Natural Minor tonic. The estimator and JSON remain dry-reference-free
 at inference, and presets still require audition on a real lead voice.
+
+The shipped Tune head recovered 5 of 16 positives with 0 of 56 false positives
+on the new separated holdouts. Transfer errors were singer-dependent: at 30-second
+analysis duration, one of six earlier clean-phrase singers (vocadito_2) triggered
+Tune on 10 of 24 untuned clips, and two of four earlier clean sustained-vowel singers
+triggered Tune on untuned clips. The earlier vocadito_2 clips were not separated,
+so their false-positive rate after separation remains unverified. Treat a positive
+Tune result as a candidate to audition.

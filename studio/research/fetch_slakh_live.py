@@ -16,6 +16,7 @@ import soundfile as sf
 from numpy.typing import NDArray
 
 from research.separation_benchmark import dump
+from stem_separation.runtime import file_sha256
 
 REPO = "J1mmymm/MIMuT_Data_v2"
 REV = "3a62b3a1c8bb263a6a6ac37559070339ddb81080"
@@ -96,7 +97,9 @@ def choose_window(
     return None
 
 
-def track_data(root: Path, split: str, name: str, synth_stratum: bool) -> dict[str, Any] | None:
+def track_data(
+    root: Path, split: str, name: str, synth_stratum: bool, seed: str
+) -> dict[str, Any] | None:
     import yaml
 
     path = DATA + split + "/" + name
@@ -160,7 +163,7 @@ def track_data(root: Path, split: str, name: str, synth_stratum: bool) -> dict[s
         "split": split,
         "track": name,
         "synth_active": synth_stratum,
-        "seed_order": "sha256(live-round2-v1|split|id)",
+        "seed_order": f"sha256({seed}|split|id)",
         "source": path,
         "source_revision": REV,
         "metadata_sha256": meta_hash,
@@ -174,20 +177,27 @@ def track_data(root: Path, split: str, name: str, synth_stratum: bool) -> dict[s
     return detail
 
 
-def acquire(root: Path) -> None:
+def acquire(root: Path, prior_manifest: Path | None = None) -> None:
     root.mkdir(parents=True, exist_ok=True)
     if (root / "frozen-dataset.json").exists():
         raise FileExistsError("The dataset is already frozen")
+    seed = "live-round2-v1"
+    excluded = EXCLUDE.copy()
+    splits: tuple[tuple[str, int], ...] = (("validation", 4), ("test", 12))
+    if prior_manifest is not None:
+        seed = "live-round2b-v1"
+        excluded.update(row["track"] for row in json.loads(prior_manifest.read_text())["tracks"])
+        splits = (("test", 12),)
     selected = []
-    for split, quota in (("validation", 4), ("test", 12)):
+    for split, quota in splits:
         listing = request(DATA + split)
         track_ids = sorted(
             [
                 Path(e["path"]).name
                 for e in listing
-                if e["type"] == "directory" and Path(e["path"]).name not in EXCLUDE
+                if e["type"] == "directory" and Path(e["path"]).name not in excluded
             ],
-            key=lambda n: hashlib.sha256(f"live-round2-v1|{split}|{n}".encode()).hexdigest(),
+            key=lambda n: hashlib.sha256(f"{seed}|{split}|{n}".encode()).hexdigest(),
         )
         for active in (True, False):
             records = []
@@ -199,7 +209,7 @@ def acquire(root: Path) -> None:
                         if detail["synth_active"] != active:
                             continue
                     else:
-                        detail = track_data(root, split, name, active)
+                        detail = track_data(root, split, name, active, seed)
                     if detail is None:
                         continue
                 except (subprocess.SubprocessError, OSError, ValueError) as error:
@@ -215,11 +225,12 @@ def acquire(root: Path) -> None:
                 record["codec"] = "aac" if index % 2 == 0 else "opus"
                 selected.append(record)
     manifest = {
-        "version": "live-round2-v1",
+        "version": seed,
         "source_repo": REPO,
         "revision": REV,
         "license": "CC BY 4.0 (Slakh2100 redux)",
-        "excluded_round1_ids": sorted(EXCLUDE),
+        "excluded_ids": sorted(excluded),
+        "prior_manifest_sha256": file_sha256(prior_manifest) if prior_manifest else None,
         "selection": (
             "SHA256 ordering, strata by synth presence; first 15-second nonoverlap window "
             "where guitar/keys (and synth in synth stratum) RMS >= .003 and >=8 active 1s "
@@ -234,4 +245,6 @@ def acquire(root: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    acquire(parser.parse_args().output)
+    parser.add_argument("--prior-manifest", type=Path)
+    args = parser.parse_args()
+    acquire(args.output, args.prior_manifest)

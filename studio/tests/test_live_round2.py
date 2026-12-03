@@ -10,6 +10,7 @@ from research.fetch_slakh_live import RATE, choose_window, keyboard
 from research.live_round2 import (
     METRICS,
     candidates,
+    choose_confirmation_blend,
     choose_guitar,
     load_manifest,
     paired,
@@ -93,6 +94,30 @@ def test_tuning_rejects_incomplete_candidate() -> None:
         }
     }
     assert choose_guitar(summary) == "complete"
+
+
+def test_confirmation_uses_validation_only_and_small_active_sdr_margin() -> None:
+    positive = paired(rows([2.0] * 8), "guitar", "trial", "si_sdr_db")
+    near_zero = {**positive, "mean_delta_db": -0.05}
+    below_margin = {**positive, "mean_delta_db": -0.15}
+    higher = {**positive, "mean_delta_db": 4.0}
+    summary = {
+        "guitar": {
+            "sw-subtypes-50": {
+                "si_sdr_db": positive,
+                "active_sdr_db": near_zero,
+            },
+            "sw-subtypes-75": {
+                "si_sdr_db": higher,
+                "active_sdr_db": below_margin,
+            },
+            "cleanup-pre-sw": {
+                "si_sdr_db": higher,
+                "active_sdr_db": positive,
+            },
+        }
+    }
+    assert choose_confirmation_blend(summary) == "sw-subtypes-50"
 
 
 def test_acceptance_checks_keys_strata() -> None:

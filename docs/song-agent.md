@@ -150,8 +150,12 @@ For an optional local OpenAI-compatible MLX endpoint, use both
 `--local-model MODEL_ID`. Only measured claim text, not audio, is sent. The
 endpoint must be localhost or a private/link-local IP; no public API, proxy,
 or HTTP redirect is used. Invalid output leaves the deterministic draft and
-an error receipt. MOSS and agy are not enabled as evidence providers by default;
-they require demonstrated added accuracy on held-out questions.
+an error receipt. MOSS and agy are not integrated into product inference.
+The 2026-12-03 matched listening gate found no demonstrated incremental
+accuracy: MOSS's apparent guitar accuracy was an always-negative prediction
+that missed all three positive effect labels, and agy's perfect isolated
+instrument-family score had no blind mixture comparator. The evaluation
+tools remain available for a larger, independently labeled comparison.
 
 ## Verify
 
@@ -178,6 +182,24 @@ stems are explicitly supplied, so this is an integration test, not a new
 separation-accuracy score. The listening harness creates anonymous test clips;
 MOSS inference requires its own environment and an exclusive shared model
 window. Neither benchmark writes into the canonical song notes.
+
+The MOSS harness uses the installed local weight directory and a dedicated
+Python environment with Torch 2.9.1, Torchaudio 2.9.1 and Transformers 4.57.1.
+After acquiring the shared heavy-model window, run:
+
+```sh
+/path/to/eval-env/bin/python tools/song_agent_audio_eval.py moss \
+  /path/to/listening-run \
+  "$MCOPY_ASSETS_ROOT/models/music-understanding/MOSS-Music-8B-Instruct" \
+  /path/to/sep.lock OWNER_ID --device mps
+```
+
+The installed checkpoint's audio-config mapping is adapted in memory to
+WhisperConfig; the installed model files are not changed. The harness
+checks lock ownership and saves all model file hashes, raw responses,
+strict category scores and running receipts. Use a new attempt name to
+retain a failed prior run. This experiment does not enable audio-model
+inference in the song-agent product.
 
 For the two archived full-song demonstrations, the experiment helper
 `studio/research/song_agent_legacy_bundle.py` adopts the retained input FLAC and

@@ -87,9 +87,12 @@ brass and woodwind. With the same named stems on 24 held-out live-like Slakh exc
 raw pooled exact-pitch F1 improved from 0.074 to 0.150 and band-live performed pitch-class
 F1 from 0.125 to 0.199, with identical core matching. The combined route is optional;
 the simpler residual route achieved 0.209 performed pitch-class F1 on this cohort.
-Brass and woodwind led the named-family gains; strings remain weak.
+With the same dedicated-only inputs, pooled exact raw F1 improved from 0.082 to 0.216
+and performed pitch-class F1 from 0.130 to 0.233. Brass and woodwind led the named-family
+gains; strings remain weak. The cross-route comparison does not establish a new default.
 Stem audio and existing saved sources are unchanged. See the
-[evaluation harness and method](../research/transcription_gt/README.md).
+[non-band audio evaluation](../research/nonband_audio/README.md) and the separate
+[transcription ground-truth benchmark](../research/transcription_gt/README.md).
 
 ## Entry points
 

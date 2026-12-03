@@ -62,7 +62,9 @@ Guitar and vocal FX cover successive windows using the respective CLI
 analysis durations. The last short or unusable window is explicitly unconfirmed.
 The MiniFreak matcher receives an exact 12-second (or shorter whole-second) stem
 window and raw candidate notes from that same clock. The window with greatest
-summed candidate note duration is selected. This is a representative audition,
+summed fully contained candidate note duration is selected, leaving a 100 ms
+trailing reference window. Boundary-crossing candidates are excluded rather than
+given invented note releases; the receipt records the excluded count. This is a representative audition,
 not evidence for the patch throughout a song. An explicit
 `--synth-factory-list` limits the factory list; the matcher otherwise selects
 its own candidates. No device or MIDI hardware is accessed.
@@ -161,3 +163,10 @@ stems are explicitly supplied, so this is an integration test, not a new
 separation-accuracy score. The listening harness creates anonymous test clips;
 MOSS inference requires its own environment and an exclusive shared model
 window. Neither benchmark writes into the canonical song notes.
+
+For the two archived full-song demonstrations, the experiment helper
+`studio/research/song_agent_legacy_bundle.py` adopts the retained input FLAC and
+stages exact copies of prior local stems. It validates input identity, each
+model job and raw-manifest identity, delivered FLAC SHA-256 and sample clock,
+then measures the delivered-layer map and validates the new v1 bundle.
+These runs reuse earlier separations; they are not fresh live-profile validation.

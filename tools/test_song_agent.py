@@ -2,8 +2,13 @@
 
 import json
 import os
+import sys
 import tempfile
+import threading
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -165,12 +170,96 @@ class EvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent.local_synthesis(endpoint, "example", "test")
 
+    def test_local_openai_compatible_endpoint(self):
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(
+                    json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                )
+                payload = json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": '{"evidence_order":["recording/1"]}',
+                                }
+                            }
+                        ]
+                    }
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                result = agent.local_synthesis(
+                    f"http://127.0.0.1:{server.server_port}/v1/chat/completions",
+                    "test-mlx",
+                    "measured evidence only",
+                )
+            finally:
+                server.shutdown()
+                worker.join()
+        self.assertEqual(result, {"evidence_order": ["recording/1"]})
+        self.assertEqual(received[0]["model"], "test-mlx")
+        self.assertEqual(
+            received[0]["messages"][0]["content"], "measured evidence only"
+        )
+
     def test_no_overwrite_publish(self):
         path = self.root / "evidence.json"
         agent.save(path, {"x": 1})
         with self.assertRaises(FileExistsError):
             agent.save(path, {"x": 2})
         self.assertEqual(json.loads(path.read_text()), {"x": 1})
+
+    def test_calling_agent_cannot_modify_claim_snapshot(self):
+        runner = self.runner()
+        runner.stage(
+            "key",
+            (),
+            "key-estimator",
+            [],
+            lambda work: (
+                {"key_candidate": "A minor"},
+                [],
+                "hash",
+            ),
+        )
+        agent.save(self.root / "run.json", self.config)
+        evidence = agent.claims(runner.results)
+        path = agent.draft(self.root, self.config, evidence, None, None)
+        order_path = self.root / "order.json"
+        agent.save(order_path, {"evidence_order": list(evidence)})
+        self.assertIn("Global key candidate: A minor", path.read_text())
+        argv = ["song_agent.py", "synthesize", str(path.parent), str(order_path)]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()):
+            self.assertEqual(agent.main(), 0)
+        original = list(path.parent.glob("agent-*.md"))
+        self.assertEqual(len(original), 1)
+        self.assertIn("Global key candidate: A minor", original[0].read_text())
+
+        value = next(iter(evidence.values()))
+        value["values"]["key_candidate"] = "E major"
+        (path.parent / "claims.json").write_text(json.dumps(evidence))
+        with (
+            patch.object(sys, "argv", argv),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            agent.main()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertEqual(list(path.parent.glob("agent-*.md")), original)
 
 
 if __name__ == "__main__":

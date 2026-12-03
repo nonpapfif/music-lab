@@ -1,4 +1,4 @@
-"""Check note clipping and sample-clock preservation for synth matching."""
+"""Check complete-note selection and sample-clock preservation for synth matching."""
 
 import json
 from pathlib import Path
@@ -25,6 +25,8 @@ def test_aligned_excerpt(tmp_path: Path) -> None:
                     {"pitch": 60, "start_seconds": 0.5, "end_seconds": 1.5, "score": 0.8},
                     {"pitch": 64, "start_seconds": 2.0, "end_seconds": 3.5, "score": 0.9},
                     {"pitch": 67, "start_seconds": 3.1, "end_seconds": 3.9, "score": 0.7},
+                    {"pitch": 65, "start_seconds": 1.25, "end_seconds": 2.5, "score": 0.9},
+                    {"pitch": 69, "start_seconds": 2.5, "end_seconds": 2.95, "score": 0.9},
                 ],
             }
         )
@@ -43,10 +45,8 @@ def test_aligned_excerpt(tmp_path: Path) -> None:
         if not event.is_meta and event.type in ("note_on", "note_off"):
             events.append((elapsed, event.type, event.note))
     assert events == [
-        (0.0, "note_on", 60),
-        (0.5, "note_off", 60),
-        (1.0, "note_on", 64),
-        (2.0, "note_off", 64),
+        (0.25, "note_on", 65),
+        (1.5, "note_off", 65),
     ]
     assert elapsed == 2.0
     assert source.read_bytes() == original

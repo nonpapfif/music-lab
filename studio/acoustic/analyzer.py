@@ -12,6 +12,7 @@ from arrangement.playability import source_family, source_name
 
 from .attribution import ambiguous_bass_bars
 from .features import RATE, Audio, _db, _rms, mix_support
+from .guitar_string_evidence import add_string_evidence
 from .harmony_map import apply_harmony_map
 from .key_estimation import estimate_key
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
@@ -163,6 +164,8 @@ class AudioAnalyzer:
             result = transcriber.transcribe(
                 name, origin, x, timeline, beats_per_bar, steps_per_beat
             )
+            if model is not None and transcription_family(name) == "guitar":
+                add_string_evidence(dest, result["phrases"], timeline)
             evidence.add_track(result)
             n = min(len(mix), len(x))
             if origin != "unseparated_mix":

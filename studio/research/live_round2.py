@@ -244,6 +244,18 @@ def row_scores(
     source = reference / "mixture.wav"
     python = assets_root() / "environments/msst/bin/python"
     sw, mega = base_renders(source, output, models, python)
+    if split == "validation" and not (root / "default-route-equivalence.json").exists():
+        # Check the benchmark's reconstructed delivery against the actual default CLI.
+        paths = render_default(source, output / "default-cli", python, models[SW_ID])
+        errors = {
+            stem: float(
+                np.max(np.abs(delivered(sw[stem]) - read_audio(paths[stem], row["excerpt_frames"])))
+            )
+            for stem in SW_TARGETS
+        }
+        if max(errors.values()) > 2e-5:
+            raise ValueError(f"Reconstructed default differs from the exported CLI: {errors}")
+        dump(root / "default-route-equivalence.json", {"track": name, "max_abs_error": errors})
     estimates = candidates(sw, mega)
     # Evaluate both chain orders only on tuning, then only the selected chain on test.
     chains = ("cleanup-pre-sw", "sw-cleanup-post", OVERLAP_ID)

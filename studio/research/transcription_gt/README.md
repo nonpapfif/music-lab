@@ -1,0 +1,93 @@
+# Ground-truth transcription benchmark
+
+Compare raw note candidates, not Studio's later notation/arrangement or audio-support proxies.
+No model weights, datasets, or predictions are tracked in Git.
+
+## Data and execution
+
+Run the commands from `studio/`. Use a separate experiment root on the external SSD.
+The preparation command downloads GuitarSet 1.1.0's mono microphone and JAMS archives from a
+pinned mirror, checks them against the publisher's MD5s, and selects 120 performer-grouped
+recordings. It also downloads a pinned Slakh2100 Redux audio/MIDI mirror: 20 official validation
+and 50 official test songs, one rendered bass and guitar stem (when present) per song. The
+keyboard cohort rotates the MIDI program families of synth lead, synth pad, organ and piano
+with cyclic fallback. The additional synth cohort uses the missing lead and pad stems from
+those same songs without duplicating the original keyboard cohort. Slakh excerpts are 30 s, starting one second before the first MIDI note.
+
+Use the existing Studio and Music Copy interpreters read-only. The extra evaluator dependency
+lives in a new external environment. The two production interpreters deliberately remain
+separate. No paid service or model download is needed.
+
+```sh
+E=/Volumes/external/music/experiments/accuracy-20261203/transcription-gt
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+A="$MCOPY_ASSETS_ROOT"
+mkdir -p "$E/cache"
+export UV_CACHE_DIR="$E/cache/uv"
+uv venv --python "$A/.venv/bin/python" "$E/metric-env"
+uv pip install --python "$E/metric-env/bin/python" mir_eval==0.8.2 --no-deps
+export PYTHONPATH="$E/metric-env/lib/python3.12/site-packages:$PWD"
+export PYTHONDONTWRITEBYTECODE=1 NUMBA_CACHE_DIR="$E/cache/numba" XDG_CACHE_HOME="$E/cache"
+
+for ds in guitarset slakh slakh-keys slakh-synth; do
+  "$A/environments/musiccopy/bin/python" -m research.transcription_gt.prepare "$E" "$ds"
+  "$A/.venv/bin/python" -m research.transcription_gt.evaluate "$E" "$ds" basic
+  "$A/environments/musiccopy/bin/python" -m research.transcription_gt.evaluate "$E" "$ds" tsumugi
+done
+for ds in guitarset slakh; do
+  "$A/.venv/bin/python" -m research.transcription_gt.evaluate "$E" "$ds" tabcnn
+done
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" common-guitar
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" common-keyboard
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" sounding-bass
+```
+
+Each manifest records split, source and label hashes, reference intervals, recording ID, and the
+exact source URL/clip offset for Slakh. Each model run writes raw candidates (Basic Pitch also
+retains model activations), per-item scores, tuning selection and summary under
+`$E/runs/<dataset>/<model>/`. Keep the same manifest/model for resuming a partially completed
+experiment; choose a new output root if changing them. A repeated call reads saved scores when
+the requested settings match. The production Basic Pitch decoder is checked for exact
+equivalence to the experimental baseline on each inferred item.
+
+MuScriptor is optional and uses its separate interpreter with local weights. For the recorded
+package source revision and dependency versions, see the experiment's `provenance.txt`.
+Clone the public code into the experiment folder, create a new external environment, and install
+its inference dependencies; use the cached `model.safetensors` and sibling `config.json`:
+
+```sh
+PYTHONPATH="$E/muscriptor-src:$PYTHONPATH" HF_HUB_OFFLINE=1 \
+  "$E/muscriptor-env/bin/python" -m research.transcription_gt.muscriptor_eval \
+  "$E" "$WEIGHTS"
+```
+
+## Measures and limitations
+
+`mir_eval.transcription.match_notes` uses a 50 ms inclusive onset tolerance, 50 cents pitch
+tolerance, and (for onset+offset) max(50 ms, 20% of reference duration) offset tolerance.
+Pitch values from GuitarSet JAMS are rounded to MIDI semitones; string indexes and standard
+tuning yield fret labels. The strings are compared as one-to-one onset+string+fret matches.
+For pitch errors, remove exact-pitch matches, match remaining notes by pitch class (octave
+errors), then match remaining onsets irrespective of pitch (wrong pitch class). Report the
+remaining missed and spurious notes separately. Test F1 is a macro average across excerpts and
+spread is sample standard deviation.
+
+Tune Basic Pitch over frame threshold (0.20, 0.29, 0.38, 0.47), onset peak threshold (0.35,
+0.52, 0.70), and minimum active frames (4, 7, 10). Tsumugi's vendor note bias is swept over
+0.0, -0.5, and +0.5; checkpoint, allowed instrument IDs and all other settings stay unchanged.
+Maximize onset+pitch macro F1 on the tuning split; offset F1 breaks ties, then prefer default.
+Freeze settings before test evaluation. The common guitar setting is selected from the
+equal-weight average of the two guitar tuning-domain scores. The common keyboard setting uses
+the two keyboard cohorts analogously. A secondary bass analysis applies
+the [published YourMT3 Slakh octave convention](https://huggingface.co/spaces/mimbres/YourMT3/blob/main/amt/src/utils/preprocess/preprocess_slakh.py)
+and never chooses a transposition using estimates or test scores.
+
+GuitarSet is human-performed acoustic guitar with hexaphonic-pickup-derived annotations,
+not a commercial electric guitar stem. Slakh is synthesized from MIDI and certain bass
+patches sound an octave below the original MIDI. These public corpora may overlap model
+training data; the tuning/test split is held out from **threshold selection**, not guaranteed
+held out from model training. No listening review, separated mixtures, notation-grid
+postprocessing, or playing feasibility is assessed by the raw note metrics.
+
+Verify the harness with `make check` (with the evaluator dependency on PYTHONPATH for metric
+unit tests).

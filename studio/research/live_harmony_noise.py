@@ -87,7 +87,7 @@ def measure(root: Path, split: str, selection: Record | None = None) -> list[Rec
 
 
 def select(rows: list[Record]) -> Record:
-    selected = {}
+    selected: Record = {}
     for dataset in ("guitarset", "slakh"):
         cohort = [r for r in rows if r["dataset"] == dataset]
         clean = [r for r in cohort if r["condition"] == "clean"]
@@ -113,8 +113,9 @@ def select(rows: list[Record]) -> Record:
                     "gain": float(np.mean(deltas)),
                 }
             )
+        best = max(candidates, key=lambda r: float(r["gain"]))
         selected[dataset] = {
-            "selected": max(candidates, key=lambda r: r["gain"]),
+            "selected": best,
             "candidates": candidates,
         }
     return selected

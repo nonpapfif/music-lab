@@ -19,7 +19,9 @@ uv run --locked python -m minifreak_lab.matcher reference.wav performance.mid \
 
 The matcher compares 48 kHz render features and opens saved candidates on fresh plugin instances.
 For a mixed or residual-heavy reference, opt in with `--factory-ranking shared`.
-The original default, fine search and reload validation scores are unchanged.
+For an aligned set of ten Mega53 separated outputs, `--factory-ranking separated --stem-map
+stems.json` applies the frozen multi-stem ranker to factory retrieval. The original default,
+fine search and reload validation scores are unchanged.
 See the [retrieval benchmark](research/README.md).
 Check `outputs/my-match/manifest.json` for the ranking and reload evidence. The run also saves
 editable A/B presets and candidate WAVs. Use the same timeline origin for the WAV and MIDI and

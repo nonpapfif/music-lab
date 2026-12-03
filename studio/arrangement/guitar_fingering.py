@@ -1,6 +1,6 @@
 """Choose string/fret paths without changing performed notes or their ties."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import lru_cache
 from itertools import pairwise
 from math import isfinite, log
@@ -132,18 +132,26 @@ def optimize(
     """Exact Viterbi over legal chord shapes; protect existing ties and the baseline."""
     if not cells:
         return []
-    has_audio = any(max(p) >= 0.05 for cell in cells for p in cell.evidence.values())
-    if weights is None:
-        weights = Weights()
-        if not has_audio:
-            weights = replace(weights, motion=1.5, audio=0.0)
+    weights = weights or Weights()
+    baseline = [c.baseline for c in cells]
+    has_audio = any(max(c.evidence[n]) >= 0.05 for c in cells for n in c.notes if n in c.evidence)
+    if not weights.audio or not has_audio:
+        return baseline
+    attacks = [
+        fret
+        for cell in cells
+        for note, (_, fret) in zip(cell.notes, cell.baseline)
+        if note not in cell.held
+    ]
+    # A coherent open-position passage is a strong score cue. In this case
+    # preserve ringing open strings rather than trust contradictory audio
+    # estimates from a model trained largely on other guitar timbres.
     if (
-        not (has_audio and weights.audio)
-        and sum(n not in cell.held for cell in cells for n in cell.notes) == 1
+        len(attacks) >= 4
+        and 3 * attacks.count(0) >= 2 * len(attacks)
+        and 10 * sum(f <= 4 for f in attacks) >= 9 * len(attacks)
     ):
-        # With one isolated attack there is no transition evidence. Retain the
-        # admitted low-position fingering rather than inventing a fretted substitute.
-        return [c.baseline for c in cells]
+        return baseline
     candidates = [
         (c.baseline,)
         if c.pinned

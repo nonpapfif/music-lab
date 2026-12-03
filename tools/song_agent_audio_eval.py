@@ -233,7 +233,14 @@ def score_rows(rows: list[Record], predictions: dict[str, Any]) -> Record:
     return summary
 
 
-def moss(output: Path, model_path: Path, lock: Path, owner: str) -> None:
+def moss(
+    output: Path,
+    model_path: Path,
+    lock: Path,
+    owner: str,
+    device: str = "mps",
+    max_seconds: float = 3000,
+) -> None:
     if owner not in (lock / "owner").read_text():
         raise RuntimeError("Acquire the shared model lock before loading MOSS")
     np = importlib.import_module("numpy")
@@ -241,8 +248,9 @@ def moss(output: Path, model_path: Path, lock: Path, owner: str) -> None:
     transformers = importlib.import_module("transformers")
     dynamic = importlib.import_module("transformers.dynamic_module_utils")
     rows = load(output / "manifest.json")
-    evidence = output / "moss"
+    evidence = output / f"moss-{device}"
     evidence.mkdir()
+    batch_started = time.monotonic()
     agent.save(
         evidence / "model.json",
         {
@@ -254,7 +262,7 @@ def moss(output: Path, model_path: Path, lock: Path, owner: str) -> None:
             ],
             "torch": torch.__version__,
             "transformers": transformers.__version__,
-            "device": "mps",
+            "device": device,
             "dtype": "bfloat16",
             "mono_sample_rate": 16000,
             "max_new_tokens": 128,
@@ -275,13 +283,16 @@ def moss(output: Path, model_path: Path, lock: Path, owner: str) -> None:
         str(model_path),
         dtype=torch.bfloat16,
         local_files_only=True,
-        device_map={"": "mps"},
+        device_map={"": device},
         attn_implementation="eager",
     ).eval()
     predictions = {}
     for row in rows:
         if owner not in (lock / "owner").read_text():
             raise RuntimeError("Shared model window no longer owned")
+        if time.monotonic() - batch_started >= max_seconds:
+            print("No next clip: batch time limit reached", flush=True)
+            break
         started = time.monotonic()
         with torch.inference_mode():
             pcm = subprocess.check_output(
@@ -306,7 +317,7 @@ def moss(output: Path, model_path: Path, lock: Path, owner: str) -> None:
             inputs["audio_input_mask"] = inputs["input_ids"].eq(
                 processor.audio_token_id
             )
-            inputs = inputs.to("mps")
+            inputs = inputs.to(device)
             generated = model.generate(
                 **inputs,
                 max_new_tokens=128,
@@ -330,7 +341,20 @@ def moss(output: Path, model_path: Path, lock: Path, owner: str) -> None:
             },
         )
         print(row["clip_id"], repr(text), flush=True)
+        # Preserve running results even if a later clip exposes a runtime failure.
+        agent.save(
+            evidence / f"scores-through-{row['clip_id']}.json",
+            score_rows(rows, predictions),
+        )
     agent.save(evidence / "scores.json", score_rows(rows, predictions))
+    agent.save(
+        evidence / "coverage.json",
+        {
+            "selected": len(rows),
+            "attempted": len(predictions),
+            "elapsed_seconds": time.monotonic() - batch_started,
+        },
+    )
 
 
 def agy_score(output: Path, log: Path, kind: str) -> None:
@@ -381,6 +405,8 @@ def main() -> None:
     model.add_argument("model_path", type=Path)
     model.add_argument("lock", type=Path)
     model.add_argument("owner")
+    model.add_argument("--device", choices=("mps", "cpu"), default="mps")
+    model.add_argument("--max-seconds", type=float, default=3000)
     agy = sub.add_parser("agy-score")
     agy.add_argument("output", type=Path)
     agy.add_argument("log", type=Path)
@@ -389,7 +415,14 @@ def main() -> None:
     if args.action == "prepare":
         prepare(args.round_root, args.output)
     elif args.action == "moss":
-        moss(args.output, args.model_path, args.lock, args.owner)
+        moss(
+            args.output,
+            args.model_path,
+            args.lock,
+            args.owner,
+            args.device,
+            args.max_seconds,
+        )
     else:
         agy_score(args.output, args.log, args.kind)
 

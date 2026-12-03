@@ -97,7 +97,7 @@ def test_refit_keeps_more_source_attacks_within_physical_limits() -> None:
     notes = [[60 + (i % 4) * 2] for i in range(16)]
     source = {**passage(phrase("synth", "synth", "harmony", notes)), "steps_per_beat": 4}
     sparse = [cell if i % 4 == 0 else [] for i, cell in enumerate(notes)]
-    row = {
+    row: Record = {
         "phrase": "synth",
         "bar": 1,
         "status": "assigned",

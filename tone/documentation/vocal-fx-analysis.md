@@ -182,3 +182,147 @@ The experiment report and per-item metrics are external at
 `/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md`. Results describe
 controlled inputs only. Human listening, original studio processing and broad real-world
 generalization must be assessed independently.
+
+## Second round
+
+The second round uses only new vocadito singers for calibration and the new independent
+challenge. The sources are the same public vocadito release listed above; no new download
+or reserved evaluation data is used. Singer groups are checked against the metadata and
+all twelve previously used vocadito track IDs. The fixed track IDs are:
+
+| Split | Tracks |
+| --- | --- |
+| Tuning | 5, 11, 14, 18, 20, 22, 25, 27, 30 |
+| Test | 15, 19, 21, 23, 26, 29, 32, 34 |
+
+The real AU and Pedalboard include six signed shelf gains at 4420 Hz and four additional
+shelf cases at 2500 and 6500 Hz, known effect-presence labels, four AU Tune attacks,
+four signed Major and four Natural Minor AU harmonies, and signed chromatic harmonies.
+There are also three variants each of delay, reverb, compression and chorus, a combined
+EQ/compression/reverb chain, and an unprocessed control, per engine and singer.
+All AU settings are checked against host readback, with independent probe validation
+for the isolated shelf gains and additional cutoff frequencies. The existing PR 39 ranker
+chooses the simulated major-scale tonic from the dry recording (relative major for a minor
+candidate, C if the ranker abstains). The Natural Minor settings use the relative minor tonic.
+These are controlled rendering settings, not annotated keys of the original songs.
+Direct AU Key Root Note controls use C=0; serialized Mantra preset-key fields use A=0.
+The corrected-key revision regenerates the affected diatonic renders and evaluates
+separation with the original accompaniment offsets and a separate diatonic-only batch.
+
+The long-term spectral ratio compares band power against a dry-voice prior fitted on
+the tuning singers. Low and mid frequency band ratios predict the expected upper
+dry spectrum. Residuals, spectral envelope statistics, and candidate evidence support
+shelf estimates. Pitch correction is assessed using two low-band autocorrelation frame
+lengths, fractional-semitone occupancy, and contiguous grid dwell. The degree histogram
+matches observed signed intervals to candidate chromatic or scale-based intervals. Where
+a tonic and Major/Natural Minor mode are known, use that scale. Unknown-key scoring
+profiles candidate Major roots since the relative minor pitch sets are identical.
+A mode classifier may switch the original third/fifth family between chromatic and
+diatonic, with the original signed direction preserved.
+
+The original schema-3 calibrated estimator remains the comparator and supplies all
+unselected scores. New heads compete against it using three singer-disjoint tuning folds.
+Numeric heads are selected only if mean absolute error improves by at least two percent
+in tuning. Effect-presence heads need at least 1.5 percentage points of tuning F1
+improvement. Candidate families include regularized linear heads, shallow forests, raw
+ratio/grid evidence and fusion with the original estimates. The selected tuning-only schema-4 research artifact is plain JSON with the full base
+model embedded. The product evaluator overlays only the Tune presence and attack heads,
+with the original schema-3 thresholds and decisions for all other effects.
+
+To reproduce in the Tone checkout, using the prior public-data and plugin runtime:
+
+```sh
+E=/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2
+OLD=/Volumes/external/music/experiments/accuracy-20261203/vocal-fx
+BASE="$OLD/revision-2/calibration.json"
+P="$OLD/venv/bin/python"
+BACKING=/Volumes/external/music/experiments/accuracy-20261203/separation-sdr/datasets/slakh-priority-excerpts
+mkdir -p "$E"
+for split in tune test; do
+  "$P" -m research.vocal_fx_round2_data "$E" "$OLD" --split "$split"
+  "$P" -m research.vocal_fx_round2_data "$E" "$OLD" --split "$split" --extra-only
+  "$P" -m research.vocal_fx_round2_features "$E" "$BASE" --split "$split"
+done
+for phase in regular extra; do
+  if [ "$phase" = extra ]; then
+    "$P" -m research.vocal_fx_round2_features "$E" "$BASE" --split tune \
+      --domain prepare --extra --backing "$BACKING/Track01960/mixture.wav"
+    "$P" -m research.vocal_fx_round2_features "$E" "$BASE" --split test \
+      --domain prepare --extra --backing "$BACKING/Track02003/mixture.wav"
+  else
+    "$P" -m research.vocal_fx_round2_features "$E" "$BASE" --split tune \
+      --domain prepare --backing "$BACKING/Track01960/mixture.wav"
+    "$P" -m research.vocal_fx_round2_features "$E" "$BASE" --split test \
+      --domain prepare --backing "$BACKING/Track02003/mixture.wav"
+  fi
+done
+```
+
+The separation challenge uses the fixed first seven seconds of each selected render,
+equal wet-vocal and accompaniment RMS, and one-second guards. Nine examples from each
+singer include dry, two shelf gains and an alternate-cutoff shelf, two Tune attacks,
+a chromatic harmony and both diatonic modes. Only run the registered
+`guitar-bsroformer` separator with a granted shared queue/lock turn. No default
+separation route is changed. For each prepared batch under `$E/separation/{tune,test}`,
+use the established separator path:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+"$P" -m research.separate_vocal_fx "$E" /path/to/batch run \
+  --studio "$(cd ../studio && pwd)" \
+  --interpreter "$MCOPY_ASSETS_ROOT/environments/msst/bin/python"
+```
+
+Once the batches have completed, extract paired clean and separated features and fit
+the calibration. The fit reads only tuning rows, while the scorer verifies the freeze
+hash and source/singer disjointness. The old PR 43 test sets are replayed only after
+freezing.
+
+```sh
+for split in tune test; do
+  "$P" -m research.vocal_fx_round2_features "$E" "$BASE" --split "$split" --domain separated
+done
+"$P" -m research.vocal_fx_round2_fit "$E" "$BASE" fit
+"$P" -m research.vocal_fx_round2_fit "$E" "$E/calibration-v4.json" score
+"$P" -m research.vocal_fx_round2_replay "$E" "$OLD" "$E/calibration-v4.json"
+```
+
+For an existing round-two experiment made before the AU root correction, preserve the
+original audio, labels and scores. Regenerate only the 136 affected diatonic renders
+and construct two corrected mixture batches containing 18 tuning and 16 test clips:
+
+```sh
+C="$E/corrected-keys"
+"$P" -m research.repair_vocal_fx_round2_keys "$E" "$C" "$BASE"
+```
+
+Run the same registered separator with the shared queue/lock on each
+`$C/separation/{tune,test}/corrected-diatonic` batch. The backing offsets and
+seven-second windows are retained, with separate batch context. Extract the paired
+and separated rows, then fit, score and replay at `$C` using the commands above.
+Unaffected rows link to their original feature files. The corrected full calibration
+is research-only. The shipped Tune candidate is exported from the independently
+frozen original calibration whose 72 separated results supported Tune:
+
+```sh
+"$P" -m research.vocal_fx_round2_fit "$E" "$E/calibration-v4.json" export-tune
+```
+
+The separate clean-only ablation uses the same fit and score with `--clean-only`;
+its expanded calibration is named `calibration-clean-only-guarded.json`. Its held-out
+and legacy transfer results are recorded in the experiment's `REPORT-clean-only.md`.
+Use the earlier schema-3 asset for its validated sustained-vowel domain. Per-example predictions, paired singer
+bootstrap intervals, input/checkpoint receipts, and the frozen calibration are kept in
+the external experiment directory. The product entry point accepts the separate `calibration-tune-separated-v4.json`
+asset through the original `--calibration` option. It is derived byte-for-byte in
+its Tune heads from the original frozen calibration; the full model is research-only. Supply `--key-mode minor` only
+with a confirmed Natural Minor tonic. The estimator and JSON remain dry-reference-free
+at inference, and presets still require audition on a real lead voice.
+
+The shipped Tune head recovered 5 of 16 positives with 0 of 56 false positives
+on the new separated holdouts. Transfer errors were singer-dependent: at 30-second
+analysis duration, one of six earlier clean-phrase singers (vocadito_2) triggered
+Tune on 10 of 24 untuned clips, and two of four earlier clean sustained-vowel singers
+triggered Tune on untuned clips. The earlier vocadito_2 clips were not separated,
+so their false-positive rate after separation remains unverified. Treat a positive
+Tune result as a candidate to audition.

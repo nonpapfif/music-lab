@@ -559,6 +559,37 @@ class ReloadValidationTest(unittest.TestCase):
                 self.assertEqual(report["reload_rms_db_shift"], 0.0)
                 self.assertEqual(report["reload_rms_db_shift_limit"], 0.1)
 
+    def test_rms_gap_accepts_natural_celestial_variation_and_rejects_real_drop(self) -> None:
+        # A partition of the historical unchanged Celestial pool. The two medians
+        # are unusually far apart, although the pairwise gap is within variation.
+        before = (-31.201, -31.477, -30.525, -31.343, -30.964)
+        after = (-31.411, -32.736, -32.309, -33.236, -32.756)
+        for offset, expected in ((0.0, True), (-3.0, False)):
+            with self.subTest(offset=offset):
+                report = self.verify(
+                    [self.take(gain=10 ** (db / 20)) for db in before],
+                    [self.take(gain=10 ** ((db + offset) / 20)) for db in after],
+                )
+                self.assertEqual(report["reload_rms_validation_passed"], expected)
+                self.assertEqual(report["reload_validation_passed"], expected)
+                self.assertGreater(
+                    report["reload_rms_db_shift"], report["reload_rms_db_shift_limit"]
+                )
+                self.assertEqual(
+                    report["reload_rms_db_gap"] <= report["reload_rms_db_gap_limit"],
+                    expected,
+                )
+
+    def test_rms_gap_limit_retains_robust_median_cap(self) -> None:
+        # Only one pre-save render is abnormally loud. Its effect on the mean
+        # within-group spread must not mask a consistent gain change.
+        report = self.verify(
+            [self.take(gain=0.01)] * 4 + [self.take(gain=1.0)],
+            [self.take(gain=0.005)] * 5,
+        )
+        self.assertAlmostEqual(report["reload_rms_db_gap_limit"], 0.1)
+        self.assertFalse(report["reload_rms_validation_passed"])
+
     def test_rms_compares_to_the_pre_save_median_even_if_the_candidate_is_an_outlier(self) -> None:
         take, candidate = self.take(), self.take(gain=10 ** (0.2 / 20))
         reload = self.take(gain=10 ** (-0.075 / 20))

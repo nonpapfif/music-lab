@@ -1,0 +1,150 @@
+"""Pitch and envelope evidence must mark only the realized guitar attack."""
+
+from copy import deepcopy
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import numpy as np
+import pytest
+from pypdf import PdfReader
+
+from acoustic.features import RATE
+from acoustic.guitar_techniques import METHOD, detect, project
+from acoustic.note_model import NoteSpan
+from arrangement.allocation import arrange, parts
+from arrangement.domain import Record
+from arrangement.score.clock import ScoreClock
+from arrangement.score.guitar_marks import guitar_marks
+from arrangement.score.notation import score_xml
+from arrangement.score.tablature import tab_pdf, tab_xml
+from research.guitar_technique import count, pairs
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [("normal", []), ("vibrato", ["vibrato"]), ("tremolo", []), ("palm", ["palm_mute"])],
+)
+def test_note_linked_signal_evidence(kind: str, expected: list[str]) -> None:
+    t = np.arange(RATE) / RATE
+    u = np.maximum(0, t - 0.1)
+    f = (
+        440 * 2 ** (0.15 * np.sin(2 * np.pi * 6 * u) / 12)
+        if kind == "vibrato"
+        else np.full(len(t), 440.0)
+    )
+    env = np.exp(-u * (30 if kind == "palm" else 1)) * (t >= 0.1)
+    if kind == "tremolo":
+        env *= 0.6 + 0.4 * np.sin(2 * np.pi * 6 * u)
+    x = 0.5 * env * np.sin(2 * np.pi * np.cumsum(f) / RATE)
+    note = NoteSpan(69, 0.1, 0.25 if kind == "palm" else 0.9, 0.9)
+    marks = detect(x, [note])
+    assert [m["kind"] for m in marks] == expected
+    assert all(m["pitch"] == note.pitch and m["start"] == note.start for m in marks)
+
+
+def phrase() -> Record:
+    return {
+        "id": "guitar-1",
+        "instrument": "guitar",
+        "role": "pulse",
+        "level": 2,
+        "required": True,
+        "cells": [[69], [69], [67], []],
+        "continuations": [[], [69], [], []],
+        "bar": 1,
+    }
+
+
+def mark(pitch: int, start: float, end: float, kind: str) -> Record:
+    return {"pitch": pitch, "start": start, "end": end, "kind": kind, "score": 2.0}
+
+
+def test_source_grid_projection_rejects_collision_and_hold() -> None:
+    p = phrase()
+    timeline = [{"bar": 1, "cell_starts": [0, 0.5, 1, 1.5], "end": 2}]
+    notes = [NoteSpan(69, 0.01, 0.95, 0.9), NoteSpan(67, 1.02, 1.2, 0.9)]
+    duplicate = NoteSpan(67, 1.03, 1.24, 0.9)
+    project(
+        [p],
+        timeline,
+        [*notes, duplicate],
+        [
+            mark(69, 0.01, 0.95, "vibrato"),
+            mark(69, 0.5, 0.9, "vibrato"),
+            mark(67, 1.02, 1.2, "palm_mute"),
+        ],
+    )
+    assert p["guitar_technique_evidence"] == [
+        {"step": 0, **mark(69, 0.01, 0.95, "vibrato"), "method": METHOD}
+    ]
+
+
+def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> None:
+    p = phrase()
+    p["guitar_technique_evidence"] = [
+        {"step": 0, **mark(69, 0.01, 0.95, "vibrato"), "method": METHOD},
+        {"step": 2, **mark(67, 1.02, 1.2, "palm_mute"), "method": METHOD},
+    ]
+    source = {"title": "Articulation", "tempo": 120, "phrases": [p]}
+    profile = {
+        "name": "Guitar",
+        "players": [
+            {
+                "id": "Guitar",
+                "instrument": "guitar",
+                "roles": ["pulse"],
+                "level": 3,
+                "range": [40, 85],
+                "polyphony": 5,
+                "simplify": True,
+            }
+        ],
+    }
+    base = deepcopy(source)
+    base["phrases"][0].pop("guitar_technique_evidence")
+    decisions = arrange(source, profile)
+    assert decisions == arrange(base, profile)
+    tracks = list(parts(source, profile, decisions))
+    xml = score_xml(source["title"], 120, tracks, decisions, source, part_only=True)
+    tab = tab_xml(xml, "guitar")
+    assert [el.text for el in ET.fromstring(tab).findall(".//other-technical")] == ["Vib.", "P.M."]
+    xml_root = ET.fromstring(xml)
+    for tech in xml_root.findall(".//technical"):
+        for el in tech.findall("other-technical"):
+            tech.remove(el)
+    ET.indent(xml_root)
+    original = ET.fromstring(score_xml(source["title"], 120, tracks, decisions, base, True))
+    ET.indent(original)
+    assert ET.tostring(xml_root) == ET.tostring(original)
+    pdf = tmp_path / "tab.pdf"
+    tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, xml)
+    printed = "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
+    assert "Step 1 / string 1: Vib." in printed
+    assert "Step 3 / string 1: P.M." in printed
+    assignment = decisions[0]
+    p["musician_edited_steps"] = [1]
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {(2, 67): ["P.M."]}
+    p["musician_edited_steps"] = []
+    assignment["technique"][0]["string_fret"] = [[1, 0]]
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {(2, 67): ["P.M."]}
+    assignment["cells"][2] = [67, 70]
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+
+
+def test_technique_metrics_pair_once_and_distinguish_interval() -> None:
+    reference = [
+        {"pitch": 60, "start": 0.1, "end": 0.5, "kinds": ["vibrato"]},
+        {"pitch": 60, "start": 1.0, "end": 1.5, "kinds": []},
+    ]
+    estimated = [
+        {"pitch": 60, "start": 0.12, "end": 0.3, "kinds": ["vibrato"]},
+        {"pitch": 60, "start": 0.13, "end": 0.5, "kinds": ["vibrato"]},
+    ]
+    assert pairs(reference[:1], estimated) == [(0, 0)]
+    assert pairs(reference[:1], estimated, interval=True) == [(0, 1)]
+    assert count({"reference": reference, "seconds": 2}, estimated, "vibrato", 0.05) == {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "seconds": 2,
+    }

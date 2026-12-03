@@ -17,7 +17,7 @@ def interval(value: list[float] | None) -> str:
 def tables(root: Path) -> str:
     sources = [
         ("v1 bend", "bend", root / "validation-v1/bend/per-item.json"),
-        ("v2 sustained bend", "bend", root / "validation-v2-bend/per-item.json"),
+        ("v2 sustained bend", "bend", root / "validation-v2-bend-retry/per-item.json"),
         ("v1 slide", "slide", root / "validation-v1/slide/per-item.json"),
         ("v1 vibrato", "vibrato", root / "validation-v1/vibrato/per-item.json"),
         ("v2 stable vibrato", "vibrato", root / "validation-v2-vibrato/per-item.json"),

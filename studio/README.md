@@ -136,3 +136,6 @@ evaluation commands and data scope.
 For labelled separation benchmarks and controlled live-like conditions, see
 [the offline research utilities](research/README.md). They use separate external data
 and do not change the default separation path.
+
+For the whole-stem guitar event research and frozen evaluation, see
+[round-three guitar events](research/guitar-events.md).

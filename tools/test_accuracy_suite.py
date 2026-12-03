@@ -5,10 +5,40 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from accuracy.alias_cases import normalized, xml_semantics
 from accuracy.core import Context, aggregate, identity, regressions
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_alias_normalization_preserves_nonlabel_evidence(self):
+        actual = {
+            "id": "lead-guitar-1",
+            "instrument": "lead-guitar",
+            "evidence": "estimated lead-guitar, 0.000-2.000s",
+            "base_role": "harmony",
+            "cells": [[64], []],
+            "program": 0,
+        }
+        expected = normalized(actual, "lead-guitar", "guitar")
+        self.assertEqual(expected["id"], "guitar-1")
+        self.assertEqual(expected["base_role"], "harmony")
+        self.assertEqual(expected["program"], 0)
+        self.assertEqual(expected["cells"], [[64], []])
+
+    def test_alias_xml_removes_only_source_label_cue(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            canonical = p / "canonical.xml"
+            alias = p / "alias.xml"
+            cue = "<direction><direction-type><words>Arranged from: organ</words></direction-type></direction>"
+            mark = "<direction><direction-type><words>Switch to keys</words></direction-type></direction>"
+            canonical.write_text(f"<measure>{mark}<note/></measure>")
+            alias.write_text(f"<measure>{cue}{mark}<note/></measure>")
+            reference = xml_semantics(canonical, "keys", "keys")
+            self.assertEqual(xml_semantics(alias, "organ", "keys"), reference)
+            alias.write_text(f"<measure>{cue}<note/></measure>")
+            self.assertNotEqual(xml_semantics(alias, "organ", "keys"), reference)
+
     def test_only_measured_direction_and_noise_are_allowed(self):
         rows = [
             {

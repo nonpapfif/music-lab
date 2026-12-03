@@ -569,7 +569,12 @@ def main() -> None:
             ("aam-dsp", e / "aam-test-dsp-manifest.json"),
         ):
             items = read_items(manifest, cache / name, "test")
-            rows = exact_rows(items, config, prepare(items, weights, note_weights))
+            selected, spectral, note_model = (
+                load_selection(output / "product")
+                if name == "aam-dsp"
+                else (config, weights, note_weights)
+            )
+            rows = exact_rows(items, selected, prepare(items, spectral, note_model))
             report_rows(result_root / name, rows, ("master", "legacy"))
 
 

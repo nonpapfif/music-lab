@@ -187,3 +187,15 @@ def estimate_sections(
     if phrases:
         basis += "; supporting phrase similarity"
     return sections, basis
+
+
+def key_section_ranges(
+    timeline: list[dict[str, Any]],
+    energies: list[float],
+    phrases: list[dict[str, Any]],
+) -> list[dict[str, int]]:
+    """Retain the established local-key windows independently of rehearsal sections."""
+    return [
+        {"start_bar": section["start_bar"], "end_bar": section["end_bar"]}
+        for section in section_candidates(timeline, energies, phrases)
+    ]

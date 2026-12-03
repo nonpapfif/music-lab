@@ -57,6 +57,10 @@ See the [section benchmark](../research/structure-accuracy.md) for the validated
   identifies related passages within the recording. A null role is unconfirmed, and all
   named roles and repeat groups require review. Earlier manifests and the short-passage
   estimator can omit these evidence fields.
+- A spectral timeline also records `key_sections`, the prior activity/phrase section
+  bar ranges used by the existing regional key estimator. These ranges cover the same
+  bar clock and keep key-signature decisions independent of the new rehearsal boundaries.
+  Earlier timelines use their published sections for regional key windows.
 - `timeline_revision` is SHA-256 of the UTF-8 timeline object serialized with sorted keys,
   separators `(",", ":")`, literal Unicode, and no non-finite numbers.
 - The bundle can be relocated as a directory. A consumer checks the relative path, audio

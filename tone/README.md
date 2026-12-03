@@ -189,6 +189,20 @@ synthetic, AU and separated domains. The independently fitted subtype heads rema
 hypotheses; an AU reverb switch does not supply a room/hall ground truth. Nominal
 amp and cab dial probes do not imply a universal QC gain or physical cabinet setting.
 
+The tuning-selected separation-trained RBF-capable model improved the common
+five-head balanced recall on the 240 held-out real-plugin AU clips from 47.77% to
+72.54%, and on 120 separated held-out clips from 46.06% to 70.04% (60 AU and
+60 synthetic origins). Original comparable-label balanced recall increased from
+64.81% to 76.46% on AU and 36.00% to 59.66% after separation. The experiment
+retains four predeclared alternatives and the frozen Round-1 comparison.
+Exact numeric/subtype parameters are still uncertain, including delay-time accuracy.
+The opt-in artifact is:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+uv run --locked python -m guitar_fx /path/to/guitar.flac --model "$experiment/round2/models/selected-model.json"
+```
+
 The version-2 fitted-model format supports presence gating and optional nonlinear
 ridge heads. The old version-1 artifact remains supported. The CLI uses the saved
 model's benchmark window when no duration is specified; a different window is flagged.

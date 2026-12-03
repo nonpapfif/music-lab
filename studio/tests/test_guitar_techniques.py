@@ -1,0 +1,450 @@
+"""Pitch and envelope evidence must mark only the realized guitar attack."""
+
+import json
+from copy import deepcopy
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+import numpy as np
+import pytest
+import soundfile as sf
+from pypdf import PdfReader
+
+from acoustic import analyzer
+from acoustic.features import RATE, Audio
+from acoustic.guitar_techniques import METHOD, detect, project
+from acoustic.media import EvidenceTrack, _digest
+from acoustic.note_model import NoteSpan
+from arrangement.allocation import arrange, parts
+from arrangement.domain import Record
+from arrangement.score.clock import ScoreClock
+from arrangement.score.guitar_marks import guitar_marks
+from arrangement.score.notation import score_xml
+from arrangement.score.tablature import tab_pdf, tab_xml
+from rearrange_studio.service import AnalysisOptions, ArrangementRequest, StudioService
+from research.guitar_dead_note import onset_refs, prepare_controls
+from research.guitar_technique import count, pairs
+from research.guitar_technique_score import CachedBasicPitch
+from studio import main
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [("normal", []), ("vibrato", []), ("tremolo", []), ("palm", ["palm_mute"])],
+)
+def test_note_linked_signal_evidence(kind: str, expected: list[str]) -> None:
+    t = np.arange(RATE) / RATE
+    u = np.maximum(0, t - 0.1)
+    f = (
+        440 * 2 ** (0.15 * np.sin(2 * np.pi * 6 * u) / 12)
+        if kind == "vibrato"
+        else np.full(len(t), 440.0)
+    )
+    env = np.exp(-u * (30 if kind == "palm" else 1)) * (t >= 0.1)
+    if kind == "tremolo":
+        env *= 0.6 + 0.4 * np.sin(2 * np.pi * 6 * u)
+    x = 0.5 * env * np.sin(2 * np.pi * np.cumsum(f) / RATE)
+    note = NoteSpan(69, 0.1, 0.25 if kind == "palm" else 0.9, 0.9)
+    marks = detect(x, [note])
+    assert [m["kind"] for m in marks] == expected
+    assert all(m["pitch"] == note.pitch and m["start"] == note.start for m in marks)
+
+
+def phrase() -> Record:
+    return {
+        "id": "guitar-1",
+        "instrument": "guitar",
+        "role": "pulse",
+        "level": 2,
+        "required": True,
+        "cells": [[69], [69], [67], []],
+        "continuations": [[], [69], [], []],
+        "bar": 1,
+    }
+
+
+def mark(pitch: int, start: float, end: float, kind: str) -> Record:
+    return {"pitch": pitch, "start": start, "end": end, "kind": kind, "score": 2.0}
+
+
+def test_source_grid_projection_rejects_collision_and_hold() -> None:
+    p = phrase()
+    timeline = [{"bar": 1, "cell_starts": [0, 0.5, 1, 1.5], "end": 2}]
+    notes = [NoteSpan(69, 0.01, 0.95, 0.9), NoteSpan(67, 1.02, 1.2, 0.9)]
+    duplicate = NoteSpan(67, 1.03, 1.24, 0.9)
+    project(
+        [p],
+        timeline,
+        [*notes, duplicate],
+        [
+            mark(69, 0.01, 0.95, "vibrato"),
+            mark(69, 0.01, 0.95, "palm_mute"),
+            mark(69, 0.5, 0.9, "palm_mute"),
+            mark(67, 1.02, 1.2, "palm_mute"),
+        ],
+    )
+    assert p["guitar_technique_evidence"] == [
+        {"step": 0, **mark(69, 0.01, 0.95, "palm_mute"), "method": METHOD}
+    ]
+
+
+def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> None:
+    p = phrase()
+    p["guitar_technique_evidence"] = [
+        {"step": 0, **mark(69, 0.01, 0.95, "vibrato"), "method": METHOD},
+        {"step": 2, **mark(67, 1.02, 1.2, "palm_mute"), "method": METHOD},
+    ]
+    source: Record = {
+        "title": "Articulation",
+        "tempo": 120,
+        "phrases": [p],
+        "guitar_palm_mute": True,
+    }
+    profile = {
+        "name": "Guitar",
+        "players": [
+            {
+                "id": "Guitar",
+                "instrument": "guitar",
+                "roles": ["pulse"],
+                "level": 3,
+                "range": [40, 85],
+                "polyphony": 5,
+                "simplify": True,
+            }
+        ],
+    }
+    base = deepcopy(source)
+    base["phrases"][0].pop("guitar_technique_evidence")
+    decisions = arrange(source, profile)
+    assert decisions == arrange(base, profile)
+    tracks = list(parts(source, profile, decisions))
+    xml = score_xml(source["title"], 120, tracks, decisions, source, part_only=True)
+    tab = tab_xml(xml, "guitar")
+    assert [el.text for el in ET.fromstring(tab).findall(".//other-technical")] == ["P.M."]
+    xml_root = ET.fromstring(xml)
+    for tech in xml_root.findall(".//technical"):
+        for el in tech.findall("other-technical"):
+            tech.remove(el)
+    ET.indent(xml_root)
+    original = ET.fromstring(score_xml(source["title"], 120, tracks, decisions, base, True))
+    ET.indent(original)
+    assert ET.tostring(xml_root) == ET.tostring(original)
+    pdf = tmp_path / "tab.pdf"
+    tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, xml)
+    printed = "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
+    assert "Vib." not in printed
+    assert "Step 3 / string 1: P.M." in printed
+    assignment = decisions[0]
+    # Sources saved before the explicit opt-in may contain valid v2 evidence.
+    # Without the opt-in flag even they must render the unchanged notation.
+    source.pop("guitar_palm_mute")
+    base.pop("guitar_palm_mute")
+    default_xml = score_xml(source["title"], 120, tracks, decisions, source, True)
+    assert default_xml == score_xml(source["title"], 120, tracks, decisions, base, True)
+    assert tab_xml(default_xml, "guitar") == tab_xml(
+        score_xml(source["title"], 120, tracks, decisions, base, True), "guitar"
+    )
+    default_pdf = tmp_path / "default.pdf"
+    tab_pdf(
+        source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), default_pdf, default_xml
+    )
+    assert "P.M." not in "\n".join(page.extract_text() for page in PdfReader(default_pdf).pages)
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+    p["musician_edited_steps"] = [2]
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["musician_edited_steps"] = []
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {(2, 67): ["P.M."]}
+    p["guitar_technique_evidence"][1]["method"] = "guitar-articulation-v1"
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["guitar_technique_evidence"][1]["method"] = METHOD
+    p["guitar_technique_evidence"][1]["score"] = 0.99
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["guitar_technique_evidence"][1]["score"] = float("nan")
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["guitar_technique_evidence"][1]["score"] = 2.0
+    assignment["cells"][2] = [67, 70]
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+    p["guitar_technique_evidence"] = None
+    assert guitar_marks(p, assignment, (0.5,) * 4, enabled=True) == {}
+
+
+@pytest.fixture
+def muted_signal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Audio:
+    t = np.arange(RATE * 2) / RATE
+    u = np.maximum(0, t - 0.5)
+    muted = 0.5 * np.exp(-30 * u) * (t >= 0.5) * np.sin(2 * np.pi * 440 * t)
+    note = NoteSpan(69, 0.5, 0.65, 0.9)
+    assert detect(muted, [note])[0]["kind"] == "palm_mute"
+    model = CachedBasicPitch([note])
+    model_path = tmp_path / "nmp.onnx"
+    model_path.touch()
+    monkeypatch.setattr(analyzer, "MODEL", model_path)
+    monkeypatch.setattr(analyzer, "BasicPitch", lambda _: model)
+    monkeypatch.setattr(analyzer, "add_string_evidence", lambda *_: None)
+
+    return muted
+
+
+@pytest.mark.parametrize(
+    ("stem", "mode", "expected_marks"),
+    [
+        ("guitar", "dedicated", 1),
+        ("guitar", "default", 0),
+        ("lead-guitar", "dedicated", 1),
+        ("rhythm-guitar", "dedicated", 1),
+        ("acoustic-guitar", "dedicated", 1),
+        ("electric-guitar", "dedicated", 1),
+        ("guitars", "dedicated", 1),
+        ("Lead_Guitar_2", "dedicated", 1),
+        ("guitar", "forwarded_separation", 0),
+        ("guitar", "built_in_separation", 0),
+        ("guitar", "prepared_reference", 0),
+    ],
+)
+def test_source_gate_and_supported_aliases_reach_real_tab(
+    tmp_path: Path,
+    muted_signal: Audio,
+    stem: str,
+    mode: str,
+    expected_marks: int,
+) -> None:
+    muted = muted_signal
+    t = np.arange(len(muted)) / RATE
+    guitar = tmp_path / "guitar.wav"
+    reference = tmp_path / "reference.wav"
+    sf.write(guitar, muted, RATE)
+    mix = muted + 0.1 * np.sin(2 * np.pi * 220 * t) if mode == "forwarded_separation" else muted
+    sf.write(reference, mix, RATE)
+
+    class Estimate:
+        def extract(self, mix: Path, folder: Path) -> list[EvidenceTrack]:
+            path = folder / "estimate.wav"
+            path.write_bytes(guitar.read_bytes())
+            return [EvidenceTrack(stem, path, "test_estimate")]
+
+    separator = Estimate() if mode == "built_in_separation" else None
+    prepared = None
+    if mode == "prepared_reference":
+        digest = _digest(reference)
+        prepared = {
+            "audio": {"sha256": digest, "duration_seconds": 2.0},
+            "title": "Prepared",
+            "recording_id": digest,
+            "timeline_revision": "fixture",
+            "timeline": {
+                "tempo": 120,
+                "beats_per_bar": 4,
+                "steps_per_beat": 4,
+                "tempo_candidates": [],
+                "tempo_source": "user",
+                "first_downbeat": {"seconds": 0.0, "method": "user"},
+                "section_basis": "fixture",
+                "sections": [],
+                "bars": [
+                    {
+                        "bar": 1,
+                        "kind": "measure",
+                        "start": 0.0,
+                        "end": 2.0,
+                        "beats": [0.0, 0.5, 1.0, 1.5],
+                        "cell_starts": [i / 8 for i in range(16)],
+                    }
+                ],
+            },
+        }
+    source = analyzer.AudioAnalyzer(separator=separator).analyze(
+        reference,
+        tmp_path / "session",
+        bpm=120,
+        first_downbeat=0,
+        steps_per_beat=4,
+        stems=None if separator else {stem: guitar},
+        prepared_reference=prepared,
+        guitar_palm_mute=mode != "default",
+    )
+    assert sum(len(p.get("guitar_technique_evidence", [])) for p in source["phrases"]) == (
+        expected_marks
+    )
+    profile = {
+        "name": "Guitar",
+        "players": [
+            {
+                "id": "Guitar",
+                "instrument": "guitar",
+                "roles": ["pulse", "harmony", "hook", "melody"],
+                "level": 3,
+                "range": [40, 85],
+                "polyphony": 5,
+                "simplify": True,
+            }
+        ],
+    }
+    decisions = arrange(source, profile)
+    tracks = list(parts(source, profile, decisions))
+    xml = score_xml(source["title"], 120, tracks, decisions, source, part_only=True)
+    tab = ET.fromstring(tab_xml(xml, "guitar"))
+    assert [el.text for el in tab.findall(".//other-technical")] == ["P.M."] * expected_marks
+    pdf = tmp_path / "tab.pdf"
+    tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, xml)
+    printed = "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
+    assert printed.count("P.M.") == expected_marks
+
+    # An abstention must not remove musical notes.
+    if mode != "built_in_separation":
+        assert tab.findall(".//note/pitch")
+
+
+def test_cli_palm_mute_opt_in_and_saved_session(
+    tmp_path: Path,
+    muted_signal: Audio,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    guitar = tmp_path / "guitar.wav"
+    sf.write(guitar, muted_signal, RATE)
+    profile = {
+        "name": "Guitar",
+        "players": [
+            {
+                "id": "Guitar",
+                "instrument": "guitar",
+                "roles": ["pulse", "harmony"],
+                "level": 3,
+                "range": [40, 85],
+                "polyphony": 5,
+                "simplify": True,
+            }
+        ],
+    }
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps(profile))
+    library = tmp_path / "library"
+    args = [
+        "run",
+        str(guitar),
+        str(library),
+        "--bpm",
+        "120",
+        "--first-downbeat",
+        "0",
+        "--profile",
+        str(profile_path),
+        "--stem",
+        f"lead-guitar={guitar}",
+    ]
+    with pytest.raises(SystemExit) as help_exit:
+        main(["run", "--help"])
+    assert help_exit.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--guitar-palm-mute" in help_text
+    assert "67.35%" in help_text and "66.00%" in help_text and "80%" in help_text
+
+    service = StudioService(library)
+    try:
+        arrangements = []
+        for enabled in (False, True):
+            extra = ["--guitar-palm-mute"] if enabled else []
+            assert main([*args, *extra]) == 0
+            receipt = json.loads(capsys.readouterr().out)
+            key = receipt["session"]
+            folder = Path(receipt["arrangement"])
+            arrangements.append(folder)
+            state = service.detail(key)
+            assert (state.get("guitar_palm_mute") is True) == enabled
+            source = state["document"]
+            assert (source.get("guitar_palm_mute") is True) == enabled
+            assert (
+                bool([m for p in source["phrases"] for m in p.get("guitar_technique_evidence", [])])
+                == enabled
+            )
+            assert (folder / "score.musicxml").read_text().count("P.M.") == int(enabled)
+            for file in (folder / "parts").glob("*.tab.musicxml"):
+                assert file.read_text().count("P.M.") == int(enabled)
+            for file in (folder / "parts").glob("*.tab.pdf"):
+                printed = "\n".join(page.extract_text() for page in PdfReader(file).pages)
+                assert printed.count("P.M.") == int(enabled)
+        default, opted = arrangements
+        for name in ("guide.mid", "guide.wav"):
+            assert (default / name).read_bytes() == (opted / name).read_bytes()
+        assert (
+            json.loads((default / "review.json").read_text())["decisions"]
+            == json.loads((opted / "review.json").read_text())["decisions"]
+        )
+
+        # Re-analysis retains an earlier explicit choice unless explicitly disabled.
+        # A default new session never has that choice.
+        state = service.detail(key)
+        for selection, expected in ((None, True), (False, False), (None, False)):
+            service.reanalyze(
+                key,
+                state["revision"],
+                AnalysisOptions(
+                    bpm=120, first_downbeat=0, steps_per_beat=4, guitar_palm_mute=selection
+                ),
+            ).future.result(timeout=30)
+            state = service.detail(key)
+            assert state["status"] == "ready"
+            assert state["guitar_palm_mute"] is expected
+            assert (state["document"].get("guitar_palm_mute") is True) == expected
+        service.render(key, ArrangementRequest(state["revision"], profile, [])).future.result(
+            timeout=30
+        )
+        state = service.detail(key)
+        assert state["status"] == "ready"
+        folder = service.repo.folder(key) / state["arrangements"][-1]["id"]
+        assert "P.M." not in (folder / "score.musicxml").read_text()
+    finally:
+        service.jobs.close()
+
+
+def test_technique_metrics_pair_once_and_distinguish_interval() -> None:
+    reference = [
+        {"pitch": 60, "start": 0.1, "end": 0.5, "kinds": ["vibrato"]},
+        {"pitch": 60, "start": 1.0, "end": 1.5, "kinds": []},
+    ]
+    estimated = [
+        {"pitch": 60, "start": 0.12, "end": 0.3, "kinds": ["vibrato"]},
+        {"pitch": 60, "start": 0.13, "end": 0.5, "kinds": ["vibrato"]},
+    ]
+    assert pairs(reference[:1], estimated) == [(0, 0)]
+    assert pairs(reference[:1], estimated, interval=True) == [(0, 1)]
+    assert count({"reference": reference, "seconds": 2}, estimated, "vibrato", 0.05) == {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "seconds": 2,
+    }
+
+
+def test_dead_control_references_are_pitch_free_and_clock_checked(tmp_path: Path) -> None:
+    refs = onset_refs(
+        [
+            {"pitch": 40, "start": 0.5, "end": 0.55, "kinds": ["dead_note"]},
+            {"pitch": 52, "start": 0.51, "end": 0.56, "kinds": []},
+            {"pitch": 65, "start": 0.8, "end": 1.1, "kinds": []},
+        ]
+    )
+    assert refs == [
+        {"pitch": 0, "start": 0.5, "end": 0.55, "dead": True},
+        {"pitch": 0, "start": 0.8, "end": 1.1, "dead": False},
+    ]
+    archive = tmp_path / "fixture.zip"
+    prefix = "IDMT-SMT-GUITAR_V2/dataset4/Career SG/fast/classical/"
+    with ZipFile(archive, "w") as z:
+        for n in (1, 2):
+            stem = f"classical_{n}_80BPM"
+            # Eight control hits and the first music chord. File 2 is missing a hit.
+            times = [3 + i * 0.75 for i in range(8 if n == 1 else 7)] + [9]
+            z.writestr(
+                prefix + "annotation/onsets/" + stem + ".csv",
+                "\n".join(f"{t},New Point" for t in times),
+            )
+            z.writestr(prefix + "annotation/chords/" + stem + ".csv", "9,1.1:G\n1,1\n8,4\n4,4\n")
+            z.writestr(prefix + "audio/" + stem + ".wav", b"fixture audio")
+    output = tmp_path / "controls"
+    prepare_controls(archive, output)
+    rows = json.loads((output / "control-manifest.txt").read_text())
+    assert [r["status"] for r in rows] == ["ready", "clock_mismatch"]
+    assert len(rows[0]["reference"]) == 8
+    assert rows[0]["limit"] == 8.625

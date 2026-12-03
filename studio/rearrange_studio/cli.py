@@ -43,6 +43,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Opt into the experimental MiniFreak synth pitch hypothesis ranker",
     )
+    pipeline.add_argument(
+        "--guitar-palm-mute",
+        action="store_true",
+        help=(
+            "Experimental P.M. marks for standalone guitar (default off); "
+            "held-out 50 ms TAB precision 67.35%% DI / 66.00%% amp, below 80%% target"
+        ),
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -95,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
                     reference,
                     tsumugi_bass=args.tsumugi_bass,
                     synth_pitch_ranker=args.synth_pitch_ranker,
+                    guitar_palm_mute=args.guitar_palm_mute,
                 ),
             )
         key = job.key

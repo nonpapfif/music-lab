@@ -203,8 +203,83 @@ def build(root: Path) -> None:
         )
 
 
+def modulation_probes(root: Path) -> None:
+    """Add separate LFO routing takes to an existing complete fresh dataset."""
+    dataset = json.loads((root / "dataset.json").read_text())
+    paths = sorted(root.glob("*/item.json"))
+    if len(paths) != len(dataset["source_paths"]):
+        raise ValueError("Complete the fresh render dataset before adding modulation probes")
+    config = RenderConfig(tail_seconds=dataset["tail_seconds"])
+    renderer = MiniFreakRenderer(midi_path=root / "performance.mid", config=config)
+    if renderer.plugin_identity != dataset["plugin"]:
+        raise ValueError("Plugin identity changed; do not mix datasets")
+    definitions = parameter_definitions()
+    # Installed V5 UI matrix rows 3/4 are LFO 1/2; columns 2/3/4 are
+    # Osc1 Wave, Osc1 Timbre, and Cutoff. The VST parameter labels confirm
+    # each fixed matrix coordinate. The .5 normalized amount is zero.
+    destinations = ("Osc1 Wave", "Osc1 Timbre", "Cutoff")
+    groups: dict[tuple[str, str], tuple[Path, dict[str, Any]]] = {}
+    for path in paths:
+        item = json.loads(path.read_text())
+        if item["label"] not in {"bass", "lead", "pad", "strings"}:
+            continue
+        factory = item["takes"].get("factory", {})
+        if not factory or "error" in factory:
+            continue
+        groups.setdefault((item["split"], item["label"]), (path.parent, item))
+    for directory, item in groups.values():
+        receipt = directory / "modulation.json"
+        if receipt.exists():
+            continue
+        rng = random.Random(20041 + int(directory.name))
+        raw = item["takes"]["factory"]["readback"]
+        sources = [
+            slot
+            for slot in (1, 2)
+            if raw.get(f"LFO{slot}_SyncEn") == 0.0 and f"LFO{slot}_Rate" in raw
+        ]
+        record: dict[str, Any] = {"source_sha256": item["takes"]["factory"]["preset_sha256"]}
+        if not sources:
+            record["error"] = "No free-running LFO in selected factory patch"
+            receipt.write_text(json.dumps(record, indent=2))
+            continue
+        slot = rng.choice(sources)
+        column = rng.randrange(1, 4)
+        row = slot + 1
+        key = f"Mx_Dot_{row * 4 + column}"
+        if definitions[key]["label"] != f"Mod {row + 1}:{column + 1}":
+            raise ValueError(f"Matrix coordinate definition changed: {key}")
+        existing = raw[key]
+        amount = 0.75 if existing < 0.6 else 0.25
+        rate = round(rng.uniform(0.3, 0.65), 6)
+        edits = {key: amount, f"LFO{slot}_Rate": rate}
+        record.update(edits=edits, destination=destinations[column - 1], lfo=slot)
+        try:
+            target = directory / "factory.vstpreset"
+            if sha(target) != record["source_sha256"]:
+                raise ValueError("Factory preset hash changed")
+            result = renderer.render_candidate(target, edits=edits)
+            if np.max(np.abs(result.audio)) >= 1 - 1 / 32768:
+                raise ValueError("Clipping or full scale")
+            wav, preset = directory / "modulation.wav", directory / "modulation.vstpreset"
+            write_raw_wav(wav, result.audio, result.sample_rate)
+            with preset.open("xb") as handle:
+                handle.write(result.preset_state)
+            record.update(
+                wav_sha256=sha(wav), preset_sha256=sha(preset), readback=result.raw_readback
+            )
+        except (RuntimeError, ValueError, OSError) as exc:
+            record["error"] = str(exc)
+        receipt.write_text(json.dumps(record, indent=2))
+        print(directory.name, item["name"], record.get("error", "complete"), flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--modulation", action="store_true")
     args = parser.parse_args()
-    build(args.output)
+    if args.modulation:
+        modulation_probes(args.output)
+    else:
+        build(args.output)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from math import gcd
 from pathlib import Path
@@ -22,7 +23,7 @@ from research.synth_pitch import (
     round3_items,
     verify_items,
 )
-from research.transcription_gt.prepare import SLAKH_BASE, download
+from research.transcription_gt.prepare import SLAKH_BASE, download, slakh_track
 
 
 def synth_bass(root: Path, output: Path) -> list[Record]:
@@ -235,15 +236,128 @@ def separated_manifest(directory: Path) -> None:
         handle.write("\n")
 
 
+def fresh_slakh(directory: Path) -> None:
+    names = json.loads((directory / "fresh-slakh-tracks.json").read_text())
+    out = directory / "fresh-slakh"
+
+    def one(name: str) -> list[Record]:
+        rows: list[Record] = []
+        for k, label in ((0, "lead"), (1, "pad"), (2, "keys"), (3, "keys")):
+            if k >= 2 and any(r["condition"] == "slakh-keys" for r in rows):
+                continue
+            rows.extend(
+                {**r, "condition": "slakh-" + label, "family": label}
+                for r in slakh_track(out, name, True, k, True)
+            )
+        print(name, len(rows), flush=True)
+        return rows
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = [r for batch in pool.map(one, names) for r in batch]
+    (directory / "fresh-slakh.json").write_text(json.dumps(rows, indent=2) + "\n")
+
+
+def fresh_minifreak(root: Path) -> list[Record]:
+    data = root / "synth-tone/data-5.1.2"
+    midi = data / "performance.mid"
+    reference = [asdict(n) for n in read_midi(midi)]
+    previous = {"lead", "pad", "strings", "pluck", "brass"}
+    rows: list[Record] = []
+    for path in sorted(data.glob("*/item.json")):
+        item = json.loads(path.read_text())
+        if item["split"] != "test" or item["label"] in previous or "error" in item:
+            continue
+        for take in ("repeat", "complex"):
+            record = item["takes"][take]
+            if "error" in record:
+                continue
+            source = path.parent / f"{take}.wav"
+            rows.append(
+                {
+                    "id": f"fresh-mf-{path.parent.name}-{take}",
+                    "group": f"mf-{path.parent.name}",
+                    "split": "test",
+                    "condition": "mf-clean",
+                    "family": item["label"],
+                    "source": str(source),
+                    "source_sha256": record["wav_sha256"],
+                    "label": str(midi),
+                    "label_sha256": digest(midi),
+                    "reference": reference,
+                }
+            )
+    mix = root / "synth-tone/fresh-test-mixture"
+    receipt = json.loads((mix / "mix.json").read_text())
+    for row in receipt["segments"]:
+        if row["label"] in previous:
+            continue
+        for condition, name in (("mf-mixture", "mix.wav"), ("mf-separated", "separated/synth.wav")):
+            source = mix / name
+            rows.append(
+                {
+                    "id": f"fresh-{condition}-{row['id']}-{row['kind']}",
+                    "group": f"mf-{row['id']}",
+                    "condition": condition,
+                    "split": "test",
+                    "family": row["label"],
+                    "source": str(source),
+                    "source_sha256": digest(source),
+                    "label": str(midi),
+                    "label_sha256": digest(midi),
+                    "reference": reference,
+                    "offset": row["offset"] / 48000,
+                    "duration": row["count"] / 48000,
+                }
+            )
+    return rows
+
+
+def fresh_manifest(root: Path, directory: Path) -> None:
+    rows = json.loads((directory / "fresh-slakh.json").read_text()) + fresh_minifreak(root)
+    for engine in ("surge", "dexed"):
+        patches = json.loads((directory / f"{engine}-fresh-test/manifest.json").read_text())
+        if len(patches) != 18:
+            raise ValueError("Incomplete fresh engine renders")
+        rows.extend(
+            {**r, "reference": [asdict(n) for n in read_midi(Path(r["label"]))]} for r in patches
+        )
+    previous = json.loads((directory / "tune.json").read_text()) + json.loads(
+        (directory / "test.json").read_text()
+    )
+    if {r["group"] for r in rows} & {r["group"] for r in previous}:
+        raise ValueError("Fresh confirmation group overlaps prior selection")
+    verify_items(rows)
+    with (directory / "fresh-test.json").open("x") as handle:
+        json.dump(rows, handle, indent=2)
+        handle.write("\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("command", choices=("bass", "manifest", "mixture", "separated", "human"))
+    parser.add_argument(
+        "command",
+        choices=(
+            "bass",
+            "manifest",
+            "mixture",
+            "separated",
+            "human",
+            "fresh-slakh",
+            "fresh-manifest",
+        ),
+    )
     args = parser.parse_args()
     if args.command == "bass":
         rows = synth_bass(args.root, args.output / "slakh-bass")
         (args.output / "bass.json").write_text(json.dumps(rows, indent=2) + "\n")
+        return
+    if args.command == "fresh-slakh":
+        fresh_slakh(args.output)
+        return
+    if args.command == "fresh-manifest":
+        fresh_manifest(args.root, args.output)
         return
     if args.command == "human":
         human_manifest(args.output)

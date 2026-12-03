@@ -657,6 +657,15 @@ class Pipeline:
         )
 
     def synth(self, work: Path) -> tuple[Record, list[Path], Any]:
+        matcher = TONE / "minifreak_lab/matcher.py"
+        if (
+            not (TONE / "minifreak_lab/match_search_features.py").is_file()
+            or not matcher.is_file()
+            or "--factory-ranking" not in matcher.read_text()
+        ):
+            raise Unavailable(
+                "Synth tone ranking interface not available on this checkout"
+            )
         if "synth" not in self.data("separation")["stem_paths"]:
             raise Unavailable(
                 "No isolated synth stem; a piano or other stem is not a synth"

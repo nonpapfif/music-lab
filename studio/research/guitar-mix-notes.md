@@ -28,6 +28,11 @@ max(50 ms, 20% of reference duration) offset tolerance. Report clean versus
 separated estimates, octave and pitch-class errors, and disjoint associations
 of remaining extra notes with Slakh labelled accompaniments or clean-guitar
 false positives. A label coincidence does not establish causal source identity.
+Do not match pitched candidates to General MIDI drum numbers. For the controlled
+human mixtures without backing note labels, additionally report residual extra
+notes whose true bass/vocal contribution has over four times the harmonic
+amplitude of the known clean guitar at the candidate pitch and time. This is
+an interference proxy, not a ground-truth vocal or bass transcription.
 Use a 10,000-replicate paired composition-cluster bootstrap; do not treat two
 players playing the same scale/chord category as independent compositions.
 

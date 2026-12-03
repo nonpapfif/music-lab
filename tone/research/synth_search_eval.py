@@ -566,6 +566,13 @@ def main() -> None:
         ):
             raise ValueError("Frozen evaluation identity changed")
         objective, budget = cast(Objective, frozen["objective"]), int(frozen["budget"])
+        if list(OBJECTIVES[objective]) != frozen["weights"] or any(
+            sha(out / "tune" / name / "summary.json") != digest
+            for name, digest in frozen["tuning_summaries"].items()
+        ):
+            raise ValueError("Frozen objective or tuning evidence changed")
+        if (out / "test" / config_id(objective, budget) / "summary.json").exists():
+            raise FileExistsError("Frozen test has already been scored")
         run(root, out / "test", "test", [(objective, budget)], args.workers)
 
 

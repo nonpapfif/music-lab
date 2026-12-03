@@ -18,7 +18,12 @@ def additional_source(phrase: Record) -> bool:
     family = source_family(phrase.get("instrument"))
     if family == "vocals":
         return phrase.get("base_role", phrase["role"]) == "backing"
-    return family is not None and family not in CORE and family != "mix"
+    return family is not None and family not in CORE | {
+        "mix",
+        "lead guitar",
+        "rhythm guitar",
+        "synth lead",
+    }
 
 
 @dataclass(frozen=True)

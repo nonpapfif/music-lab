@@ -23,7 +23,9 @@ def family_of(phrase: Record) -> str:
     family = source_family(phrase.get("source_instrument", phrase.get("instrument"))) or "unknown"
     if family == "vocals" and phrase.get("base_role", phrase["role"]) == "backing":
         return "backing"
-    return family
+    return {"lead guitar": "guitar", "rhythm guitar": "guitar", "synth lead": "synth"}.get(
+        family, family
+    )
 
 
 def source_reference(source: Record) -> list[Record]:

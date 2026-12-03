@@ -189,6 +189,73 @@ def extension_precision(items: list[Item], rows: list[Record]) -> Record:
     }
 
 
+def search_extensions(
+    items: list[Item], config: NoteSettings, weights: Audio, note_weights: Audio
+) -> tuple[NoteSettings, Record]:
+    """Tune extension support independently of the seventh downgrade threshold."""
+    logits = prepare(items, weights, note_weights)
+    labeled = [(i, s) for i, s in zip(items, logits) if dataset_group(i.record) != "aam"]
+    labels, label_logits = [i for i, _ in labeled], [s for _, s in labeled]
+
+    def precision(candidate: NoteSettings) -> Record:
+        rows = [{"estimate": estimate(i, candidate, s)} for i, s in zip(labels, label_logits)]
+        return extension_precision(labels, rows)
+
+    def score(rows: list[Record]) -> float:
+        groups = sorted({dataset_group(r) for r in rows})
+        return float(
+            np.average(
+                [
+                    objective(
+                        [r for r in rows if dataset_group(r) == g],
+                        ("majmin",) if g == "aam" else PRIMARY,
+                    )
+                    for g in groups
+                ],
+                weights=[dataset_weight(g) for g in groups],
+            )
+        )
+
+    selected = config
+    original_rows = exact_rows(items, config, logits)
+    original = best = score(original_rows)
+    comp = [r for r in original_rows if r["role"] == "comp"]
+    history = []
+    for mass in (0.10, 0.14, 0.18):
+        for cells in (0.65, 0.85):
+            broad = replace(
+                config, extensions=tuple(EXTENSIONS), extension_mass=mass, extension_cells=cells
+            )
+            measured = precision(broad)
+            eligible = tuple(name for name, row in measured.items() if row["eligible"])
+            trial: Record = {
+                "mass": mass,
+                "cells": cells,
+                "precision": measured,
+                "eligible": eligible,
+            }
+            if eligible:
+                candidate = replace(broad, extensions=eligible)
+                actual = precision(candidate)
+                trial["selected_precision"] = actual
+                if all(actual[k]["eligible"] for k in eligible):
+                    rows = exact_rows(items, candidate, logits)
+                    current_score = score(rows)
+                    trial["score"] = current_score
+                    new_comp = [r for r in rows if r["role"] == "comp"]
+                    if current_score > best + 1e-6 and (
+                        not comp or objective(new_comp) >= objective(comp) - 0.001
+                    ):
+                        selected, best = candidate, current_score
+            history.append(trial)
+    return selected, {
+        "initial_score": original,
+        "selected_score": best,
+        "trials": history,
+        "selection": asdict(selected),
+    }
+
+
 def select(
     items: list[Item],
     initial: NoteSettings,
@@ -455,7 +522,7 @@ def verify_frozen(experiment: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("experiment", type=Path)
-    parser.add_argument("--action", choices=("fit", "tune", "test"), required=True)
+    parser.add_argument("--action", choices=("fit", "tune", "extensions", "test"), required=True)
     parser.add_argument("--fold", choices=("1", "2", "3", "product", "multi", "all"), default="all")
     parser.add_argument(
         "--results", type=Path, help="Separate result directory for an audit replay"
@@ -474,6 +541,42 @@ def main() -> None:
     result_root = args.results or e / "round2-test"
     multi_requested = args.fold in ("multi", "all")
     warnings.filterwarnings("ignore", message="No reference chords were comparable")
+    if args.action == "extensions":
+        if (e / "FROZEN.sha256").exists():
+            raise ValueError("The round is frozen; do not reselect extensions")
+        groups = (*folds, "multi") if multi_requested else folds
+        for group in groups:
+            folder = output / group
+            if (folder / "extension-search.json").exists():
+                raise ValueError(f"Extension search already completed for {group}")
+            config, weights, note_weights = load_selection(folder)
+            history = json.loads((folder / "tuning.json").read_text())
+            if history.get("stopped"):
+                write(folder / "extension-search.json", {"skipped": history["stopped"]})
+                continue
+            if group in ("multi", "product"):
+                items = read_items(e / "slakh-auto4-tune.json", cache / "slakh-auto4", "tune")
+                if group == "multi":
+                    items += read_items(e / "aam-tune-manifest.json", cache / "aam-auto", "tune")
+                else:
+                    items += read_items(e / "aam-tune-dsp-manifest.json", cache / "aam-dsp", "tune")
+                    items += read_items(e / "guitar-auto4.json", cache / "guitar-auto4", "tune")
+            else:
+                items = guitar_fold(
+                    read_items(auto, cache / "guitar-auto", "tune"), group, test=False
+                )
+            selected, result = search_extensions(items, config, weights, note_weights)
+            write(folder / "selection-before-extension-search.json", asdict(config))
+            write(folder / "selection.json", asdict(selected))
+            write(folder / "extension-search.json", result)
+            print(
+                group,
+                result["initial_score"],
+                result["selected_score"],
+                selected.extensions,
+                flush=True,
+            )
+        return
     if args.action in ("fit", "tune"):
         if (e / "FROZEN.sha256").exists():
             raise ValueError("The round is frozen; do not reselect settings")

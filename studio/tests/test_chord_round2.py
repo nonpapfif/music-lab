@@ -144,6 +144,10 @@ def test_seventh_half_diminished_and_extension_refinement() -> None:
     assert refine_symbol(SYMBOLS.index("C"), notes * 0, bass, duration, 2, config) == "C"
     notes[:, [0, 4, 7, 10, 2]] = 0.2
     assert refine_symbol(SYMBOLS.index("C"), notes, bass, duration, 2, config) == "C9"
+    strict_seventh = replace(config, seventh_mass=0.21)
+    assert refine_symbol(SYMBOLS.index("C7"), notes, bass, duration, 2, strict_seventh) == "C7"
+    independent = replace(strict_seventh, extension_mass=0.14, extension_cells=0.65)
+    assert refine_symbol(SYMBOLS.index("C7"), notes, bass, duration, 2, independent) == "C9"
     assert (
         refine_symbol(SYMBOLS.index("C"), notes, bass, duration, 2, replace(config, extensions=()))
         == "C7"

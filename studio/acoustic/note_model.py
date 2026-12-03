@@ -59,7 +59,7 @@ class BasicPitch:
         opts.intra_op_num_threads = 2
         self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
-    def predict(self, x: Audio) -> list[NoteSpan]:
+    def predict(self, x: Audio, *, family: str | None = None) -> list[NoteSpan]:
         # Align each block independently to original sample time to avoid clock drift.
         advance = WINDOW - 2 * MARGIN * HOP
         padded = np.pad(x.astype(np.float32), (MARGIN * HOP, WINDOW))
@@ -78,11 +78,14 @@ class BasicPitch:
         activity = np.concatenate(notes)[:count]
         attacks = np.concatenate(onsets)[:count]
         spans: list[NoteSpan] = []
+        # The guitar thresholds were selected on GuitarSet and Slakh tuning
+        # cohorts and improved both held-out datasets.
+        frame_threshold, onset_threshold = (0.47, 0.70) if family == "guitar" else (0.29, 0.52)
         for k in range(activity.shape[1]):
-            mask = activity[:, k] >= 0.29
+            mask = activity[:, k] >= frame_threshold
             edges = np.flatnonzero(np.diff(np.r_[False, mask, False]))
             attack_peaks = signal.find_peaks(
-                attacks[:, k], height=0.52, distance=7, prominence=0.16
+                attacks[:, k], height=onset_threshold, distance=7, prominence=0.16
             )[0]
             for a, b in edges.reshape(-1, 2):
                 cuts = [a, *attack_peaks[(attack_peaks > a + 6) & (attack_peaks < b - 6)], b]

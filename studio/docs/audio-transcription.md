@@ -33,6 +33,13 @@ MIDI uses 120 BPM to encode elapsed time. Use the exact stem IDs from `inspect-s
 The flag `--stem` can be repeated. [Model and pilot inventory](transcription-migration-inventory.md)
 covers source versions, local checkpoints, TabCNN, Tsumugi, and MuScriptor.
 
+For explicitly labeled guitar stems, Basic Pitch uses frame threshold 0.47 and onset-peak
+threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder changes only
+note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar
+tuning splits and measured on their separate test splits: GuitarSet onset+pitch F1 0.640 to
+0.797 (80 human-performed recordings), Slakh guitar F1 0.643 to 0.659 (50 MIDI-rendered stems).
+See the [evaluation harness and method](../research/transcription_gt/README.md).
+
 ## Entry points
 
 `audio_transcription.py` validates the input bundle and dispatches the selected action.

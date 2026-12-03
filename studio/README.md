@@ -43,5 +43,8 @@ worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studi
 The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
 See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 
+The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
+raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
+
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

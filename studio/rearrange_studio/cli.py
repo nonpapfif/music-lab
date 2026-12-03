@@ -38,7 +38,8 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.add_argument(
         "--tsumugi-bass", action="store_true", help="Use Music Copy's local bass transcription"
     )
-    pipeline.add_argument(
+    pitch_decoder = pipeline.add_mutually_exclusive_group()
+    pitch_decoder.add_argument(
         "--synth-pitch-ranker",
         action="store_true",
         help="Opt into the experimental MiniFreak synth pitch hypothesis ranker",
@@ -60,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
             "and EG-IPT DI clips (3/3, 29.2–100%%), "
             "but 33 false cues on four alternate-picked scales (3.06/min)"
         ),
+    )
+    pitch_decoder.add_argument(
+        "--synth-pitch-combined",
+        action="store_true",
+        help="Opt into the measured general synth timing and pitch combiner",
     )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
@@ -115,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
                     synth_pitch_ranker=args.synth_pitch_ranker,
                     guitar_palm_mute=args.guitar_palm_mute,
                     guitar_pull_off=args.guitar_pull_off,
+                    synth_pitch_combined=args.synth_pitch_combined,
                 ),
             )
         key = job.key

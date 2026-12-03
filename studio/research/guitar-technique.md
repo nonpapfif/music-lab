@@ -3,20 +3,30 @@
 The model-assisted guitar stem path in `acoustic/transcription.py` reuses the existing
 Basic Pitch candidates and source sample clock. Pitch-local normalized autocorrelation
 measures continuous pitch, and short-window energy and attack measurements characterize
-the excitation. Only the palm-mute candidate is retained for standalone recordings. A score of at least
-one means the feature thresholds passed; it is not a calibrated probability.
+the excitation. The palm-mute candidate is retained as an explicit opt-in for
+standalone recordings, **off by default**. Its frozen independent-player TAB precision
+at 50 ms is **67.35% DI / 66.00% amp**, below the 80% target. A score of at least one
+means the feature thresholds passed; it is not a calibrated probability.
 
 Only a retained monophonic source attack with compatible guitar fingering receives the
 note-linked `P.M.` mark. The TAB PDF includes a step and string cue; staff and
 TAB MusicXML include `technical/other-technical`. This is evidence, not a verified playing instruction.
-The rendered guide remains unchanged. The source gate requires a standalone, explicitly
-supplied guitar-family stem with exactly the same decoded samples as the input reference.
+The rendered guide remains unchanged. Set `--guitar-palm-mute` in `studio run` to
+request the experimental marks:
+
+```sh
+python -m studio run guitar.wav runs --backend auto --stem guitar=guitar.wav --guitar-palm-mute
+```
+
+The source gate still requires a standalone, explicitly supplied guitar-family stem
+with exactly the same decoded samples as the input reference.
 This deliberately withholds marks from separate supplied stems (even genuine recordings
 without verifiable isolation), built-in separator estimates, prepared recording manifests
 including song-agent forwarding, unseparated mixes and DSP-only analysis. All guitar aliases
 use the same eligibility map as transcription, without changing arrangement roles.
-Earlier `guitar-articulation-v1` evidence lacked this gate and is ignored on re-render;
-reanalyze a standalone recording to obtain current evidence. The frozen vibrato candidate
+Earlier `guitar-articulation-v1` evidence lacked this gate and is ignored on re-render.
+A source without the explicit opt-in also prints no marks, including pre-option v2
+evidence. Reanalyze a standalone recording with opt-in to obtain marked output. The frozen vibrato candidate
 failed the independent-player precision target and is not printed. Bend, slide, legato,
 dead-note and harmony effects are not silently encoded as other techniques.
 
@@ -54,9 +64,10 @@ The score harness uses a fixed 120 BPM grid4 without label alignment, saves actu
 MusicXML, compares its unmarked notes to the no-marks control, and reports primary 50 ms
 pitch/onset matches, secondary 100 ms matches for Guitar-TECHS pickup synchronization
 uncertainty, and offset tolerance max(50 ms, 20% of reference duration).
-The score harness explicitly admits labelled dedicated recordings; never use it as an
-isolation check on arbitrary separator outputs. Saved-source replay requires current
-source-gated evidence; regenerate pre-gate sources.
+The research-only score harness explicitly opts in on labelled dedicated recordings,
+including saved v2 sources; never use it as an isolation check on arbitrary separator
+outputs. Saved-source replay requires current source-gated evidence; regenerate
+pre-gate v1 sources.
 The paired intervals resample whole recordings and fixed 16-second blocks.
 The single independent Guitar-TECHS player has only one exercise recording per class, so
 the block interval is conditional on this player's recorded performances.
@@ -82,10 +93,10 @@ multi-feature threshold grids on tuning only. The report under the external expe
 folder records the exact selections and test results. The full two-class candidate was
 frozen at original commit `664b1f8` (rebased as `ace878e`). The retained palm-mute rule
 improves held-out P2 TAB F1 from zero but fails the frozen primary 80% precision target:
-50 ms precision 67.3% DI and 66.0% amp, F1 .373 and .371, FP/min .534 and .567.
+50 ms precision 67.35% DI and 66.00% amp, F1 .373 and .371, FP/min .534 and .567.
 The 100 ms secondary endpoint reaches 81.6% and 82.0%, not a primary pass.
-No numerical threshold was changed on P2; this is a candidate requiring further
-independent validation, not a claim of release-gate acceptance.
+No numerical threshold was changed on P2. Keep default notation unchanged while
+the opt-in candidate awaits further independent validation.
 The independent onset-only dead-note experiment (`research.guitar_dead_note`) does not add
 notes or infer their strings. Raw-note candidates and feature
 values are machine evidence; neither the review nor a player's musical judgement is

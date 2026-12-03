@@ -136,6 +136,7 @@ def score_item(item: Record, profile: Record, output: Path, tabcnn: bool = False
         "steps_per_beat": 4,
         "timeline": timeline,
         "phrases": phrases,
+        "guitar_palm_mute": True,
     }
     return render_source(item["id"], source, profile, output)
 
@@ -157,6 +158,9 @@ def render_saved_item(item: Record, profile: Record, output: Path, saved: Path) 
             phrase["guitar_technique_evidence"] = marks
         else:
             phrase.pop("guitar_technique_evidence", None)
+    # Labelled dedicated-recording evaluation explicitly opts in, including
+    # pre-option v2 saved evidence. The product never opts in old sessions.
+    source["guitar_palm_mute"] = True
     return render_source(item["id"], source, profile, output)
 
 

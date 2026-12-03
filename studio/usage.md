@@ -120,6 +120,30 @@ The dry mix is `guide.wav`. When a measured cue matches a declared performer eff
 `guide-effects.wav` auditions the same arrangement and timing with that live approximation.
 The cue sheet identifies the device, measurement and bypass point. Personal FLACs stay dry.
 
+## Experimental guitar palm-mute marks
+
+Default scores do not print estimated palm muting. To review experimental `P.M.`
+candidates on a standalone guitar recording, pass `--guitar-palm-mute` and explicitly
+supply the same recording as a guitar stem:
+
+```sh
+uv run --locked python -m studio run guitar.wav runs --backend auto \
+  --stem guitar=guitar.wav --guitar-palm-mute
+```
+
+The held-out exact-pitch/50 ms TAB precision was **67.35% DI / 66.00% amp**, below
+the frozen 80% target. Review marks before playing; roughly one in three emitted
+marks failed that matching criterion. The option does not enable marks for
+separator estimates, prepared recording manifests, distinct supplied stems or
+DSP-only analysis. It does not change notes, fingering, timing or playback.
+
+The explicit selection is saved with the session and retained on retry, re-render
+and reanalysis. API callers can request it with
+`AnalysisOptions(guitar_palm_mute=True)` and turn it off on reanalysis with
+`AnalysisOptions(guitar_palm_mute=False)`. Older/default sources with no opt-in
+suppress marks even if experimental evidence is present. See
+[the frozen guitar technique evaluation](research/guitar-technique.md).
+
 ## Music Copy workflows
 
 Use the Studio CLI to prepare or resume a recording and run a local-first stem plan.

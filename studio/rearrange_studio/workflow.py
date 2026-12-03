@@ -189,6 +189,7 @@ def analyze(folder: Path, state: Data) -> Data:
                 stems=stems,
                 backend=state["backend"],
                 tsumugi_bass=state.get("tsumugi_bass", False),
+                guitar_palm_mute=state.get("guitar_palm_mute") is True,
             )
             source["title"] = state["title"]
             save(path / "source.json", source)

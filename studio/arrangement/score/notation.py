@@ -487,7 +487,9 @@ def score_xml(
                     lyrics=lyrics,
                     flats=flats,
                     part_id=part_id,
-                    guitar_articulations=guitar_marks(phrase, assignment, times),
+                    guitar_articulations=guitar_marks(
+                        phrase, assignment, times, enabled=src.get("guitar_palm_mute") is True
+                    ),
                 )
             offset += len(times)
     ET.indent(root)

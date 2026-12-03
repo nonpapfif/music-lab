@@ -91,11 +91,13 @@ class ScoreMarkings:
                 for region in regions
                 for bar in range(region["start_bar"], region["end_bar"] + 1)
             }
-            self.key_changes = {
-                bar: local.get(bar)
-                for bar in range(1, count + 1)
-                if local.get(bar) != local.get(bar - 1)
-            }
+            self.key_changes = {}
+            previous_key: str | None = None
+            for bar in range(1, count + 1):
+                effective = local.get(bar, self.key)
+                if effective != previous_key:
+                    self.key_changes[bar] = effective
+                previous_key = effective
         self.sections: dict[int, list[str]] = defaultdict(list)
         for index, section in enumerate(source.get("sections", []), 1):
             bar = section["start_bar"]

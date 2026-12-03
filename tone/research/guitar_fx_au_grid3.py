@@ -27,7 +27,8 @@ from research.guitar_fx_round3 import assess, fit, measure, with_gain_probe
 COUNTS = {"train": 18, "tune": 10, "test": 12}
 
 
-def render_grid(output: Path, prior: Path, split: str, name: str) -> None:
+def render_grid(output: Path, prior: Path, split: str, name: str,
+                seed_offset: int = 0) -> None:
     out = output/"renders"
     out.mkdir(exist_ok=True, parents=True)
     plugin: Any = load_plugin(f"/Library/Audio/Plug-Ins/Components/Archetype {name} X.component")
@@ -48,7 +49,7 @@ def render_grid(output: Path, prior: Path, split: str, name: str) -> None:
         receipt = out/f"{key}.json"
         if receipt.exists():
             continue
-        seed = 20261203+10000*NAMES.index(name)+1000*list(COUNTS).index(split)+case
+        seed = 20261203+10000*NAMES.index(name)+1000*list(COUNTS).index(split)+case+seed_offset
         rng = np.random.default_rng(seed)
         flags = tuple(int(v) for v in rng.integers(0, 2, 5))
         if name == "Cory Wong" and case%3 < 2:

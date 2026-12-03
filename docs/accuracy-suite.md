@@ -172,9 +172,17 @@ history. It revalidates every previously frozen file, fast/full case and histori
 allows explicitly added cohorts/metrics, and measures the current production path
 on all full cases. It refuses broken alias equality, integration parity, and
 physical artifact validity. Each area's complete result and fresh inventory are
-written to a new SSD run; the previous lock, candidate lock, and all changed
-fast/full metric values and counts are saved alongside the summary. Only after
-every area completes does it atomically replace the tracked lock. Existing noise
+written to a new SSD run; the previous lock, candidate lock, all changed
+fast/full metric values and counts, and changed individual full-case metric
+values are saved alongside the summary. Eligibility is compared against the
+previously adopted full receipt, not the historical prediction. Even a
+full-only swap with identical counts and means is listed by case ID and
+metric in `baseline-changes.json`. By default any changed eligibility
+rejects the refresh and leaves the previous lock byte-identical.
+After reviewing each changed case, explicitly rerun with
+`--refresh-baseline --accept-eligibility-changes` to allow adoption;
+the summary records the accepted changes. Only after every area completes
+and this check passes does the command atomically replace the tracked lock. Existing noise
 tolerances cannot widen. Newly covered deterministic endpoints use the same
 1e-9 floor; no population spread is treated as noise.
 

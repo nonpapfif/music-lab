@@ -117,6 +117,58 @@ def shape_for(notes: list[int], setup: InstrumentSetup, fixed: dict[int, int]) -
     return {"hands": hands} if hands is not None else None
 
 
+def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
+    """Repair preexisting core shapes that exceed the Telecaster's physical fret limit."""
+    guitars = [row for row in rows if row["status"] == "assigned" and row["instrument"] == "guitar"]
+    if not any(
+        f > 21 for row in guitars for shape in row["technique"] for _, f in shape["string_fret"]
+    ):
+        return
+    setups = {
+        (p.name, setup.equipment): setup
+        for p in roster
+        for setup in p.setups
+        if setup.instrument == "guitar"
+    }
+    previous: dict[str, tuple[Record, dict[int, int]]] = {}
+    for row in sorted(guitars, key=lambda r: r["bar"]):
+        setup = setups[row["player"], row["equipment"]]
+        prior = previous.get(row["player"])
+        last: dict[int, int] = {}
+        if (
+            prior
+            and prior[0]["bar"] == row["bar"] - 1
+            and all(prior[0][key] == row[key] for key in ("source_instrument", "base_role"))
+        ):
+            last = prior[1]
+        for step, (cell, held, shape) in enumerate(
+            zip(row["cells"], row["continuations"], row["technique"])
+        ):
+            fixed = {n: last[n] for n in held if n in last}
+            if any(f > 21 for _, f in shape["string_fret"]):
+                notes = list(cell)
+                new_shape = shape_for(notes, setup, fixed) or shape_for(notes, setup, {})
+                while new_shape is None:
+                    ordered = sorted(notes)
+                    removable = ordered[1:-1] or ordered[:-1] or ordered
+                    drop = min(removable, key=lambda n: (n not in held, n))
+                    notes.remove(drop)
+                    new_shape = shape_for(notes, setup, fixed) or shape_for(notes, setup, {})
+                    change = "chord reduced to fit the 21-fret guitar"
+                    if change not in row["changes"]:
+                        row["changes"].append(change)
+                row["cells"][step] = cell = notes
+                row["technique"][step] = shape = new_shape
+            current = positions(cell, shape)
+            new_holds = [n for n in held if n in current and n in last and current[n] == last[n]]
+            if new_holds != held:
+                row["continuations"][step] = new_holds
+                if "held note rearticulated for the 21-fret guitar" not in row["changes"]:
+                    row["changes"].append("held note rearticulated for the 21-fret guitar")
+            last = current
+        previous[row["player"]] = (row, last)
+
+
 @dataclass
 class Realization:
     cells: Cells

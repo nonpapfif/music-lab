@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 
 from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
 from arrangement.guitar_voicing import split_guitar_voices
-from arrangement.nonband_cover import additional_source, cover_sources
+from arrangement.nonband_cover import additional_source, cover_sources, enforce_live_frets
 from arrangement.percussion_parts import performed_bars, share_percussion
 from arrangement.playability import (
     Choice,
@@ -239,6 +239,7 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     maintain_holds(decisions)
     decisions = split_guitar_voices(source, roster, decisions)
     if cover:
+        enforce_live_frets(roster, decisions)
         cover_sources(source, roster, decisions)
     return decisions
 

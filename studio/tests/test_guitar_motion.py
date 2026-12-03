@@ -127,9 +127,24 @@ def test_motion_pair_must_survive_recognized_string_and_grid(kind: str, tmp_path
         "slide": "Slide up to fret 7",
         "pull_off": "P from fret 7",
     }[kind]
-    marks = guitar_marks(p, assignment, (0.5,) * 4)
+    assert not guitar_marks(p, assignment, (0.5,) * 4)
+    marks = guitar_marks(p, assignment, (0.5,) * 4, pull_off_enabled=True)
     assert list(marks.values()) == [[expected]]
     tracks = list(parts(source, profile, decisions))
+    # Old saved evidence without an explicit selection must not print in either writer.
+    default_staff = score_xml("Motion", 120, tracks, decisions, source, True)
+    assert not ET.fromstring(default_staff).findall(".//other-technical")
+    default_pdf = tmp_path / "default-tab.pdf"
+    tab_pdf(
+        source,
+        tracks[0][0],
+        decisions,
+        ScoreClock.from_source(source, 1),
+        default_pdf,
+        default_staff,
+    )
+    assert expected not in "\n".join(page.extract_text() for page in PdfReader(default_pdf).pages)
+    source["guitar_pull_off"] = True
     staff = score_xml("Motion", 120, tracks, decisions, source, True)
     xml = tab_xml(staff, "guitar")
     control = tab_xml(score_xml("Motion", 120, tracks, decisions, base, True), "guitar")
@@ -139,10 +154,10 @@ def test_motion_pair_must_survive_recognized_string_and_grid(kind: str, tmp_path
     tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, staff)
     assert expected in "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
     assignment["technique"][2]["string_fret"] = [[2, later - 59]]
-    assert not guitar_marks(p, assignment, (0.5,) * 4)
+    assert not guitar_marks(p, assignment, (0.5,) * 4, pull_off_enabled=True)
     assignment["technique"][2]["string_fret"] = [[1, later_fret]]
     p["musician_edited_steps"] = [1]
-    assert not guitar_marks(p, assignment, (0.5,) * 4)
+    assert not guitar_marks(p, assignment, (0.5,) * 4, pull_off_enabled=True)
 
 
 def test_protocol_labels_pair_at_most_one_mark_per_window() -> None:
@@ -173,8 +188,9 @@ def test_protocol_labels_pair_at_most_one_mark_per_window() -> None:
     "origin", ["user_supplied", "demucs_estimate", "aligned_stem", "unseparated_mix"]
 )
 @pytest.mark.parametrize("dedicated", [False, True])
+@pytest.mark.parametrize("enabled", [False, True])
 def test_motion_route_uses_shared_guitar_alias_and_isolation_gate(
-    alias: str, origin: str, dedicated: bool, monkeypatch: pytest.MonkeyPatch
+    alias: str, origin: str, dedicated: bool, enabled: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[object, ...]] = []
 
@@ -194,11 +210,11 @@ def test_motion_route_uses_shared_guitar_alias_and_isolation_gate(
             "cell_starts": [0.0, 0.25, 0.5, 0.75],
         }
     ]
-    result = GridTranscriber(CachedBasicPitch(notes), dedicated_guitar=dedicated).transcribe(
-        alias, origin, x, timeline, 2, 2
-    )
+    result = GridTranscriber(
+        CachedBasicPitch(notes), dedicated_guitar=dedicated, guitar_pull_off=enabled
+    ).transcribe(alias, origin, x, timeline, 2, 2)
     assert result["model_notes"] and result["model_notes"][0]["pitch"] == 69
-    assert bool(calls) == (dedicated and origin == "user_supplied")
+    assert bool(calls) == (enabled and dedicated and origin == "user_supplied")
 
 
 @pytest.mark.parametrize(

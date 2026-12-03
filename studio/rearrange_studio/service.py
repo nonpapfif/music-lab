@@ -46,6 +46,7 @@ class AnalysisOptions:
     tsumugi_bass: bool | None = None
     synth_pitch_ranker: bool | None = None
     guitar_palm_mute: bool | None = None
+    guitar_pull_off: bool | None = None
 
     def validate(self) -> None:
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
@@ -159,6 +160,7 @@ class StudioService:
                 **({"tsumugi_bass": True} if options.tsumugi_bass else {}),
                 **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
+                **({"guitar_pull_off": True} if options.guitar_pull_off is True else {}),
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference
@@ -216,6 +218,10 @@ class StudioService:
             options.guitar_palm_mute or "guitar_palm_mute" in state
         ):
             settings["guitar_palm_mute"] = options.guitar_palm_mute
+        if options.guitar_pull_off is not None and (
+            options.guitar_pull_off or "guitar_pull_off" in state
+        ):
+            settings["guitar_pull_off"] = options.guitar_pull_off
 
         def work() -> Data:
             return {**analyze(directory, {**state, **settings}), **settings}

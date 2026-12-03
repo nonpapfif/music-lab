@@ -2,9 +2,11 @@
 
 Round-one palm-mute detection is independent of the round-two motion candidate. The
 normal model-assisted Studio guitar-stem route uses the existing Basic Pitch guitar
-decoder, source grid and allocation. Only pull-off passed the independent observed
-precision gate. Its cue is available on a dedicated user-supplied guitar recording
-whose decoded waveform equals the direct reference; prepared/bundled/estimated
+decoder, source grid and allocation. Pull-off passed the initial observed positive
+cohort gate but later failed alternate-picked scale controls (33 false marks,
+3.06/min). It is experimental, off by default, and available with explicit
+`--guitar-pull-off` on a dedicated user-supplied guitar recording whose decoded
+waveform equals the direct reference. Prepared/bundled/estimated
 and mix inputs abstain. A prepared session remains ineligible after clock changes,
 reopening and rerendering, even if its old analysis has technique evidence.
 Aligned/estimated separator outputs and mix-only transcription cannot emit
@@ -80,7 +82,18 @@ explicitly simulate pitch motion; they are not recorded guitarists.
 Evaluate these endpoints separately, never combine them into a purported note-event F1.
 The prespecified acceptance rules used observed precision, not lower confidence
 bounds. The corrected counts pass the original gates, but the precision intervals
-are wide; default cues are review hypotheses, not population guarantees.
+are wide. Additional negative-control review of four Guitar-TECHS P2 alternate-
+picked scales found 10/12/3/8 wrong pull-off cues (33 in about 647 s, 3.06/min,
+over the 0.5/min gate), and ten chord recordings had none. Only the explicitly
+opted-in pull-off policy is available. Research replay explicitly enables the
+motion writer when comparing that frozen policy. Strict palm-mute remains the
+only direct-input default and produced zero marks on the four scales or ten
+chord recordings and 405 unique IDMT ordinary controls (312 single-note, 88
+chord, 5 excerpts). Exact one-sided 95% upper bound on the probability of a
+similar independent IDMT control file having at least one false mark is
+1 − 0.05^(1/405) = 0.737%. This is a scoped file-level bound, not population
+precision or general note accuracy. See the second review and updated external
+REPORT.md for actual default/opt-in CLI replays.
 The separator replay lacks technique labels; count candidate marks, not accuracy,
 and leave the product origin gate closed. All media and model weights remain outside Git.
 

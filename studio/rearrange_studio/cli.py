@@ -51,6 +51,16 @@ def main(argv: list[str] | None = None) -> int:
             "50 ms TAB precision 85.37%% DI / 91.18%% amp; some hardware transfers below 80%%"
         ),
     )
+    pipeline.add_argument(
+        "--guitar-pull-off",
+        action="store_true",
+        help=(
+            "Experimental standalone guitar pull-off cues (default off); "
+            "observed precision 100%% on Oslo windows (4/4, 95%% interval 39.8–100%%) "
+            "and EG-IPT DI clips (3/3, 29.2–100%%), "
+            "but 33 false cues on four alternate-picked scales (3.06/min)"
+        ),
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -104,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
                     tsumugi_bass=args.tsumugi_bass,
                     synth_pitch_ranker=args.synth_pitch_ranker,
                     guitar_palm_mute=args.guitar_palm_mute,
+                    guitar_pull_off=args.guitar_pull_off,
                 ),
             )
         key = job.key

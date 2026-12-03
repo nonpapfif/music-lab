@@ -343,15 +343,52 @@ def test_prepared_guitar_provenance_survives_clock_changes(
     library = tmp_path / "library"
     audio = bundle / "audio.flac"
     args = ["--profile", "band-live", "--stem", f"lead-guitar={audio}"]
-    # A direct upload of the identical waveform must still activate both real detectors.
+    # Default on the identical waveform must print strict PM but never a pull-off.
     assert (
         main(["run", str(audio), str(library), "--bpm", "120", "--first-downbeat", "0", *args]) == 0
+    )
+    default = json.loads(capsys.readouterr().out)
+    default_tab = (Path(default["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+    assert "P from fret" not in default_tab
+    assert "P.M." in default_tab
+    # The opted-in direct upload must still activate both real detectors.
+    assert (
+        main(
+            [
+                "run",
+                str(audio),
+                str(library),
+                "--bpm",
+                "120",
+                "--first-downbeat",
+                "0",
+                "--guitar-pull-off",
+                *args,
+            ]
+        )
+        == 0
     )
     direct = json.loads(capsys.readouterr().out)
     assert "P from fret" in (Path(direct["arrangement"]) / "parts/P2.tab.musicxml").read_text()
     assert "P.M." in (Path(direct["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+    for name in ("guide.mid", "guide.wav"):
+        assert (Path(direct["arrangement"]) / name).read_bytes() == (
+            Path(default["arrangement"]) / name
+        ).read_bytes()
+    direct_source = json.loads(Path(direct["source"]).read_text())
+    default_source = json.loads(Path(default["source"]).read_text())
+    assert direct_source["guitar_pull_off"] is True
+    assert "guitar_pull_off" not in default_source
+    assert {
+        m["kind"] for p in default_source["phrases"] for m in p.get("guitar_technique_evidence", [])
+    } == {"palm_mute"}
+    assert {
+        m["kind"] for p in direct_source["phrases"] for m in p.get("guitar_technique_evidence", [])
+    } == {"palm_mute", "pull_off"}
 
-    assert main(["run", str(bundle / "manifest.json"), str(library), *args]) == 0
+    assert (
+        main(["run", str(bundle / "manifest.json"), str(library), "--guitar-pull-off", *args]) == 0
+    )
     prepared = json.loads(capsys.readouterr().out)
     key = prepared["session"]
 
@@ -369,6 +406,7 @@ def test_prepared_guitar_provenance_survives_clock_changes(
     try:
         state = service.detail(key)
         assert state["document"]["steps_per_beat"] == 2
+        assert state["guitar_pull_off"] is True
         assert_abstains(state)
         assert_rendered(service, state)
         service.reanalyze(
@@ -377,6 +415,7 @@ def test_prepared_guitar_provenance_survives_clock_changes(
         state = service.detail(key)
         assert state["prepared_reference"] is None
         assert state["document"]["steps_per_beat"] == 4
+        assert state["guitar_pull_off"] is True
         assert_abstains(state)
 
         # Emulate an earlier faulty saved analysis on this clock, then re-render it.
@@ -409,7 +448,9 @@ def test_prepared_guitar_provenance_survives_clock_changes(
     try:
         state = service.detail(key)
         service.reanalyze(
-            key, state["revision"], AnalysisOptions("auto", 4, 120, 0, 2, guitar_palm_mute=True)
+            key,
+            state["revision"],
+            AnalysisOptions("auto", 4, 120, 0, 2, guitar_palm_mute=True, guitar_pull_off=True),
         ).future.result(timeout=60)
         state = service.detail(key)
         assert state["document"]["steps_per_beat"] == 2
@@ -418,6 +459,30 @@ def test_prepared_guitar_provenance_survives_clock_changes(
             key, ArrangementRequest(state["revision"], presets()["band-live"], [])
         ).future.result(timeout=60)
         assert_rendered(service, service.detail(key))
+
+        # On reopening an opted-in direct session, keep the selection unless changed.
+        # Broad PM is independent, and cannot implicitly enable pull-offs.
+        direct_key = direct["session"]
+        for choice, expected in ((None, True), (False, False), (None, False), (True, True)):
+            state = service.detail(direct_key)
+            service.reanalyze(
+                direct_key,
+                state["revision"],
+                AnalysisOptions(
+                    "auto", 4, 120, 0, 4, guitar_palm_mute=True, guitar_pull_off=choice
+                ),
+            ).future.result(timeout=60)
+            state = service.detail(direct_key)
+            assert state["status"] == "ready", state.get("error")
+            assert state["guitar_pull_off"] is expected
+            assert (state["document"].get("guitar_pull_off") is True) == expected
+            evidence = [
+                m
+                for p in state["document"]["phrases"]
+                for m in p.get("guitar_technique_evidence", [])
+            ]
+            assert bool([m for m in evidence if m["kind"] == "pull_off"]) == expected
+            assert any(m["method"] == METHOD and m["kind"] == "palm_mute" for m in evidence)
     finally:
         service.jobs.close()
 
@@ -462,9 +527,16 @@ def test_cli_palm_mute_opt_in_and_saved_session(
     with pytest.raises(SystemExit) as help_exit:
         main(["run", "--help"])
     assert help_exit.value.code == 0
-    help_text = capsys.readouterr().out
+    help_text = " ".join(capsys.readouterr().out.split())
     assert "--guitar-palm-mute" in help_text
     assert "85.37%" in help_text and "91.18%" in help_text and "80%" in help_text
+    assert "--guitar-pull-off" in help_text and "default off" in help_text
+    assert (
+        "100%" in help_text
+        and "4/4" in help_text
+        and "3/3" in help_text
+        and "3.06/min" in help_text
+    )
 
     service = StudioService(library)
     try:

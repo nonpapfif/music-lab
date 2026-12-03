@@ -195,8 +195,8 @@ def motions(
 
 
 MOTION_METHOD = "guitar-motion-v2"
-# The active set is reduced only by the predeclared independent acceptance gate.
-# Only pull-off passed the independent human and exact-clock precision gates.
+# Only pull-off passed the original independent point gates.
+# Alternate-picked scale controls failed, so production requires explicit opt-in.
 MOTION_KINDS = frozenset({"pull_off"})
 LEGATO_POLICIES = {
     "hammer_on": {

@@ -21,6 +21,7 @@ def analyze_audio(
     tsumugi_bass: bool = False,
     synth_pitch_ranker: bool = False,
     guitar_palm_mute: bool = False,
+    guitar_pull_off: bool = False,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(
         path,
@@ -36,4 +37,5 @@ def analyze_audio(
         tsumugi_bass=tsumugi_bass,
         synth_pitch_ranker=synth_pitch_ranker,
         guitar_palm_mute=guitar_palm_mute,
+        guitar_pull_off=guitar_pull_off,
     )

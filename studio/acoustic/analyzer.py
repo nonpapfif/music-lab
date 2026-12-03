@@ -56,6 +56,7 @@ class AudioAnalyzer:
         tsumugi_bass: bool = False,
         synth_pitch_ranker: bool = False,
         guitar_palm_mute: bool = False,
+        guitar_pull_off: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -228,6 +229,7 @@ class AudioAnalyzer:
                 ),
                 guitar_baseline=guitar_baseline,
                 guitar_palm_mute=guitar_palm_mute is True,
+                guitar_pull_off=guitar_pull_off is True,
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,
@@ -333,6 +335,8 @@ class AudioAnalyzer:
         }
         if guitar_palm_mute is True:
             source["guitar_palm_mute"] = True
+        if guitar_pull_off is True:
+            source["guitar_pull_off"] = True
         if prepared_reference is not None:
             source.update(
                 recording_id=prepared_reference["recording_id"],

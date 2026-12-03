@@ -8,7 +8,7 @@ from research.live_separation_conditions import render, rms
 
 
 @pytest.mark.parametrize(
-    "condition", ["clean", "room", "crowd", "bleed", "compression", "mono", "live"]
+    "condition", ["clean", "room", "crowd", "bleed", "compression", "mono", "live", "live-opus"]
 )
 def test_live_conditions_keep_additive_and_overlapping_references(condition: str) -> None:
     rng = np.random.default_rng(5)

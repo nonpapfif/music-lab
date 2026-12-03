@@ -41,7 +41,8 @@ hashes. All in-mix source contributions undergo the same room/spill/crossfeed an
 compression gain where applicable. Synthetic crowd noise is separate from the instrument
 references. Lossy codecs change the mixture only; their residual counts as distortion.
 The individually isolated conditions are room, crowd, bleed, compression, mono, AAC and
-Opus. The composite condition combines the first five and AAC. These are controlled
+Opus. The composite conditions `live` and `live-opus` combine the first five with
+AAC and Opus, respectively. These are controlled
 proxies, not measurements of a specific venue.
 
 The separator calls the production Music Copy single-job entry point for SW Fixed and
@@ -73,6 +74,33 @@ tails in otherwise silent frames as instrument activity. It retains the unmodifi
 standard SDR rather than replacing it.
 `research.score_profile_bundle` scores a published live-profile bundle against labelled
 references and its retained component renders, accounting for source preparation gain.
+
+## Frozen live-video guitar and keyboard comparison
+
+`research.fetch_slakh_live` downloads a pinned mirror of Slakh2100 redux (CC BY 4.0).
+It freezes eight official validation tracks and 24 different official test tracks with
+active paired guitar/keyboard labels. It checks the full source sum against the
+original mix and takes the first qualifying 15-second window, without using model
+outputs for selection. Each split is balanced by synth presence and AAC/Opus.
+
+```sh
+"$EXP/eval-venv/bin/python" -m research.fetch_slakh_live --output "$EXP/round2"
+"$EXP/eval-venv/bin/python" -m research.live_round2 prepare --root "$EXP/round2"
+# Only run while holding the shared model inference lock.
+"$EXP/eval-venv/bin/python" -m research.live_round2 run --root "$EXP/round2" --minutes 50
+```
+
+Before the run, put the pinned anvuew BS Roformer dereverb
+[`config.yaml` and checkpoint](https://huggingface.co/anvuew/dereverb_bs_roformer/tree/bd5c6b55a429b4b74ce85fe5dcb690cfe36d91ec)
+in `round2/models`. The model is for the experiment only and its checkpoint SHA-256
+is checked. The run compares fixed SW and Mega routes, Mega subtype sums, weighted
+blends, pre/post dereverb chains and SW overlap 4. It freezes candidate choices on
+validation before opening test scores, saves paired track-level deltas, exact sign
+tests and deterministic 10,000-resample bootstrap intervals, and repeats the accepted
+routes on KBS and the verified official live recording. The latter requires the
+original documented video and its 44.1 kHz stereo FLAC in `round2/real-official`.
+The KBS recheck reuses the verified Round 1 component renders. No ground truth exists
+for either live recording.
 
 Run `make check` for offline tests. Check `metrics-*.json` and
 `priority-metrics-*.json` for the measured scores, and the worker jobs and logs for

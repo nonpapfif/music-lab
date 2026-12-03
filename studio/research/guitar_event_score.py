@@ -7,7 +7,7 @@ all note collision, phrase, allocation, continuation and string/fret guards rema
 import argparse
 import json
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from copy import deepcopy
 from dataclasses import asdict
 from functools import lru_cache
@@ -370,6 +370,36 @@ def summarize_validation(rows: list[Record], kind: str) -> Record:
     return result
 
 
+def many_item(job: tuple[Record, Record, Record, tuple[str, ...]]) -> dict[str, Record]:
+    item, model, profile, kinds = job
+    return {kind: item_eval((item, model, profile, kind)) for kind in kinds}
+
+
+def run_all(
+    input_path: Path, model_path: Path, output: Path, kinds: tuple[str, ...], workers: int
+) -> None:
+    model = load_model(model_path)
+    data = items(input_path)
+    profile = json.loads((Path(__file__).parents[1] / "profiles/band-live.json").read_text())
+    output.mkdir(parents=True, exist_ok=True)
+    rows: dict[str, list[Record]] = {kind: [] for kind in kinds}
+    with ProcessPoolExecutor(workers) as pool:
+        jobs = [pool.submit(many_item, (r, model, profile, kinds)) for r in data]
+        for i, future in enumerate(as_completed(jobs), 1):
+            for kind, row in future.result().items():
+                rows[kind].append(row)
+                dest = output / kind / "items" / row["cohort"] / (row["id"] + ".json")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(json.dumps(row))
+            if i % 10 == 0 or i == len(data):
+                print(i, len(data), row["cohort"], row["id"], flush=True)
+    for kind, values in rows.items():
+        values.sort(key=lambda r: (r["cohort"], r["id"]))
+        dest = output / kind
+        (dest / "per-item.json").write_text(json.dumps(values, indent=2))
+        (dest / "summary.json").write_text(json.dumps(summarize_validation(values, kind), indent=2))
+
+
 def run(input_path: Path, model_path: Path, output: Path, kind: str, workers: int) -> None:
     model = load_model(model_path)
     data = items(input_path)
@@ -393,7 +423,10 @@ if __name__ == "__main__":
     p.add_argument("features", type=Path)
     p.add_argument("model", type=Path)
     p.add_argument("output", type=Path)
-    p.add_argument("kind", choices=CLASSES)
+    p.add_argument("kind", choices=(*CLASSES, "all"))
     p.add_argument("--workers", type=int, default=3)
     args = p.parse_args()
-    run(args.features, args.model, args.output, args.kind, args.workers)
+    if args.kind == "all":
+        run_all(args.features, args.model, args.output, CLASSES, args.workers)
+    else:
+        run(args.features, args.model, args.output, args.kind, args.workers)

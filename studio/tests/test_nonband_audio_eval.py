@@ -68,3 +68,25 @@ def test_timbre_feature_tracks_pitch_and_is_finite() -> None:
     assert np.isfinite(result).all()
     assert result[-1] == pytest.approx(69 / 24)
     assert features(np.zeros_like(audio), span) == []
+
+
+def test_combined_trial_prefers_only_supported_overlapping_family_notes() -> None:
+    import numpy as np
+
+    from acoustic.features import RATE
+    from acoustic.note_model import NoteSpan
+    from research.nonband_audio.combined_trial import is_duplicate, suppress, suppress_cross_family
+
+    time = np.arange(RATE) / RATE
+    tone = np.sin(2 * np.pi * 440 * time)
+    note = NoteSpan(69, 0.1, 0.4, 0.8)
+    coincident = NoteSpan(69, 0.12, 0.43, 0.9)
+    repeated = NoteSpan(69, 0.5, 0.8, 0.9)
+    other_pitch = NoteSpan(70, 0.12, 0.43, 0.9)
+    assert is_duplicate(note, coincident)
+    assert not is_duplicate(note, repeated)
+    assert not is_duplicate(note, other_pitch)
+    assert suppress([note, repeated], tone, {"strings": ([coincident], tone)}, 0.5) == [repeated]
+    assert suppress([note], tone, {"strings": ([coincident], tone * 0.1)}, 0.5) == [note]
+    named = {"strings": ([note], tone), "brass": ([coincident, repeated], tone * 0.1)}
+    assert suppress_cross_family(named) == {"strings": [note], "brass": [repeated]}

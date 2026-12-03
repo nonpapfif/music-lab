@@ -12,6 +12,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from accuracy.core import Context, aggregate, digest, load, regressions, write
+from accuracy.refresh import (
+    baseline_changes,
+    invariant_failures,
+    master_entry,
+    receipt_items,
+    validate_inventory,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA = Path("/Volumes/external/music/experiments/accuracy-20261203")
@@ -38,55 +45,54 @@ AREAS = {
 }
 
 
-def worker(area, data, assets, output, full, inject, inventory):
+def worker(area, data, assets, output, full, inject, inventory, refresh=False):
+    if refresh and not full:
+        raise ValueError("Baseline refresh must run the entire frozen cohort")
     lock = None
+    previous = None
     if not inventory:
         entry = load(LOCK)["areas"][area]
         path = data / entry["inventory"]
         if digest(path) != entry["sha256"]:
             raise ValueError(f"Frozen inventory changed: {path}")
-        lock = load(path)
-        lock["noise"] = entry["noise"]
-        if "current_receipt" in entry:
-            override = entry["current_receipt"]
-            path = data / override["path"]
-            if digest(path) != override["sha256"]:
-                raise ValueError(f"Current-master baseline receipt changed: {path}")
-            recorded = load(path)
-            if recorded["area"] != area or recorded["mode"] != "full" or recorded["injected"]:
-                raise ValueError("Current-master baseline must be a normal full replay")
-            old = {(r["cohort"], r["id"]): r["expected"] for r in lock["full"]}
-            current = {}
-            for r in recorded["items"]:
-                key = (r["cohort"], r["id"])
-                if key in current or key not in old or r["expected"] != old[key]:
-                    raise ValueError("Current-master receipt uses a different frozen case")
-                if r["actual"].keys() != old[key].keys():
-                    raise ValueError("Current-master baseline has different metrics")
-                current[key] = r["actual"]
-            if current.keys() != old.keys():
-                raise ValueError("Current-master baseline is missing frozen cases")
-            lock["current_items"] = current
+        previous = load(path)
+        if not refresh:
+            lock = previous
+            lock["noise"] = entry["noise"]
+            if "current_receipt" in entry:
+                override = entry["current_receipt"]
+                path = data / override["path"]
+                if digest(path) != override["sha256"]:
+                    raise ValueError(f"Current-master baseline receipt changed: {path}")
+                lock["current_items"] = receipt_items(lock, load(path), area)
     context = Context(data, assets, output, lock, full, inject)
     _, module, function = AREAS[area]
     getattr(importlib.import_module(f"accuracy.{module}"), function)(context)
     if inventory:
         write(output / "inventory.json", context.inventory())
         return 0
+    if refresh:
+        fresh = context.inventory()
+        validate_inventory(previous, fresh)
+        write(output / "inventory.json", fresh)
+        context.frozen = fresh
     start = time.monotonic()
     rows = context.run()
     metrics = aggregate(rows)
     mode = "full" if full else "fast"
-    recorded = entry["baseline"][mode]
-    computed = {
-        "cases": len(rows),
-        "metrics": {
-            key: {"value": row["expected"], "n": row["expected_n"]} for key, row in metrics.items()
-        },
-    }
-    if recorded != computed:
-        raise ValueError("Recorded baseline summary does not match the frozen item metrics")
-    failures = regressions(metrics, lock["noise"])
+    if not refresh:
+        recorded = entry["baseline"][mode]
+        computed = {
+            "cases": len(rows),
+            "metrics": {
+                key: {"value": row["expected"], "n": row["expected_n"]}
+                for key, row in metrics.items()
+            },
+        }
+        if recorded != computed:
+            raise ValueError("Recorded baseline summary does not match the frozen item metrics")
+    failures = regressions(metrics, entry["noise"])
+    invariants = invariant_failures(area, rows) if refresh else []
     versions = {}
     for package in ("numpy", "scipy", "mir_eval", "onnxruntime", "pedalboard", "librosa"):
         try:
@@ -102,13 +108,17 @@ def worker(area, data, assets, output, full, inject, inventory):
         "items": rows,
         "failures": failures,
         "inputs": context.hashes,
-        "inventory_sha256": entry["sha256"],
+        "inventory_sha256": digest(output / "inventory.json") if refresh else entry["sha256"],
+        "refresh": refresh,
+        "invariant_failures": invariants,
         "python": sys.version,
         "packages": versions,
     }
     write(output / "result.json", report)
-    for line in failures:
+    for line in failures + invariants:
         print(line, flush=True)
+    if refresh:
+        return int(bool(invariants))
     return 2 if inject and not failures else int(bool(failures))
 
 
@@ -124,7 +134,7 @@ def run(args):
     tag = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     output = data / "accuracy-suite/runs" / tag
     output.mkdir(parents=True)
-    mode = "full" if args.full else "fast"
+    mode = "full" if args.full or args.refresh_baseline else "fast"
     overall = {
         "mode": mode,
         "injected": args.inject,
@@ -148,6 +158,17 @@ def run(args):
     if not args.inventory:
         overall["baseline_commit"] = freeze["baseline_commit"]
         overall["baseline_sha256"] = digest(LOCK)
+    if args.refresh_baseline:
+        if overall["git_status"]:
+            raise ValueError("Refresh requires a clean checkout")
+        master = subprocess.check_output(
+            ["git", "rev-parse", "origin/master"], cwd=ROOT, text=True
+        ).strip()
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", master, overall["git"]], cwd=ROOT, check=True
+        )
+        overall["refresh_master"] = master
+        write(output / "previous-lock.json", freeze)
     start = time.monotonic()
     for area in dict.fromkeys(args.area or AREAS):
         component = AREAS[area][0]
@@ -194,8 +215,10 @@ def run(args):
             "--output",
             str(dest),
         ]
-        if args.full:
+        if args.full or args.refresh_baseline:
             command.append("--full")
+        if args.refresh_baseline:
+            command.append("--refresh-baseline")
         if args.inject:
             command.append("--inject")
         if args.inventory:
@@ -224,9 +247,37 @@ def run(args):
         overall["areas"][area] = record
         print(f"{area}: exit {result.returncode} ({record['seconds']:.1f}s)", flush=True)
     overall["seconds"] = time.monotonic() - start
+    bad = any(r["exit_code"] or "error" in r for r in overall["areas"].values())
+    if args.refresh_baseline and not bad:
+        # Each worker used the historical inventory, but adoption takes all
+        # current measured values, including improvements and trade-offs.
+        candidate = {
+            **freeze,
+            "baseline_commit": master,
+            "baseline_source_commit": overall["git"],
+            "model_sha256": overall["model_sha256"],
+            "areas": {
+                area: master_entry(area, data, output / area, master, freeze["areas"][area])
+                for area in AREAS
+            },
+        }
+        write(output / "baseline-candidate.json", candidate)
+        write(output / "baseline-changes.json", baseline_changes(freeze, candidate))
+        if (
+            digest(LOCK) != overall["baseline_sha256"]
+            or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            != overall["git"]
+            or subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True).strip()
+        ):
+            raise ValueError("Checkout or prior lock changed during refresh; candidate not adopted")
+        pending = LOCK.with_suffix(".json.pending")
+        write(pending, candidate)
+        os.replace(pending, LOCK)
+        overall["refreshed_lock_sha256"] = digest(LOCK)
+        overall["baseline_changes"] = str(output / "baseline-changes.json")
     write(output / "summary.json", overall)
     print(f"Accuracy suite receipt: {output / 'summary.json'}", flush=True)
-    return int(any(r["exit_code"] or "error" in r for r in overall["areas"].values()))
+    return int(bad)
 
 
 def main():
@@ -242,13 +293,29 @@ def main():
     parser.add_argument(
         "--inject", action="store_true", help="Deliberate regression probe; never an acceptance run"
     )
+    parser.add_argument(
+        "--refresh-baseline",
+        action="store_true",
+        help="Measure all full frozen cohorts on the current rebased master and update the lock",
+    )
     parser.add_argument("--inventory", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker", choices=AREAS, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.refresh_baseline and (args.inject or args.inventory or args.area):
+        parser.error(
+            "--refresh-baseline requires all areas and no injection or inventory-only mode"
+        )
     if args.worker:
         return worker(
-            args.worker, args.data, args.assets, args.output, args.full, args.inject, args.inventory
+            args.worker,
+            args.data,
+            args.assets,
+            args.output,
+            args.full,
+            args.inject,
+            args.inventory,
+            args.refresh_baseline,
         )
     return run(args)
 

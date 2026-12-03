@@ -6,10 +6,166 @@ import unittest
 from pathlib import Path
 
 from accuracy.alias_cases import normalized, xml_semantics
-from accuracy.core import Context, aggregate, identity, regressions
+from accuracy.core import Context, aggregate, digest, identity, regressions, write
+from accuracy.refresh import baseline_changes, invariant_failures, master_entry, validate_inventory
+from accuracy.studio_cases import invalid_string_shape
+from accuracy.tone_cases import guitar_numeric_metrics
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_conditional_eligibility_cannot_move_between_recordings(self):
+        rows = [
+            {
+                "cohort": "bass",
+                "id": "lost",
+                "expected": {"jaccard": 0.5},
+                "actual": {"jaccard": None},
+            },
+            {
+                "cohort": "bass",
+                "id": "gained",
+                "expected": {"jaccard": None},
+                "actual": {"jaccard": 0.5},
+            },
+            {
+                "cohort": "bass",
+                "id": "retained",
+                "expected": {"jaccard": 1.0},
+                "actual": {"jaccard": 1.0},
+            },
+        ]
+        metric = aggregate(rows)["bass/jaccard"]
+        self.assertEqual(metric["expected_n"], metric["actual_n"])
+        self.assertEqual(metric["expected"], metric["actual"])
+        self.assertEqual({x["id"] for x in metric["eligibility_changes"]}, {"lost", "gained"})
+        self.assertIn("eligibility changed", regressions({"bass/jaccard": metric}, {})[0])
+
+    def test_bass_fret_guard_checks_pitch_string_range_and_count(self):
+        tuning = (43, 38, 33, 28)
+        self.assertFalse(invalid_string_shape([40], [[2, 2]], tuning, 24))
+        for shape in ([[2, 99]], [[2, 3]], [[0, 12]], [[5, 12]], [[2, -1]], []):
+            with self.subTest(shape=shape):
+                self.assertTrue(invalid_string_shape([40], shape, tuning, 24))
+        self.assertTrue(invalid_string_shape([40, 42], [[2, 2], [2, 4]], tuning, 24))
+
+    def test_fx_numeric_regression_inside_tolerance_is_detected(self):
+        truth = {"delay_ms": 202, "presence_delay": "on"}
+        tol = {"delay_ms": 30}
+        family = {"delay_ms": ("delay", ("on",))}
+        good = guitar_numeric_metrics(truth, {"delay_ms": 203, "presence_delay": "on"}, tol, family)
+        bad = guitar_numeric_metrics(truth, {"delay_ms": 210, "presence_delay": "on"}, tol, family)
+        self.assertEqual(good["within/delay_ms"], bad["within/delay_ms"])
+        self.assertEqual(good["joint/delay_ms"], bad["joint/delay_ms"])
+        rows = [{"cohort": "au", "id": "delay", "expected": good, "actual": bad}]
+        self.assertEqual(len(regressions(aggregate(rows), {})), 1)
+        self.assertIn("negative_mae", regressions(aggregate(rows), {})[0])
+        wrong_family = guitar_numeric_metrics(
+            truth, {"delay_ms": 203, "presence_delay": "none"}, tol, family
+        )
+        self.assertEqual(wrong_family["joint/delay_ms"], 0)
+        missing = guitar_numeric_metrics(truth, {}, tol, family)
+        self.assertIsNone(missing["negative_mae/delay_ms"])
+        self.assertEqual(missing["predicted/delay_ms"], 0)
+
+    def test_refresh_only_adds_coverage_and_retains_historical_truth(self):
+        original = {
+            "files": {"wave": "sha"},
+            "full": [{"cohort": "tab", "id": "di", "expected": {"f1": 0.5}}],
+        }
+        expanded = {
+            "files": {"wave": "sha", "mic": "sha2"},
+            "full": [
+                {"cohort": "tab", "id": "di", "expected": {"f1": 0.5, "mae": -1}},
+                {"cohort": "mic", "id": "new", "expected": {"f1": 0.7}},
+            ],
+        }
+        validate_inventory(original, expanded)
+        with self.assertRaisesRegex(ValueError, "removed or changed"):
+            validate_inventory(expanded, original)
+        with self.assertRaisesRegex(ValueError, "case removed"):
+            validate_inventory(original, {**expanded, "full": expanded["full"][1:]})
+        with self.assertRaisesRegex(ValueError, "Historical case metric changed"):
+            validate_inventory(
+                original,
+                {**expanded, "full": [{"cohort": "tab", "id": "di", "expected": {"f1": 0.6}}]},
+            )
+
+    def test_refresh_pins_gain_and_current_raw_tradeoff_without_weakening_noise(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            dest = root / "run"
+            dest.mkdir()
+            old = [
+                {"cohort": "arrangement", "id": "a", "expected": {"nonband/f1": 0.17}},
+                {"cohort": "chord", "id": "b", "expected": {"seg": 0.56}},
+            ]
+            inv = {"files": {}, "fast": old[:1], "full": old}
+            write(dest / "inventory.json", inv)
+            actual = [{"nonband/f1": 0.244625}, {"seg": 0.547685}]
+            rows = [dict(row, actual=value) for row, value in zip(old, actual)]
+            record = {
+                "area": "probe",
+                "mode": "full",
+                "injected": False,
+                "refresh": True,
+                "inventory_sha256": digest(dest / "inventory.json"),
+                "items": rows,
+            }
+            write(dest / "result.json", record)
+            prior = {
+                "noise": {"arrangement/nonband/f1": 1e-9},
+                "noise_basis": "fixed",
+                "baseline": {
+                    "fast": {"metrics": {"arrangement/nonband/f1": {"value": 0.17, "n": 1}}},
+                    "full": {
+                        "metrics": {
+                            "arrangement/nonband/f1": {"value": 0.17, "n": 1},
+                            "chord/seg": {"value": 0.56, "n": 1},
+                        }
+                    },
+                },
+            }
+            entry = master_entry("probe", root, dest, "new-master", prior)
+            self.assertEqual(
+                entry["baseline"]["fast"]["metrics"]["arrangement/nonband/f1"]["value"], 0.244625
+            )
+            self.assertEqual(entry["baseline"]["full"]["metrics"]["chord/seg"]["value"], 0.547685)
+            self.assertEqual(entry["noise"]["chord/seg"], 1e-9)
+            changes = baseline_changes({"areas": {"probe": prior}}, {"areas": {"probe": entry}})
+            self.assertEqual(changes["probe"]["full"]["chord/seg"]["previous"]["value"], 0.56)
+            reverted = [
+                {
+                    "cohort": "arrangement",
+                    "id": "a",
+                    "expected": actual[0],
+                    "actual": old[0]["expected"],
+                }
+            ]
+            self.assertTrue(regressions(aggregate(reverted), entry["noise"]))
+
+    def test_refresh_refuses_broken_alias_parity_and_physical_outputs(self):
+        self.assertTrue(
+            invariant_failures(
+                "alias-equivalence",
+                [{"cohort": "guitar", "id": "lead", "actual": {"source_midi": 0}}],
+            )
+        )
+        self.assertTrue(
+            invariant_failures(
+                "song-agent",
+                [
+                    {
+                        "cohort": "arrangement",
+                        "id": "one",
+                        "actual": {"parity": 0, "physical_violations": -1},
+                    }
+                ],
+            )
+        )
+        self.assertFalse(
+            invariant_failures("chords", [{"cohort": "auto", "id": "one", "actual": {"seg": 0.4}}])
+        )
+
     def test_alias_normalization_preserves_nonlabel_evidence(self):
         actual = {
             "id": "lead-guitar-1",

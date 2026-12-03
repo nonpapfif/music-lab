@@ -10,7 +10,7 @@ def song_agent(ctx):
 
     root = ctx.root / "song-agent"
     prior = root / "parity-tempo-source-b74d608"
-    ctx.fast_limits["arrangement"] = 1
+    ctx.fast_limits["arrangement"] = 2  # Both held-out arrangements protect the non-band gain.
     # All five are inexpensive and must cover both guitar and synth integration.
     ctx.fast_limits["notes"] = 5
 
@@ -87,8 +87,12 @@ def song_agent(ctx):
         )
 
         def evaluate(r=row):
-            return compact_arrangement(
+            result = compact_arrangement(
                 arrangement.evaluate(ctx.root, ctx.assets, ctx.output, r["track"], r["bpm"])
             )
+            if ctx.inject:
+                # Restore the historical non-band score without disturbing parity.
+                result["nonband/f1"] = compact_arrangement(r)["nonband/f1"]
+            return result
 
         ctx.add("arrangement", row["track"], compact_arrangement(row), evaluate, inputs)

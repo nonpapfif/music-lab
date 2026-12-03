@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 from .core import load
+from .key_successor import reviewed_structure
 from .paired_cases import paired_metrics
 
 METRICS = (
@@ -83,7 +84,10 @@ def structure(ctx):
         ("dsp", dsp, None),
         ("auto", auto / "source.json", auto / "review.json"),
     ):
-        frozen = ctx.read(root / f"review-fix/key-{name}-final.json")
+        prior_path = root / f"review-fix/key-{name}-final.json"
+        frozen = ctx.read(prior_path)
+        if name == "auto":
+            frozen = reviewed_structure(ctx, prior_path, frozen, len(manifest["timeline"]["bars"]))
         doc = ctx.read(source)
         evaluation = ctx.read(review) if review else None
 

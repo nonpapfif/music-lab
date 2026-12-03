@@ -14,6 +14,55 @@ def specialist_metrics(before, after, route):
     }
 
 
+def octave_fold(notes):
+    return [{**note, "pitch": note["pitch"] % 12} for note in notes]
+
+
+def folded_metrics(reference, before, after):
+    """Score pitch class and timing without choosing a disputed reference octave."""
+    from research.transcription_gt.metrics import score
+
+    def folded(notes):
+        scores = score(octave_fold(reference), octave_fold(notes))
+        return {f"folded_{key}": value for key, value in note_metrics(scores).items()}
+
+    return paired_metrics(folded(before), folded(after))
+
+
+def clipped_notes(notes, duration):
+    return [
+        {**note, "end": min(note["end"], duration)}
+        for note in notes
+        if note["start"] < min(note["end"], duration)
+    ]
+
+
+def stock_notes(receipt, duration):
+    return clipped_notes(
+        [
+            {"pitch": n["pitch"], "start": n["start_seconds"], "end": n["end_seconds"]}
+            for n in receipt["notes"]
+        ],
+        duration,
+    )
+
+
+def bass_expected(ctx, item, stock, baseline, prior):
+    from research.transcription_gt.metrics import score
+
+    # The frozen stock Basic Pitch note receipt uses the same bass/default decoder.
+    raw = ctx.root / "transcription-gt/runs/slakh/basic" / item["id"]
+    before = clipped_notes(ctx.read(raw / "frame=0.29,onset=0.52,min=7.json"), item["duration"])
+    after = stock_notes(stock, item["duration"])
+    reference = item["reference"]
+    if (
+        note_metrics(score(reference, before)) != note_metrics(baseline)
+        or note_metrics(score(reference, after)) != note_metrics(prior)
+    ):
+        raise ValueError("Bass folded-score inputs do not reproduce the raw predecessor")
+    return folded_metrics(reference, before, after)
+
+
 def replay_specialist(item, family, model, output, inject):
     from acoustic.analyzer import AudioAnalyzer
     from acoustic.media import decode
@@ -22,14 +71,14 @@ def replay_specialist(item, family, model, output, inject):
     audio = Path(item["source"])
     reference = item["reference"]
     duration = item["duration"]
-    baseline = [
-        {**asdict(n), "end": min(n.end, duration)}
-        for n in model.predict(decode(audio), family=family)
-        if n.start < min(n.end, duration)
-    ]
+    baseline = clipped_notes(
+        [asdict(n) for n in model.predict(decode(audio), family=family)], duration
+    )
     before = score(reference, baseline)
     if inject:
-        return specialist_metrics(before, before, False)
+        return specialist_metrics(before, before, False) | (
+            folded_metrics(reference, baseline, baseline) if family == "bass" else {}
+        )
     result = AudioAnalyzer().analyze(
         audio,
         output,
@@ -41,17 +90,15 @@ def replay_specialist(item, family, model, output, inject):
         **{f"tsumugi_{family}": True},
     )
     track = result["tracks"][0]
-    notes = [
-        {**n, "end": min(n["end"], duration)}
-        for n in track["model_notes"]
-        if n["start"] < min(n["end"], duration)
-    ]
+    notes = clipped_notes(track["model_notes"], duration)
     route = (
         track["transcription_backend"] == "tsumugi_and_spectrum"
         and track["midi_kind"] == "raw_model_spans"
         and track["sha256"] == item["source_sha256"]
     )
-    return specialist_metrics(before, score(reference, notes), route)
+    return specialist_metrics(before, score(reference, notes), route) | (
+        folded_metrics(reference, baseline, notes) if family == "bass" else {}
+    )
 
 
 def tsumugi(ctx):
@@ -108,6 +155,8 @@ def tsumugi(ctx):
             if stock["identity"]["source_sha256"] != item["source_sha256"]:
                 raise ValueError("Tsumugi receipt belongs to another source")
             expected = specialist_metrics(baseline, prior, True)
+            if family == "bass":
+                expected.update(bass_expected(ctx, item, stock, baseline, prior))
             ctx.add(
                 kind,
                 ident,

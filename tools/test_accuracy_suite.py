@@ -200,6 +200,89 @@ class RegressionGateTest(unittest.TestCase):
                 },
             )
 
+    def test_pr67_key_successor_only_restores_global_key_in_gaps(self):
+        from accuracy.key_successor import differences, effective_schedule
+
+        regions = [
+            {"start_bar": 3, "end_bar": 4, "name": "A major"},
+            {"start_bar": 6, "end_bar": 7, "name": "B minor"},
+        ]
+        keys = effective_schedule("B minor", regions, 8)
+        self.assertEqual(keys, {"1": "B minor", "3": "A major", "5": "B minor"})
+        self.assertEqual(effective_schedule("B minor", [], 8), {"1": "B minor"})
+        self.assertEqual(
+            effective_schedule(None, regions[:1], 5),
+            {"3": "A major", "5": None},
+        )
+        old = {"keys": {"3": "A major", "5": None}, "unchanged": 42}
+        new = {**old, "keys": keys}
+        self.assertEqual(
+            differences(old, new, ("keys",), "example"),
+            {"id": "example", "changes": {"keys": {"previous": old["keys"], "successor": keys}}},
+        )
+
+    def test_refresh_reports_and_preserves_reviewed_receipt_successor(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            old_path, new_path = root / "old.json", root / "new.json"
+            write(old_path, {"1": None})
+            write(new_path, {"1": "B minor"})
+            old = Context(root, root, root)
+            old.file(old_path)
+            old.add("key", "clip", {"key_schedule_equal": 1.0}, lambda: {})
+            new = Context(root, root, root)
+            new.cases.extend(old.cases)
+            change = [{"id": "clip", "changes": {"1": {"previous": None, "successor": "B minor"}}}]
+            new.record_successor(old_path, new_path, change, "PR 67")
+            prior, successor = old.inventory(), new.inventory()
+            validate_inventory(prior, successor)
+            with self.assertRaisesRegex(ValueError, "receipt successor changed"):
+                validate_inventory(successor, {k: v for k, v in successor.items()
+                                               if k != "receipt_successors"})
+            entries = []
+            for label, inventory in (("old", prior), ("new", successor)):
+                path = root / label
+                path.mkdir()
+                write(path / "inventory.json", inventory)
+                write(path / "result.json", {
+                    "area": "probe", "mode": "full", "injected": False, "refresh": True,
+                    "inventory_sha256": digest(path / "inventory.json"),
+                    "items": [{**r, "actual": r["expected"]} for r in inventory["full"]],
+                })
+                entries.append({"areas": {"probe": master_entry(
+                    "probe", root, path, "master", {"noise": {}, "noise_basis": "fixed"}
+                )}})
+            changes = baseline_changes(*entries, root)
+            self.assertEqual(changes["probe"]["receipt_successors"], new.receipt_successors)
+
+    def test_bass_folded_metrics_detect_empty_estimate_with_valid_route(self):
+        from accuracy.tsumugi_cases import octave_fold, folded_metrics, specialist_metrics
+
+        reference = [{"pitch": 48, "start": 0.0, "end": 1.0}]
+        estimate = [{"pitch": 36, "start": 0.0, "end": 1.0}]
+        self.assertEqual(octave_fold(reference), octave_fold(estimate))
+        self.assertEqual(reference[0]["pitch"], 48)
+        metrics_module = types.ModuleType("research.transcription_gt.metrics")
+
+        def score(ref, est):
+            self.assertEqual(ref, octave_fold(reference))
+            if est:
+                self.assertEqual(est, ref)
+            value = {"f1": float(bool(est))}
+            return {"onset": value, "offset": value}
+
+        metrics_module.score = score
+        empty = {"onset": {"f1": 0.0}, "offset": {"f1": 0.0}}
+        raw = specialist_metrics(empty, empty, True)
+        with patch.dict(sys.modules, {metrics_module.__name__: metrics_module}):
+            expected = raw | folded_metrics(reference, [], estimate)
+            actual = raw | folded_metrics(reference, [], [])
+        failures = regressions(aggregate([{
+            "cohort": "bass", "id": "clip", "expected": expected, "actual": actual
+        }]), {})
+        self.assertEqual(len(failures), 4)
+        self.assertTrue(all("folded" in failure for failure in failures))
+
     def test_refresh_pins_gain_and_current_raw_tradeoff_without_weakening_noise(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

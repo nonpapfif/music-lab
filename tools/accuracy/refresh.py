@@ -23,6 +23,9 @@ def validate_inventory(previous, current):
     for path, checksum in previous["files"].items():
         if current["files"].get(path) != checksum:
             raise ValueError(f"Existing frozen input removed or changed: {path}")
+    for path, receipt in previous.get("receipt_successors", {}).items():
+        if current.get("receipt_successors", {}).get(path) != receipt:
+            raise ValueError(f"Existing reviewed receipt successor changed: {path}")
     for mode in ("full", "fast"):
         before, after = case_map(previous[mode]), case_map(current[mode])
         for key, metrics in before.items():
@@ -214,6 +217,13 @@ def baseline_changes(previous, current, data):
                     eligibility.append(change)
                 else:
                     item_changes.append(change)
+        old_successors = (
+            load(data / prior["inventory"]).get("receipt_successors", {}) if prior else {}
+        )
+        successors = load(data / entry["inventory"]).get("receipt_successors", {})
+        added = {path: receipt for path, receipt in successors.items() if path not in old_successors}
+        if added:
+            area_changes["receipt_successors"] = added
         if eligibility:
             area_changes["eligibility_changes"] = eligibility
         if item_changes:

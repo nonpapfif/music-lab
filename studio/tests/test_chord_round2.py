@@ -11,6 +11,7 @@ from acoustic.chord_estimation import (
     HarmonyAudio,
     apply_chord_path,
     decode_chords,
+    model_logits,
     note_features,
     viterbi,
 )
@@ -109,6 +110,16 @@ def test_neutral_decoder_reproduces_original_path_and_marks() -> None:
     apply_refined_path(candidate, predicted, features, NoteSettings(base))
     assert candidate == original
     assert note_model_features(chroma, bass, chroma, bass).shape == (16, 12, 49)
+    weights = rng.random((9, 49))
+    logits = model_logits(note_model_features(chroma, bass, chroma, bass), weights)
+    shifted = np.roll(chroma, 5, axis=1)
+    shifted_bass = np.roll(bass, 5, axis=1)
+    shifted_logits = model_logits(
+        note_model_features(shifted, shifted_bass, shifted, shifted_bass), weights
+    )
+    np.testing.assert_allclose(
+        shifted_logits.reshape(-1, 9, 12), np.roll(logits.reshape(-1, 9, 12), 5, axis=2)
+    )
 
 
 def test_bar_discount_moves_weak_switch_to_downbeat() -> None:
@@ -150,6 +161,34 @@ def test_seventh_half_diminished_and_extension_refinement() -> None:
     )
     mark = ScoreMarkings(chart, ScoreClock.from_source(chart, 2)).chords[1][0]
     assert mark.symbol == "C#m7b5"
+
+
+def test_admitted_seventh_changes_printed_triad_on_same_audio() -> None:
+    from tests.test_chord_estimation import tone
+
+    chart = source()
+    chart["timeline"] = chart["timeline"][:1]
+    chart["key_candidate"] = "C major"
+    clock = np.arange(9) / 4
+    chroma, bass, strength = HarmonyAudio(tone([48, 64, 67])).features(clock)
+    config = NoteSettings(seventh_mass=0.1)
+    for added, expected in ((False, "C"), (True, "C7")):
+        pitches = [48, 64, 67, 70] if added else [48, 64, 67]
+        notes, low = note_features(
+            [{"name": "guitar", "model_notes": [note(p, 0, 2) for p in pitches]}], clock
+        )
+        features = {
+            "chroma": chroma,
+            "bass": bass,
+            "strength": strength,
+            "note_chroma": notes,
+            "note_bass": low,
+        }
+        candidate = copy.deepcopy(chart)
+        path = decode_with_notes(candidate, features, config)
+        apply_refined_path(candidate, path, features, config)
+        marks = ScoreMarkings(candidate, ScoreClock.from_source(candidate, 1)).chords[1]
+        assert marks[0].symbol == expected
 
 
 def test_slash_needs_stable_first_beat_bass() -> None:
@@ -205,6 +244,32 @@ def test_extension_labels_aam_parsing_and_cohort() -> None:
     data = "@RELATION a\n0.0,1,1,'Cmaj'\n0.5,1,2,'N.C.'\n1.0,1,3,'F#min'\n"
     assert beat_chords(data, 1.25) == [[0.0, 0.5, "C:maj"], [0.5, 1.0, "N"], [1.0, 1.25, "F#:min"]]
     assert beat_chords(data, 5.0)[-1] == [1.0, 1.5, "F#:min"]
+    # Overlapping section annotations can repeat a timestamp with microsecond
+    # rounding. Do not create negative or duplicate intervals.
+    repeated = data + "0.500001,1,2,'N.C.'\n"
+    assert beat_chords(repeated, 1.25) == beat_chords(data, 1.25)
+    conflict = data + "0.500001,1,2,'Dmaj'\n"
+    assert beat_chords(conflict, 1.25)[1] == [0.5, 1.0, "X"]
     ids = [f"{i:04d}" for i in range(1, 1001)]
     assert cohort(ids) == cohort(list(reversed(ids)))
     assert list(cohort(ids))[:4] == ["0109", "0138", "0962", "0255"]
+
+
+def test_extension_gate_counts_ninths_in_reference_octave() -> None:
+    pytest.importorskip("mir_eval")
+    from research.chord_round2 import extension_precision
+    from research.chord_tuning import Item
+
+    item = Item(
+        {"id": "example"},
+        {"reference": [[0.0, 30.0, "C:9"], [30.0, 40.0, "C:7"]]},
+        {},
+        np.zeros(0),
+        np.zeros(0),
+        np.zeros(0),
+    )
+    rows = [{"estimate": [[0.0, 40.0, "C:9"]]}]
+    receipt = extension_precision([item], rows)["9"]
+    assert receipt["seconds"] == 40
+    assert receipt["precision"] == 0.75
+    assert receipt["eligible"]

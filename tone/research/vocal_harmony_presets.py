@@ -215,7 +215,7 @@ def main() -> None:
     p.add_argument("predictions", type=Path)
     p.add_argument("calibration", type=Path)
     p.add_argument("output", type=Path)
-    p.add_argument("split", choices=("tune", "replay-tune", "test"))
+    p.add_argument("split", choices=("tune", "replay-tune", "test", "holdout2"))
     p.add_argument("frozen", type=Path)
     p.add_argument("--fit", type=float, default=0.45)
     a = p.parse_args()

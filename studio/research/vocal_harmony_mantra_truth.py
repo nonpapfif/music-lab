@@ -18,6 +18,7 @@ from research.vocal_harmony_decode import diatonic_shift
 
 TUNE = (4, 5, 6, 7, 11, 12, 14, 18, 20, 22, 24, 25, 27, 30, 33)
 TEST = (1, 2, 10, 13, 15, 19, 21, 23, 26, 29, 32, 34, 35, 37)
+HOLDOUT2 = (3, 8, 17, 28, 31, 36, 38, 39)
 STEP = 220
 DT = STEP / RATE
 
@@ -96,7 +97,7 @@ def truth(
 ) -> None:
     output.mkdir(parents=True, exist_ok=False)
     manifest = []
-    allowed = TUNE if split == "tune" else TEST
+    allowed = {"tune": TUNE, "test": TEST, "holdout2": HOLDOUT2}[split]
     if tracks is not None and set(tracks) - set(allowed):
         raise ValueError("Track outside selected split")
     for track in tracks or allowed:
@@ -233,7 +234,7 @@ def repair_frames(manifest: Path, output: Path) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
-    p.add_argument("mode", choices=("latency", "tune", "test"))
+    p.add_argument("mode", choices=("latency", "tune", "test", "holdout2"))
     p.add_argument("output", type=Path)
     p.add_argument("--latency", type=Path)
     p.add_argument("--tracks", type=int, nargs="+")

@@ -21,6 +21,8 @@ from scripts.measure_fx import BLOCK, BYPASS, RATE
 
 TUNE = (4, 5, 6, 7, 11, 12, 14, 18, 20, 22, 24, 25, 27, 30, 33)
 TEST = (1, 2, 10, 13, 15, 19, 21, 23, 26, 29, 32, 34, 35, 37)
+# Fresh singers-disjoint-from-tune tracks; their singers appear only in TEST.
+HOLDOUT2 = (3, 8, 17, 28, 31, 36, 38, 39)
 ARCHIVE_SHA = "e0d6b99d3f9c594afe5ae5c4d7bdacebe569e53b809e90b89d1c771c4f9990e3"
 SCALES = ((0, 2, 4, 5, 7, 9, 11), (0, 2, 3, 5, 7, 8, 10))
 POOLS = (
@@ -146,7 +148,8 @@ def render(root: Path, archive: Path, host: Path, split: str, track: int) -> Non
     source = np.zeros(int(np.ceil((len(x) + RATE * 3) / BLOCK) * BLOCK), np.float32)
     source[RATE : RATE + len(x)] = x
     source.tofile(folder / "source.f32")
-    rng = np.random.default_rng(20261204 + track * 131)
+    seed = 2026120402 if split == "holdout2" else 20261204
+    rng = np.random.default_rng(seed + track * 131)
     jobs: list[dict[str, Any]] = [{"id": "di", "settings": dict(BYPASS), "midi": False}]
     records: list[dict[str, Any]] = []
     for i in range(8):
@@ -257,13 +260,13 @@ def main() -> None:
     p.add_argument("archive", type=Path)
     p.add_argument("root", type=Path)
     p.add_argument("host", type=Path)
-    p.add_argument("split", choices=("tune", "test"))
+    p.add_argument("split", choices=("tune", "test", "holdout2"))
     p.add_argument("--workers", type=int, default=3)
     p.add_argument("--tracks", type=int, nargs="+")
     args = p.parse_args()
     if hash_file(args.archive) != ARCHIVE_SHA:
         raise ValueError("Vocadito archive checksum mismatch")
-    allowed = TUNE if args.split == "tune" else TEST
+    allowed = {"tune": TUNE, "test": TEST, "holdout2": HOLDOUT2}[args.split]
     if args.tracks and set(args.tracks) - set(allowed):
         raise ValueError("Track outside the declared split")
     with ThreadPoolExecutor(max_workers=args.workers) as pool:

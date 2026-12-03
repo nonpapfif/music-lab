@@ -353,3 +353,65 @@ def test_strict_core_guitar_rejects_unplayable_chord_without_reduction() -> None
     chord = [59, 62, 68, 69, 84]
     source = passage(phrase("original guitar chord", "guitar", "harmony", [chord, [], [], []]))
     assert arrange(source, roster)[0]["status"] != "assigned"
+
+
+@pytest.mark.parametrize("cover", [None, False, True])
+@pytest.mark.parametrize("equipment", [None, "Shared guitar rack"])
+def test_guitar_tab_uses_each_selected_setup_with_matching_equipment(
+    cover: bool | None, equipment: str | None, tmp_path: Path
+) -> None:
+    from research.score_loss import midi_attacks
+
+    roster = live_profile("guitar")
+    if cover is None:
+        roster.pop("cover_non_band")
+    else:
+        roster["cover_non_band"] = cover
+    player = roster["players"][0]
+    player.update(
+        roles=["harmony"],
+        alternates=[{"instrument": "guitar", "model": "24-fret guitar", "roles": ["melody"]}],
+    )
+    if equipment is not None:
+        player["equipment"] = equipment
+        player["alternates"][0]["equipment"] = equipment
+    else:
+        player.pop("equipment", None)
+    source = passage(
+        phrase("harmony", "guitar", "harmony", [[59, 62, 68, 69, 84], [], [], []]),
+        phrase("melody", "guitar", "melody", [[83, 85], [], [], []], bar=2),
+    )
+    report = render_arrangement(source, roster, tmp_path)
+    rows = {r["phrase"]: r for r in report["decisions"]}
+    assert rows["harmony"]["player"] == rows["melody"]["player"] == player["id"]
+    assert all("_setup_index" not in row for row in rows.values())
+    assert rows["harmony"]["cells"][0] == [59, 62, 68, 84]
+    assert rows["melody"]["cells"][0] == [83, 85]
+    tab = ET.parse(tmp_path / "parts/P1.tab.musicxml")
+    bars = tab.findall(".//part/measure")
+    assert max(int(n.text or "0") for n in bars[0].findall(".//technical/fret")) <= 21
+    assert max(int(n.text or "0") for n in bars[1].findall(".//technical/fret")) == 24
+    pitches = [
+        (64, 59, 55, 50, 45, 40)[int(n.findtext("notations/technical/string", "0")) - 1]
+        + int(n.findtext("notations/technical/fret", "0"))
+        for n in tab.findall(".//note")
+        if n.find("pitch") is not None and n.find("tie[@type='stop']") is None
+    ]
+    actual = midi_attacks(tmp_path / "guide.mid")[player["id"]]
+    assert sorted(pitches) == sorted(n.pitch for n in actual)
+
+
+def test_nonband_coverage_cannot_use_unselected_alternate_guitar() -> None:
+    roster = live_profile("guitar")
+    player = roster["players"][0]
+    player.update(
+        roles=["pulse"],
+        alternates=[{"instrument": "guitar", "model": "24-fret guitar", "roles": ["melody"]}],
+    )
+    source = passage(
+        phrase("riff", "guitar", "pulse", [[52], [], [], []]),
+        phrase("horn", "brass", "melody", [[], [85], [], []]),
+    )
+    rows = {r["phrase"]: r for r in arrange(source, roster)}
+    assert rows["riff"]["status"] == "assigned"
+    assert rows["horn"]["status"] == "player_busy"

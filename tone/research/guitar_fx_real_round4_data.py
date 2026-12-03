@@ -43,26 +43,40 @@ def instrument(name: str, dataset: str) -> str:
     return groups[setting]
 
 
-def freeze(root: Path, prior: Path) -> dict[str, Any]:
+def freeze(root: Path, prior: Path, exclude: Path | None = None) -> dict[str, Any]:
     """Freeze note groups and test filenames before audio extraction or fitting."""
     path = root/"split.json"
     if path.exists():
-        return json.loads(path.read_text())  # type: ignore[no-any-return]
-    rng = random.Random(37401)
+        frozen: dict[str, Any] = json.loads(path.read_text())
+        if exclude is not None and frozen.get("excluded_split_sha256") != hashlib.sha256(
+                exclude.read_bytes()).hexdigest():
+            raise ValueError("Frozen confirmation split has different exclusion receipt")
+        return frozen
+    earlier = json.loads(exclude.read_text()) if exclude is not None else None
+    rng = random.Random(37401 if earlier is None else 37402)
     idmt = prior/"data/idmt/Gitarre monophon.zip"
     old = json.loads((prior/"data/idmt/sample/manifest.json").read_text())
     previously_scored = {dry_key(r["name"], "idmt") for r in old}
     with zipfile.ZipFile(idmt) as zf:
         dry = sorted({dry_key(n, "idmt") for n in zf.namelist()
                       if "/Samples/NoFX/" in n and n.endswith(".wav")})
-    guitar_keys = []
+    if earlier:
+        previously_scored.update(earlier["guitar_dry_keys"])
+    guitar_keys: list[str] = []
     for setting in ("G6", "G7", "G8", "G9"):
         for style in ("1", "2", "3"):
+            if earlier and setting in {"G6", "G7"}:
+                guitar_keys.extend(v for v in earlier["guitar_dry_keys"]
+                                   if v.startswith(setting+style))
+                continue
             candidates = [v for v in dry if v.startswith(setting+style)
                           and (setting in {"G6", "G7"} or v not in previously_scored)]
             guitar_keys.extend(rng.sample(candidates, min(20, len(candidates))))
     old_egfx = json.loads((prior/"data/egfx/official/manifest.json").read_text())
     old_keys = {dry_key(r["name"], "egfx") for r in old_egfx}
+    if earlier:
+        old_keys.update(dry_key(m["name"], "egfx")
+                        for g in earlier["egfx_fresh_groups"] for m in g["members"])
     new = []
     for archive in EGFX_ARCHIVES:
         idx = prior/"data/egfx/official"/archive/"directory.bin"
@@ -78,7 +92,7 @@ def freeze(root: Path, prior: Path) -> dict[str, Any]:
                 raise ValueError(f"No new eligible EGFxSet notes: {archive}/{pickup}")
             new.append({"archive": archive, "pickup": pickup, "members": rng.choice(windows)})
     manifest = {
-        "seed": 37401,
+        "seed": 37401 if earlier is None else 37402,
         "guitar_dry_keys": sorted(guitar_keys),
         "egfx_fresh_groups": new,
         "egfx_previous_training_names": sorted(r["name"] for r in old_egfx),
@@ -92,6 +106,8 @@ def freeze(root: Path, prior: Path) -> dict[str, Any]:
         "selection": "One deterministic variant per dry note and effect category.",
         "limits": "Instrument-disjoint, not verified player-disjoint; EGFxSet has one guitar.",
     }
+    if exclude is not None:
+        manifest["excluded_split_sha256"] = hashlib.sha256(exclude.read_bytes()).hexdigest()
     path.write_text(json.dumps(manifest, indent=2))
     return manifest
 
@@ -189,9 +205,9 @@ def fetch_egfx(root: Path, groups: list[dict[str, Any]]) -> list[dict[str, Any]]
     return result
 
 
-def main(root: Path, prior: Path, stage: str) -> None:
+def main(root: Path, prior: Path, stage: str, exclude: Path | None = None) -> None:
     root.mkdir(parents=True, exist_ok=True)
-    split = freeze(root, prior)
+    split = freeze(root, prior, exclude)
     data = root/"data"
     data.mkdir(exist_ok=True)
     if stage == "egfx":
@@ -218,5 +234,6 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("prior", type=Path)
     parser.add_argument("stage", choices=("freeze", "egfx", "idmt-first", "idmt-second", "bass"))
+    parser.add_argument("--exclude-split", type=Path)
     args = parser.parse_args()
-    main(args.root, args.prior, args.stage)
+    main(args.root, args.prior, args.stage, args.exclude_split)

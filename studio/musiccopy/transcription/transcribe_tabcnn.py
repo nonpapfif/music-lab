@@ -162,6 +162,37 @@ def write_midi(notes: list[dict[str, Any]], path: Path) -> None:
     midi.save(str(path))
 
 
+def infer_frames(
+    waveform: NDArray[np.float32], sample_rate: int, model: Path
+) -> tuple[NDArray[np.float32], NDArray[np.float32], NDArray[np.float64]]:
+    if file_sha256(model) != MODEL_SHA256:
+        raise ValueError("Expected the pinned GuitarProFX model, not vanilla TabCNN")
+    features, attacks = extract_features(waveform, sample_rate)
+    windows = context_windows(features)
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 4
+    options.inter_op_num_threads = 1
+    session = ort.InferenceSession(
+        str(model),
+        sess_options=options,
+        providers=["CPUExecutionProvider"],
+    )
+    log_probabilities = np.concatenate(
+        [
+            session.run(["output"], {"input": windows[left : left + 64]})[0]
+            for left in range(0, len(windows), 64)
+        ]
+    )
+    if (
+        log_probabilities.ndim != 3
+        or log_probabilities.shape[1:] != (6, 21)
+        or not np.all(np.isfinite(log_probabilities))
+        or not np.allclose(np.exp(log_probabilities).sum(axis=-1), 1, atol=1e-4)
+    ):
+        raise ValueError("Expected finite normalized TabCNN string-state log probabilities")
+    return log_probabilities, features, attacks
+
+
 def transcribe(
     source: Path,
     model: Path,
@@ -185,22 +216,7 @@ def transcribe(
         raise ValueError("Empty audio selection")
     duration = len(waveform) / sample_rate
     began = time.monotonic()
-    features, attacks = extract_features(waveform, sample_rate)
-    windows = context_windows(features)
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = 4
-    options.inter_op_num_threads = 1
-    session = ort.InferenceSession(
-        str(model),
-        sess_options=options,
-        providers=["CPUExecutionProvider"],
-    )
-    log_probabilities = np.concatenate(
-        [
-            session.run(["output"], {"input": windows[left : left + 64]})[0]
-            for left in range(0, len(windows), 64)
-        ]
-    )
+    log_probabilities, features, attacks = infer_frames(waveform, sample_rate, model)
     notes = decode_notes(log_probabilities, duration, start, attacks)
     record = {
         "status": "model_candidates_not_listening_verified",

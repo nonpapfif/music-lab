@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -352,16 +353,27 @@ def qc_candidates(s: Settings, readback: dict[str, Any] | None = None) -> dict[s
                               "Adjust for pickup, input level and rig; no hardware control."]}
 
 
-def choose_probe(reference: Audio, library: Path, duration: float) -> tuple[Path, float]:
-    """Select a neutral, independent pickup recording by coarse pitch-range/articulation stats."""
+def choose_probe(reference: Audio, library: Path, duration: float, *,
+                 reference_di_id: str | None = None,
+                 excluded_hashes: frozenset[str] = frozenset()) -> tuple[Path, float]:
+    """Rank library recordings; acoustic similarity does not establish independent provenance."""
     rows = json.loads(library.read_text())
+    if reference_di_id is not None and any(
+            not isinstance(row.get("id"), str) or not row["id"] for row in rows):
+        raise ValueError("Every library row needs an id to exclude a reference DI by id")
     target = profile(reference)
     options = []
     for row in rows:
+        if reference_di_id is not None and row["id"] == reference_di_id:
+            continue
         path = Path(row["path"]).expanduser()
         if not path.is_absolute():
             path = library.parent/path
+        if excluded_hashes and sha(path) in excluded_hashes:
+            continue
         audio = read(path, 1., duration)
+        if audio.shape[1] < round(duration*RATE):
+            continue
         try:
             p = profile(audio)
         except ValueError:
@@ -387,10 +399,12 @@ def main() -> None:
     parser.add_argument("--di", type=Path, help="Own dry performance, preferably same part")
     parser.add_argument("--probe-library", type=Path,
                         help="JSON manifest of neutral DI recordings (or GUITAR_TONE_DI_LIBRARY)")
+    parser.add_argument("--reference-di-id", help="Known original DI id in the probe library")
+    parser.add_argument("--reference-di-sha256", help="Known original DI file SHA-256 to exclude")
     parser.add_argument("--model", type=Path, help="Optional v2 guitar_fx model JSON")
     parser.add_argument("--qc-lookup", type=Path,
                         help="Optional schema-1 measured QC capture manifest")
-    parser.add_argument("--qc-lookup-input", help="Verified reamp DI identity, if multiple")
+    parser.add_argument("--qc-lookup-input", help="Recorded DI id for QC lookup")
     parser.add_argument("--start", type=float, default=0.)
     parser.add_argument("--di-start", type=float, default=0.)
     parser.add_argument("--preserve-di-level", action="store_true",
@@ -402,6 +416,12 @@ def main() -> None:
         a.probe_library = Path(os.environ["GUITAR_TONE_DI_LIBRARY"])
     if (a.di is None) == (a.probe_library is None):
         parser.error("Supply either your own --di or --probe-library (not both)")
+    if a.reference_di_id is not None and a.probe_library is None:
+        parser.error("--reference-di-id requires --probe-library")
+    if a.reference_di_sha256 is not None:
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", a.reference_di_sha256):
+            parser.error("--reference-di-sha256 must be a 64-digit hexadecimal SHA-256")
+        a.reference_di_sha256 = a.reference_di_sha256.lower()
     if a.qc_lookup_input and not a.qc_lookup:
         parser.error("--qc-lookup-input requires --qc-lookup")
     if a.preserve_di_level and a.di is None:
@@ -409,16 +429,25 @@ def main() -> None:
     if not 1 <= a.duration <= 20 or min(a.start, a.di_start) < 0 or a.budget < 1:
         parser.error("Use 1–20 seconds, nonnegative starts and positive budget")
     ref = read(a.reference, a.start, a.duration)
+    if ref.shape[1] < RATE:
+        parser.error("Reference window must contain at least one second of audio")
+    reference_hash = sha(a.reference)
+    excluded_hashes = frozenset(h for h in (reference_hash, a.reference_di_sha256) if h)
     di_path, di_start = (a.di, a.di_start) if a.di else choose_probe(
-        ref, a.probe_library, a.duration)
-    if di_path.resolve() == a.reference.resolve():
-        parser.error("Reference cannot be the DI")
-    if sha(di_path) == sha(a.reference):
-        parser.error("Reference and DI are identical files")
-    di = prepare_di(read(di_path, di_start, a.duration),
-                    level=None if a.preserve_di_level else .12)
+        ref, a.probe_library, ref.shape[1]/RATE, reference_di_id=a.reference_di_id,
+        excluded_hashes=excluded_hashes)
+    di_hash = sha(di_path)
+    if di_hash in excluded_hashes or di_path.resolve() == a.reference.resolve():
+        parser.error("Reference file or known original DI cannot be the probe")
+    dry = read(di_path, di_start, ref.shape[1]/RATE)
+    frames = min(ref.shape[1], dry.shape[1])
+    if frames < RATE:
+        parser.error("Common reference/DI window must contain at least one second of audio")
+    duration = frames/RATE
+    ref = ref[:, :frames]
+    di = prepare_di(dry[:, :frames], level=None if a.preserve_di_level else .12)
     model = json.loads(a.model.read_text()) if a.model else None
-    prediction = estimate(a.reference, a.start, a.duration, model)
+    prediction = estimate(a.reference, a.start, duration, model)
     initial = from_estimates(prediction)
     measured_lookup = None
     if a.qc_lookup:
@@ -443,9 +472,12 @@ def main() -> None:
     write(a.output/"initial.wav", baseline)
     write(a.output/"matched.wav", matched)
     write(a.output/"default.wav", default_audio)
-    receipt = {"source": str(a.reference), "source_sha256": sha(a.reference),
-               "di": str(di_path), "di_sha256": sha(di_path), "di_start_s": di_start,
-               "probe_mode": "own_di" if a.di else "unrelated_library_di",
+    receipt = {"source": str(a.reference), "source_sha256": reference_hash,
+               "di": str(di_path), "di_sha256": di_hash, "di_start_s": di_start,
+               "probe_mode": "own_di" if a.di else "library_di",
+               "probe_independence": "unverified",
+               "reference_di_exclusion": {"id": a.reference_di_id,
+                                          "sha256": a.reference_di_sha256},
                "input_level_convention": "preserved" if a.preserve_di_level else "RMS 0.12",
                "output_channels": ref.shape[0],
                "audition_rms_dbfs": {name: float(20*np.log10(np.sqrt(np.mean(x*x))))
@@ -453,7 +485,11 @@ def main() -> None:
                                                     ("initial", baseline),
                                                     ("matched", matched),
                                                     ("default", default_audio))},
-               "start_s": a.start, "duration_s": a.duration,
+               "start_s": a.start, "duration_s": duration,
+               "requested_duration_s": a.duration,
+               "model_window_s": model.get("window_seconds") if model else None,
+               "model_window_matches": (round(float(model["window_seconds"])*RATE) == frames
+                                        if model and "window_seconds" in model else None),
                "model": str(a.model) if a.model else None,
                "model_sha256": sha(a.model) if a.model else None,
                "renderer": str(renderer.path),
@@ -472,8 +508,8 @@ def main() -> None:
         write(a.output/"qc-lookup-best.wav", capture)
         receipt["measured_qc_lookup"] = {
             "manifest": str(a.qc_lookup), "manifest_sha256": sha(a.qc_lookup),
-            "candidates": rows,
-            "basis": "Different fixed DI capture, unless explicitly documented otherwise. "
+            "candidates": rows, "input_id": a.qc_lookup_input,
+            "basis": "Fixed recorded DI capture; independence from reference is unverified. "
                      "No rendering of unmeasured stock QC settings or verified acoustic parity.",
         }
     (a.output/"match.json").write_text(json.dumps(receipt, indent=2))

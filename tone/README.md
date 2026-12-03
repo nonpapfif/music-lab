@@ -483,6 +483,108 @@ The external report specifies the exact family accuracy, paired
 dry-note cluster confidence intervals, controlled non-regression
 checks and unresolved real-hardware limitations.
 
+## Guitar tone inverse matching (opt-in)
+
+Unlike the effect classifier, `guitar_tone_match` renders candidate amp, cab/mic, drive,
+compression and post-FX settings against an actual reference stem. It uses macOS,
+the installed Archetype Nolly X Audio Unit, Pedalboard, and the existing Tone runtime.
+It never invokes Cortex Control, MIDI, or a preset save. For a useful comparison,
+record your own clean DI of the same part, with no effects. Select a short window
+with representative playing and note decays.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
+  /Volumes/external/music/outputs/my-new-tone-match \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --start 30 --duration 4 --di /path/to/played-dry.wav --di-start 0
+```
+
+Without a matching own DI, supply a manifest of independent dry guitar recordings
+instead of `--di`. A row has a `path` field (absolute or relative to the manifest).
+The CLI chooses a coarse spectral-range/articulation match, starting at one second;
+this is a weaker comparison, not transcription of the part.
+
+```sh
+uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
+  /Volumes/external/music/outputs/my-new-library-match \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --probe-library "$experiment/guitar-fx/data/guitarset/manifest.json"
+```
+
+The `GUITAR_TONE_DI_LIBRARY` environment variable can supply the latter manifest.
+Use a fresh output directory. The default input convention is RMS 0.12 with a peak
+guard; `--preserve-di-level` uses the recorded level of a calibrated own DI instead.
+Neither convention identifies the original guitar or its input gain. Mono references
+are compared to folded mono outputs; no stereo effect is inferred from missing stereo.
+Use the frozen version-2 model and four-second window for the measured comparison.
+Without `--model`, the classifier's rules provide the initial candidate, not the
+validated model. A custom duration or `--budget` is outside the frozen benchmark.
+
+The output directory contains:
+
+- `match.json`: initial v2 estimates, optimized and quantized AU settings,
+  current installed AU binary hash, full readback, exact candidate trace, and
+  QC listening candidates.
+- `reference.wav`: level-matched original excerpt (different performance if an
+  alternate DI was used).
+- `initial.wav`, `matched.wav`, and `default.wav`: A/B renders of the same probe DI,
+  using the initial projection, best rendered candidate, and fresh AU default.
+
+The loss compares multi-resolution spectral envelopes, level-conditioned spectral
+contrast and harmonic/noise proxies, dynamic distributions, modulation power,
+echo recurrence and natural decay. It does not compare waveforms or assume identical
+notes/phase. Only the active amp-matched cabinet and audible mic controls are
+searched: the AU's independent unlinked cab selector and link-on mic edits were
+acoustically inert in the host probe despite readback. Nolly's four amp families,
+their respective cabinet ordinal, three mic types, mic position/distance, bass/treble,
+native compressor/OD/delay/reverb and Pedalboard chorus (after the AU) are supported.
+Other effects, mids/presence/master, independent cabs, dual cabs and arbitrary routing
+are not recovered; fixed AU controls are retained in the readback.
+
+The `preferred_licensed_blocks` field uses the QC catalog's Nolly plugin-ported block
+names and their required Archetype Nolly X license. The native stock block list is an
+unranked approximate listening alternative, not a measured equivalence. Neither AU
+dial parity nor QC acoustic parity is established by a shared block name.
+No spreadsheet tone tags, unverified model ranking or hardware automation is used.
+
+When verified QC reamp data are available, opt in with `--qc-lookup MANIFEST` and
+`--qc-lookup-input INPUT_ID` (when more than one recorded DI is available).
+The separately developed optional `quad_cortex.reamp_dataset` loader checks the
+capture/input hashes and readback receipts. Only verified fresh rows can enter
+the ranker; historical scenes are test-only. The lookup ranks exact measured settings
+from the selected fixed DI and writes `qc-lookup-best.wav`; it cannot synthesize
+unrecorded stock amp/knob responses or the user's DI. A manual `{"schema": 1,
+"captures": [...]}` manifest can instead provide `device`, `settings`, `path`,
+`start_s`, and `duration_s` per row. Such rows are reported as user-supplied,
+readback-provenance-unverified audio rather than verified QC captures.
+
+Reproduce the different-DI benchmark using new external output:
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+techs=/Volumes/external/music/experiments/accuracy-20261203/tab-strings/independent/manifest.json
+work=/path/to/new/experiment
+mkdir -p "$work"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" freeze \
+  --prior "$prior" --techs "$techs"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" tune \
+  --model "$prior/round2/models/selected-model.json"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" summarize-tune
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" test \
+  --model "$prior/round2/models/selected-model.json"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" summarize-test
+uv run --locked --offline python -m research.guitar_tone_metrics "$work" test
+```
+
+The tuning and held-out splits are disjoint by source/probe player and piece.
+Reused separated windows are actual prior Slakh mixtures and BS Roformer guitar
+estimates, not additive-noise mocks. The original DI and known settings create
+the reference and same-probe oracle only; the search never receives them.
+Scores are acoustic proxies, not human listening results; equivalent audible
+tones need not recover unique physical settings. See the external
+`guitar-tone-match/REPORT.md` for the frozen results, scope and real-QC transfer.
+
 ## Verify
 
 ```sh

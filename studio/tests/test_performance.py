@@ -706,7 +706,7 @@ def test_estimated_chord_spelling_tracks_local_keys_across_exports(tmp_path: Pat
     from music21 import converter, harmony
 
     candidates = ["Dbm/Ab", "Ab", "B/E", "Dbm/Ab", "F/Bb", "C/F", "Dbm/Ab", "Bb7/Eb", "D#/G#"]
-    expected = ["C#m/G#", "G#", "Cb/Fb", "Dbm/Ab", "E#/A#", "B#/E#", "Dbm/Ab", "A#7/D#", "Eb/Ab"]
+    expected = ["C#m/G#", "G#", "Cb/Fb", "C#m/G#", "E#/A#", "B#/E#", "Dbm/Ab", "A#7/D#", "Eb/Ab"]
     pitches = [(1, 8), (8, 8), (11, 4), (1, 8), (5, 10), (0, 5), (1, 8), (10, 3), (3, 8)]
     source: Record = {
         "title": "Changing keys",

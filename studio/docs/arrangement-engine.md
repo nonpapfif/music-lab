@@ -160,8 +160,10 @@ the candidate to the previous bar only in the absence of conflicting upper voice
 inversions and ambiguous triads remain unresolved. The score first uses these ensemble
 candidates, then unambiguous per-stem triads lasting a beat in otherwise unresolved bars.
 Regional key estimates use chroma and harmonic function in four to eight bars within the same
-section. The score labels the start and end of supported regions. When there are no supported
-regions, it can show the global key estimate. A unique rehearsal number identifies
+section. The score uses regional estimates inside supported regions and the global estimate
+outside them, emitting a key event only when the effective key changes. Without a global
+estimate, the key remains uncertain outside those regions. A supplied key takes precedence
+over every estimate. A unique rehearsal number identifies
 each section occurrence. Roadmap labels preserve the supplied repeat, ending, jump or coda
 location on the unfolded playback timeline. They do not cause a second traversal.
 

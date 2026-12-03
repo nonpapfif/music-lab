@@ -96,13 +96,16 @@ struct LabelRequest: Codable {
 if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--labels" {
     let inputURL = URL(fileURLWithPath: CommandLine.arguments[2])
     let requests = try JSONDecoder().decode([LabelRequest].self, from: Data(contentsOf: inputURL))
-    let plugin = try loadMantra()
-    guard let tree = plugin.auAudioUnit.parameterTree else { throw RenderError("Missing parameter tree") }
-    let parameters = Dictionary(uniqueKeysWithValues: tree.allParameters.map { ($0.displayName, $0) })
-    let labels = try requests.map { request -> String in
-        guard let parameter = parameters[request.control] else { throw RenderError(request.control) }
-        var value = request.value
-        return parameter.string(fromValue: &value)
+    // Release the Audio Unit before exit runs the plugin's static destructors.
+    let labels = try autoreleasepool {
+        let plugin = try loadMantra()
+        guard let tree = plugin.auAudioUnit.parameterTree else { throw RenderError("Missing parameter tree") }
+        let parameters = Dictionary(uniqueKeysWithValues: tree.allParameters.map { ($0.displayName, $0) })
+        return try requests.map { request -> String in
+            guard let parameter = parameters[request.control] else { throw RenderError(request.control) }
+            var value = request.value
+            return parameter.string(fromValue: &value)
+        }
     }
     FileHandle.standardOutput.write(try JSONEncoder().encode(labels))
     exit(0)

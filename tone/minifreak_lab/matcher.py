@@ -918,6 +918,8 @@ def match(
         raise ValueError("Factory ranking must be baseline, shared or separated")
     if factory_ranking == "separated" and stem_map is None:
         raise ValueError("Separated factory ranking requires --stem-map")
+    if stem_map is not None and factory_ranking != "separated":
+        raise ValueError("--stem-map requires --factory-ranking separated")
     if tail_seconds is not None and (not math.isfinite(tail_seconds) or tail_seconds < 0):
         raise ValueError("Tail duration must be nonnegative and finite")
     if target.suffix.lower() != ".wav" or midi.suffix.lower() not in {".mid", ".midi"}:

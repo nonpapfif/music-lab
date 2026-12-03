@@ -49,6 +49,7 @@ AREAS = {
     "guitar-technique": ("studio", "guitar_technique_cases", "guitar_technique"),
     "synth-pitch": ("studio", "synth_pitch_cases", "synth_pitch"),
     "guitar-mix": ("studio", "guitar_mix_cases", "guitar_mix"),
+    "live-separation": ("studio", "live_separation_cases", "live_separation"),
 }
 HEAVY_AREAS = set()
 

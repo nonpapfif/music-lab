@@ -148,8 +148,8 @@ status, original measured values and artifact hashes. Prepared-clock timestamps
 are not original-video timestamps; add the recording trim offset.
 
 Completed steps are reused only after both the receipt and its artifacts have
-been checked against the saved hashes. The key receipt must also match its
-verified producer report. An unsealed receipt from an earlier implementation
+been checked against the saved hashes. The key and guitar tone projections
+must also match their verified producer reports. An unsealed receipt from an earlier implementation
 is not reusable; start a fresh run, optionally with its verified input bundles.
 With the same arguments and `--resume`, unavailable, partial,
 or failed steps are attempted in a fresh attempt folder. Prior results remain

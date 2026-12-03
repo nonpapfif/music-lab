@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from pedalboard import load_plugin
+from pedalboard import load_plugin  # type: ignore[attr-defined]
 
 RATE = 44100
 
@@ -123,7 +123,7 @@ def render(
     seed_offset: int = 0,
 ) -> None:
     output.mkdir(parents=True, exist_ok=False)
-    instrument = load_plugin(str(plugin))
+    instrument: Any = load_plugin(str(plugin))
     initial = instrument.raw_state
     rows: list[dict[str, Any]] = []
     performances = json.loads(human.read_text()) if human is not None else None

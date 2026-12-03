@@ -99,6 +99,20 @@ native guitar pulse retains its attacks when the attack density fits the player'
 if chord width, register motion or offbeat activity raises the overall difficulty estimate.
 The chord, range and fingering constraints still apply. Edited phrases do not use the original
 density evidence, and faster pulses and beginner setups keep the usual simplification.
+For intermediate or advanced native keyboard material with measured playable attack density,
+the higher-difficulty harmony reduction admits up to four pitches rather than forcing a dyad.
+The setup's range, polyphony and hand-span checks still apply. Keys retain the measured rhythm;
+synth material with a mean sounding span of at least one beat also retains its sustain attacks.
+Higher-difficulty shorter synth figures keep the existing secondary-attack reduction. When
+a keyboard chord must be reduced, retain distinct pitch classes, already sounding voices
+and original-register pitches before sacrificing chord color. Prefer the upper voice and
+omit a redundant fifth before a third where the source bass and third support that triad.
+Before choosing an omission, check how many of the remaining pitches can fit the two
+hands within the current polyphony limit. This avoids deleting the playable octave of a
+duplicated chord tone and then having to remove more notes.
+Faster or beginner phrases retain the usual sparse cap, and edited phrases cannot rely
+on stale density evidence. This changes core voicing decisions, not the source grid, setup
+ranges, required allocation priorities, or the opt-in coverage rules for additional layers.
 Saved sessions open their existing artifacts unchanged. Re-rendering their saved source and
 profile intentionally uses the current rhythm and physical fingering rules, even if the profile
 does not opt into non-band coverage. An explicit eighth-note grid preserves that grid, not

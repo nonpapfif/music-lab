@@ -28,3 +28,23 @@ The new-player Oslo inventory is CRC-checked against the publisher archive centr
 directory; the full archive is not downloaded. EG-IPT filename parsing uses publisher
 clip classes, not exact onset labels. Do not run final-test detectors before freezing.
 The external REPORT.md records outcomes, commands, and missing validation.
+
+The development experiment also ran two different model families with recording-grouped
+cross-validation, a separate confirmed held-target extension for bends, and a stable-plateau
+plus independently measured attack-clock vibrato admission. Keep the same frozen gate
+when comparing these policies. Reproduce the actual TAB tables with:
+
+```sh
+python -m research.guitar_event_score "$E/features-v1/validation" "$E/model-v1/model.json" "$E/validation-v1" all
+python -m research.guitar_event_extension "$E/features-v1/validation" "$E/model-v1/model.json" "$E/validation-v1/bend/per-item.json" "$E/validation-v2-bend"
+python -m research.guitar_event_score "$E/features-v1/validation" "$E/model-v1/model.json" "$E/validation-v2-vibrato" vibrato --strict-vibrato
+python -m research.guitar_event_train_score "$E/features-v1/train" "$E/model-v1/model.json" "$E/train-score"
+python -m research.guitar_event_report "$E" "$E/VALIDATION-TABLES.md"
+```
+
+The score harness uses the pinned TabCNN posterior once per recording to preserve the actual
+string/fret allocator decisions. Clock and subtype constraints are evaluated after notation.
+The actual paired comparator removes only the new evidence text from a score built on the
+same notes, and requires identical allocation. Note onset and interval F1 compare the
+separate merged and unmerged spans. The new held-target/clock policies do not alter any
+existing product path.

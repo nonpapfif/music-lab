@@ -127,6 +127,8 @@ The draft and its evidence index are in the newest `drafts/<attempt>/`. A
 missing component, model, unsupported layer or failed command is visible.
 An invalid key report is a failed, retryable step. A fallback timing grid is
 not a measured musical tempo and is labeled separately in the draft.
+A verified v1 bundle without tempo provenance remains usable; its grid is
+labeled as such with unknown provenance, and the musical tempo is unconfirmed.
 The note links to full underlying measurement files, raw note candidates and
 arrangement decisions. Only machine candidates are asserted. In particular,
 all instrument presence, score accuracy, exact FX and human listening remain

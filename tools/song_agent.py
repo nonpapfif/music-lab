@@ -587,7 +587,7 @@ class Pipeline:
             "--steps-per-beat",
             str(timeline["steps_per_beat"]),
         ]
-        if timeline["tempo_source"] == "user":
+        if timeline.get("tempo_source") == "user":
             args += ["--bpm", str(timeline["tempo"])]
         if timeline["first_downbeat"]["method"] == "user":
             args += ["--first-downbeat", str(timeline["first_downbeat"]["seconds"])]
@@ -1016,16 +1016,15 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
             summary: Any = {"unconfirmed": record.get("reason", record["status"])}
         elif name == "recording":
             timeline = data["timeline"]
+            tempo_source = timeline.get("tempo_source")
             summary = {
                 "source": data["source"],
                 "recording_id": data["recording_id"],
                 "audio": data["audio"],
                 "tempo_candidate": (
-                    None
-                    if timeline["tempo_source"] == "fallback"
-                    else timeline["tempo"]
+                    timeline["tempo"] if tempo_source in ("user", "onset") else None
                 ),
-                "tempo_source": timeline["tempo_source"],
+                "tempo_source": tempo_source,
                 "grid_tempo": timeline["tempo"],
             }
         elif name in ("sections", "refined_sections"):
@@ -1172,15 +1171,22 @@ def claim_lines(step: str, data: Record) -> list[str]:
     if "unconfirmed" in data:
         return [f"- Unconfirmed: {data['unconfirmed']}"]
     if step == "recording":
+        if data["tempo_candidate"] is not None:
+            tempo_line = (
+                f"- Tempo candidate (not confirmed): {data['tempo_candidate']} BPM "
+                f"(source: {data['tempo_source']})."
+            )
+        elif data["tempo_source"] == "fallback":
+            tempo_line = f"- Musical tempo: unconfirmed; fallback grid only: {data['grid_tempo']} BPM."
+        else:
+            tempo_line = (
+                f"- Musical tempo: unconfirmed; grid only: {data['grid_tempo']} BPM "
+                "(unknown provenance)."
+            )
         return [
             f"- Recording identity: `{data['recording_id']}`.",
             f"- Prepared audio duration: {data['audio']['duration_seconds']:.3f} seconds.",
-            (
-                f"- Tempo candidate (not confirmed): {data['tempo_candidate']} BPM "
-                f"(source: {data['tempo_source']})."
-                if data["tempo_candidate"] is not None
-                else f"- Musical tempo: unconfirmed; fallback grid only: {data['grid_tempo']} BPM."
-            ),
+            tempo_line,
             f"- Source provenance: {compact(data['source'])}",
         ]
     if step in ("sections", "refined_sections"):

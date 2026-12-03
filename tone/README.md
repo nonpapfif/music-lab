@@ -49,6 +49,44 @@ PY
 Pitch intervals inferred from separated stems are candidates. Harmonies and Doubler settings
 are suggestions for recreating the vocal parts.
 
+## Vocal FX analysis
+
+The on-demand `vocal_fx` CLI measures a bounded excerpt of an existing vocal stem. It keeps
+the left/right relationship, fits decay after vocal offsets, measures coherent echoes, estimates
+F0 and side/lead pitch intervals, and summarizes dynamics and spectral balance. FFmpeg and
+the existing Tone NumPy environment are sufficient for inference.
+
+```sh
+work=$(mktemp -d)
+uv run --locked python -m vocal_fx /path/to/vocals.flac "$work/estimate.json" \
+  --start 51.8 --duration 14.5 --bpm 120 \
+  --calibration /Volumes/external/music/experiments/accuracy-20261203/vocal-fx/calibration.json
+python3.12 -c 'import json, sys; from pathlib import Path; from mantra_presets import build_mantra; build_mantra(Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3]))["mantra_fields"])' \
+  "/Library/Audio/Presets/Neural DSP/Mantra/Default.xml" "$work/Candidate.xml" "$work/estimate.json"
+```
+
+Use a new output JSON and preset path. Without `--calibration`, the command uses the limited
+signal-only baseline, not the validated calibrated estimator. The external calibration is generated
+by the [benchmark recipe](documentation/vocal-fx-analysis.md); it is not downloaded automatically.
+The report includes measurements, per-effect candidate presence, parameter estimates and their
+methods, source and calibration hashes, and a `mantra_fields` dictionary accepted by
+`build_mantra`. A prior-based estimate is a starting setting rather than an identified knob.
+Use `--bpm` only with a known tempo; the nearest note value is reported separately from free delay
+time. A supplied `--key` is a known Major tonic (C=0) and permits a scale-based harmony candidate.
+
+The candidate uses Hall, Analog Delay, Chorus, Tube compression and a fixed high shelf as
+approximation families. It is not a reconstruction of the original mixing session. A recording
+with natural backing vocals, instrument leakage or room reverb may produce similar measurements.
+The source-only inverse problem is especially ambiguous for pitch correction strength,
+compression, EQ and saturation. Audition the result on a mono lead and check output level,
+including the template's retained limiter. Human listening remains pending.
+
+The 2026-12-03 singer-disjoint controlled-render benchmark improved effect-presence macro-F1
+from 0.236 (signal only) to 0.685 (calibrated) on 168 held-out renders. Delay-time MAE fell
+from 58.6 to 28.5 ms. With the same 25 clips mixed and re-separated using the standard
+SW-Fixed model, calibrated macro-F1 was 0.495 versus 0.229 for signal only. These results
+do not establish exact studio settings; see the linked benchmark recipe and external report.
+
 ## Mantra measurements
 
 Use macOS, Apple's command-line tools, the installed Mantra Audio Unit, and the optional
@@ -92,6 +130,9 @@ while preserving existing permission bits. The replacement omits the old file's 
 and extended attributes. Hard links continue to point to the old file. For an output symlink,
 the codec keeps the link and replaces its existing referent. It rejects dangling output symlinks.
 The destination directory must allow creating the temporary file and replacing the target.
+For repeated field names, a tag-qualified name such as `voicePair1.voice1Interval` selects
+exactly one matching tag/field. A literal field name still takes precedence, and ambiguous
+plain or qualified matches are rejected.
 
 ## Quad Cortex native automation
 

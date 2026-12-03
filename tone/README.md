@@ -358,6 +358,34 @@ for stage in train tune fit test score; do
 done
 ```
 
+The expanded configuration artifact is separately opt-in at
+`$experiment/au-grid/selected-model.json`. On 288 fresh AU clips (36 new
+configurations and held-out players), delay MAE improves 85.0 to 52.4 ms,
+feedback MAE 0.071 to 0.065, mix 0.096 to 0.071, and nominal amp gain fraction
+0.168 to 0.148. Modulation rate is still a weak target. A held-out physical
+Marshall gain sweep shows improved within-phrase relative gain ordering,
+not improved absolute dial recovery. For this independent probe:
+
+```sh
+uv run --locked python -m research.guitar_fx_real_data "$experiment/marshall" --marshall
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment/au-grid" "$prior" \
+  "$experiment/marshall/manifest.json" marshall
+```
+
+A final, separately tuned stereo/cepstral rate head adds interchannel phase
+and time-varying comb-filter evidence. On a second fresh Cory Wong setting
+holdout (80 active-rate labels), its MAE improves 0.779 to 0.723 Hz; within
+0.5 Hz coverage declines 43.8% to 36.3%. Repeated assessments of earlier
+AU and EGFxSet examples improve MAE, but IDMT rate estimates regress.
+This remains an optional candidate, not a universally reliable rate measurement.
+
+```sh
+uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior"
+uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior" --test
+uv run --locked python -m guitar_fx /path/to/guitar.flac \
+  --model "$experiment/mod-rate/selected-model.json"
+```
+
 See the external experiment's `REPORT.md` for numeric tolerances, coverage,
 paired per-item evidence and limits. The original v1/v2 artifacts still run.
 

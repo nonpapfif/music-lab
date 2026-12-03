@@ -9,8 +9,8 @@ from typing import Any
 
 import numpy as np
 
-from guitar_fx import SR, Audio, read_audio
-from guitar_fx_detail import evaluate_detail
+from guitar_fx import read_audio
+from guitar_fx_detail import evaluate_detail, modulation_features, predict_modulation_rate
 from research.guitar_fx_au_grid3 import read_grid, render_grid
 from research.guitar_fx_round2_fit import domain_weights, solve
 from research.guitar_fx_round3 import (
@@ -19,88 +19,6 @@ from research.guitar_fx_round3 import (
     validate_training_players,
     with_gain_probe,
 )
-
-
-def modulation_features(audio: Audio) -> tuple[np.ndarray, list[float]]:
-    """Modulation spectra of cepstrum, inter-channel phase and instantaneous frequency."""
-    n, hop = 2048, 240
-    window = np.hanning(n)
-    x = audio.mean(axis=0)
-    if np.mean(x*x) < .01*np.mean(audio*audio):
-        x = audio[0]
-    stft = np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, n)[::hop]*window)
-    power = np.abs(stft)**2
-    total = power.sum(axis=1)
-    active = total > max(float(total.max())*.001, 1e-12)
-    logp = np.log(np.maximum(power/np.maximum(total[:, None], 1e-12), 1e-9))
-    cepstrum = np.fft.irfft(logp, n, axis=1)
-    tracks: list[np.ndarray] = []
-    for lo, hi in ((.5, 1.5), (1.5, 3), (3, 6), (6, 12), (12, 24)):
-        cut = cepstrum[:, round(lo*SR/1000):round(hi*SR/1000)]
-        # Follow a moving comb notch without depending on the level of the dry note.
-        tracks.extend((np.max(abs(cut), axis=1), np.mean(cut**2, axis=1),
-                       np.argmax(abs(cut), axis=1).astype(float)))
-    # Local instantaneous spectral frequency, using phase rather than FFT-bin resolution.
-    residual = np.angle(stft[1:]*stft[:-1].conj()
-                        * np.exp(-2j*np.pi*np.arange(stft.shape[1])*hop/n))
-    freq = np.fft.rfftfreq(n, 1/SR)
-    for lo, hi in ((60, 300), (300, 600), (600, 1200), (1200, 2400), (2400, 6000)):
-        mask = (freq >= lo) & (freq < hi)
-        p = np.sqrt(power[1:, mask]*power[:-1, mask])
-        weight = p/np.maximum(p.sum(axis=1, keepdims=True), 1e-12)
-        phase = residual[:, mask]
-        tracks.extend((np.r_[0., np.sum(weight*phase, axis=1)],
-                       np.r_[0., np.sum(weight*abs(phase), axis=1)]))
-    mono_tracks = len(tracks)
-    if len(audio) == 2:
-        st = np.fft.rfft(np.lib.stride_tricks.sliding_window_view(
-            audio, n, axis=1)[:, ::hop]*window, axis=2)
-        side = abs(st[0]-st[1])**2
-        mid = abs(st[0]+st[1])**2
-        cross = st[0]*st[1].conj()
-        for lo, hi in ((60, 300), (300, 600), (600, 1200), (1200, 2400), (2400, 6000)):
-            mask = (freq >= lo) & (freq < hi)
-            side_energy = side[:, mask].sum(axis=1)
-            mid_energy = mid[:, mask].sum(axis=1)
-            ratio = side_energy/np.maximum(side_energy+mid_energy, 1e-12)
-            c = cross[:, mask].sum(axis=1)
-            total_cross = abs(cross[:, mask]).sum(axis=1)
-            tracks.extend((ratio, np.real(c)/np.maximum(total_cross, 1e-12),
-                           np.imag(c)/np.maximum(total_cross, 1e-12)))
-        corr = np.fft.irfft(cross/np.maximum(abs(cross), 1e-8), n, axis=1)
-        radius = round(.015*SR)
-        lag = np.c_[corr[:, -radius:], corr[:, :radius+1]]
-        tracks.extend((lag.argmax(axis=1).astype(float)-radius, lag.max(axis=1)))
-    else:
-        tracks.extend(np.zeros(len(total)) for _ in range(17))
-
-    grid = np.arange(len(total))
-    rates = np.fft.rfftfreq(2048, hop/SR)
-    band = (rates >= .3) & (rates <= 10)
-    rates = rates[band]
-    spectra = []
-    result = []
-    for track in tracks:
-        z = np.interp(grid, grid[active], track[active])
-        trend = grid-grid.mean()
-        z = z-z.mean()-trend*(trend@z)/max(trend@trend, 1.)
-        p = abs(np.fft.rfft(z*np.hanning(len(z)), 2048))[band]**2
-        p /= max(float(p.sum()), 1e-12)
-        spectra.append(p)
-        result.extend([float(rates[p.argmax()]), float(p.max()), float(np.std(z))])
-        for lo, hi in ((.3, .75), (.75, 1.25), (1.25, 2), (2, 3), (3, 5), (5, 10.1)):
-            result.append(float(p[(rates >= lo) & (rates < hi)].sum()))
-    spectra_array = np.asarray(spectra)
-    direct = []
-    for indices in (slice(0, 15), slice(15, mono_tracks), slice(mono_tracks, None),
-                    slice(0, mono_tracks), slice(None)):
-        pooled = spectra_array[indices].mean(axis=0)
-        direct.append(float(rates[pooled.argmax()]))
-        result.extend([direct[-1], float(pooled.max())])
-        # Retain the detailed pooled power envelope instead of just a strongest peak.
-        for lo in np.arange(.3, 10., .25):
-            result.append(float(pooled[(rates >= lo) & (rates < lo+.25)].sum()))
-    return np.asarray(result), direct
 
 
 def collect(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -190,24 +108,17 @@ def main(root: Path, prior: Path) -> None:
     model, trials = select(data["train"], data["tune"], v2, grid)
     (out/"model.json").write_text(json.dumps(model))
     (out/"tuning-trials.json").write_text(json.dumps(trials, indent=2))
+    if model["method"] not in {"v2", "grid"}:
+        grid_artifact = json.loads((root/"au-grid/selected-model.json").read_text())
+        (out/"selected-model.json").write_text(
+            json.dumps(dict(grid_artifact, modulation_detail=model)))
     print("selected", {k: v for k, v in model.items() if k not in
                        ("mean", "scale", "weights", "centers")}, flush=True)
 
 
 def rate_prediction(row: dict[str, Any], model: dict[str, Any], fallback: float) -> float:
-    method = model["method"]
-    if method in {"v2", "grid"}:
-        return fallback
-    if method == "direct":
-        return float(row["mod_direct"][model["index"]])
-    raw = np.asarray(row["mod_features"] if model["block"] == "new" else
-                     row["features"]+row["extra"]+row["mod_features"])
-    z = np.clip((raw-model["mean"])/model["scale"], -8, 8)
-    if method == "kernel":
-        centers = np.asarray(model["centers"])
-        z = np.exp(-np.mean((centers-z)**2, axis=1)*model["gamma"])
-    return float(np.clip(np.r_[1., z]@np.asarray(model["weights"]),
-                         model["min"], model["max"]))
+    return predict_modulation_rate(row["features"], row["extra"], row["mod_features"],
+                                   row["mod_direct"], model, fallback)
 
 
 def score_rate(rows: list[dict[str, Any]], v2: dict[str, Any], grid: dict[str, Any],

@@ -37,6 +37,9 @@ def prepare(items: list[Item], weights: Audio, note_weights: Audio) -> list[tupl
 
 def estimate(item: Item, config: NoteSettings, scores: tuple[Audio, Audio]) -> list[list]:
     source = copy.deepcopy(item.cache["source"])
+    if not item.features["note_chroma"].any():
+        source["ensemble_chord_candidates"] = item.cache["product"]["marks"]
+        return markings(source)
     path = decode_with_notes(source, item.features, config, *scores)
     apply_refined_path(source, path, item.features, config)
     return markings(source)

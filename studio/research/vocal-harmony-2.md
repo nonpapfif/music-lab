@@ -54,6 +54,7 @@ distinct seed) is built with the same renderer, truth builder and frozen decoder
 | Prior test, stems + separated | 168 | 27 | 0.741 | 0.259 | +0.481 [+0.227, +0.760] |
 | holdout2, stems | 64 | 20 | 0.700 | 0.250 | +0.450 [+0.259, +0.733] |
 
-Emitted presets are almost all chromatic; diatonic harmonies are mostly abstained on, and
-emitted diatonic cases were wrong. The scorer rebuilds every candidate from stored notes and fails if any differs from the
+Holdout2 intervals group its six singers. Emitted presets are almost all chromatic;
+diatonic harmonies are mostly abstained on, and emitted diatonic cases were wrong.
+The scorer rebuilds every candidate from stored notes and fails if any differs from the
 stored prediction. Results and limits are in the experiment `REPORT.md`.

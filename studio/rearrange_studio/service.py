@@ -204,6 +204,7 @@ class StudioService:
         if state.get("prepared_reference") and any(
             state.get(name) != settings[name] for name in settings if name != "backend"
         ):
+            # Keep the key: a null prepared clock still identifies prepared input.
             settings["prepared_reference"] = None
         if options.tsumugi_bass is not None and (options.tsumugi_bass or "tsumugi_bass" in state):
             settings["tsumugi_bass"] = options.tsumugi_bass

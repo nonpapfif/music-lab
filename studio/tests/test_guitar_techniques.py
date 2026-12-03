@@ -23,6 +23,8 @@ from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.notation import score_xml
 from arrangement.score.tablature import tab_pdf, tab_xml
 from rearrange_studio.service import AnalysisOptions, ArrangementRequest, StudioService
+from rearrange_studio.workflow import presets
+from recording_timeline.bundle import prepare
 from research.guitar_dead_note import onset_refs, prepare_controls
 from research.guitar_technique import count, pairs
 from research.guitar_technique_score import CachedBasicPitch
@@ -304,6 +306,120 @@ def test_source_gate_and_supported_aliases_reach_real_tab(
     # An abstention must not remove musical notes.
     if mode != "built_in_separation":
         assert tab.findall(".//note/pitch")
+
+
+def test_prepared_guitar_provenance_survives_clock_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    t = np.arange(RATE * 2) / RATE
+    u = np.maximum(0, t - 0.25)
+    f = 440 * 2 ** ((71 - 2 * (u >= 0.25) - 69) / 12)
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    signal = (
+        0.15
+        * np.exp(-2.5 * u)
+        * np.minimum(u / 0.006, 1)
+        * sum(np.sin(k * phase) * np.exp(-0.8 * k * u) / k**1.2 for k in range(1, 9))
+        * (u < 0.9)
+    )
+    v = np.maximum(0, t - 1.5)
+    signal += 0.5 * np.exp(-30 * v) * (t >= 1.5) * np.sin(2 * np.pi * 440 * t)
+    guitar = tmp_path / "guitar.wav"
+    sf.write(guitar, signal, RATE)
+    bundle = tmp_path / "prepared"
+    prepare(bundle, title="Prepared guitar", original=guitar, bpm=120, first_downbeat=0, steps=2)
+
+    notes = [
+        NoteSpan(71, 0.25, 0.5, 0.9),
+        NoteSpan(69, 0.5, 1.15, 0.9),
+        NoteSpan(69, 1.5, 1.65, 0.9),
+    ]
+    model_path = tmp_path / "nmp.onnx"
+    model_path.touch()
+    monkeypatch.setattr(analyzer, "MODEL", model_path)
+    monkeypatch.setattr(analyzer, "BasicPitch", lambda _: CachedBasicPitch(notes))
+    monkeypatch.setattr(analyzer, "add_string_evidence", lambda *_: None)
+
+    library = tmp_path / "library"
+    audio = bundle / "audio.flac"
+    args = ["--profile", "band-live", "--stem", f"lead-guitar={audio}"]
+    # A direct upload of the identical waveform must still activate both real detectors.
+    assert (
+        main(["run", str(audio), str(library), "--bpm", "120", "--first-downbeat", "0", *args]) == 0
+    )
+    direct = json.loads(capsys.readouterr().out)
+    assert "P from fret" in (Path(direct["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+    assert "P.M." in (Path(direct["arrangement"]) / "parts/P2.tab.musicxml").read_text()
+
+    assert main(["run", str(bundle / "manifest.json"), str(library), *args]) == 0
+    prepared = json.loads(capsys.readouterr().out)
+    key = prepared["session"]
+
+    def assert_abstains(state: Record) -> None:
+        assert state["status"] == "ready", state.get("error")
+        assert not any(p.get("guitar_technique_evidence") for p in state["document"]["phrases"])
+
+    def assert_rendered(service: StudioService, state: Record) -> None:
+        path = service.repo.artifact(key, "parts/P2.tab.musicxml", state["arrangements"][-1]["id"])
+        xml = ET.parse(path)
+        assert xml.findall(".//note/pitch")
+        assert not xml.findall(".//other-technical")
+
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        assert state["document"]["steps_per_beat"] == 2
+        assert_abstains(state)
+        assert_rendered(service, state)
+        service.reanalyze(
+            key, state["revision"], AnalysisOptions("auto", 4, 120, 0, 4)
+        ).future.result(timeout=60)
+        state = service.detail(key)
+        assert state["prepared_reference"] is None
+        assert state["document"]["steps_per_beat"] == 4
+        assert_abstains(state)
+
+        # Emulate an earlier faulty saved analysis on this clock, then re-render it.
+        saved = service.repo.folder(key) / state["source"]
+        source = state["document"]
+        direct_source = json.loads(Path(direct["source"]).read_text())
+        previous_evidence = {
+            (p["bar"], p["id"]): p["guitar_technique_evidence"]
+            for p in direct_source["phrases"]
+            if p.get("guitar_technique_evidence")
+        }
+        assert previous_evidence
+        for p in source["phrases"]:
+            if (p["bar"], p["id"]) in previous_evidence:
+                p["guitar_technique_evidence"] = previous_evidence[p["bar"], p["id"]]
+        assert any(p.get("guitar_technique_evidence") for p in source["phrases"])
+        saved.write_text(json.dumps(source))
+        service.render(
+            key, ArrangementRequest(state["revision"], presets()["band-live"], [])
+        ).future.result(timeout=60)
+        rendered = service.detail(key)
+        assert_abstains(rendered)
+        assert_rendered(service, rendered)
+        assert json.loads(saved.read_text()) == source
+    finally:
+        service.jobs.close()
+
+    # Reopening and changing the clock again must not lose the staged input's origin.
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        service.reanalyze(
+            key, state["revision"], AnalysisOptions("auto", 4, 120, 0, 2, guitar_palm_mute=True)
+        ).future.result(timeout=60)
+        state = service.detail(key)
+        assert state["document"]["steps_per_beat"] == 2
+        assert_abstains(state)
+        service.render(
+            key, ArrangementRequest(state["revision"], presets()["band-live"], [])
+        ).future.result(timeout=60)
+        assert_rendered(service, service.detail(key))
+    finally:
+        service.jobs.close()
 
 
 def test_cli_palm_mute_opt_in_and_saved_session(

@@ -52,6 +52,7 @@ class AudioAnalyzer:
         backend: str = "auto",
         first_downbeat: float | None = None,
         prepared_reference: dict[str, Any] | None = None,
+        prepared_input: bool = False,
         tsumugi_bass: bool = False,
         synth_pitch_ranker: bool = False,
         guitar_palm_mute: bool = False,
@@ -219,6 +220,7 @@ class AudioAnalyzer:
                 # supplies separator outputs through the same interface.
                 dedicated_guitar=(
                     bool(stems)
+                    and not prepared_input
                     and prepared_reference is None
                     and origin == "user_supplied"
                     and transcription_family(name) == "guitar"

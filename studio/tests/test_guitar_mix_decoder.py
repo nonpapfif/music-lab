@@ -265,6 +265,8 @@ def test_analyzer_routes_only_verified_separation_to_guitar_decoder(
     tracks = {track["name"]: track for track in source["tracks"]}
     assert [note["pitch"] for note in tracks["guitar"]["model_notes"]] == ([40] if verified else [])
     assert tracks["bass"]["model_notes"] == []
+    assert tracks["guitar"].get("guitar_from_mix", False) is verified
+    assert "guitar_from_mix" not in tracks["bass"]
 
 
 @pytest.mark.parametrize(
@@ -307,6 +309,7 @@ def test_raw_guitar_context_does_not_require_selecting_companion(
     )
     record = json.loads((tmp_path / result[0]["notes"]["path"]).read_text())
     assert [n["pitch"] for n in record["notes"]] == expected
+    assert result[0].get("guitar_from_mix", False) is bool(expected)
 
 
 @pytest.mark.parametrize("companions", [[], ["bass"]])

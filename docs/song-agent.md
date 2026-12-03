@@ -28,8 +28,9 @@ without syncing or reinstalling dependencies. Supply a known BPM with `--bpm`
 only when independently confirmed. The generated grid is otherwise a candidate.
 
 The studio separation default is the installed six-source BS Roformer SW model.
-For a live source, `--kind live` selects the local live-video ensemble when
-available; no automatic fallback to the studio separator is made. Explicitly
+For a live source, `--kind live` selects the merged local
+`live-video-ensemble` profile (SW vocals/guitar/bass/drums; named Mega piano
+and synth). No automatic fallback to the studio separator is made. Explicitly
 choose another local model and compatible targets when the sound inventory
 warrants it. In particular, the six-source default does not isolate synth
 independently of piano and other. A named-synth/non-band extraction can use:
@@ -59,6 +60,12 @@ treating the stems as unclassified uploads. Studio's own model-assisted grid, sc
 non-band coverage are therefore used when available rather than substituting
 the standalone DSP-only grid for the arrangement. Its model status and
 source/chord evidence are recorded separately.
+The verified separated-guitar decoder adds an explicit provenance field to
+the raw transcription layer and model-assisted source track only when used.
+The draft includes this marker and the source's guitar technique candidates
+with bar and note evidence; absence means unconfirmed, not normal picking.
+The prepared/separated song route deliberately abstains from standalone
+guitar technique cues when the producer's prerequisites do not hold.
 
 The initial full-song section map uses beat-synchronous chroma, MFCC, band
 activity and spectral recurrence on the proposed bar grid. Its repeating
@@ -71,23 +78,48 @@ and stem identities. See the [section accuracy benchmark](../studio/research/str
 for the evaluated scope and remaining label uncertainty.
 
 When available, pass the independently fitted guitar/vocal JSON calibrations
-matching the executing component schema. The merged vocal FX analyzer uses
-schema 3; a schema-2 calibration is not compatible.
+matching the executing component schema. Vocal schema 3 remains the normal
+calibration; a schema-2 calibration is not compatible. An explicit
+`--vocal-tune-calibration PATH` selects the schema-4 Tune opt-in in place of
+`--vocal-calibration`; the report retains its singer-dependent limitations.
 
 ```sh
   --guitar-calibration /path/to/guitar_fx_model.json \
   --vocal-calibration /path/to/vocal_calibration.json
 ```
 
+Add `--synth-pitch-combined` for the guarded general synth decoder, or
+`--synth-pitch-ranker` for the experimental MiniFreak-specific path.
+They are mutually exclusive and off by default. The selected flag goes to
+both the raw-note and arrangement CLIs when an explicit recognized synth
+stem exists. The draft states whether the opt-in was actually applied.
+
+The evidence-only guitar inverse matcher is enabled by default; disable with
+`--no-guitar-tone`. Supply a neutral independent DI library explicitly:
+
+```sh
+  --guitar-tone --guitar-probe-library /path/to/independent-di-library.json
+```
+
+The library follows the Tone matcher format (a list of rows with audio paths);
+the agent freezes its manifest and audio hashes. The matcher uses the
+existing guitar calibration if supplied and one four-second (or shorter)
+representative window per named guitar layer. It prioritizes the strongest
+measured layer-energy window, or the first window when no layer energy was
+measured. An aggregate guitar stem is one part; it is not silently divided
+into lead and rhythm. Missing DI evidence leaves the step unconfirmed.
+Each successful part links the original Nolly X proxy report, requested and
+actual interval, measured A/B loss, unverified probe independence, and actual
+QC candidate blocks. No hardware, preset application or exact effect
+identification is claimed.
+
 Without calibration, the component commands use their signal-only rules.
 Guitar and vocal FX cover successive windows using the respective CLI
 analysis durations. The last short window is explicitly unconfirmed.
 A tool failure in a usable window leaves the step partial (or unconfirmed
 when none succeed), so resume retries it in a new immutable attempt.
-The guitar FX and shared synth ranking entry points must be present in the
-executing checkout. A baseline MiniFreak matcher alone does not make the
-shared ranking capability available. Until the relevant branches merge,
-these stages are explicitly unconfirmed rather than running a branch snapshot.
+The guitar FX and synth tone steps use the executing checkout's normal
+merged entry points and never run a branch snapshot.
 The MiniFreak matcher receives an exact 12-second (or shorter whole-second) stem
 window and raw candidate notes from that same clock. The window with greatest
 summed fully contained candidate note duration is selected, leaving a 100 ms

@@ -1,5 +1,6 @@
 {
   "name": "Five-piece live band (keyboard ranges unconfirmed)",
+  "cover_non_band": true,
   "players": [
     {
       "id": "Vocals",

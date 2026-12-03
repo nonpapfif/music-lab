@@ -5,6 +5,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 
 from arrangement.domain import Record
+from arrangement.percussion_parts import performed_bars
 from arrangement.score.clock import ScoreClock
 from arrangement.score.markings import ScoreMarkings
 from arrangement.score.notation import element
@@ -62,7 +63,7 @@ def tab_pdf(
     from reportlab.lib.utils import simpleSplit  # type: ignore[import-untyped]
     from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
 
-    rows = {r["bar"]: r for r in decisions if r["player"] == player["id"]}
+    rows = {bar: r for (name, bar), r in performed_bars(decisions).items() if name == player["id"]}
     width, height = A4
     strings = (
         ["e", "B", "G", "D", "A", "E"] if player["instrument"] == "guitar" else ["G", "D", "A", "E"]

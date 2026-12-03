@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+from .key_successor import reviewed_live
 from .paired_cases import note_metrics, paired_metrics
 
 
@@ -46,7 +47,7 @@ def replay_release(row, model, inject):
     )
 
 
-def replay_key(row, output, profile, expected):
+def key_payload(row, output, profile):
     from acoustic.analyzer import AudioAnalyzer
     from arrangement.allocation import arrange, parts
     from arrangement.score.clock import ScoreClock
@@ -82,12 +83,14 @@ def replay_key(row, output, profile, expected):
         "regional": source["local_key_candidates"],
         "bars": len(source["timeline"]),
         "mix_sha256": source["mix_sha256"],
+        "ensemble_chords": source["ensemble_chord_candidates"],
     }
-    return {
-        "key_schedule_equal": float(
-            json.loads(json.dumps(result)) == {k: expected[k] for k in result}
-        )
-    }
+    return json.loads(json.dumps(result))
+
+
+def replay_key(row, output, profile, expected):
+    actual = key_payload(row, output, profile)
+    return {"key_schedule_equal": float(actual == {k: expected[k] for k in actual})}
 
 
 def live_release(ctx):
@@ -96,9 +99,10 @@ def live_release(ctx):
     root = ctx.root / "live-transcription"
     rows = ctx.read(root / "release/test-manifest.json")
     receipt = {r["id"]: r for r in ctx.read(root / "review-fix/human-rows.json")}
+    prior_keys = root / "review-fix/key-product/rows.json"
     keys = {
         (r["id"], r["condition"]): r
-        for r in ctx.read(root / "review-fix/key-product/rows.json")
+        for r in reviewed_live(ctx, prior_keys, ctx.read(prior_keys))
     }
     ctx.file(root / "FROZEN.md")
     ctx.file(root / "release/FROZEN.md")

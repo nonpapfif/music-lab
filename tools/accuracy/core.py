@@ -47,6 +47,7 @@ class Context:
         self.cases = []
         self.fast_limit = 3
         self.fast_limits = {}
+        self.receipt_successors = {}
 
     def file(self, path, expected=None):
         path = Path(path)
@@ -64,6 +65,17 @@ class Context:
 
     def read(self, path):
         return load(self.file(path))
+
+    def record_successor(self, previous, successor, changes, reason):
+        previous = str(self.file(previous))
+        successor = str(self.file(successor))
+        self.receipt_successors[successor] = {
+            "previous": previous,
+            "previous_sha256": self.hashes[previous],
+            "successor_sha256": self.hashes[successor],
+            "reason": reason,
+            "changes": changes,
+        }
 
     def add(self, cohort, item_id, expected, evaluate, inputs=(), *, quick=True):
         self.cases.append(Case(cohort, item_id, expected, evaluate, tuple(inputs), quick))
@@ -90,6 +102,7 @@ class Context:
             "files": self.hashes,
             "full": identity(self.selected(True)),
             "fast": identity(self.selected(False)),
+            **({"receipt_successors": self.receipt_successors} if self.receipt_successors else {}),
         }
 
     def run(self):

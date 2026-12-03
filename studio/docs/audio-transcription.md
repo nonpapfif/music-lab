@@ -64,7 +64,10 @@ expected effect of the measured note accuracy improvement, not a renderer regres
 The residual `other` decoder uses frame threshold 0.15, onset-peak threshold 0.70,
 and a 15-frame minimum. In Studio auto analysis, a residual note is withheld when its
 pitch-specific harmonic amplitude is below one eighth of the strongest aligned guitar
-or keyboard evidence. This is a conservative leakage heuristic, not source identification.
+or keyboard evidence. The comparison uses the transcription alias map, so equivalent
+guitar and keyboard labels receive the same filter without changing layer IDs or roles.
+Synth labels retain the existing behavior and are not new comparison stems.
+This is a conservative leakage heuristic, not source identification.
 The same 24 held-out live-like Slakh mixtures improved pooled residual exact-pitch onset
 F1 from 0.095 to 0.141, with unchanged guitar/keyboard note counts and matching.
 The band-live pooled pitch-class arrangement F1 improved from 0.169 to 0.209.

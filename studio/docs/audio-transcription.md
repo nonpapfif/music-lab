@@ -33,6 +33,31 @@ MIDI uses 120 BPM to encode elapsed time. Use the exact stem IDs from `inspect-s
 The flag `--stem` can be repeated. [Model and pilot inventory](transcription-migration-inventory.md)
 covers source versions, local checkpoints, TabCNN, Tsumugi, and MuScriptor.
 
+For explicitly labeled guitar stems, Basic Pitch uses frame threshold 0.47 and onset-peak
+threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder changes only
+note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar
+tuning splits and measured on their separate test splits: GuitarSet onset+pitch F1 0.640 to
+0.797 (80 human-performed recordings), Slakh guitar F1 0.643 to 0.659 (50 MIDI-rendered stems).
+For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
+ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
+(32 stems); absolute accuracy remains low and no human-performed synth reference was tested.
+The full Studio workflow and the raw stem CLI use the same transcription aliases:
+lead-guitar, rhythm-guitar, acoustic-guitar, electric-guitar, and guitars use the guitar
+settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth settings.
+Keyboard labels (including digital-piano, electric-piano, organ and harpsichord) are
+eligible for the unchanged keyboard decoder. These aliases do not rename layer IDs
+or change the arrangement family or base role.
+
+Compatibility means that arranging the same already-transcribed source retains identical
+exports. A new default audio transcription may intentionally change its score and other
+exports, including with an existing profile. An independent review confirmed identical
+arrangement artifacts on a fixed source (26 non-PDF files byte-identical, 10 PDFs with
+identical decoded page content), while the default six-piece audio run changed 33 of 38
+exports after normalizing generated IDs and comparing PDF page content. This is the
+expected effect of the measured note accuracy improvement, not a renderer regression.
+Other instrument thresholds remain unchanged. See the
+[evaluation harness and method](../research/transcription_gt/README.md).
+
 ## Entry points
 
 `audio_transcription.py` validates the input bundle and dispatches the selected action.

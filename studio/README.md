@@ -51,5 +51,8 @@ for its limits, source coverage cues and the offline MIDI benchmark.
 For the independent key-accuracy research harness and external results, see
 [key accuracy](research/key-accuracy.md).
 
+The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
+raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
+
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

@@ -59,7 +59,7 @@ class BasicPitch:
         opts.intra_op_num_threads = 2
         self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
-    def predict(self, x: Audio) -> list[NoteSpan]:
+    def predict(self, x: Audio, *, family: str | None = None) -> list[NoteSpan]:
         # Align each block independently to original sample time to avoid clock drift.
         advance = WINDOW - 2 * MARGIN * HOP
         padded = np.pad(x.astype(np.float32), (MARGIN * HOP, WINDOW))
@@ -78,16 +78,23 @@ class BasicPitch:
         activity = np.concatenate(notes)[:count]
         attacks = np.concatenate(onsets)[:count]
         spans: list[NoteSpan] = []
+        # Instrument settings were selected before scoring held-out examples.
+        if family == "guitar":
+            frame_threshold, onset_threshold, minimum_frames = 0.47, 0.70, 7
+        elif family == "synth":
+            frame_threshold, onset_threshold, minimum_frames = 0.20, 0.70, 10
+        else:
+            frame_threshold, onset_threshold, minimum_frames = 0.29, 0.52, 7
         for k in range(activity.shape[1]):
-            mask = activity[:, k] >= 0.29
+            mask = activity[:, k] >= frame_threshold
             edges = np.flatnonzero(np.diff(np.r_[False, mask, False]))
             attack_peaks = signal.find_peaks(
-                attacks[:, k], height=0.52, distance=7, prominence=0.16
+                attacks[:, k], height=onset_threshold, distance=7, prominence=0.16
             )[0]
             for a, b in edges.reshape(-1, 2):
                 cuts = [a, *attack_peaks[(attack_peaks > a + 6) & (attack_peaks < b - 6)], b]
                 for begin, end in itertools.pairwise(cuts):
-                    if end - begin < 7:
+                    if end - begin < minimum_frames:
                         continue
                     score = float(np.mean(activity[begin:end, k]))
                     if (

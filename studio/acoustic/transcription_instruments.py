@@ -2,7 +2,14 @@
 
 from . import instrument_labels
 
-SOURCE_FAMILIES = instrument_labels.source_families(include_guitar_roles=True)
+SOURCE_FAMILIES = {
+    **instrument_labels.source_families(include_guitar_roles=True),
+    "digital piano": "keys",
+    "organ": "keys",
+    "harpsichord": "keys",
+    "synth lead": "synth",
+    "synth pad": "synth",
+}
 source_name = instrument_labels.source_name
 
 

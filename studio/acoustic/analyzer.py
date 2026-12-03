@@ -11,6 +11,7 @@ import numpy as np
 from arrangement.playability import source_family, source_name
 
 from .attribution import ambiguous_bass_bars
+from .chord_estimation import HarmonyAudio, apply_spectral_harmony
 from .features import RATE, Audio, _db, _rms, mix_support
 from .harmony_map import apply_harmony_map
 from .key_estimation import estimate_key
@@ -130,6 +131,7 @@ class AudioAnalyzer:
             model_status = "ready"
         model = BasicPitch(MODEL) if model_status == "ready" else None
         residual = mix.copy()
+        harmony_audio = HarmonyAudio(mix)
         comparison_tracks = {t.name: t for t in tracks if t.origin.endswith("_estimate")}
         comparisons: dict[str, Audio] = {}
         for track in tracks:
@@ -139,6 +141,7 @@ class AudioAnalyzer:
                 x = decode(dest)
             if abs(len(x) - len(mix)) > 0.10 * RATE:
                 raise ValueError(f"Stem {name} has different duration; supply time-aligned audio")
+            harmony_audio.add(transcription_family(name), x)
             bass_evidence = {}
             if (
                 name == "bass"
@@ -229,5 +232,6 @@ class AudioAnalyzer:
                 section_basis=shared["section_basis"],
             )
         apply_harmony_map(source)
+        apply_spectral_harmony(source, harmony_audio)
         (output / "source.json").write_text(json.dumps(source, indent=2, allow_nan=False) + "\n")
         return source

@@ -104,11 +104,15 @@ def configure(plugin: Any, values: dict[str, Any], *, raw_mic: float | None = No
     return actual
 
 
+class SilentRenderError(ValueError):
+    """A rendered candidate is silent or nonfinite and cannot be scored."""
+
+
 def render(plugin: Any, audio: Audio, readback: dict[str, Any] | None = None) -> Audio:
     padded = np.pad(audio, ((0, 0), (RATE // 2, 0)))
     result = np.asarray(plugin(padded, RATE, reset=True)[:, RATE // 2:], np.float32)
     if not np.isfinite(result).all() or np.max(np.abs(result)) < 1e-7:
-        raise ValueError("Silent or nonfinite AU response")
+        raise SilentRenderError("Silent or nonfinite AU response")
     for key, value in (readback or {}).items():
         if isinstance(value, float):
             unchanged = abs(float(getattr(plugin, key)) - value) <= 1e-6
@@ -162,6 +166,9 @@ class AmpHost:
             self.instances[key] = load_plugin(str(plugin_path(key)))
         return self.instances[key]
 
+    def invalidate(self, family: str) -> None:
+        self.instances.pop(FAMILIES[family].plugin, None)
+
     def render(self, di: Audio, rig: Any) -> Audio:
         plugin = self.plugin(FAMILIES[rig.family].plugin)
         self.readback = configure(plugin, amp_values(plugin, rig))
@@ -201,6 +208,9 @@ class PostHost:
     def __init__(self) -> None:
         self.plugin: Any = None
         self.readback: dict[str, Any] = {}
+
+    def invalidate(self) -> None:
+        self.plugin = None
 
     def instance(self) -> Any:
         if self.plugin is None:

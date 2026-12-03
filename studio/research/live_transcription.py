@@ -52,26 +52,41 @@ def noise_features(power: Audio, local: Audio, stationary: Audio) -> dict[str, f
 
 def preprocessing(x: Audio) -> tuple[dict[str, Audio], dict[str, float]]:
     """Compare stationary noise, local broadband noise, and late-tail suppression."""
+    spec, power, local, stationary = spectral_components(x)
+    return {
+        method: filtered_waveform(x, spec, power, local, stationary, method) for method in METHODS
+    }, noise_features(power, local, stationary)
+
+
+def spectral_components(x: Audio) -> tuple[Any, Audio, Audio, Audio]:
     _, _, spec = signal.stft(x, fs=RATE, nperseg=1024, noverlap=768)
     power = np.abs(spec) ** 2
     local = ndimage.median_filter(power, size=(9, 1))
     stationary = ndimage.median_filter(np.quantile(power, 0.20, axis=1), size=9)[:, None]
-    _, frames = power.shape
-    delayed = np.pad(power, ((0, 0), (5, 0)))[:, :frames]
-    late = signal.lfilter([0.12], [1, -0.88], delayed, axis=1)
+    return spec, power, local, stationary
 
-    def reconstruct(noise: Audio, strength: float) -> Audio:
-        gain = np.sqrt(np.clip(1 - strength * noise / np.maximum(power, 1e-12), 0.04, 1))
-        _, cleaned = signal.istft(spec * gain, fs=RATE, nperseg=1024, noverlap=768)
-        return np.asarray(cleaned[: len(x)])
 
-    return {
-        "raw": x,
-        "floor": reconstruct(stationary, 1.8),
-        "harmonic": reconstruct(local, 1.4),
-        "late": reconstruct(late, 0.35),
-        "floor-late": reconstruct(1.8 * stationary + 0.35 * late, 1.0),
-    }, noise_features(power, local, stationary)
+def filtered_waveform(
+    x: Audio, spec: Any, power: Audio, local: Audio, stationary: Audio, method: str
+) -> Audio:
+    if method == "raw":
+        return x
+    if method == "floor":
+        noise, strength = stationary, 1.8
+    elif method == "harmonic":
+        noise, strength = local, 1.4
+    elif method in ("late", "floor-late"):
+        delayed = np.pad(power, ((0, 0), (5, 0)))[:, : power.shape[1]]
+        late = signal.lfilter([0.12], [1, -0.88], delayed, axis=1)
+        if method == "late":
+            noise, strength = late, 0.35
+        else:
+            noise, strength = 1.8 * stationary + 0.35 * late, 1.0
+    else:
+        raise ValueError(f"Unknown preprocessing method: {method}")
+    gain = np.sqrt(np.clip(1 - strength * noise / np.maximum(power, 1e-12), 0.04, 1))
+    _, cleaned = signal.istft(spec * gain, fs=RATE, nperseg=1024, noverlap=768)
+    return np.asarray(cleaned[: len(x)])
 
 
 def corrected_selection(root: Path) -> Record:
@@ -155,6 +170,25 @@ def onset(reference: list[Record], notes: list[NoteSpan], duration: float) -> fl
 def prediction_hash(notes: list[NoteSpan]) -> str:
     serialized = json.dumps([asdict(n) for n in notes], sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(serialized.encode()).hexdigest()
+
+
+def selected_predictions(
+    model: BasicPitch, x: Audio, family: str, chosen: Record
+) -> tuple[list[NoteSpan], list[NoteSpan], dict[str, float], bool]:
+    spec, power, local, stationary = spectral_components(x)
+    features = noise_features(power, local, stationary)
+    triggered = features[chosen["feature"]] > chosen["cutoff"] and chosen["gain"] > 0
+    if not triggered:
+        baseline = model.predict(x, family=family)
+        return baseline, baseline, features, False
+    method = chosen["method"]
+    waveform = filtered_waveform(x, spec, power, local, stationary, method)
+    activity, attacks, decoded = activations(model, waveform, family)
+    baseline = decoded if method == "raw" else model.predict(x, family=family)
+    candidate = predictions(
+        waveform, activity, attacks, Settings(**chosen["settings"]), family, True
+    )
+    return baseline, candidate, features, True
 
 
 def settings_grid(family: str) -> list[Settings]:
@@ -249,28 +283,20 @@ def test_row(model: BasicPitch, row: Record, root: Path, selection: Record) -> R
     x = decode(path)
     family = row["target"]
     reference = [n for n in row["reference"] if n["start"] >= 0.10]
-    baseline = model.predict(x, family=family)
     chosen = selection[family]["selected"]
-    waves, features = preprocessing(x)
-    triggered = features[chosen["feature"]] > chosen["cutoff"] and chosen["gain"] > 0
-    predicted = baseline
-    if triggered:
-        wave = waves[chosen["method"]]
-        activity, attacks, _ = activations(model, wave, family)
-        predicted = predictions(
-            wave, activity, attacks, Settings(**chosen["settings"]), family, True
-        )
+    baseline, predicted, features, triggered = selected_predictions(model, x, family, chosen)
 
     def evaluate(notes: list[NoteSpan]) -> Record:
         estimates = [asdict(n) for n in notes if n.start >= 0.10]
         return score(reference, estimates)
 
+    base_score = evaluate(baseline)
     result = {
         **{k: row[k] for k in ("id", "song", "group", "dataset", "target", "condition")},
         "features": features,
         "triggered": triggered,
-        "baseline": evaluate(baseline),
-        "candidate": evaluate(predicted),
+        "baseline": base_score,
+        "candidate": evaluate(predicted) if triggered else base_score,
         "baseline_notes_sha256": prediction_hash(baseline),
         "candidate_notes_sha256": prediction_hash(predicted),
     }

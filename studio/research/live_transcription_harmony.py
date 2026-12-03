@@ -19,12 +19,7 @@ from acoustic.note_model import BasicPitch
 from research.chord_accuracy import adjusted_reference, digest, markings, metrics, write
 from research.chord_datasets import midi_chords
 from research.key_accuracy import score as key_score
-from research.live_transcription import (
-    Settings,
-    activations,
-    predictions,
-    preprocessing,
-)
+from research.live_transcription import selected_predictions
 from research.live_transcription_data import clip_notes
 from research.transcription_gt.metrics import score as note_score
 
@@ -131,17 +126,8 @@ def separated(root: Path, item: Record, selection: Record, model: BasicPitch) ->
         x = decode(path)
         if abs(len(x) / RATE - item["duration"]) > 0.002:
             raise ValueError(f"Separator output duration mismatch: {raw}")
-        baseline = model.predict(x, family=family)
         chosen = selection[family]["selected"]
-        waves, features = preprocessing(x)
-        triggered = features[chosen["feature"]] > chosen["cutoff"] and chosen["gain"] > 0
-        candidate = baseline
-        if triggered:
-            wave = waves[chosen["method"]]
-            activity, attacks, _ = activations(model, wave, family)
-            candidate = predictions(
-                wave, activity, attacks, Settings(**chosen["settings"]), family, True
-            )
+        baseline, candidate, features, triggered = selected_predictions(model, x, family, chosen)
         result = {
             "id": item["id"],
             "group": item["group"],

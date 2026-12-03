@@ -83,6 +83,8 @@ class BasicPitch:
             frame_threshold, onset_threshold, minimum_frames = 0.47, 0.70, 7
         elif family == "synth":
             frame_threshold, onset_threshold, minimum_frames = 0.20, 0.70, 10
+        elif family == "other":
+            frame_threshold, onset_threshold, minimum_frames = 0.15, 0.70, 15
         else:
             frame_threshold, onset_threshold, minimum_frames = 0.29, 0.52, 7
         for k in range(activity.shape[1]):

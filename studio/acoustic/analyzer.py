@@ -131,6 +131,11 @@ class AudioAnalyzer:
         else:
             model_status = "ready"
         model = BasicPitch(MODEL) if model_status == "ready" else None
+        residual_comparison = (
+            [decode(t.path) for t in tracks if source_family(t.name) in {"guitar", "keys"}]
+            if model and any(transcription_family(t.name) == "other" for t in tracks)
+            else []
+        )
         residual = mix.copy()
         harmony_audio = HarmonyAudio(mix)
         comparison_tracks = {t.name: t for t in tracks if t.origin.endswith("_estimate")}
@@ -160,6 +165,7 @@ class AudioAnalyzer:
                 mix=mix if origin.endswith("_estimate") else None,
                 ambiguous_bass=bass_evidence,
                 tsumugi_spans=bass_spans.get(name),
+                residual_comparison=residual_comparison,
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

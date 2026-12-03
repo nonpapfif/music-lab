@@ -100,3 +100,7 @@ The estimates remain hypotheses;
 supplied chords and existing score key-spelling rules take precedence. See
 [chord recognition accuracy](research/chord-accuracy.md) for the reproducible
 evaluation commands and data scope.
+
+For labelled separation benchmarks and controlled live-like conditions, see
+[the offline research utilities](research/README.md). They use separate external data
+and do not change the default separation path.

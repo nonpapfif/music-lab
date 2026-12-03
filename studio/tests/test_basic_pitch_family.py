@@ -197,10 +197,13 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
     source = json.loads(source_path.read_text())
     assert source["note_model_status"] == "ready"
     constructor.assert_called_once_with(checkpoint)
-    assert [call.kwargs for call in predict.call_args_list] == [
-        {"family": family},
-        {"family": "other"},
-    ]
+    first, second = predict.call_args_list
+    if family == "guitar":
+        assert first.kwargs["family"] == family
+        assert sorted(n.pitch for n in first.kwargs["guitar_baseline"]) == expected[family]
+    else:
+        assert first.kwargs == {"family": family}
+    assert second.kwargs == {"family": "other"}
     assert [track["name"] for track in source["tracks"]] == [stem, "other"]
     track = source["tracks"][0]
     assert track["transcription_backend"] == "basic_pitch_onnx_and_spectrum"

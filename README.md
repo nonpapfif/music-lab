@@ -11,6 +11,7 @@ Existing jobs and sessions use their recorded source and state paths.
 | Recording timelines, stem separation and layer evidence, audio transcription, band arrangements and scores, Music Copy, and PDF score analysis | [Studio](studio/README.md) |
 | MiniFreak patches and matching, Mantra preset building, vocal FX analysis and measurements, guitar effect analysis and inverse matching, Neural DSP preset editing, and native Quad Cortex planning and automation | [Tone](tone/README.md), [Quad Cortex](tone/quad_cortex/) |
 | Integrated recording-to-band evidence and draft song note | [Song agent](docs/song-agent.md), `python3 tools/song_agent.py run` |
+| Frozen accuracy regression checks across Studio and Tone | [Accuracy suite](docs/accuracy-suite.md), `python3 -B tools/accuracy_suite.py` |
 
 The [timeline command](studio/docs/recording-timeline.md) runs `python -m recording_timeline`
 from `studio/`. Its [entry point](studio/recording_timeline/__main__.py) calls `bundle.prepare`
@@ -110,3 +111,15 @@ python3 -m unittest discover -s tools
 
 From `studio/`, install the [Python development dependencies](studio/usage.md#development-and-tests)
 and run `make check` for the offline tests and static checks.
+
+The optional [local accuracy suite](docs/accuracy-suite.md) measures the frozen December 3
+held-out cohorts against their recorded baselines. It uses the existing installed environments
+and external SSD evidence, never downloads data or refits a model, and exits nonzero on a
+regression, missing input, or failed benchmark. Run from the root:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+python3 -B tools/accuracy_suite.py                 # deterministic fast subset
+python3 -B tools/accuracy_suite.py --full          # complete registered held-out cohorts
+python3 -B tools/accuracy_suite.py --area synth-duration
+```

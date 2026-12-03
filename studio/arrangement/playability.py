@@ -1,10 +1,12 @@
 """Instrument-specific voicing, fingering and skill adjustments."""
 
+from collections import Counter
 from dataclasses import dataclass
 from math import isfinite
 
 from acoustic import instruments
 from acoustic.difficulty import attack_density_level
+from acoustic.transcription_instruments import source_family as transcription_family
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
 
 SOURCE_FAMILIES = instruments.SOURCE_FAMILIES
@@ -133,8 +135,13 @@ def playable_guitar_pulse(phrase: Record, setup: InstrumentSetup) -> bool:
         or setup.level < 3
         or source_family(phrase.get("instrument")) != "guitar"
         or phrase.get("base_role", phrase["role"]) != "pulse"
-        or phrase.get("musician_edited_steps")
     ):
+        return False
+    return measured_attack_rate_fits(phrase, setup)
+
+
+def measured_attack_rate_fits(phrase: Record, setup: InstrumentSetup) -> bool:
+    if phrase.get("musician_edited_steps"):
         return False
     evidence = phrase.get("difficulty_evidence")
     if not isinstance(evidence, dict):
@@ -149,6 +156,21 @@ def playable_guitar_pulse(phrase: Record, setup: InstrumentSetup) -> bool:
         and rate >= 0
         and attack_density_level(attacks, rate) <= setup.level
     )
+
+
+def native_keyboard_source(phrase: Record, setup: InstrumentSetup) -> bool:
+    """Recognize keyboard aliases without changing source identity or coverage policy."""
+    return (
+        setup.instrument in {"keys", "synth"}
+        and transcription_family(phrase.get("instrument")) == setup.instrument
+    )
+
+
+def sustained_phrase(phrase: Record, steps: int) -> bool:
+    """A mean sounding span of at least one beat suggests sustained texture."""
+    held_cells = sum(map(len, phrase.get("continuations") or []))
+    attacks = sum(map(len, phrase["cells"])) - held_cells
+    return held_cells >= attacks * (steps - 1)
 
 
 def realize(
@@ -167,12 +189,17 @@ def realize(
     family = source_family(phrase.get("instrument"))
     if family == "vocals" and base_role == "backing" and setup.instrument != "vocals":
         return None
+    native_keyboard = native_keyboard_source(phrase, setup)
+    keyboard_protected = (
+        native_keyboard and setup.level >= 3 and measured_attack_rate_fits(phrase, setup)
+    )
     protected = (
         phrase["role"] == "hook"
         or drum_role
         or family == "vocals"
         or (base_role == "bass" and setup.level >= 3)
         or playable_guitar_pulse(phrase, setup)
+        or (keyboard_protected and (setup.instrument == "keys" or sustained_phrase(phrase, steps)))
     )
     flexible = setup.simplify
     lower_skill = phrase["level"] > setup.level
@@ -214,7 +241,7 @@ def realize(
             notes = [n for n in notes if not origins[n] <= held or n in cells[-1]]
         limit = setup.polyphony
         if lower_skill and phrase["role"] == "harmony":
-            limit = min(limit, 2)
+            limit = min(limit, 4 if keyboard_protected else 2)
         while len(notes) > limit or (shape := technique(notes, setup)) is None:
             if len(notes) <= 1 or not flexible:
                 return None
@@ -223,6 +250,22 @@ def realize(
                 drop = max(notes, key=lambda n: (n not in {35, 36, 38, 40}, n))
             elif base_role == "bass":
                 drop = ordered[-1]
+            elif native_keyboard:
+                classes = Counter(n % 12 for n in ordered)
+                root = ordered[0]
+                third = any((n - root) % 12 in (3, 4) for n in ordered)
+                drop = min(
+                    ordered,
+                    key=lambda n: (
+                        classes[n % 12] == 1,
+                        index > 0 and n in cells[-1] and origins[n] <= held,
+                        n in origins[n],
+                        n == ordered[-1],
+                        not (third and (n - root) % 12 == 7),
+                        n == root,
+                        n,
+                    ),
+                )
             else:
                 drop = ordered[1] if len(notes) > 2 else ordered[0]
             notes.remove(drop)
@@ -234,6 +277,8 @@ def realize(
         shapes.append(shape)
     if protected and lower_skill:
         changes.add("source rhythm retained above player level")
+    elif keyboard_protected and lower_skill and not changes:
+        changes.add("compact source voicing retained above player level")
     if not any(cells) or (lower_skill and not changes):
         return None
     quality = 5 * (family == setup.instrument) - 3 * len(changes)

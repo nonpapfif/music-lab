@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from acoustic.clock_features import RATE
+from acoustic.clock_features import RATE, _db
+from acoustic.section_features import key_section_ranges
 from recording_timeline import audio
 from recording_timeline.bundle import prepare, timeline_hash
 
@@ -247,6 +248,12 @@ def test_full_song_section_revision_preserves_prepared_audio_and_bars(tmp_path: 
     assert second["audio"]["sha256"] == first["audio"]["sha256"]
     assert second["timeline"]["bars"] == bars
     assert "spectral recurrence" in first["timeline"]["section_basis"]
+    samples = audio.decode_reference(first_folder / "audio.flac")
+    energies = [_db(samples[round(b["start"] * RATE) : round(b["end"] * RATE)]) for b in bars]
+    assert first["timeline"]["key_sections"] == key_section_ranges(bars, energies, [])
+    assert second["timeline"]["key_sections"] == key_section_ranges(
+        bars, energies, json.loads(source.read_text())["phrases"]
+    )
     assert "supporting phrase similarity" in second["timeline"]["section_basis"]
     assert second["timeline_revision"] != first["timeline_revision"]
     assert second["timeline"]["section_evidence_sha256"] == audio.file_hash(source)

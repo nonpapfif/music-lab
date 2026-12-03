@@ -11,7 +11,7 @@ from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
 from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .instruments import source_family, source_name
 from .note_grid import NearestNoteGrid
-from .note_model import NoteModel, NoteSpan
+from .note_model import BasicPitch, NoteModel, NoteSpan
 from .percussion import percussion_grid
 
 PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
@@ -93,13 +93,12 @@ class GridTranscriber:
         )
         specialist = self.model if family in PITCHED_MODEL_TRACKS else None
         tsumugi = self.tsumugi_spans is not None
-        spans = (
-            self.tsumugi_spans
-            if self.tsumugi_spans is not None
-            else specialist.predict(x)
-            if specialist
-            else []
-        )
+        if self.tsumugi_spans is not None:
+            spans = self.tsumugi_spans
+        elif isinstance(specialist, BasicPitch):
+            spans = specialist.predict(x, family=family)
+        else:
+            spans = specialist.predict(x) if specialist else []
         grid = (
             NearestNoteGrid(
                 [s for bar in timeline for s in bar["cell_starts"]], timeline[-1]["end"], spans

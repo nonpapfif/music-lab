@@ -180,3 +180,84 @@ def test_analyzer_prefers_named_family_without_double_counting_residual(
         t["transcription_backend"] == "basic_pitch_onnx_and_spectrum" for t in tracks.values()
     )
     assert {p["instrument"] for p in result["phrases"]} == set(stems)
+
+
+@pytest.mark.parametrize(
+    ("canonical", "alias"),
+    [
+        ("guitar", "lead-guitar"),
+        ("guitar", "rhythm-guitar"),
+        ("guitar", "acoustic-guitar"),
+        ("guitar", "electric-guitar"),
+        ("guitar", "guitars"),
+        ("keys", "keyboard"),
+        ("keys", "keyboards"),
+        ("keys", "piano"),
+        ("keys", "electric-piano"),
+        ("keys", "digital-piano"),
+        ("keys", "organ"),
+        ("keys", "harpsichord"),
+        ("synth", "synth-lead"),
+        ("synth", "synth-pad"),
+        ("synth", "synthesizer"),
+        ("synth", "synthesiser"),
+    ],
+)
+@pytest.mark.parametrize("nonband", [("other",), ("woodwind",), ("other", "woodwind")])
+def test_nonband_gate_uses_transcription_aliases(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    canonical: str,
+    alias: str,
+    nonband: tuple[str, ...],
+) -> None:
+    import soundfile as sf
+
+    from acoustic import analyzer
+
+    model = object.__new__(BasicPitch)
+    activity = np.zeros((1, OUTPUT_FRAMES, 88), dtype=np.float32)
+    attacks = np.zeros_like(activity)
+    activity[0, 20:60, 48] = 0.9
+    attacks[0, 20, 48] = 0.9
+    model.session = Mock(run=Mock(return_value=(activity, attacks)))
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    monkeypatch.setattr(analyzer, "BasicPitch", Mock(return_value=model))
+
+    time = np.arange(RATE) / RATE
+    core = 0.2 * np.sin(2 * np.pi * 440 * time)
+    paths = {name: tmp_path / f"{name}.wav" for name in ("mix", "core", "bleed")}
+    sf.write(paths["core"], core, RATE)
+    sf.write(paths["bleed"], core * 0.03, RATE)
+    sf.write(paths["mix"], core * 1.03, RATE)
+
+    # Exercise prefetched named/residual attribution with a second, unrelated comparator.
+    extra = {}
+    if len(nonband) > 1:
+        extra_path = tmp_path / "decoy.wav"
+        sf.write(extra_path, 0.2 * np.sin(2 * np.pi * 261.625565 * time), RATE)
+        extra = {"piano-2" if canonical == "guitar" else "guitar-2": extra_path}
+
+    outputs = []
+    for name in (canonical, alias):
+        stems = {name: paths["core"], **extra, **{part: paths["bleed"] for part in nonband}}
+        source = analyzer.AudioAnalyzer().analyze(
+            paths["mix"],
+            tmp_path / name,
+            stems=stems,
+            bpm=120,
+            first_downbeat=0,
+            backend="auto",
+        )
+        tracks = {track["name"]: track for track in source["tracks"]}
+        assert [note["pitch"] for note in tracks[name]["model_notes"]] == [69]
+        assert {phrase["instrument"] for phrase in source["phrases"]} == set(stems)
+        outputs.append((tracks[name]["model_notes"], [tracks[part] for part in nonband]))
+    assert outputs[0] == outputs[1]
+    for part, track in zip(nonband, outputs[0][1]):
+        # Synth was not part of the measured guitar/keyboard comparison.
+        # If both named and residual candidates are present, the named one wins.
+        expected = [69] if canonical == "synth" and part == nonband[-1] else []
+        assert [note["pitch"] for note in track["model_notes"]] == expected

@@ -133,7 +133,7 @@ class AudioAnalyzer:
             model_status = "ready"
         model = BasicPitch(MODEL) if model_status == "ready" else None
         residual_comparison = (
-            [decode(t.path) for t in tracks if source_family(t.name) in {"guitar", "keys"}]
+            [decode(t.path) for t in tracks if transcription_family(t.name) in {"guitar", "keys"}]
             if model and any(transcription_family(t.name) in NONBAND_CORE_RATIOS for t in tracks)
             else []
         )

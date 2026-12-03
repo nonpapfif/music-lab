@@ -341,6 +341,14 @@ def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | N
         extra, detailed = detail_features(audio)
         measured.update(detailed)
         estimates = evaluate_detail(vector, extra, measured, estimates, model["detail"])
+        if "modulation_detail" in model:
+            from guitar_fx_detail import modulation_features, predict_modulation_rate
+
+            mod_vector, direct = modulation_features(audio)
+            measured["detail_modulation_phase_rate_candidates_hz"] = direct
+            estimates["mod_rate_hz"] = predict_modulation_rate(
+                vector, extra, mod_vector.tolist(), direct, model["modulation_detail"],
+                estimates["mod_rate_hz"])
         nominal_gain = estimates.pop("amp_gain_fraction", None)
         # Original classifier margins no longer apply to overridden heads.
         for name in model["detail"]["heads"]:

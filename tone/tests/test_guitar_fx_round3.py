@@ -16,10 +16,10 @@ from guitar_fx import CLASSES, NUMERIC, SR, VERSION, analyze, features
 from guitar_fx_detail import (
     detail_features,
     evaluate_detail,
+    modulation_features,
     parameter_candidates,
     spectral_features,
 )
-from research.guitar_fx_mod_rate3 import modulation_features
 from research.guitar_fx_real_data import directory, extract_member
 from research.guitar_fx_real_evaluate import physical_values, real_row
 from research.guitar_fx_round3 import metrics, validate_training_players
@@ -117,6 +117,17 @@ class GuitarDetailTest(unittest.TestCase):
                          if b["name"] == "Digital Delay")
             self.assertEqual(delay["starting_values"]["Time (ms)"], 375)
             self.assertEqual(after["quad_cortex"]["status"], "pending_user_listening")
+            model["detail"]["heads"]["presence_modulation"] = {
+                "method": "constant", "classes": ["on"], "value": "on"}
+            model["detail"]["heads"]["active_modulation"] = {
+                "method": "constant", "classes": ["tremolo"], "value": "tremolo"}
+            model["modulation_detail"] = {"method": "direct", "index": 0}
+            rate = analyze(path, 0, 4, model)
+            self.assertIn("detail_modulation_phase_rate_candidates_hz", rate["measurements"])
+            self.assertAlmostEqual(
+                rate["estimates"]["mod_rate_hz"],
+                rate["measurements"]["detail_modulation_phase_rate_candidates_hz"][0])
+            self.assertEqual(rate["estimates"]["modulation"], "tremolo")
 
     def test_crc_and_metadata(self) -> None:
         buff = io.BytesIO()

@@ -14,6 +14,13 @@ def shelf_band_settings() -> dict[str, int]:
                          "Band 4", "Low Pass", "High Shelf")}
 
 
+def harmony_controls(mode: int, tonic: int, interval: int) -> dict[str, float]:
+    """Direct AU automation uses C=0; serialized Mantra preset keys use A=0."""
+    return {"Scale": mode, "Key Root Note": tonic,
+            "Voice 1 L Semitones": (interval + 12) / 24 if not mode else .5,
+            "Voice 1 L Interval": (interval + 7) / 14 if mode else .5}
+
+
 def build_mantra(source: Path, target: Path, edits: dict[str, str]) -> None:
     preset = load(source, "mantra")
     edits = dict(edits)

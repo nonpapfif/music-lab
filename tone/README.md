@@ -118,6 +118,38 @@ mode-plus-interval accuracy rose from 0.469 to 0.844. Direction accuracy remaine
 These results
 do not establish exact studio settings; see the benchmark recipe and external report.
 
+For separated vocal phrases, opt in to the frozen second-round Tune asset:
+`/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-tune-separated-v4.json`.
+Use it explicitly as `--calibration`. Schema 4 applies only the Tune detector and
+attack estimate over schema 3. All other effect estimates, thresholds, and harmony
+decisions retain schema-3 behavior. The original signal-only and schema-3 paths
+remain available.
+
+On 72 held-out separated clips, Tune F1 increased from 0 to 0.476 (5/16 positives,
+0/56 false positives). Tune attack MAE decreased from 0.290 to 0.132.
+Paired singer-bootstrap 95% improvement intervals were [0.222, 0.667] and
+[0.125, 0.189]. The detector missed all eight weak/medium attacks and eleven
+positives overall. Its evidence supports auditioning strong correction on
+similar separated phrases. Use schema 3 for the earlier sustained-vowel domain.
+False positives are singer-dependent: at 30-second analysis duration, one of six
+earlier clean-phrase singers (vocadito_2) triggered Tune on 10 of 24 untuned clips,
+and two of four earlier clean sustained-vowel singers triggered Tune on untuned clips.
+The vocadito_2 false-positive rate after separation is unverified. Treat each
+positive Tune detection as a candidate to audition.
+The asset SHA-256 is recorded in the experiment's `REPORT.md`.
+The corrected-key separated rerun retained the same Tune counts and attack MAE.
+The corrected experimental known-key harmony joint result fell from 24/24 to
+22/24, supporting retention of schema-3 harmony.
+
+The full second-round and clean-only calibrations remain research artifacts.
+The working EQ and harmony controls continue to use schema 3. See the
+[second-round recipe](documentation/vocal-fx-analysis.md#second-round)
+for the corrected AU root convention, experimental score tables, and replay commands.
+
+With a confirmed Natural Minor key, use `--key 9 --key-mode minor` for A minor.
+The supplied tonic and mode determine the preset scale for a diatonic candidate.
+The `harmony_scale` estimate indicates chromatic (0) or diatonic (1).
+
 ## Mantra measurements
 
 Use macOS, Apple's command-line tools, the installed Mantra Audio Unit, and the optional

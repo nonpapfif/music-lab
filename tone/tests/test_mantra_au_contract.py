@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mantra_presets import build_mantra, shelf_band_settings
+from mantra_presets import build_mantra, harmony_controls, shelf_band_settings
 from neural_preset import Node, load
 from vocal_fx import preset_fields
 
@@ -119,6 +119,17 @@ class MantraAUContractTests(unittest.TestCase):
                         cases.append({"id": identifier, "state": str(state)})
                         expected[identifier] = (root, effect, 1)
                 for effect in ("harmony", "tune"):
+                    identifier = f"{layout}-minor-{effect}"
+                    edits = preset_fields({effect: 1., "harmony_scale": 1.,
+                                           "harmony_interval": -2.}, key=9, key_mode="minor")
+                    target = folder / f"{identifier}.xml"
+                    build_mantra(source, target, edits)
+                    state = folder / f"{identifier}.state"
+                    state.write_bytes(state_from_preset(
+                        base.read_bytes(), load(target, "mantra")))
+                    cases.append({"id": identifier, "state": str(state)})
+                    expected[identifier] = (9, effect, 2)
+                for effect in ("harmony", "tune"):
                     identifier = f"{layout}-chromatic-{effect}"
                     edits = preset_fields({effect: 1., "harmony_scale": 0.,
                                            "harmony_interval": 7.})
@@ -156,6 +167,18 @@ class MantraAUContractTests(unittest.TestCase):
             source = Path(__file__).parents[1] / "scripts" / "render_fx.swift"
             subprocess.run(["swiftc", "-O", "-suppress-warnings", str(source), "-o", str(host)],
                            check=True, timeout=120)
+            names = ["C", "C#/Db", "D", "D#/Eb", "E", "F", "F#/Gb", "G",
+                     "G#/Ab", "A", "A#/Bb", "B"]
+            requests = [
+                {"control": "Key Root Note",
+                 "value": harmony_controls(mode, key, 2)["Key Root Note"]}
+                for mode in (1, 2) for key in range(12)
+            ]
+            label_probe = folder / "key-labels.json"
+            label_probe.write_text(json.dumps(requests))
+            labels = subprocess.run([str(host), "--labels", str(label_probe)],
+                                    capture_output=True, check=True, timeout=60)
+            self.assertEqual(json.loads(labels.stdout), names * 2)
             t = np.arange(192000) / RATE
             x = .08 * np.sum([np.sin(2 * np.pi * f * t) for f in (500, 4400, 14000)], axis=0)
             x = np.pad(x, (0, (-len(x)) % BLOCK))

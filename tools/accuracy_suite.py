@@ -90,11 +90,20 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
             },
         }
         if recorded != computed:
-            raise ValueError("Recorded baseline summary does not match the frozen item metrics")
+            raise ValueError(
+                "Recorded baseline summary does not match the frozen item metrics"
+            )
     failures = regressions(metrics, entry["noise"])
     invariants = invariant_failures(area, rows) if refresh else []
     versions = {}
-    for package in ("numpy", "scipy", "mir_eval", "onnxruntime", "pedalboard", "librosa"):
+    for package in (
+        "numpy",
+        "scipy",
+        "mir_eval",
+        "onnxruntime",
+        "pedalboard",
+        "librosa",
+    ):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
@@ -108,7 +117,9 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         "items": rows,
         "failures": failures,
         "inputs": context.hashes,
-        "inventory_sha256": digest(output / "inventory.json") if refresh else entry["sha256"],
+        "inventory_sha256": digest(output / "inventory.json")
+        if refresh
+        else entry["sha256"],
         "refresh": refresh,
         "invariant_failures": invariants,
         "python": sys.version,
@@ -138,7 +149,9 @@ def run(args):
     overall = {
         "mode": mode,
         "injected": args.inject,
-        "git": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        "git": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip(),
         "git_status": subprocess.check_output(
             ["git", "status", "--short"], cwd=ROOT, text=True
         ).splitlines(),
@@ -165,7 +178,9 @@ def run(args):
             ["git", "rev-parse", "origin/master"], cwd=ROOT, text=True
         ).strip()
         subprocess.run(
-            ["git", "merge-base", "--is-ancestor", master, overall["git"]], cwd=ROOT, check=True
+            ["git", "merge-base", "--is-ancestor", master, overall["git"]],
+            cwd=ROOT,
+            check=True,
         )
         overall["refresh_master"] = master
         write(output / "previous-lock.json", freeze)
@@ -190,7 +205,10 @@ def run(args):
                 [
                     str(ROOT / component),
                     str(ROOT / "tools"),
-                    str(data / "transcription-gt/metric-env/lib/python3.12/site-packages"),
+                    str(
+                        data
+                        / "transcription-gt/metric-env/lib/python3.12/site-packages"
+                    ),
                 ]
             ),
             NUMBA_CACHE_DIR=str(cache / "numba"),
@@ -245,7 +263,9 @@ def run(args):
         else:
             record["error"] = "Worker did not publish a complete receipt"
         overall["areas"][area] = record
-        print(f"{area}: exit {result.returncode} ({record['seconds']:.1f}s)", flush=True)
+        print(
+            f"{area}: exit {result.returncode} ({record['seconds']:.1f}s)", flush=True
+        )
     overall["seconds"] = time.monotonic() - start
     bad = any(r["exit_code"] or "error" in r for r in overall["areas"].values())
     if args.refresh_baseline and not bad:
@@ -257,17 +277,25 @@ def run(args):
             "baseline_source_commit": overall["git"],
             "model_sha256": overall["model_sha256"],
             "areas": {
-                area: master_entry(area, data, output / area, master, freeze["areas"][area])
+                area: master_entry(
+                    area, data, output / area, master, freeze["areas"][area]
+                )
                 for area in AREAS
             },
         }
         if (
             digest(LOCK) != overall["baseline_sha256"]
-            or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            or subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+            ).strip()
             != overall["git"]
-            or subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True).strip()
+            or subprocess.check_output(
+                ["git", "status", "--short"], cwd=ROOT, text=True
+            ).strip()
         ):
-            raise ValueError("Checkout or prior lock changed during refresh; candidate not adopted")
+            raise ValueError(
+                "Checkout or prior lock changed during refresh; candidate not adopted"
+            )
         overall.update(
             adopt_refresh(
                 freeze,
@@ -277,6 +305,7 @@ def run(args):
                 LOCK,
                 overall["baseline_sha256"],
                 accept=getattr(args, "accept_eligibility_changes", False),
+                accept_value_decreases=getattr(args, "accept_value_decreases", False),
             )
         )
         if not overall["refresh_adopted"]:
@@ -289,16 +318,24 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full", action="store_true", help="All listed frozen test cases")
-    parser.add_argument("--area", choices=AREAS, action="append", help="Run specific areas")
+    parser.add_argument(
+        "--full", action="store_true", help="All listed frozen test cases"
+    )
+    parser.add_argument(
+        "--area", choices=AREAS, action="append", help="Run specific areas"
+    )
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument(
         "--assets",
         type=Path,
-        default=Path(os.environ.get("MCOPY_ASSETS_ROOT", "~/Music/music-lab/studio")).expanduser(),
+        default=Path(
+            os.environ.get("MCOPY_ASSETS_ROOT", "~/Music/music-lab/studio")
+        ).expanduser(),
     )
     parser.add_argument(
-        "--inject", action="store_true", help="Deliberate regression probe; never an acceptance run"
+        "--inject",
+        action="store_true",
+        help="Deliberate regression probe; never an acceptance run",
     )
     parser.add_argument(
         "--refresh-baseline",
@@ -310,6 +347,11 @@ def main():
         action="store_true",
         help="Explicitly accept reviewed changes in which full cases score conditional metrics",
     )
+    parser.add_argument(
+        "--accept-value-decreases",
+        action="store_true",
+        help="Explicitly accept reviewed decreases in fast or full aggregate values",
+    )
     parser.add_argument("--inventory", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker", choices=AREAS, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
@@ -320,6 +362,8 @@ def main():
         )
     if args.accept_eligibility_changes and (not args.refresh_baseline or args.worker):
         parser.error("--accept-eligibility-changes requires a parent baseline refresh")
+    if args.accept_value_decreases and (not args.refresh_baseline or args.worker):
+        parser.error("--accept-value-decreases requires a parent baseline refresh")
     if args.worker:
         return worker(
             args.worker,

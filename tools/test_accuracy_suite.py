@@ -70,9 +70,12 @@ class RegressionGateTest(unittest.TestCase):
             "numpy": module("numpy", asarray=lambda x: x),
             "acoustic": module("acoustic"),
             "acoustic.analyzer": module(
-                "acoustic.analyzer", AudioAnalyzer=lambda: types.SimpleNamespace(analyze=raw)
+                "acoustic.analyzer",
+                AudioAnalyzer=lambda: types.SimpleNamespace(analyze=raw),
             ),
-            "acoustic.harmony_map": module("acoustic.harmony_map", apply_harmony_map=Mock()),
+            "acoustic.harmony_map": module(
+                "acoustic.harmony_map", apply_harmony_map=Mock()
+            ),
             "research": module("research"),
             "research.chord_accuracy": module(
                 "research.chord_accuracy",
@@ -86,7 +89,9 @@ class RegressionGateTest(unittest.TestCase):
         }
         with patch.dict(sys.modules, modules):
             for full in (False, True):
-                ctx = ProbeContext(Path("data"), Path("assets"), Path("output"), full=full)
+                ctx = ProbeContext(
+                    Path("data"), Path("assets"), Path("output"), full=full
+                )
                 chords(ctx)
                 case = next(c for c in ctx.selected(full) if c.cohort == "slakh-auto4")
                 actual = case.evaluate()
@@ -127,8 +132,12 @@ class RegressionGateTest(unittest.TestCase):
         metric = aggregate(rows)["bass/jaccard"]
         self.assertEqual(metric["expected_n"], metric["actual_n"])
         self.assertEqual(metric["expected"], metric["actual"])
-        self.assertEqual({x["id"] for x in metric["eligibility_changes"]}, {"lost", "gained"})
-        self.assertIn("eligibility changed", regressions({"bass/jaccard": metric}, {})[0])
+        self.assertEqual(
+            {x["id"] for x in metric["eligibility_changes"]}, {"lost", "gained"}
+        )
+        self.assertIn(
+            "eligibility changed", regressions({"bass/jaccard": metric}, {})[0]
+        )
 
     def test_bass_fret_guard_checks_pitch_string_range_and_count(self):
         tuning = (43, 38, 33, 28)
@@ -142,8 +151,12 @@ class RegressionGateTest(unittest.TestCase):
         truth = {"delay_ms": 202, "presence_delay": "on"}
         tol = {"delay_ms": 30}
         family = {"delay_ms": ("delay", ("on",))}
-        good = guitar_numeric_metrics(truth, {"delay_ms": 203, "presence_delay": "on"}, tol, family)
-        bad = guitar_numeric_metrics(truth, {"delay_ms": 210, "presence_delay": "on"}, tol, family)
+        good = guitar_numeric_metrics(
+            truth, {"delay_ms": 203, "presence_delay": "on"}, tol, family
+        )
+        bad = guitar_numeric_metrics(
+            truth, {"delay_ms": 210, "presence_delay": "on"}, tol, family
+        )
         self.assertEqual(good["within/delay_ms"], bad["within/delay_ms"])
         self.assertEqual(good["joint/delay_ms"], bad["joint/delay_ms"])
         rows = [{"cohort": "au", "id": "delay", "expected": good, "actual": bad}]
@@ -181,7 +194,10 @@ class RegressionGateTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Historical case metric changed"):
             validate_inventory(
                 original,
-                {**expanded, "full": [{"cohort": "tab", "id": "di", "expected": {"f1": 0.6}}]},
+                {
+                    **expanded,
+                    "full": [{"cohort": "tab", "id": "di", "expected": {"f1": 0.6}}],
+                },
             )
 
     def test_refresh_pins_gain_and_current_raw_tradeoff_without_weakening_noise(self):
@@ -212,7 +228,9 @@ class RegressionGateTest(unittest.TestCase):
                 "noise": {"arrangement/nonband/f1": 1e-9},
                 "noise_basis": "fixed",
                 "baseline": {
-                    "fast": {"metrics": {"arrangement/nonband/f1": {"value": 0.17, "n": 1}}},
+                    "fast": {
+                        "metrics": {"arrangement/nonband/f1": {"value": 0.17, "n": 1}}
+                    },
                     "full": {
                         "metrics": {
                             "arrangement/nonband/f1": {"value": 0.17, "n": 1},
@@ -223,14 +241,19 @@ class RegressionGateTest(unittest.TestCase):
             }
             entry = master_entry("probe", root, dest, "new-master", prior)
             self.assertEqual(
-                entry["baseline"]["fast"]["metrics"]["arrangement/nonband/f1"]["value"], 0.244625
+                entry["baseline"]["fast"]["metrics"]["arrangement/nonband/f1"]["value"],
+                0.244625,
             )
-            self.assertEqual(entry["baseline"]["full"]["metrics"]["chord/seg"]["value"], 0.547685)
+            self.assertEqual(
+                entry["baseline"]["full"]["metrics"]["chord/seg"]["value"], 0.547685
+            )
             self.assertEqual(entry["noise"]["chord/seg"], 1e-9)
             changes = baseline_changes(
                 {"areas": {"probe": prior}}, {"areas": {"probe": entry}}, root
             )
-            self.assertEqual(changes["probe"]["full"]["chord/seg"]["previous"]["value"], 0.56)
+            self.assertEqual(
+                changes["probe"]["full"]["chord/seg"]["previous"]["value"], 0.56
+            )
             self.assertEqual(len(changes["probe"]["item_metric_changes"]), 2)
             reverted = [
                 {
@@ -283,10 +306,13 @@ class RegressionGateTest(unittest.TestCase):
                 )
                 return master_entry(area, root, folder, "master", template)
 
-            previous = {"areas": {area: entry(root / "previous", (None, 0.5, None, 1.0))}}
+            previous = {
+                "areas": {area: entry(root / "previous", (None, 0.5, None, 1.0))}
+            }
             candidate = {"areas": {area: entry(root / "new", (None, None, 0.5, 1.0))}}
             self.assertEqual(
-                previous["areas"][area]["baseline"], candidate["areas"][area]["baseline"]
+                previous["areas"][area]["baseline"],
+                candidate["areas"][area]["baseline"],
             )
             lock = root / "lock.json"
             write(lock, previous)
@@ -306,16 +332,114 @@ class RegressionGateTest(unittest.TestCase):
                     "previous": None,
                     "current": 0.5,
                 },
-                {"cohort": cohort, "id": lost, "metric": metric, "previous": 0.5, "current": None},
+                {
+                    "cohort": cohort,
+                    "id": lost,
+                    "metric": metric,
+                    "previous": 0.5,
+                    "current": None,
+                },
             ]
             self.assertEqual(changes, {area: {"eligibility_changes": expected}})
             accepted = root / "accepted"
             accepted.mkdir()
-            result = adopt_refresh(previous, candidate, root, accepted, lock, sha, accept=True)
+            result = adopt_refresh(
+                previous, candidate, root, accepted, lock, sha, accept=True
+            )
             self.assertTrue(result["refresh_adopted"])
             self.assertTrue(result["eligibility_changes_accepted"])
             self.assertEqual(json.loads(lock.read_text()), candidate)
-            self.assertEqual(json.loads((accepted / "baseline-changes.json").read_text()), changes)
+            self.assertEqual(
+                json.loads((accepted / "baseline-changes.json").read_text()), changes
+            )
+
+    def test_refresh_reports_item_tradeoffs_and_rejects_aggregate_decreases(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            items = [
+                {"cohort": "probe", "id": str(i), "expected": {"accuracy": value}}
+                for i, value in enumerate((0.5, 0.5, 0.5))
+            ]
+            inv = {"files": {}, "fast": items[:1], "full": items}
+
+            def entry(name, values):
+                folder = root / name
+                folder.mkdir()
+                write(folder / "inventory.json", inv)
+                write(
+                    folder / "result.json",
+                    {
+                        "area": "probe",
+                        "mode": "full",
+                        "injected": False,
+                        "refresh": True,
+                        "inventory_sha256": digest(folder / "inventory.json"),
+                        "items": [
+                            {**row, "actual": {"accuracy": value}}
+                            for row, value in zip(items, values, strict=True)
+                        ],
+                    },
+                )
+                return {
+                    "areas": {
+                        "probe": master_entry(
+                            "probe",
+                            root,
+                            folder,
+                            "master",
+                            {"noise": {}, "noise_basis": "fixed"},
+                        )
+                    }
+                }
+
+            previous = entry("old", (0.5, 0.5, 0.5))
+            balanced = entry("balanced", (0.5, 0.25, 0.75))
+            decreased = entry("decreased", (0.5, 0.25, 0.5))
+            for tag, candidate, accepted, flag in (
+                ("balanced-review", balanced, True, False),
+                ("rejected-review", decreased, False, False),
+                ("accepted-review", decreased, True, True),
+            ):
+                lock = root / f"{tag}.json"
+                write(lock, previous)
+                before = digest(lock)
+                dest = root / tag
+                dest.mkdir()
+                result = adopt_refresh(
+                    previous,
+                    candidate,
+                    root,
+                    dest,
+                    lock,
+                    before,
+                    accept_value_decreases=flag,
+                )
+                self.assertEqual(result["refresh_adopted"], accepted)
+                self.assertEqual(result["item_value_decrease_count"], 1)
+                self.assertEqual(
+                    result["aggregate_value_decrease_count"],
+                    int(tag != "balanced-review"),
+                )
+                self.assertEqual(digest(lock) == before, not accepted)
+                self.assertEqual(len(result["accepted_value_decreases"]), int(flag))
+            stale = {
+                **decreased,
+                "areas": {
+                    "probe": {
+                        **decreased["areas"]["probe"],
+                        "baseline": previous["areas"]["probe"]["baseline"],
+                    }
+                },
+            }
+            lock = root / "stale.json"
+            write(lock, previous)
+            before = digest(lock)
+            dest = root / "stale"
+            dest.mkdir()
+            result = adopt_refresh(previous, stale, root, dest, lock, before)
+            self.assertFalse(result["refresh_adopted"])
+            self.assertEqual(result["aggregate_value_decrease_count"], 1)
+            self.assertEqual(digest(lock), before)
 
     def test_refresh_refuses_broken_alias_parity_and_physical_outputs(self):
         self.assertTrue(
@@ -337,7 +461,9 @@ class RegressionGateTest(unittest.TestCase):
             )
         )
         self.assertFalse(
-            invariant_failures("chords", [{"cohort": "auto", "id": "one", "actual": {"seg": 0.4}}])
+            invariant_failures(
+                "chords", [{"cohort": "auto", "id": "one", "actual": {"seg": 0.4}}]
+            )
         )
 
     def test_alias_normalization_preserves_nonlabel_evidence(self):
@@ -394,8 +520,18 @@ class RegressionGateTest(unittest.TestCase):
 
     def test_recording_spread_is_not_a_noise_allowance(self):
         rows = [
-            {"cohort": "guitar", "id": "a", "expected": {"f1": 0.2}, "actual": {"f1": 0.1}},
-            {"cohort": "guitar", "id": "b", "expected": {"f1": 0.8}, "actual": {"f1": 0.7}},
+            {
+                "cohort": "guitar",
+                "id": "a",
+                "expected": {"f1": 0.2},
+                "actual": {"f1": 0.1},
+            },
+            {
+                "cohort": "guitar",
+                "id": "b",
+                "expected": {"f1": 0.8},
+                "actual": {"f1": 0.7},
+            },
         ]
         metric = aggregate(rows)["guitar/f1"]
         self.assertAlmostEqual(metric["expected_population_sd"], 0.3)
@@ -405,7 +541,12 @@ class RegressionGateTest(unittest.TestCase):
     def test_confusion_counts_reproduce_macro_components(self):
         rows = []
         for i, (key, expected, actual) in enumerate(
-            (("positive", 1, 1), ("positive", 1, 0), ("negative", 1, 1), ("negative", 0, 0))
+            (
+                ("positive", 1, 1),
+                ("positive", 1, 0),
+                ("negative", 1, 1),
+                ("negative", 0, 0),
+            )
         ):
             target = key + "/delay"
             rows.append(
@@ -458,10 +599,14 @@ class RegressionGateTest(unittest.TestCase):
             source = p / "input.json"
             source.write_text(json.dumps({"truth": 42}))
             ctx = Context(p, p, p)
-            ctx.add("key", "one", {"accuracy": 1}, lambda: {"accuracy": 1}, [(source, None)])
+            ctx.add(
+                "key", "one", {"accuracy": 1}, lambda: {"accuracy": 1}, [(source, None)]
+            )
             frozen = ctx.inventory()
             replay = Context(p, p, p, frozen)
-            replay.add("key", "one", {"accuracy": 1}, lambda: {"accuracy": 1}, [(source, None)])
+            replay.add(
+                "key", "one", {"accuracy": 1}, lambda: {"accuracy": 1}, [(source, None)]
+            )
             self.assertFalse(regressions(aggregate(replay.run()), {}))
             source.write_text(json.dumps({"truth": 43}))
             replay = Context(p, p, p, frozen)

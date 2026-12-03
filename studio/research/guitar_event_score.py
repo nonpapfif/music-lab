@@ -10,16 +10,18 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import numpy as np
+import soundfile as sf
 from scipy.stats import beta
 
 from acoustic.guitar_event_model import CLASSES, EVENT_METHOD, load_model, probabilities
 from acoustic.guitar_events import FEATURES, Event, merge_bend
-from acoustic.guitar_string_evidence import add_string_evidence
+from acoustic.guitar_string_evidence import project_scores
 from acoustic.guitar_techniques import project
 from acoustic.note_model import NoteSpan
 from acoustic.source_evidence import SourceEvidence
@@ -29,6 +31,7 @@ from acoustic.transcription_media import decode
 from arrangement.allocation import arrange, parts
 from arrangement.score.notation import score_xml
 from arrangement.score.tablature import tab_xml
+from musiccopy.transcription.transcribe_tabcnn import infer_frames
 from research.guitar_event_train import items
 from research.guitar_legato_eval import protocol_windows
 from research.guitar_motion_score import classify, strip_marks
@@ -40,6 +43,7 @@ from research.guitar_technique_score import (
     fixed_grid,
     tab_notes,
 )
+from stem_separation.runtime import assets_root
 
 Record = dict[str, Any]
 # Prespecified broad to strict operating points; optimize only on validation.
@@ -132,6 +136,14 @@ def merge_candidates(
     return notes, result
 
 
+@lru_cache(maxsize=1)
+def tabcnn_probabilities(audio: Path) -> np.ndarray:
+    waveform, rate = sf.read(audio, dtype="float32", always_2d=True)
+    checkpoint = assets_root() / "models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx"
+    frames, _, _ = infer_frames(waveform, rate, checkpoint)
+    return np.exp(frames)
+
+
 def source_for(item: Record, notes: list[NoteSpan]) -> Record:
     x = decode(Path(item["audio"]))
     timeline = fixed_grid(item["seconds"])
@@ -143,7 +155,7 @@ def source_for(item: Record, notes: list[NoteSpan]) -> Record:
     )
     evidence = SourceEvidence(x, timeline)
     evidence.add_track(track)
-    add_string_evidence(Path(item["audio"]), evidence.phrases, timeline)
+    project_scores(evidence.phrases, timeline, tabcnn_probabilities(Path(item["audio"])))
     rank_phrases(evidence.phrases, timeline)
     return {
         "title": item["id"],

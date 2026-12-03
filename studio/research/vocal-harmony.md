@@ -124,13 +124,20 @@ Run each `batch-*/` using `research.vocal_harmony_separate run` only while
 holding the coordinator's exclusive separation queue lease. The run command
 requires the current owner string and lease path. Use `collect` to create
 separated truth records with the unmodified original labels and separator
-receipts. The final freeze must contain one record per item ID; combine
-the clean paths and collected separation paths in that record.
+receipts. The final freeze must contain one record per item ID.
+`vocal_harmony_separate merge` attaches collected separation paths without
+changing the clean paths or annotation labels. Use separate tune and test
+manifests; include all original clean items, not just the separated subset.
 
 ```sh
+"$python" -m research.vocal_harmony_separate merge "$run/final-test" \
+  --clean "$run/csd/manifest.json" "$run/mantra-test/manifest.json" \
+  --separated /path/to/collected-choir.json /path/to/collected-mantra.json
 "$python" -m research.vocal_harmony_eval freeze "$run/frozen.json" \
   /path/to/final-tune-manifest.json /path/to/final-test-manifest.json \
-  --selected "$run/selection.json" --latency 0.055
+  --selected "$run/selection.json" --latency 0.055 \
+  --artifact "$run/selection.json" --artifact "$run/latency.json" \
+  --artifact /path/to/calibration.json --artifact "$run/host"
 "$python" -m research.vocal_harmony_eval test "$run/stems.jsonl" \
   /path/to/final-test-manifest.json --frozen "$run/frozen.json" --condition stems
 "$python" -m research.vocal_harmony_eval test "$run/vocals.jsonl" \

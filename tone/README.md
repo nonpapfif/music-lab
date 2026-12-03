@@ -56,8 +56,16 @@ Edited-axis error declined .37726 to .32246; LFO edited-axis error did not impro
 Mean per-case blind-proxy ratio was 1.031 with an inconclusive interval, despite lower
 mean clean distance. This is not evidence of subjective preference for every patch.
 The method is opt-in; the held-out comparison used baseline factory ranking, not the
-other ranking options. See the [render-in-loop benchmark](research/README.md) for data and
-limits. Exact real-song settings and hardware transfer remain unverified.
+other ranking options.
+
+The same frozen policy also improved inverse matching on 16 independent non-MiniFreak
+targets (eight Slakh synth stems and eight Surge XT recipes). Known-MIDI mean clean distance
+was .29967 for retrieval, .28910 for the clean best among 44 usable default-bank factories,
+and .24618 for refinement. With estimated MIDI, it was .31087, .29303 and .26290.
+All four paired comparison intervals excluded zero; the Slakh-only comparison to the best
+factory separately remained inconclusive. These are acoustic approximations, not recovered
+parameters of the source synth. See the [render-in-loop benchmark](research/README.md) for
+data and limits. Human preference, real-song validation and hardware transfer remain unverified.
 
 ### Offline matcher reload experiment
 

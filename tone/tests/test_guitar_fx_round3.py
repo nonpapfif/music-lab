@@ -19,6 +19,7 @@ from guitar_fx_detail import (
     parameter_candidates,
     spectral_features,
 )
+from research.guitar_fx_mod_rate3 import modulation_features
 from research.guitar_fx_real_data import directory, extract_member
 from research.guitar_fx_real_evaluate import physical_values, real_row
 from research.guitar_fx_round3 import metrics, validate_training_players
@@ -52,6 +53,17 @@ class GuitarDetailTest(unittest.TestCase):
         reference = spectral_features(clean)[1]
         self.assertGreater(harmonic["detail_upper_harmonic_ratio"],
                            reference["detail_upper_harmonic_ratio"]+.05)
+
+    def test_stereo_modulation_spectrum(self) -> None:
+        t = np.arange(4*SR)/SR
+        mid = np.sin(2*np.pi*220*t)+.1*np.sin(2*np.pi*330*t)
+        side = mid*(.3+.15*np.sin(2*np.pi*2*t))
+        audio = np.asarray([mid+side, mid-side], np.float32)
+        stereo, direct = modulation_features(audio)
+        mono, _ = modulation_features(audio[:1])
+        self.assertEqual(len(stereo), len(mono))
+        self.assertTrue(np.isfinite(stereo).all())
+        self.assertAlmostEqual(direct[2], 2., delta=.1)
 
     def test_overridden_gate_and_numeric_clamp(self) -> None:
         model = {

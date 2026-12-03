@@ -61,12 +61,13 @@ and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
 
 On a dedicated guitar stem, the model-assisted note path also estimates high-confidence
-single-note vibrato and palm muting. The evidence stays on the original source attack; a
+single-note palm muting. The evidence stays on the original source attack; a
 removed, edited, held, ambiguous or incompatible written note receives no mark.
 The individual TAB PDFs use step/string cues and the MusicXML uses note-linked technical
 text. This does not change note timing, pitch, fingering, playback or stem audio.
 See [guitar technique evaluation](research/guitar-technique.md) for the frozen gates
-and their limitations. Other techniques remain unmarked pending reliable evidence.
+and their limitations. Vibrato, bends, slides, legato and dead notes remain unmarked
+pending reliable independent evidence or string placement.
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

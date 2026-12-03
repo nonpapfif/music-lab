@@ -38,6 +38,17 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.add_argument(
         "--tsumugi-bass", action="store_true", help="Use Music Copy's local bass transcription"
     )
+    pipeline.add_argument(
+        "--tsumugi-guitar", action="store_true", help="Use Music Copy's local guitar transcription"
+    )
+    pipeline.add_argument(
+        "--tsumugi-synth",
+        action="store_true",
+        help="Use Music Copy's local keyboard model for synth",
+    )
+    pipeline.add_argument(
+        "--tsumugi-keys", action="store_true", help="Use Music Copy's local keyboard transcription"
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -89,6 +100,9 @@ def main(argv: list[str] | None = None) -> int:
                     args.steps_per_beat,
                     reference,
                     tsumugi_bass=args.tsumugi_bass,
+                    tsumugi_guitar=args.tsumugi_guitar,
+                    tsumugi_synth=args.tsumugi_synth,
+                    tsumugi_keys=args.tsumugi_keys,
                 ),
             )
         key = job.key

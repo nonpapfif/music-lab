@@ -22,7 +22,7 @@ from .source_midi import SourceMidiWriter
 from .structure import rank_phrases, section_candidates
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
 from .transcription_instruments import source_family as transcription_family
-from .tsumugi import transcribe_bass, validate_bass_assets
+from .tsumugi import transcribe_bass, transcribe_part, validate_bass_assets, validate_part_assets
 
 
 class AudioAnalyzer:
@@ -47,6 +47,9 @@ class AudioAnalyzer:
         first_downbeat: float | None = None,
         prepared_reference: dict[str, Any] | None = None,
         tsumugi_bass: bool = False,
+        tsumugi_guitar: bool = False,
+        tsumugi_synth: bool = False,
+        tsumugi_keys: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -56,8 +59,20 @@ class AudioAnalyzer:
             raise ValueError("beats_per_bar must be in 1..16")
         if type(steps_per_beat) is not int or steps_per_beat not in {1, 2, 4}:
             raise ValueError("steps_per_beat must be 1, 2 or 4")
+        requested = {
+            family: part
+            for family, part, enabled in (
+                ("bass", "bass", tsumugi_bass),
+                ("guitar", "guitar", tsumugi_guitar),
+                ("synth", "keyboard", tsumugi_synth),
+                ("keys", "keyboard", tsumugi_keys),
+            )
+            if enabled
+        }
         if tsumugi_bass:
             validate_bass_assets()
+        for part in dict.fromkeys(p for p in requested.values() if p != "bass"):
+            validate_part_assets(part)
         output.mkdir(parents=True, exist_ok=True)
         folder = output / "audio"
         folder.mkdir(exist_ok=True)
@@ -93,27 +108,32 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
-        bass_spans: dict[str, list[NoteSpan]] = {}
-        if tsumugi_bass:
-            bass_tracks = [t for t in tracks if source_family(t.name) == "bass"]
-            if not bass_tracks:
-                raise ValueError("Tsumugi bass transcription requires a bass stem")
+        specialist_spans: dict[str, list[NoteSpan]] = {}
+        specialist_tracks: list[tuple[EvidenceTrack, str]] = []
+        for family, part in requested.items():
+            matching = [t for t in tracks if transcription_family(t.name) == family]
+            if not matching:
+                raise ValueError(f"Tsumugi {family} transcription requires a {family} stem")
             if self.transcriber is not None:
-                raise ValueError("Tsumugi bass cannot be combined with a custom transcriber")
-            # Complete the isolated model runs before loading Basic Pitch.
-            for track in bass_tracks:
-                if abs(len(decode(track.path)) - len(mix)) > 0.10 * RATE:
-                    raise ValueError(
-                        f"Stem {track.name} has different duration; supply time-aligned audio"
-                    )
-                bass_spans[track.name] = transcribe_bass(
-                    track.path, folder / f"{track.name}-tsumugi.json", seconds
+                raise ValueError(f"Tsumugi {family} cannot be combined with a custom transcriber")
+            specialist_tracks.extend((track, part) for track in matching)
+        # Finish the isolated workers before loading Basic Pitch.
+        for track, part in specialist_tracks:
+            if abs(len(decode(track.path)) - len(mix)) > 0.10 * RATE:
+                raise ValueError(
+                    f"Stem {track.name} has different duration; supply time-aligned audio"
                 )
+            notes_path = folder / f"{track.name}-tsumugi.json"
+            specialist_spans[track.name] = (
+                transcribe_bass(track.path, notes_path, seconds)
+                if part == "bass"
+                else transcribe_part(track.path, notes_path, seconds, part)
+            )
         evidence = SourceEvidence(mix, timeline)
         manifest: list[dict[str, Any]] = []
 
         eligible = any(
-            transcription_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in bass_spans
+            transcription_family(t.name) in PITCHED_MODEL_TRACKS and t.name not in specialist_spans
             for t in tracks
         )
         if self.transcriber:
@@ -155,7 +175,7 @@ class AudioAnalyzer:
                 model,
                 mix=mix if origin.endswith("_estimate") else None,
                 ambiguous_bass=bass_evidence,
-                tsumugi_spans=bass_spans.get(name),
+                tsumugi_spans=specialist_spans.get(name),
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

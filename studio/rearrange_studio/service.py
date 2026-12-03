@@ -44,6 +44,9 @@ class AnalysisOptions:
     steps_per_beat: int = 2
     prepared_reference: Data | None = None
     tsumugi_bass: bool | None = None
+    tsumugi_guitar: bool | None = None
+    tsumugi_synth: bool | None = None
+    tsumugi_keys: bool | None = None
 
     def validate(self) -> None:
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
@@ -154,7 +157,11 @@ class StudioService:
                 meter=options.meter,
                 first_downbeat=options.first_downbeat,
                 steps_per_beat=options.steps_per_beat,
-                **({"tsumugi_bass": True} if options.tsumugi_bass else {}),
+                **{
+                    flag: True
+                    for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_synth", "tsumugi_keys")
+                    if getattr(options, flag)
+                },
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference
@@ -201,8 +208,10 @@ class StudioService:
             state.get(name) != settings[name] for name in settings if name != "backend"
         ):
             settings["prepared_reference"] = None
-        if options.tsumugi_bass is not None and (options.tsumugi_bass or "tsumugi_bass" in state):
-            settings["tsumugi_bass"] = options.tsumugi_bass
+        for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_synth", "tsumugi_keys"):
+            selected = getattr(options, flag)
+            if selected is not None and (selected or flag in state):
+                settings[flag] = selected
 
         def work() -> Data:
             return {**analyze(directory, {**state, **settings}), **settings}

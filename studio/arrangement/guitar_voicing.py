@@ -5,7 +5,7 @@ from itertools import pairwise
 
 from acoustic.difficulty import assess_difficulty
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
-from arrangement.playability import source_family, source_name
+from arrangement.playability import fretting_fingers, source_family, source_name
 from arrangement.score.clock import ScoreClock
 
 
@@ -48,6 +48,12 @@ def voice(
             for n, finger in zip(row["cells"][i], row["technique"][i]["string_fret"])
             if n in notes
         ]
+        if (
+            setup
+            and setup.max_fret < 24
+            and (any(fret > setup.max_fret for _, fret in fingers) or fretting_fingers(fingers) > 4)
+        ):
+            return None
         frets = [f for _, f in fingers if f]
         if frets and max(frets) - min(frets) > (3 if level < 3 else 5):
             return None

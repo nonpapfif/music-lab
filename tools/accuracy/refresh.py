@@ -18,13 +18,14 @@ def validate_inventory(previous, current):
     for path, checksum in previous["files"].items():
         if current["files"].get(path) != checksum:
             raise ValueError(f"Existing frozen input removed or changed: {path}")
-    before, after = case_map(previous["full"]), case_map(current["full"])
-    for key, metrics in before.items():
-        if key not in after:
-            raise ValueError(f"Existing held-out case removed: {key}")
-        for metric, value in metrics.items():
-            if metric not in after[key] or after[key][metric] != value:
-                raise ValueError(f"Historical case metric changed: {key}/{metric}")
+    for mode in ("full", "fast"):
+        before, after = case_map(previous[mode]), case_map(current[mode])
+        for key, metrics in before.items():
+            if key not in after:
+                raise ValueError(f"Existing held-out {mode} case removed: {key}")
+            for metric, value in metrics.items():
+                if metric not in after[key] or after[key][metric] != value:
+                    raise ValueError(f"Historical case metric changed: {key}/{metric}")
 
 
 def receipt_items(inventory, recorded, area):
@@ -108,8 +109,9 @@ def baseline_changes(previous, current):
         for mode, summary in entry["baseline"].items():
             old = previous["areas"][area]["baseline"][mode]["metrics"]
             changed = {}
-            for metric, new in summary["metrics"].items():
+            for metric in sorted(old.keys() | summary["metrics"].keys()):
                 before = old.get(metric)
+                new = summary["metrics"].get(metric)
                 if before != new:
                     changed[metric] = {"previous": before, "current": new}
             if changed:

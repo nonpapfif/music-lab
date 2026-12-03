@@ -430,6 +430,12 @@ def chords(ctx):
                     steps_per_beat=s,
                     stems={k: Path(v) for k, v in i.get("stems", {}).items()} or None,
                 )
+                if (
+                    doc["mix_sha256"] != i["audio_sha256"]
+                    or doc["steps_per_beat"] != s
+                    or doc["requested_backend"] != b
+                ):
+                    raise ValueError("Raw chord replay changed input identity or clock")
                 if ctx.inject:
                     apply_harmony_map(doc)
                 if b == "auto" and doc["note_model_status"] != "ready":

@@ -453,6 +453,18 @@ def replay_saved(run: Path, output: Path) -> list[Record]:
         },
     )
     other = agent.read(target / "manifest.json")
+    selected = data.get("selected_source") or {}
+    direct_selected = other.get("selected_source") or {}
+    stable_selected = {
+        key: value
+        for key, value in selected.items()
+        if key not in ("render_seconds", "cache_hit")
+    }
+    stable_direct_selected = {
+        key: value
+        for key, value in direct_selected.items()
+        if key not in ("render_seconds", "cache_hit")
+    }
     fields = {
         "aligned_receipt": expected == excerpt,
         **{
@@ -462,8 +474,9 @@ def replay_saved(run: Path, output: Path) -> list[Record]:
         },
         **{
             key: data.get(key) == other.get(key)
-            for key in ("status", "selected_source", "plugin_identity", "comparison")
+            for key in ("status", "plugin_identity", "comparison")
         },
+        "selected_source_excluding_runtime": stable_selected == stable_direct_selected,
     }
     result.append(
         {
@@ -474,6 +487,10 @@ def replay_saved(run: Path, output: Path) -> list[Record]:
             "standalone_comparison": other.get("comparison"),
             "integrated_source": data.get("selected_source"),
             "standalone_source": other.get("selected_source"),
+            "source_identity_equal": all(
+                selected.get(key) == direct_selected.get(key)
+                for key in ("source", "source_sha256", "name")
+            ),
         }
     )
     return result

@@ -52,8 +52,14 @@ def score(root: Path, split: str) -> None:
         clean = read(Path(row["clean_mix_reference"]) if row["domain"] == "separated"
                      else folder/"reference.wav", 0., 4.)
         oracle = read(folder/"oracle-probe.wav", 0., 4.)
+        replayed = read(folder/f"{name}.wav", 0., 4.)
+        observed = read(folder/"target.wav", 0., 4.)
+        reload_loss = distance(profile(observed), profile(replayed), tuple(selected["weights"]))
+        original_loss = r["options"][name]["search_loss"]
         item: dict[str, Any] = {"id": row["id"], "domain": row["domain"],
-                               "piece": row["piece"]}
+                               "piece": row["piece"], "search_loss": original_loss,
+                               "reload_search_loss": reload_loss,
+                               "reload_drift": abs(reload_loss-original_loss)}
         for metric, target in (("clean_logmel_db", clean), ("oracle_logmel_db", oracle)):
             target_feature = logmel(target)
             item[metric] = {}
@@ -66,7 +72,8 @@ def score(root: Path, split: str) -> None:
     output: dict[str, Any] = {}
     for domain in ["all", *domains]:
         rows = [r for r in items if domain == "all" or r["domain"] == domain]
-        output[domain] = {}
+        output[domain] = {"reload_drift_mean": float(np.mean([r["reload_drift"] for r in rows])),
+                          "reload_drift_max": float(max(r["reload_drift"] for r in rows))}
         clusters = [r["piece"] for r in rows]
         for metric in ("clean_logmel_db", "oracle_logmel_db"):
             scores = {k: float(np.mean([r[metric][k] for r in rows]))

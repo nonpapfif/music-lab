@@ -103,6 +103,9 @@ def parameter_errors(s: Settings, truth: dict[str, Any]) -> dict[str, Any]:
 
 def run(root: Path, model_path: Path, mode: str, item: str | None) -> None:
     qc = root/"qc-transfer"
+    provenance = json.loads((qc/"provenance.json").read_text())
+    if sha(qc/"split.json") != provenance["split_sha256"]:
+        raise ValueError("Frozen QC transfer split changed")
     rows = json.loads((qc/"split.json").read_text())
     if item:
         rows = [r for r in rows if r["id"] == item]
@@ -118,6 +121,8 @@ def run(root: Path, model_path: Path, mode: str, item: str | None) -> None:
         if (dest/"result.json").exists():
             continue
         path, start, duration = Path(row["reference"]), row["start_s"], row["duration_s"]
+        if sha(path) != row["source_sha256"] or sha(Path(row["di"])) != row["di_sha256"]:
+            raise ValueError(f"Frozen QC transfer audio changed: {row['id']}")
         ref = read(path, start, duration)
         di = prepare_di(read(Path(row["di"]), start, duration),
                         level=None if mode == "preserved" else .12)

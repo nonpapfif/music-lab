@@ -25,6 +25,8 @@ def _capture_rows(manifest: Path, reference: Audio,
         try:
             module = importlib.import_module("quad_cortex.reamp_dataset")
         except ModuleNotFoundError as exc:
+            if exc.name != "quad_cortex.reamp_dataset":
+                raise
             raise RuntimeError(
                 "Verified QC reamp loader is not installed in this checkout") from exc
         dataset = module.ReampDataset(manifest)

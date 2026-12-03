@@ -199,6 +199,8 @@ def run(root: Path, model_path: Path, split: str, item: str | None = None) -> No
     budgets: tuple[int, ...]
     if split == "test":
         chosen = json.loads((root/"selected.json").read_text())
+        if chosen["split_sha256"] != sha(root/"split.json"):
+            raise ValueError("Frozen split changed after tuning")
         options = {chosen["name"]: tuple(chosen["weights"])}
         budgets = (chosen["budget"],)
     else:
@@ -209,6 +211,9 @@ def run(root: Path, model_path: Path, split: str, item: str | None = None) -> No
         out.mkdir(parents=True, exist_ok=True)
         if (out/"results.json").exists():
             continue
+        for field in ("source", "probe", "separated", "clean_mix_reference"):
+            if field in row and sha(Path(row[field])) != row[field+"_sha256"]:
+                raise ValueError(f"Frozen audio hash mismatch: {row['id']} / {field}")
         truth = Settings(**row["truth"])
         di = prepare_di(read(Path(row["probe"]), row["probe_start"], 3.), 1.)
         if row["domain"] == "separated":

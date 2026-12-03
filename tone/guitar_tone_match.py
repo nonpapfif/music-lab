@@ -414,6 +414,11 @@ def main() -> None:
     model = json.loads(a.model.read_text()) if a.model else None
     prediction = estimate(a.reference, a.start, a.duration, model)
     initial = from_estimates(prediction)
+    measured_lookup = None
+    if a.qc_lookup:
+        from guitar_tone_lookup import rank_captures
+
+        measured_lookup = rank_captures(ref, a.qc_lookup, WEIGHTS, input_id=a.qc_lookup_input)
     renderer = Renderer()
     a.output.mkdir(parents=True, exist_ok=False)
 
@@ -456,10 +461,8 @@ def main() -> None:
                "factory_au_parameters": renderer.factory,
                "qc": qc_candidates(best, all_parameters | renderer.readback),
                "status": "pending_user_listening"}
-    if a.qc_lookup:
-        from guitar_tone_lookup import rank_captures
-
-        rows, capture = rank_captures(ref, a.qc_lookup, WEIGHTS, input_id=a.qc_lookup_input)
+    if measured_lookup is not None:
+        rows, capture = measured_lookup
         write(a.output/"qc-lookup-best.wav", capture)
         receipt["measured_qc_lookup"] = {
             "manifest": str(a.qc_lookup), "manifest_sha256": sha(a.qc_lookup),

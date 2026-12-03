@@ -130,6 +130,27 @@ confirmed standard-8 MIDI addressing and scene selection using a one-off sender.
 and its first actual save/reload still require supervised hardware validation; sound and level
 remain unverified.
 
+## Guitar stem measurements
+
+Analyze a mono or stereo guitar estimate locally using the existing Tone runtime.
+The command reads one 1–60 second window and emits JSON; no Quad Cortex connection
+or preset write is involved.
+
+```sh
+uv run --locked python -m guitar_fx /path/to/guitar.flac --start 30 --duration 10 --bpm 105
+```
+
+The signal-only rules are a diagnostic baseline, not a verified FX transcription.
+Measurements include crest, spectral envelope and percentiles, side-energy fraction,
+periodicity and echo recurrence. The candidate chain uses the native QC catalog and the
+existing guitar recipe. Its block values require level-matched listening on the user's
+instrument; they are not recovered plugin parameters. Supply recording BPM explicitly
+to derive a potential delay subdivision.
+
+The local benchmark in `research/guitar_fx_evaluate.py` renders published pickup recordings
+through controlled settings with source-disjoint training, tuning and test data.
+Use a separate experiment directory for datasets, render audio, model JSON and results.
+
 ## Verify
 
 ```sh

@@ -167,3 +167,14 @@ isolated-chord clock, not an estimated beat grid; all non-guitar files are
 held out and not used for parameter selection. None is a human-annotated live
 band performance. The new secondary metrics include inversion-aware majmin,
 inversion-aware sevenths and tetrads.
+
+Frozen held-out folds reproduce the round-one 42.64% majmin and 34.37%
+sevenths baseline. Note-aware candidates reach 43.20% and 36.66%, but
+the paired intervals are [-1.14, +2.33] and [-0.60, +5.42] pp. The DSP
+fold guard drops 2.76 and 4.05 pp. The independent multi-stem auto Slakh
+test improves 3.40 and 3.35 pp, both intervals crossing zero. AAM's
+intended-triad majmin improves on both routes with positive intervals;
+this does not override either failed primary gate. No new extension
+passes the tuning 70%/30-second precision gate, and slash remains off.
+All round-two settings and weights are therefore experimental rather
+than shipped defaults.

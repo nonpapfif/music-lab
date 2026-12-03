@@ -9,6 +9,7 @@ import argparse
 import copy
 import json
 from collections import Counter
+from contextlib import ExitStack
 from itertools import accumulate
 from pathlib import Path
 from unittest.mock import patch
@@ -109,8 +110,13 @@ def row_attacks(rows: list[Record], source: Record) -> list[Attack]:
     return notes
 
 
-def replay(source: Record, profile: Record) -> tuple[list[Record], list[Record], list[Record]]:
-    """Capture selected choices before hold maintenance and before guitar splitting."""
+def replay(
+    source: Record,
+    profile: Record,
+    *,
+    final_setups: dict[tuple[str, int], int] | None = None,
+) -> tuple[list[Record], list[Record], list[Record]]:
+    """Capture realization stages and optionally the final internal setup identities."""
     before_holds: list[Record] = []
     before_split: list[Record] = []
     maintain = allocation.maintain_holds
@@ -124,10 +130,34 @@ def replay(source: Record, profile: Record) -> tuple[list[Record], list[Record],
         before_split.extend(copy.deepcopy(rows))
         return split(doc, roster, rows)
 
-    with (
-        patch.object(allocation, "maintain_holds", capture_holds),
-        patch.object(allocation, "split_guitar_voices", capture_split),
-    ):
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(allocation, "maintain_holds", capture_holds))
+        stack.enter_context(patch.object(allocation, "split_guitar_voices", capture_split))
+        if final_setups is not None:
+            repair = allocation.enforce_live_frets
+            cover = allocation.cover_sources
+
+            def remember(rows: list[Record]) -> None:
+                assert final_setups is not None
+                final_setups.clear()
+                final_setups.update(
+                    {
+                        (r["player"], r["bar"]): r["_setup_index"]
+                        for r in rows
+                        if r["status"] == "assigned"
+                    }
+                )
+
+            def capture_repair(roster: list[Performer], rows: list[Record], enabled: bool) -> None:
+                repair(roster, rows, enabled)
+                remember(rows)
+
+            def capture_cover(doc: Record, roster: list[Performer], rows: list[Record]) -> None:
+                cover(doc, roster, rows)
+                remember(rows)
+
+            stack.enter_context(patch.object(allocation, "enforce_live_frets", capture_repair))
+            stack.enter_context(patch.object(allocation, "cover_sources", capture_cover))
         final = allocation.arrange(source, profile)
     return before_holds, before_split, final
 

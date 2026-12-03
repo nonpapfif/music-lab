@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy import signal
+from scipy import ndimage, signal
 
 from .features import RATE, Audio
 
@@ -16,6 +16,62 @@ if TYPE_CHECKING:
 ENVELOPE_HOP = 256
 ENVELOPE_WINDOW = 2048
 FFT_SIZE = 8192
+# Selected on progression-2 human tuning performances, before the independent
+# progression-1 release validation. This is a noise-evidence gate, not a venue classifier.
+GUITAR_NOISE_CUTOFF = 0.13775268224714984
+
+
+def broadband_noise_ratio(power: Audio, local: Audio) -> float:
+    """Measure broadband relative power in active, audibly occupied spectral frames."""
+    energy = power.sum(axis=0)
+    active = energy > max(float(np.max(energy)) * 0.003, 1e-12)
+    band = slice(40, 186)
+    band_energy = np.sum(power[band], axis=0)
+    relative = np.where(
+        band_energy >= 0.005 * energy,
+        np.sum(np.minimum(power[band], local[band]), axis=0) / np.maximum(band_energy, 1e-12),
+        0.0,
+    )
+    return float(np.median(relative[active])) if active.any() else 0.0
+
+
+def guitar_release_input(x: Audio) -> Audio | None:
+    """Return a clock-preserving noise-floor-suppressed copy only when warranted."""
+    if len(x) < 1024:
+        return None
+    _, _, spec = signal.stft(x, fs=RATE, nperseg=1024, noverlap=768)
+    power = np.abs(spec) ** 2
+    local = ndimage.median_filter(power, size=(9, 1))
+    if broadband_noise_ratio(power, local) <= GUITAR_NOISE_CUTOFF:
+        return None
+    stationary = ndimage.median_filter(np.quantile(power, 0.20, axis=1), size=9)[:, None]
+    gain = np.sqrt(np.clip(1 - 1.8 * stationary / np.maximum(power, 1e-12), 0.04, 1))
+    _, cleaned = signal.istft(spec * gain, fs=RATE, nperseg=1024, noverlap=768)
+    return np.asarray(cleaned[: len(x)])
+
+
+def match_release_candidates(
+    baseline: list[NoteSpan], alternate: list[NoteSpan], weight: float, duration: float
+) -> list[NoteSpan]:
+    """Match nearby same-pitch attacks one-to-one; preserve the admitted attacks and scores."""
+    available: dict[int, list[NoteSpan]] = {}
+    for note in alternate:
+        available.setdefault(note.pitch, []).append(note)
+    following: dict[int, float] = {}
+    result = []
+    for note in reversed(baseline):
+        upper = following.get(note.pitch, duration)
+        following[note.pitch] = note.start
+        candidates = available.get(note.pitch, [])
+        match = min(candidates, key=lambda n: abs(n.start - note.start), default=None)
+        if match is not None and abs(match.start - note.start) <= 0.05:
+            candidates.remove(match)
+            end = (1 - weight) * note.end + weight * match.end
+            end = min(upper, max(note.start + min(0.04, note.end - note.start), end))
+            result.append(replace(note, end=end))
+        else:
+            result.append(note)
+    return result[::-1]
 
 
 def pitch_envelopes(x: Audio, pitches: set[int]) -> dict[int, Audio]:

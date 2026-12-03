@@ -38,6 +38,17 @@ threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder chan
 note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar
 tuning splits and measured on their separate test splits: GuitarSet onset+pitch F1 0.640 to
 0.797 (80 human-performed recordings), Slakh guitar F1 0.643 to 0.659 (50 MIDI-rendered stems).
+Guitar note admission is unchanged by the live-noise release refinement. When the
+measured broadband ratio exceeds the frozen threshold, a stationary-noise-suppressed
+temporary waveform supplies a second, lower-frame-threshold candidate. Only matched
+same-pitch releases are replaced, within 50 ms attack proximity and before the next
+same-pitch attack. The admitted pitch, onset, confidence, and note count are unchanged.
+On 30 held-out GuitarSet accompaniment recordings, composite-live onset+offset F1
+improved from 0.2200 to 0.3837 (paired 95% interval +0.0964 to +0.2309), with identical
+onset F1. Clean offset F1 improved from 0.3565 to 0.4129. The gate responded to 9 of
+30 clean recordings, so it is a broadband-noise heuristic, not a live-venue classifier.
+The input recording and delivered stems are never rewritten. See the
+[live-condition benchmark](../research/live-transcription.md).
 For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
 ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
 (32 stems); absolute accuracy remains low and no human-performed synth reference was tested.

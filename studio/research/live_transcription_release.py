@@ -6,7 +6,7 @@ import argparse
 import importlib
 import itertools
 import json
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ import numpy as np
 from acoustic.features import RATE, Audio
 from acoustic.media import decode
 from acoustic.note_model import BasicPitch, NoteSpan
+from acoustic.note_release import match_release_candidates as release_correction
 from research.chord_accuracy import digest, write
 from research.live_transcription import (
     activations,
@@ -32,30 +33,6 @@ from research.transcription_gt.metrics import score
 
 Record = dict[str, Any]
 CONDITIONS = ("clean", "crowd", "live", "room", "bleed")
-
-
-def release_correction(
-    baseline: list[NoteSpan], alternate: list[NoteSpan], weight: float, duration: float
-) -> list[NoteSpan]:
-    """Associate only same-pitch nearby attacks and change the release, never the onset."""
-    available: dict[int, list[NoteSpan]] = {}
-    for note in alternate:
-        available.setdefault(note.pitch, []).append(note)
-    following: dict[int, float] = {}
-    result = []
-    for note in reversed(baseline):
-        upper = following.get(note.pitch, duration)
-        following[note.pitch] = note.start
-        candidates = available.get(note.pitch, [])
-        match = min(candidates, key=lambda n: abs(n.start - note.start), default=None)
-        if match is not None and abs(match.start - note.start) <= 0.05:
-            candidates.remove(match)
-            end = (1 - weight) * note.end + weight * match.end
-            end = min(upper, max(note.start + min(0.04, note.end - note.start), end))
-            result.append(replace(note, end=end))
-        else:
-            result.append(note)
-    return result[::-1]
 
 
 def evaluated(row: Record, spans: list[NoteSpan]) -> Record:
@@ -333,10 +310,38 @@ def harmony_replay(root: Path, tag: str) -> None:
     write(out / f"harmony-{tag}.json", results)
 
 
+def product_transfer(root: Path) -> None:
+    """Replay the adopted human release policy on the original Slakh proxy cohort."""
+    out = root / "release"
+    selected = json.loads((out / "selection.json").read_text())["selected"]
+    model = BasicPitch()
+    rows = []
+    for item in json.loads((root / "test-manifest.json").read_text()):
+        if item["dataset"] != "slakh" or item["target"] != "guitar":
+            continue
+        prior = json.loads((root / "test" / item["id"] / "result.json").read_text())
+        path = Path(item["audio"])
+        if digest(path) != item["audio_sha256"]:
+            raise ValueError(f"Changed transfer audio: {path}")
+        notes = model.predict(decode(path), family="guitar")
+        actual = evaluated(item, notes)
+        rows.append(
+            {
+                **prior,
+                "candidate": actual,
+                "candidate_notes_sha256": prediction_hash(notes),
+                "triggered": prior["features"][selected["feature"]] > selected["cutoff"],
+            }
+        )
+        print(item["id"], flush=True)
+    write(out / "slakh-transfer.json", rows)
+    write(out / "slakh-transfer-summary.json", note_results(rows))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("stage", choices=("prepare", "test", "separated", "harmony"))
+    parser.add_argument("stage", choices=("prepare", "test", "separated", "harmony", "transfer"))
     parser.add_argument("--tag", default="master")
     args = parser.parse_args()
     if args.stage == "prepare":
@@ -345,8 +350,10 @@ def main() -> None:
         test(args.root)
     elif args.stage == "separated":
         separated_diagnostic(args.root)
-    else:
+    elif args.stage == "harmony":
         harmony_replay(args.root, args.tag)
+    else:
+        product_transfer(args.root)
 
 
 if __name__ == "__main__":

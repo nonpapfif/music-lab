@@ -538,13 +538,29 @@ class Pipeline:
                 )
                 continue
             report = log if kind == "guitar" else target
+            measured = read(report)
+            actual_start = (
+                measured["start_s"] if kind == "guitar" else measured["start"]
+            )
+            actual_duration = (
+                measured["duration_s"] if kind == "guitar" else measured["duration"]
+            )
+            if not (
+                math.isfinite(actual_start)
+                and math.isfinite(actual_duration)
+                and abs(actual_start - start) < 0.001
+                and 0 < actual_duration <= length + 0.001
+            ):
+                raise ValueError("FX report does not match its reference window")
             files.append(report)
             windows.append(
                 {
-                    "start": start,
-                    "duration": length,
+                    "start": actual_start,
+                    "duration": actual_duration,
+                    "requested_start": start,
+                    "requested_duration": length,
                     "status": "candidate",
-                    "report": read(report),
+                    "report": measured,
                     "report_path": str(report),
                 }
             )
@@ -760,6 +776,7 @@ class Pipeline:
                 "Candidate rendered against estimated performance MIDI; patch not identified.",
                 "One representative window only; other synth passages remain unconfirmed.",
                 "Boundary-crossing candidates are excluded, not assigned invented note releases.",
+                "Candidate MIDI uses a fixed audition velocity, not measured original velocities.",
                 "Human listening and hardware reproduction pending.",
             ],
             self.synth,
@@ -835,7 +852,12 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                             for key in (
                                 ("estimates", "quad_cortex")
                                 if name == "guitar_fx"
-                                else ("presence", "mantra_fields")
+                                else (
+                                    "presence",
+                                    "mantra_fields",
+                                    "parameter_methods",
+                                    "limitations",
+                                )
                             )
                         }
                     )
@@ -992,6 +1014,8 @@ def claim_lines(step: str, data: Record) -> list[str]:
                     else (
                         "presence",
                         "mantra_fields",
+                        "parameter_methods",
+                        "limitations",
                     )
                 )
                 for key in fields:

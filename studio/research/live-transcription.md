@@ -128,9 +128,22 @@ identical onset lists as a hard guard. Run
 `python -m research.live_transcription_release "$E" prepare`, then
 `test`. The selected policy and held-out results are under `$E/release`.
 
+The fixed-grid spectral-noise follow-up (`research.live_harmony_noise`) uses
+the existing analyzer source JSON. Run `tune`, then `test` after freezing
+the selection. It compares chord evidence without changing the master note
+grid or its key prior; it separately scores the denoised waveform's key.
+Neither human nor Slakh chord results justified a default change.
+
 The product adopts the release-only guitar policy, not the onset-changing initial
 or human-only policies. From the product commit, run
 `python -m research.live_transcription "$E/release" verify-product --adopted guitar`
 to reproduce the exact frozen release-candidate hashes using the production
 predictor, not the sweep decoder. The original benchmark must be replayed at
 the preceding harness commit to retain the master comparison.
+Run `research.live_transcription_release "$E" separated` at the harness
+commit to evaluate the frozen policy on saved separator outputs. The
+`harmony --tag master` and `harmony --tag product` stages must run at the
+respective commits to compare actual Studio chord/key output on clean and
+composite release-confirmation clips. The `transfer` stage runs only at the
+product commit and scores the original Slakh guitar proxy cohort against its
+cached master metrics.

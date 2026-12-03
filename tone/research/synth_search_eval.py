@@ -486,6 +486,12 @@ def freeze(root: Path, out: Path) -> None:
     winner = choose(tune, [c for c in initial if c[0] != "baseline"])
     configs: list[tuple[SearchName, int]] = [winner, (winner[0], EXTENDED_BUDGET)]
     selected = choose(tune, configs)
+    for config in [*initial, configs[1]]:
+        details = json.loads((tune / config_id(*config) / "summary.json").read_text())
+        if details["search_code_sha256"] != sha(SEARCH_CODE) or (
+            details["mixture_sha256"] != sha(root / "tune/manifest.json")
+        ):
+            raise ValueError("Tuning code or data changed before selection freeze")
     dump(
         out / "frozen.json",
         {

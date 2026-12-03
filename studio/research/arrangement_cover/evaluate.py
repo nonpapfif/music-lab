@@ -292,14 +292,14 @@ def metrics(source: Record, rows: list[Record], profile: Record) -> Record:
         if note["family"] not in CORE:
             prior = attacks_by_line[note["line"]].get(note["step"], 0)
             attacks_by_line[note["line"]][note["step"]] = max(prior, note["pitch"])
-    for line, attacks in attacks_by_line.items():
-        positions = sorted(attacks)
+    for line, top_line in attacks_by_line.items():
+        positions = sorted(top_line)
         for a, b in itertools.pairwise(positions):
             for key in ("nonband", families[line], line):
                 results[key]["transitions"] += 1
                 results[key]["matched_transitions"] += bool(
-                    grid_matches[line, a, attacks[a] % 12]
-                    and grid_matches[line, b, attacks[b] % 12]
+                    grid_matches[line, a, top_line[a] % 12]
+                    and grid_matches[line, b, top_line[b] % 12]
                 )
     return {key: dict(counts) for key, counts in results.items()}
 

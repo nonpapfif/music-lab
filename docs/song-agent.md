@@ -232,8 +232,19 @@ python tools/song_agent_eval.py --round-root /path/to/accuracy-20261203 \
   --vocal-benchmark-root /path/to/accuracy-20261203/vocal-fx/revision-2
 python tools/song_agent_arrangement_eval.py --round-root /path/to/accuracy-20261203 \
   --output /path/to/new-arrangement-parity-run --assets-root "$MCOPY_ASSETS_ROOT"
+python tools/song_agent_round2_eval.py --round-root /path/to/accuracy-20261203 \
+  --output /path/to/new-round2-parity --assets-root "$MCOPY_ASSETS_ROOT" \
+  --groups sections combined ranker vocal guitar
 python tools/song_agent_audio_eval.py prepare /path/to/accuracy-20261203 /path/to/new-listening-run
 ```
+
+The round-two parity harness runs the normal producer subprocesses on fixed
+held-out sources and compares the integrated projection against an independent
+direct command. It uses the existing experiment metric environment for note
+scores and the section worker's mir_eval path for section scoring.
+The separate `--groups live` run executes two live separators and requires an
+exclusive heavy-model window. `--groups replay --replay-run PATH` independently
+replays the refined sections and synth renderer of an existing complete song run.
 
 The parity harness requires NumPy and mir_eval in its own testing environment.
 It uses held-out source labels only for scoring and directly compares the

@@ -146,6 +146,18 @@ Stem audio and existing saved sources are unchanged. See the
 [non-band audio evaluation](../research/nonband_audio/README.md) and the separate
 [transcription ground-truth benchmark](../research/transcription_gt/README.md).
 
+Studio's heavier specialist opt-ins `--tsumugi-guitar`, `--tsumugi-synth`, and
+`--tsumugi-keys` use the existing isolated Music Copy worker for the requested labeled
+stems. A reviewer's independent new-performance panel favors the Tsumugi synth opt-in on
+isolated and separated tonal lead/pad clips; piano/organ results vary by patch. Historical
+GuitarSet/Slakh comparisons are threshold-held-out, not verified training-independent.
+The Basic Pitch default, stem audio, layer IDs, arrangement base roles and other tracks
+remain unchanged. Keep Basic Pitch for separated guitar: on three retrospective verified
+SW outputs master `8dc32be` scores 0.503/0.346 versus stock Tsumugi 0.197/0.178.
+MuScriptor remains research-only. Select one synth decoder; Tsumugi guitar can use
+optional guitar-string evidence but not the Basic Pitch-validated technique cues.
+See [usage and model requirements](../usage.md#command-line).
+
 ## Entry points
 
 `audio_transcription.py` validates the input bundle and dispatches the selected action.

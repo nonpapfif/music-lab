@@ -199,6 +199,9 @@ def analyze(folder: Path, state: Data) -> Data:
                 guitar_mix_provenance=state.get("guitar_mix_provenance"),
                 guitar_pull_off=state.get("guitar_pull_off") is True,
                 synth_pitch_combined=state.get("synth_pitch_combined", False),
+                tsumugi_guitar=state.get("tsumugi_guitar", False),
+                tsumugi_synth=state.get("tsumugi_synth", False),
+                tsumugi_keys=state.get("tsumugi_keys", False),
             )
             source["title"] = state["title"]
             save(path / "source.json", source)

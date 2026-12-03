@@ -23,6 +23,30 @@ def source_family(instrument: object) -> str | None:
     return instrument_labels.source_family(instrument, SOURCE_FAMILIES)
 
 
+def validate_transcription_choices(
+    *,
+    tsumugi_synth: bool | None = None,
+    synth_pitch_ranker: bool | None = None,
+    synth_pitch_combined: bool | None = None,
+    tsumugi_guitar: bool | None = None,
+    guitar_palm_mute: bool | None = None,
+    guitar_pull_off: bool | None = None,
+) -> None:
+    if (
+        sum(bool(choice) for choice in (tsumugi_synth, synth_pitch_ranker, synth_pitch_combined))
+        > 1
+    ):
+        raise ValueError(
+            "Choose one synth pitch decoder: --tsumugi-synth, --synth-pitch-ranker or "
+            "--synth-pitch-combined; disable the prior selection explicitly"
+        )
+    if tsumugi_guitar and (guitar_palm_mute or guitar_pull_off):
+        raise ValueError(
+            "Tsumugi guitar cannot be combined with --guitar-palm-mute or --guitar-pull-off; "
+            "these cues require Basic Pitch guitar notes; disable the prior selection explicitly"
+        )
+
+
 SW_FIXED_SHA256 = "100ecbba1c52129a573a665e2d5da785ad2f42fcb940d005079a7d82cac73ee6"
 SW_FIXED_FUNCTIONAL_SHA256 = "0a455ecddf7eceb1181a4cb6832bd1c1c66dbb34c6ebb4b68b46a850bebb629e"
 SW_FIXED_ID = "bs-roformer-sw-fixed-installed"

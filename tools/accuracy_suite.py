@@ -44,6 +44,7 @@ AREAS = {
     "song-agent": ("studio", "song_cases", "song_agent"),
     "alias-equivalence": ("studio", "alias_cases", "aliases"),
     "structure": ("studio", "structure_cases", "structure"),
+    "nonband-audio": ("studio", "nonband_audio_cases", "nonband_audio"),
 }
 HEAVY_AREAS = set()
 

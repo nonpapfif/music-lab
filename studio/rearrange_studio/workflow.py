@@ -137,6 +137,10 @@ def arrange(folder: Path, state: Data, profile: Data, source: Data | None = None
 
     if source is None:
         source = read(folder / state["source"])
+    # Also reject evidence saved by an earlier reanalysis that lost the prepared clock.
+    if "prepared_reference" in state:
+        for phrase in source["phrases"]:
+            phrase.pop("guitar_technique_evidence", None)
     if not isinstance(profile.get("players"), list) or not 1 <= len(profile["players"]) <= 16:
         raise ValueError("A lineup needs 1 to 16 performers.")
     with artifact_directory(folder) as path:
@@ -185,12 +189,14 @@ def analyze(folder: Path, state: Data) -> Data:
                 first_downbeat=state.get("first_downbeat"),
                 steps_per_beat=state.get("steps_per_beat", 2),
                 prepared_reference=state.get("prepared_reference"),
+                prepared_input="prepared_reference" in state,
                 beats_per_bar=state["meter"],
                 stems=stems,
                 backend=state["backend"],
                 tsumugi_bass=state.get("tsumugi_bass", False),
                 synth_pitch_ranker=state.get("synth_pitch_ranker", False),
                 guitar_palm_mute=state.get("guitar_palm_mute") is True,
+                guitar_pull_off=state.get("guitar_pull_off") is True,
                 synth_pitch_combined=state.get("synth_pitch_combined", False),
             )
             source["title"] = state["title"]

@@ -80,19 +80,43 @@ pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older scor
 and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
 
-Experimental single-note palm-mute marks are **off by default**. Opt in with
-`studio run --guitar-palm-mute` only for standalone guitar recordings explicitly
-supplied as a guitar stem identical to the reference decoded audio. The measured
-held-out 50 ms TAB precision is **67.35% DI / 66.00% amp**, below the frozen 80% target;
-treat these marks as candidates to review, not reliable playing instructions.
-Distinct supplied stems, separator estimates, and prepared recording manifests abstain
-even when opted in. The evidence stays on the original source attack; a removed,
-edited, held, ambiguous or incompatible written note receives no mark.
-The individual TAB PDFs use step/string cues and the MusicXML uses note-linked technical
-text. This does not change note timing, pitch, fingering, playback or stem audio.
-See [guitar technique evaluation](research/guitar-technique.md) for the frozen gates
-and their limitations. Vibrato, bends, slides, legato and dead notes remain unmarked
-pending reliable independent evidence or string placement.
+On a model-assisted standalone guitar recording explicitly supplied as a guitar stem
+with the same decoded samples as the reference, Studio can add strict palm-mute
+cues by default. Experimental pull-off cues require explicit `--guitar-pull-off`
+(default off) and two retained monophonic attacks on the same realized string,
+with no intervening attack. On fresh player-disjoint Oslo
+protocol windows its actual TAB F1 is 0.320 (4/4 predicted windows correct,
+conditional exact precision 95% interval 39.8–100%). The audited EG-IPT DI
+subset (108 clips) and paired dynamic mic transfer each give clip F1 0.400
+(3/3, interval 29.2–100%). Artificial 50 ms note F1 is 0.560
+(7/7, interval 59.0–100%). These do not measure human note-time or original
+fingering accuracy. Independent review found 33 false pull-offs on four
+Guitar-TECHS P2 alternate-picked scales (3.06/min), exceeding the 0.5/min
+gate; use the option only as a review aid.
+
+Strict default `P.M.` requires the physical damping gate and both raw-note and
+measured attack clocks to agree with the written grid. Fresh recording-disjoint
+AG-PT confirmation gives 16/16 correct (50 ms pitch+onset F1 0.086,
+conditional exact precision 95% interval 79.4–100%); repeated electric
+Guitar-TECHS P2 DI/amp each give 5/6 correct (83.33%, interval 35.9–99.6%).
+Recall is low. The strict policy produced zero false marks on 405 distinct
+IDMT ordinary controls (312 single-note, 88 chord, 5 musical excerpts) and
+on the four P2 scales. The scoped one-sided exact 95% upper bound is 0.737%
+for a similar independent IDMT control file containing at least one false mark
+(0/405), not a per-note or universal performance guarantee.
+The broader experimental `--guitar-palm-mute` policy reaches
+35/41 DI (85.37%, interval 70.8–94.4%), 31/34 amp (91.18%, 76.3–98.1%) and
+43/53 on the first AG-PT test (81.13%, 68.0–90.6%), but some hardware
+transfers remain below 80%. These are point-estimate gates, not population
+precision guarantees. Reanalysis is required for older palm-mute evidence.
+Distinct supplied stems, neural estimates, prepared recording manifests and DSP-only
+analysis abstain, including after changing a prepared session's clock.
+Saved pull-off evidence without an explicit selection does not print.
+Treat all cues as evidence to review, not verified playing instructions. TAB PDFs use step/string cues and MusicXML uses note-linked technical
+text. Notes, timing, fingering, playback and stem audio are unchanged.
+See [round-two guitar motion and palm-mute evaluation](research/guitar-motion.md)
+and the [historical round-one evaluation](research/guitar-technique.md).
+Bends, slides, hammer-ons, vibrato and dead notes remain unmarked.
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

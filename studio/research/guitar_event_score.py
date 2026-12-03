@@ -22,6 +22,7 @@ from scipy.stats import beta
 from acoustic.guitar_contour import contour
 from acoustic.guitar_event_model import CLASSES, EVENT_METHOD, load_model, probabilities
 from acoustic.guitar_events import FEATURES, Event, extend_sustained_bend, merge_bend
+from acoustic.guitar_pm_clock import attack_anchors, clock_pass
 from acoustic.guitar_string_evidence import project_scores
 from acoustic.guitar_techniques import project
 from acoustic.note_model import NoteSpan
@@ -222,7 +223,9 @@ def note_count(item: Record, notes: list[NoteSpan], interval: bool) -> Record:
     return {"tp": tp, "fp": len(preds) - tp, "fn": len(refs) - tp, "seconds": item["seconds"]}
 
 
-def item_eval(job: tuple[Record, Record, Record, str], *, extend: bool = False) -> Record:
+def item_eval(
+    job: tuple[Record, Record, Record, str], *, extend: bool = False, strict_vibrato: bool = False
+) -> Record:
     item, model, profile, kind = job
     raw = [NoteSpan(**n) for n in item["raw_notes"]]
     candidates = predicted(item, model, kind)
@@ -236,6 +239,28 @@ def item_eval(job: tuple[Record, Record, Record, str], *, extend: bool = False) 
     ):
         c = contour(decode(Path(item["audio"])))
         candidates = [(extend_sustained_bend(e, c, raw), m) for e, m in candidates]
+    if strict_vibrato and kind == "vibrato":
+        # A detrended oscillation with an octave excursion or a fragment
+        # onset does not justify a written vibrato on this specific attack.
+        x = (
+            decode(Path(item["audio"]))
+            if any(m["confidence"] >= THRESHOLDS[0] for _, m in candidates)
+            else None
+        )
+        stable = []
+        for event, mark in candidates:
+            if x is None or mark["confidence"] < THRESHOLDS[0]:
+                continue
+            f = dict(zip(FEATURES, event.values))
+            if f["peak"] > 0.75 or f["trough"] < -0.75 or abs(f["target"]) > 0.5:
+                continue
+            if f["attack"] < 0.5:
+                continue
+            attack = attack_anchors(x, event.note).get("attack35")
+            grid = round(event.note.start / 0.125) * 0.125
+            if attack is not None and clock_pass(event.note.start, grid, attack):
+                stable.append((event, mark))
+        candidates = stable
     row: Record = {
         "id": item["id"],
         "cohort": item["cohort"],
@@ -411,14 +436,31 @@ def run_all(
         (dest / "summary.json").write_text(json.dumps(summarize_validation(values, kind), indent=2))
 
 
-def run(input_path: Path, model_path: Path, output: Path, kind: str, workers: int) -> None:
+def strict_vibrato_item(job: tuple[Record, Record, Record, str]) -> Record:
+    return item_eval(job, strict_vibrato=True)
+
+
+def run(
+    input_path: Path,
+    model_path: Path,
+    output: Path,
+    kind: str,
+    workers: int,
+    strict_vibrato: bool = False,
+) -> None:
     model = load_model(model_path)
     data = items(input_path)
     profile = json.loads((Path(__file__).parents[1] / "profiles/band-live.json").read_text())
     output.mkdir(parents=True, exist_ok=True)
     rows = []
     with ProcessPoolExecutor(workers) as pool:
-        for i, row in enumerate(pool.map(item_eval, [(r, model, profile, kind) for r in data]), 1):
+        for i, row in enumerate(
+            pool.map(
+                strict_vibrato_item if strict_vibrato else item_eval,
+                [(r, model, profile, kind) for r in data],
+            ),
+            1,
+        ):
             rows.append(row)
             per_item = output / "items" / row["cohort"] / (row["id"] + ".json")
             per_item.parent.mkdir(parents=True, exist_ok=True)
@@ -436,8 +478,9 @@ if __name__ == "__main__":
     p.add_argument("output", type=Path)
     p.add_argument("kind", choices=(*CLASSES, "all"))
     p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--strict-vibrato", action="store_true")
     args = p.parse_args()
     if args.kind == "all":
         run_all(args.features, args.model, args.output, CLASSES, args.workers)
     else:
-        run(args.features, args.model, args.output, args.kind, args.workers)
+        run(args.features, args.model, args.output, args.kind, args.workers, args.strict_vibrato)

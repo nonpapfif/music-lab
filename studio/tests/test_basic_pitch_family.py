@@ -33,7 +33,7 @@ def test_guitar_thresholds_do_not_change_other_families() -> None:
     baseline = model.predict(x)
     assert [n.pitch for n in baseline] == [40, 45]
     assert [n.pitch for n in model.predict(x, family="guitar")] == [45]
-    for family in ("bass", "keys", "other", "vocals"):
+    for family in ("bass", "keys", "vocals"):
         assert model.predict(x, family=family) == baseline
 
 

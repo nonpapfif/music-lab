@@ -57,6 +57,8 @@ recurrence, with section role and repetition evidence for rehearsal cues. See
 
 The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
+The [non-band audio benchmark](research/nonband_audio/README.md) evaluates residual note
+recovery and family attribution on the same frozen separated mixtures through band-live.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
 harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and

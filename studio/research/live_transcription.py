@@ -18,7 +18,7 @@ from scipy import ndimage, signal
 from acoustic.features import RATE, Audio
 from acoustic.media import decode
 from acoustic.note_model import BasicPitch, NoteSpan
-from acoustic.note_release import merge_weak_reentries, refine_synth_releases
+from acoustic.note_release import broadband_noise_ratio, merge_weak_reentries, refine_synth_releases
 from research.chord_accuracy import digest, write
 from research.live_transcription_data import CONDITIONS, prepare
 from research.transcription_gt.basic import SAMPLE_STEP, Settings, decode_frames
@@ -36,16 +36,7 @@ TRAIN_CONDITIONS = ("clean", "crowd", "live", "room")
 
 def noise_features(power: Audio, local: Audio, stationary: Audio) -> dict[str, float]:
     energy = power.sum(axis=0)
-    active = energy > max(float(np.max(energy)) * 0.003, 1e-12)
-    band = slice(40, 186)
-    band_energy = np.sum(power[band], axis=0)
-    # Spectral leakage from a quiet, out-of-band tonal signal is not broadband noise.
-    relative = np.where(
-        band_energy >= 0.005 * energy,
-        np.sum(np.minimum(power[band], local[band]), axis=0) / np.maximum(band_energy, 1e-12),
-        0.0,
-    )
-    ratio = float(np.median(relative[active])) if active.any() else 0.0
+    ratio = broadband_noise_ratio(power, local)
     floor_ratio = float(np.sum(stationary) / max(float(np.mean(energy)), 1e-12))
     return {"broadband": ratio, "floor": floor_ratio}
 

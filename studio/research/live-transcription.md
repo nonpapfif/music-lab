@@ -128,7 +128,9 @@ identical onset lists as a hard guard. Run
 `python -m research.live_transcription_release "$E" prepare`, then
 `test`. The selected policy and held-out results are under `$E/release`.
 
-After adopting an independently validated policy, run `verify-product
---adopted guitar` (or the adopted family names from the report) from the
-product commit. It reproduces the exact frozen note-list hashes using the
-production predictor, not the sweep decoder.
+The product adopts the release-only guitar policy, not the onset-changing initial
+or human-only policies. From the product commit, run
+`python -m research.live_transcription "$E/release" verify-product --adopted guitar`
+to reproduce the exact frozen release-candidate hashes using the production
+predictor, not the sweep decoder. The original benchmark must be replayed at
+the preceding harness commit to retain the master comparison.

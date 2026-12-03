@@ -11,6 +11,7 @@ from scipy import ndimage
 from .chord_model import WEIGHTS
 from .features import RATE, Audio
 from .key_estimation import key_frames
+from .transcription_instruments import source_family
 
 NAMES = ("C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 QUALITIES = (
@@ -155,6 +156,65 @@ def aggregate(frames: ChordFrames, boundaries: Audio) -> tuple[Audio, Audio, Aud
     return normalize(np.array(chroma)), normalize(np.array(bass)), np.array(strength)
 
 
+def note_features(tracks: list[Record], boundaries: Audio) -> tuple[Audio, Audio]:
+    """Aggregate time/confidence weighted pitches and low-register evidence.
+
+    Continued grid notes occupy their cells but must not be counted twice.
+    An identified bass stem takes precedence even when it rests.
+    """
+    cells = max(0, len(boundaries) - 1)
+    pitches = np.zeros((cells, 128))
+    bass_pitches = np.zeros_like(pitches)
+    has_bass = False
+    for track in tracks:
+        family = source_family(track.get("name"))
+        if family not in {
+            "bass",
+            "keys",
+            "piano",
+            "synth",
+            "guitar",
+            "other",
+            "mix",
+            "strings",
+            "woodwind",
+            "brass",
+        }:
+            continue
+        has_bass |= family == "bass"
+        spans = track.get("model_notes") or [
+            {
+                "pitch": pitch,
+                "start": event["start"],
+                "end": event["end"],
+                "score": event.get("confidence", 1.0),
+            }
+            for event in track.get("events", [])
+            for pitch in set(event["pitches"]) | set(event.get("continued", []))
+        ]
+        for note in spans:
+            pitch = int(note["pitch"])
+            if not 0 <= pitch < 128:
+                continue
+            overlap = np.maximum(
+                0,
+                np.minimum(boundaries[1:], note["end"])
+                - np.maximum(boundaries[:-1], note["start"]),
+            )
+            weight = overlap * max(0.0, float(note.get("score", 1.0)))
+            pitches[:, pitch] += weight
+            if family == "bass":
+                bass_pitches[:, pitch] += weight
+    low = bass_pitches if has_bass else pitches
+    present = low > 0
+    lowest = np.where(present.any(axis=1), present.argmax(axis=1), 128)
+    distance = np.arange(128)[None, :] - lowest[:, None]
+    low = low * np.exp(-np.maximum(distance, 0) / 4)
+    chroma = np.column_stack([pitches[:, p::12].sum(axis=1) for p in range(12)])
+    bass = np.column_stack([low[:, p::12].sum(axis=1) for p in range(12)])
+    return normalize(chroma), normalize(bass)
+
+
 def key_prior(key: str | None) -> Audio:
     if not key:
         return np.zeros(len(SYMBOLS))
@@ -205,7 +265,7 @@ def model_logits(features: Audio, weights: Audio) -> Audio:
     return np.einsum("nrf,qf->nqr", features, weights).reshape(len(features), -1)
 
 
-def viterbi(scores: Audio, switch_cost: float) -> NDArray[np.int64]:
+def viterbi(scores: Audio, switch_cost: float | Audio) -> NDArray[np.int64]:
     """Decode a constant-state prior; the transition cost is shared by all chord pairs."""
     if not len(scores):
         return np.zeros(0, dtype=np.int64)
@@ -214,7 +274,9 @@ def viterbi(scores: Audio, switch_cost: float) -> NDArray[np.int64]:
     indices = np.arange(scores.shape[1])
     for i in range(1, len(scores)):
         best = int(current.argmax())
-        switch = current[best] - switch_cost
+        switch = current[best] - (
+            switch_cost[i] if isinstance(switch_cost, np.ndarray) else switch_cost
+        )
         use_switch = current < switch
         back[i] = np.where(use_switch, best, indices)
         current = scores[i] + np.maximum(current, switch)

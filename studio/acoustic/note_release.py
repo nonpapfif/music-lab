@@ -19,6 +19,10 @@ FFT_SIZE = 8192
 # Selected on progression-2 human tuning performances, before the independent
 # progression-1 release validation. This is a noise-evidence gate, not a venue classifier.
 GUITAR_NOISE_CUTOFF = 0.13775268224714984
+# Clean Slakh and noisy GuitarSet tuning data separate the stationary noise floor
+# from a broad electric-guitar spectrum. Neither held-out split selected these values.
+GUITAR_FLOOR_FLATNESS = 0.8591316307136456
+GUITAR_BAND_FLOOR_RATIO = 0.0010292077020507108
 
 
 def broadband_noise_ratio(power: Audio, local: Audio) -> float:
@@ -35,6 +39,13 @@ def broadband_noise_ratio(power: Audio, local: Audio) -> float:
     return float(np.median(relative[active])) if active.any() else 0.0
 
 
+def stationary_band_evidence(power: Audio, stationary: Audio) -> tuple[float, float]:
+    band = stationary[40:186]
+    flatness = float(np.exp(np.mean(np.log(band + 1e-18))) / max(np.mean(band), 1e-18))
+    ratio = float(band.sum() / max(float(power.sum(axis=0).mean()), 1e-12))
+    return flatness, ratio
+
+
 def guitar_release_input(x: Audio) -> Audio | None:
     """Return a clock-preserving noise-floor-suppressed copy only when warranted."""
     if len(x) < 1024:
@@ -45,6 +56,9 @@ def guitar_release_input(x: Audio) -> Audio | None:
     if broadband_noise_ratio(power, local) <= GUITAR_NOISE_CUTOFF:
         return None
     stationary = ndimage.median_filter(np.quantile(power, 0.20, axis=1), size=9)[:, None]
+    flatness, ratio = stationary_band_evidence(power, stationary)
+    if flatness <= GUITAR_FLOOR_FLATNESS or ratio <= GUITAR_BAND_FLOOR_RATIO:
+        return None
     gain = np.sqrt(np.clip(1 - 1.8 * stationary / np.maximum(power, 1e-12), 0.04, 1))
     _, cleaned = signal.istft(spec * gain, fs=RATE, nperseg=1024, noverlap=768)
     return np.asarray(cleaned[: len(x)])

@@ -3,6 +3,8 @@
 import importlib.util
 import json
 import re
+from copy import deepcopy
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +119,8 @@ class AudioAnalyzer:
                     track.path, folder / f"{track.name}-tsumugi.json", seconds
                 )
         evidence = SourceEvidence(mix, timeline)
+        key_tracks: list[dict[str, Any]] = []
+        refined_guitar = False
         manifest: list[dict[str, Any]] = []
 
         eligible = any(
@@ -202,6 +206,7 @@ class AudioAnalyzer:
                 bass_evidence = ambiguous_bass_bars(
                     x, comparisons["other"], comparisons["drums"], timeline
                 )
+            guitar_baseline: list[NoteSpan] = []
             transcriber = self.transcriber or GridTranscriber(
                 model,
                 mix=mix if origin.endswith("_estimate") else None,
@@ -209,6 +214,7 @@ class AudioAnalyzer:
                 tsumugi_spans=bass_spans.get(name),
                 residual_comparison=residual_comparison,
                 model_spans=prefetched.get(name),
+                guitar_baseline=guitar_baseline,
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,
@@ -216,6 +222,16 @@ class AudioAnalyzer:
             result = transcriber.transcribe(
                 name, origin, x, timeline, beats_per_bar, steps_per_beat
             )
+            # A guitar release-only revision must not act as new evidence for a regional key.
+            # Reuse its admitted span list on the same grid; no second master model inference.
+            if guitar_baseline and [asdict(n) for n in guitar_baseline] != result["model_notes"]:
+                transcriber.model_spans = guitar_baseline
+                key_tracks.append(
+                    transcriber.transcribe(name, origin, x, timeline, beats_per_bar, steps_per_beat)
+                )
+                refined_guitar = True
+            else:
+                key_tracks.append(result)
             if model is not None and transcription_family(name) == "guitar":
                 add_string_evidence(dest, result["phrases"], timeline)
             evidence.add_track(result)
@@ -238,6 +254,20 @@ class AudioAnalyzer:
                     "mix_relative_rms_db": round(_db(x[:n]) - mix_db, 2),
                 }
             )
+        key_phrases = None
+        if refined_guitar:
+            key_evidence = SourceEvidence(mix, timeline)
+            for key_track in key_tracks:
+                key_evidence.add_track(
+                    {
+                        "phrases": deepcopy(key_track["phrases"]),
+                        "energy": key_track["energy"],
+                        "chords": [],
+                        "uncertain": [],
+                    }
+                )
+            key_phrases = key_evidence.phrases
+            rank_phrases(key_phrases, timeline)
         rank_phrases(evidence.phrases, timeline)
         section_basis = "bar chroma, rhythmic attacks, ensemble density, level and recurrence"
         key_sections = None
@@ -248,6 +278,8 @@ class AudioAnalyzer:
             section_basis = basis or section_basis
             if basis:
                 key_sections = key_section_ranges(timeline, evidence.mix_levels, evidence.phrases)
+            if key_phrases is not None:
+                key_sections = key_section_ranges(timeline, evidence.mix_levels, key_phrases)
         else:
             sections = shared["sections"]
             key_sections = shared.get("key_sections")
@@ -293,6 +325,10 @@ class AudioAnalyzer:
                 section_basis=shared["section_basis"],
             )
         apply_harmony_map(source)
+        if key_phrases is not None:
+            key_source = {**source, "phrases": key_phrases}
+            apply_harmony_map(key_source)
+            source["local_key_candidates"] = key_source["local_key_candidates"]
         apply_spectral_harmony(source, harmony_audio)
         (output / "source.json").write_text(json.dumps(source, indent=2, allow_nan=False) + "\n")
         return source

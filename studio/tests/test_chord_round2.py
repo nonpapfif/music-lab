@@ -1,6 +1,5 @@
 import copy
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -306,30 +305,17 @@ def test_no_note_evidence_keeps_shipped_marks() -> None:
     assert chart["ensemble_chord_candidates"] == [old]
 
 
-def test_idmt_activation_batch_preserves_global_frame_starts(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from research import chord_idmt_activation as batch
+def test_idmt_clip_join_uses_global_file_clock() -> None:
+    pytest.importorskip("mir_eval")
+    from research.chord_idmt import join_clips
 
-    class FakeSession:
-        def run(self, names: list[str], values: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
-            assert len(names) == 2
-            data = values["serving_default_input_2:0"]
-            assert data.shape == (1, batch.WINDOW, 1)
-            output = np.full((1, batch.OUTPUT_FRAMES, 1), data[0, 0, 0])
-            return output, output + 1
-
-    class FakeModel:
-        session = FakeSession()
-
-    monkeypatch.setattr(batch, "BasicPitch", FakeModel)
-    padded = np.arange(batch.WINDOW + 3 * batch.ADVANCE, dtype=np.float32)
-    path, output = tmp_path / "padded.npy", tmp_path / "activation.npz"
-    np.save(path, padded)
-    batch.activation_batch(path, 1, 3, output)
-    with np.load(output) as arrays:
-        count = batch.OUTPUT_FRAMES - 2 * batch.MARGIN
-        assert arrays["activity"].shape == (2 * count, 1)
-        assert np.all(arrays["activity"][:count] == batch.ADVANCE)
-        assert np.all(arrays["activity"][count:] == 2 * batch.ADVANCE)
-        np.testing.assert_array_equal(arrays["attacks"], arrays["activity"] + 1)
+    clips = [
+        {"start": 0.0, "candidate": [[0.0, 60.0, "C:maj"]]},
+        {"start": 60.0, "candidate": [[0.0, 2.0, "C:maj"], [2.0, 60.0, "D:min"]]},
+        {"start": 120.0, "candidate": [[0.0, 2.0, "N"]]},
+    ]
+    assert join_clips(clips, "candidate") == [
+        [0.0, 62.0, "C:maj"],
+        [62.0, 120.0, "D:min"],
+        [120.0, 122.0, "N"],
+    ]

@@ -34,16 +34,23 @@ def prepare(root: Path, output: Path, source: Path, accompaniment: Path, engine:
     # Pre-registered first variant of each effect, dry and all three stacked chains.
     indices = [0, *range(1, 18 if engine == "au" else 16, 2),
                *range(19, 22)] if engine == "au" else [0, *range(1, 16, 2), 17, 18, 19]
+    labels = [source / f"{index:02d}.json" for index in indices]
+    if any(json.loads(label.read_text())["engine"] != engine for label in labels):
+        raise ValueError("Expected requested engine")
+    prepare_labels(root, output, labels, accompaniment)
+
+
+def prepare_labels(root: Path, output: Path, labels: list[Path], accompaniment: Path) -> None:
     output.mkdir(parents=True, exist_ok=False)
     music = load(accompaniment)
     rng = np.random.default_rng(812)
     records: list[dict[str, Any]] = []
     samples = [np.zeros((GUARD, 2), dtype=float)]
     offset = GUARD
-    for index in indices:
-        label = source / f"{index:02d}.json"
+    duplicate_names = len({p.stem for p in labels}) != len(labels)
+    for index, label in enumerate(labels):
         info = json.loads(label.read_text())
-        if info["split"] != "test" or info["engine"] != engine:
+        if info["split"] != "test":
             raise ValueError("Expected held-out test render")
         original = load(label.with_suffix(".wav"))
         start = int(rng.integers(0, len(music)))
@@ -53,11 +60,13 @@ def prepare(root: Path, output: Path, source: Path, accompaniment: Path, engine:
         mixed = original + backing
         gain = .9 / max(.9, float(np.max(abs(mixed))))
         mixed *= gain
-        clean = output / f"clean-{index:02d}.wav"
+        identifier = f"{index:02d}" if duplicate_names else label.stem
+        clean = output / f"clean-{identifier}.wav"
         wavfile.write(clean, RATE, (original * gain).astype(np.float32))
         records.append({
             "label": str(label), "offset": offset, "frames": len(original),
             "backing_offset": start, "shared_gain": gain, "clean": str(clean),
+            "id": identifier,
         })
         samples.extend((mixed, np.zeros((GUARD, 2), dtype=float)))
         offset += len(original) + GUARD
@@ -96,7 +105,7 @@ def extract(root: Path, output: Path) -> None:
         clean = load(Path(item["clean"]))
         if separated.shape != clean.shape:
             raise ValueError(f"Separated length mismatch: {label}")
-        audio = output / f"separated-{label.stem}.wav"
+        audio = output / f"separated-{item.get('id', label.stem)}.wav"
         wavfile.write(audio, RATE, separated.astype(np.float32))
         # Scale-invariant SDR for the wet reference, not a dry-recovery metric.
         target = clean * float(np.sum(clean * separated) / np.sum(clean**2))

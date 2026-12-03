@@ -60,7 +60,7 @@ the existing Tone NumPy environment are sufficient for inference.
 work=$(mktemp -d)
 uv run --locked python -m vocal_fx /path/to/vocals.flac "$work/estimate.json" \
   --start 51.8 --duration 14.5 --bpm 120 \
-  --calibration /Volumes/external/music/experiments/accuracy-20261203/vocal-fx/calibration.json
+  --calibration /Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/calibration.json
 python3.12 -c 'import json, sys; from pathlib import Path; from mantra_presets import build_mantra; build_mantra(Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3]))["mantra_fields"])' \
   "/Library/Audio/Presets/Neural DSP/Mantra/Default.xml" "$work/Candidate.xml" "$work/estimate.json"
 ```
@@ -73,6 +73,9 @@ methods, source and calibration hashes, and a `mantra_fields` dictionary accepte
 `build_mantra`. A prior-based estimate is a starting setting rather than an identified knob.
 Use `--bpm` only with a known tempo; the nearest note value is reported separately from free delay
 time. A supplied `--key` is a known Major tonic (C=0) and permits a scale-based harmony candidate.
+The builder translates the C-based tonic into Mantra's A-based stored key and synchronizes
+the global scale with the current-version custom-scale mirror; the legacy single-scale
+layout remains supported.
 
 The candidate uses Hall, Analog Delay, Chorus, Tube compression and a fixed high shelf as
 approximation families. It is not a reconstruction of the original mixing session. A recording
@@ -81,11 +84,12 @@ The source-only inverse problem is especially ambiguous for pitch correction str
 compression, EQ and saturation. Audition the result on a mono lead and check output level,
 including the template's retained limiter. Human listening remains pending.
 
-The 2026-12-03 singer-disjoint controlled-render benchmark improved effect-presence macro-F1
-from 0.236 (signal only) to 0.685 (calibrated) on 168 held-out renders. Delay-time MAE fell
-from 58.6 to 28.5 ms. With the same 25 clips mixed and re-separated using the standard
-SW-Fixed model, calibrated macro-F1 was 0.495 versus 0.229 for signal only. These results
-do not establish exact studio settings; see the linked benchmark recipe and external report.
+The reviewed schema-3 calibration corrects the AU high-shelf render flags and uses joint
+chromatic/scale interval hypotheses. Effect-presence macro-F1 is 0.685 on 168 held-out
+renders; delay-time MAE is 19.8 ms. On a fresh 64-clip singer-disjoint harmony challenge,
+exact mode-plus-interval accuracy rose from 0.484 to 0.859 and mode accuracy from 0.750
+to 0.859 versus the original calibration. Direction accuracy remained 1.0. These results
+do not establish exact studio settings; see the benchmark recipe and external report.
 
 ## Mantra measurements
 

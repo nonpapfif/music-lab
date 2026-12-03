@@ -16,10 +16,13 @@ import numpy as np
 
 from vocal_fx import (
     EFFECTS,
+    HARMONY_CLASSES,
     RATE,
     SCHEMA,
     calibrated_estimates,
     features,
+    harmony_class_name,
+    joint_harmony_choice,
     read_audio,
     signal_estimates,
 )
@@ -209,6 +212,86 @@ def knn(train: list[dict[str, Any]], target: str, x: np.ndarray) -> np.ndarray:
     return np.asarray(np.sum(ty[neighbors] * weights, axis=1) / weights.sum(axis=1))
 
 
+def calibrate_harmony(
+    root: Path, original: list[dict[str, Any]], model: dict[str, Any],
+) -> None:
+    extra = rows(root / "harmony-challenge", "tune")
+    if len(extra) != 96 or len({r["group"] for r in extra}) != 6:
+        raise ValueError("Expected 96 independent phrase harmony tuning examples")
+    records = [r for r in original if r["truth"]["harmony"]] + extra
+    names = model["features"]
+    keys = [f for f in names if f.startswith(("harm_", "interval_"))
+            or f in ("harmony_frames", "pitch_motion_50", "pitch_motion_90")]
+    columns = [names.index(f) for f in keys]
+    groups = sorted({r["group"] for r in records})
+    ensemble = importlib.import_module("sklearn.ensemble")
+
+    def matrix(data: list[dict[str, Any]]) -> np.ndarray:
+        return np.array([[r["features"][f] for f in keys] for r in data])
+
+    def label(row: dict[str, Any]) -> int:
+        t = row["truth"]
+        return HARMONY_CLASSES.index((int(t["harmony_scale"]), int(t["harmony_interval"])))
+
+    def fit_joint(data: list[dict[str, Any]]) -> Any:
+        forest = ensemble.ExtraTreesClassifier(
+            n_estimators=128, max_depth=6, min_samples_leaf=2, max_features=.8,
+            class_weight="balanced", random_state=119, n_jobs=1,
+        )
+        forest.fit(matrix(data), np.array([label(r) for r in data]))
+        return forest
+
+    cv = []
+    for i in range(4):
+        held = set(groups[i::4])
+        train = [r for r in records if r["group"] not in held]
+        val = [r for r in records if r["group"] in held]
+        forest = fit_joint(train)
+        for row, prob in zip(val, forest.predict_proba(matrix(val)), strict=True):
+            scores = dict.fromkeys((harmony_class_name(*c) for c in HARMONY_CLASSES), 0.)
+            for cls, value in zip(forest.classes_, prob, strict=True):
+                scores[harmony_class_name(*HARMONY_CLASSES[cls])] = float(value)
+            cv.append({"group": row["group"], "label": row["label"], "features": row["features"],
+                       "truth": label(row), "scores": scores})
+    options = [("forest", .12, 1.)]
+    options += [("direct", v, 1.) for v in (.05, .08, .12, .18, .25)]
+    options += [("hybrid", v, c) for v in (.08, .12, .18) for c in (.75, .85, .95)]
+    metrics = []
+    for method, variation, confidence in options:
+        actual = [HARMONY_CLASSES[row["truth"]] for row in cv]
+        pred = [joint_harmony_choice(row["features"], row["scores"], method,
+                                     variation, confidence) for row in cv]
+        metrics.append({
+            "method": method, "variation": variation, "confidence": confidence,
+            "joint_accuracy": float(np.mean([a == b for a,b in zip(actual,pred,strict=True)])),
+            "mode_accuracy": float(np.mean([a[0] == b[0] for a,b in zip(actual,pred,strict=True)])),
+            "direction_accuracy": float(np.mean([(a[1] > 0) == (b[1] > 0)
+                                                 for a,b in zip(actual,pred,strict=True)])),
+        })
+    selected = max(metrics, key=lambda m: (m["joint_accuracy"], m["mode_accuracy"],
+                                           m["direction_accuracy"]))
+    model.update(harmony_joint_method=selected["method"], harmony_variation=selected["variation"],
+                 harmony_confidence=selected["confidence"], harmony_tuning_groups=groups,
+                 harmony_tuning_count=len(records), harmony_cv=metrics)
+    forest = fit_joint(records)
+    for cls, pair in enumerate(HARMONY_CLASSES):
+        exported = []
+        for estimator in forest.estimators_:
+            tree = estimator.tree_
+            values = tree.value[:, 0]
+            class_index = list(forest.classes_).index(cls)
+            score = values[:, class_index] / np.maximum(values.sum(axis=1), 1e-12)
+            exported.append([
+                [columns[tree.feature[i]] if tree.feature[i] >= 0 else int(tree.feature[i]),
+                 float(tree.threshold[i]), int(tree.children_left[i]), int(tree.children_right[i]),
+                 float(score[i])] for i in range(tree.node_count)
+            ])
+        model["targets"][harmony_class_name(*pair)] = exported
+    write_json(root / "harmony-tuning-cv.json", {"selected": selected, "options": metrics,
+                                                "predictions": cv})
+    print("Harmony joint tuning selection:", selected, flush=True)
+
+
 def calibrate(root: Path) -> None:
     records = rows(root, "tune") + rows(root, "tune", active=True)
     groups = sorted({r["group"] for r in records})
@@ -297,6 +380,7 @@ def calibrate(root: Path) -> None:
         model["priors"][target] = float(np.median(ty))
         model["targets"][target] = forest_json(fit(records, target), target)
         print(target, method, scores, flush=True)
+    calibrate_harmony(root, records, model)
     write_json(root / "tuning-cv.json", cv)
     write_json(root / "calibration.json", model)
 
@@ -306,7 +390,9 @@ def score(
 ) -> None:
     model = json.loads((root / "calibration.json").read_text())
     data = rows(root, split, separated, active)
-    if split != "tune" and {r["group"] for r in data} & set(model["tuning_groups"]):
+    if split != "tune" and {r["group"] for r in data} & set(
+        model["tuning_groups"] + model.get("harmony_tuning_groups", [])
+    ):
         raise ValueError("Held-out singer leakage")
     if paired:
         labels = {r["label"] for r in rows(root, split, separated=True)}

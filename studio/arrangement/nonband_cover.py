@@ -120,7 +120,7 @@ def shape_for(notes: list[int], setup: InstrumentSetup, fixed: dict[int, int]) -
             GUITAR_TUNING,
             3 if setup.level < 3 else 5,
             fixed,
-            max_fret=21,
+            max_fret=setup.max_fret,
             max_fingers=4,
         )
         if fingers is None:
@@ -130,38 +130,48 @@ def shape_for(notes: list[int], setup: InstrumentSetup, fixed: dict[int, int]) -
     return {"hands": hands} if hands is not None else None
 
 
-def invalid_live_guitar(shape: Record) -> bool:
+def invalid_live_guitar(shape: Record, setup: InstrumentSetup) -> bool:
     fingers = shape["string_fret"]
-    return any(f > 21 for _, f in fingers) or fretting_fingers(fingers) > 4
+    return any(f > setup.max_fret for _, f in fingers) or fretting_fingers(fingers) > 4
 
 
-def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
-    """Repair core shapes outside the 21-fret, four-finger live constraint."""
-    guitars = [row for row in rows if row["status"] == "assigned" and row["instrument"] == "guitar"]
-    if not any(invalid_live_guitar(shape) for row in guitars for shape in row["technique"]):
-        return
+def enforce_live_frets(roster: list[Performer], rows: list[Record], cover: bool) -> None:
+    """Repair core shapes for the physical guitar, independently of layer coverage."""
     setups = {
-        (p.name, setup.equipment): setup
+        (p.name, setup.index): setup
         for p in roster
         for setup in p.setups
         if setup.instrument == "guitar"
     }
+    guitars = []
+    for row in rows:
+        if row["status"] != "assigned" or row["instrument"] != "guitar":
+            continue
+        setup = setups[row["player"], row["_setup_index"]]
+        if cover or setup.max_fret < 24:
+            guitars.append((row, setup))
+    if not any(
+        invalid_live_guitar(shape, setup) for row, setup in guitars for shape in row["technique"]
+    ):
+        return
     previous: dict[str, tuple[Record, dict[int, int]]] = {}
-    for row in sorted(guitars, key=lambda r: r["bar"]):
-        setup = setups[row["player"], row["equipment"]]
+    for row, setup in sorted(guitars, key=lambda pair: pair[0]["bar"]):
         prior = previous.get(row["player"])
         last: dict[int, int] = {}
         if (
             prior
             and prior[0]["bar"] == row["bar"] - 1
-            and all(prior[0][key] == row[key] for key in ("source_instrument", "base_role"))
+            and all(
+                prior[0][key] == row[key]
+                for key in ("source_instrument", "base_role", "_setup_index")
+            )
         ):
             last = prior[1]
         for step, (cell, held, shape) in enumerate(
             zip(row["cells"], row["continuations"], row["technique"])
         ):
             fixed = {n: last[n] for n in held if n in last}
-            if invalid_live_guitar(shape):
+            if invalid_live_guitar(shape, setup):
                 notes = list(cell)
                 new_shape = shape_for(notes, setup, fixed) or shape_for(notes, setup, {})
                 if new_shape is None:
@@ -189,8 +199,8 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
                         if new_shape is not None:
                             break
                     change = (
-                        "chord reduced to fit the 21-fret guitar"
-                        if any(f > 21 for _, f in shape["string_fret"])
+                        f"chord reduced to fit the {setup.max_fret}-fret guitar"
+                        if any(f > setup.max_fret for _, f in shape["string_fret"])
                         else "chord reduced to fit four fretting fingers"
                     )
                     if change not in row["changes"]:
@@ -202,8 +212,9 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
             new_holds = [n for n in held if n in current and n in last and current[n] == last[n]]
             if new_holds != held:
                 row["continuations"][step] = new_holds
-                if "held note rearticulated for the 21-fret guitar" not in row["changes"]:
-                    row["changes"].append("held note rearticulated for the 21-fret guitar")
+                change = f"held note rearticulated for the {setup.max_fret}-fret guitar"
+                if change not in row["changes"]:
+                    row["changes"].append(change)
             last = current
         previous[row["player"]] = (row, last)
 
@@ -372,10 +383,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
                     if not supports_cover(phrase, setup):
                         continue
                     if occupied:
-                        if (
-                            occupied["instrument"] != setup.instrument
-                            or occupied.get("equipment") != setup.equipment
-                        ):
+                        if occupied["_setup_index"] != setup.index:
                             continue
                     elif setup.equipment and (setup.equipment, bar) in gear:
                         continue
@@ -428,6 +436,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
                     current = result.physical
                     if (
                         prior["instrument"] == setup.instrument
+                        and prior["_setup_index"] == setup.index
                         and prior["source_instrument"] == anchor["source_instrument"]
                         and prior["base_role"] == anchor["base_role"]
                         and positions(prior_staff["cells"][-1], prior_staff["technique"][-1]).get(
@@ -449,6 +458,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
                 owner=player.name,
                 instrument=setup.instrument,
                 equipment=setup.equipment,
+                _setup_index=setup.index,
                 available_effects=sorted(setup.effects),
                 processor=setup.processor,
                 player_level=setup.level,

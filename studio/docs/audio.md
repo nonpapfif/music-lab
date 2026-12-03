@@ -75,8 +75,9 @@ Vocals, drums and unseparated mixes use the DSP transcription path.
   have different spatial gain and phase behavior. Panning, echoes and separation artifacts
   can still obscure attribution. Numbered sources retain their own labels and use their
   instrument family's backend and role.
-  Use `steps_per_beat=1` for quarter notes, the default 2 for eighth notes, and 4 for
-  sixteenth-note riffs. Short cells provide less evidence for low pitches.
+  Use `steps_per_beat=1` for quarter notes, the programmatic default 2 for eighth notes, and 4
+  for sixteenth-note riffs. The `studio run` CLI defaults to 4 on new audio files; supplied
+  prepared timelines retain their grid. Short cells provide less evidence for low pitches.
   A drum stem maps independent low, body and high spectral attacks to kick, snare and
   hi-hat candidates. They can share a grid cell. Simultaneous rises in several high bands
   can suggest a new attack over a sustained cymbal. The three proxies leave cymbal type,

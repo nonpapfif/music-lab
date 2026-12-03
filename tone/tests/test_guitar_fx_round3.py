@@ -115,6 +115,8 @@ class GuitarDetailTest(unittest.TestCase):
         self.assertEqual(extract_member(payload, 0, members[0]), b"example")
         with self.assertRaises(ValueError):
             extract_member(payload, 0, dict(members[0], crc=0))
+        with self.assertRaises(ValueError):
+            extract_member(payload, 0, dict(members[0], name="wrong.wav"))
         self.assertEqual(physical_values({"Delay": "0.23 s", "Mix": "40%"}, "delay"),
                          {"delay_ms": 230., "delay_mix": .4})
         self.assertEqual(physical_values(

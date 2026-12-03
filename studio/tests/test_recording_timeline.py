@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from acoustic.clock_features import RATE
+from acoustic.clock_features import RATE, _db
+from acoustic.section_features import key_section_ranges
 from recording_timeline import audio
 from recording_timeline.bundle import prepare, timeline_hash
 
@@ -191,6 +192,76 @@ def test_section_evidence_requires_the_same_clock(tmp_path: Path) -> None:
             first_downbeat=0,
             section_evidence=sections,
         )
+
+
+def test_full_song_section_revision_preserves_prepared_audio_and_bars(tmp_path: Path) -> None:
+    time = np.arange(2 * RATE) / RATE
+    a = 0.15 * np.sin(2 * np.pi * 220 * time)
+    b = 0.3 * np.sin(2 * np.pi * 330 * time) + 0.2 * np.sin(2 * np.pi * 660 * time)
+    path = tmp_path / "song.wav"
+    sf.write(path, np.concatenate([np.tile(part, 8) for part in (a, b, a, b)]), RATE)
+    first_folder = tmp_path / "first"
+    first = prepare(first_folder, title="Song", original=path, bpm=120, first_downbeat=0)
+    bars = first["timeline"]["bars"]
+    source = tmp_path / "source.json"
+    source.write_text(
+        json.dumps(
+            {
+                "mix_sha256": first["audio"]["sha256"],
+                "timeline": bars,
+                "phrases": [
+                    {
+                        "instrument": "guitar",
+                        "bar": bar["bar"],
+                        "cells": [[60], [], [62], []],
+                        "continuations": [[], [], [], []],
+                        "relative_bar_db": -10,
+                        "bar_rms_dbfs": -25,
+                        "role": "hook",
+                        "required": True,
+                    }
+                    for bar in bars
+                ],
+            }
+        )
+    )
+    adoption = tmp_path / "adoption.json"
+    adoption.write_text(
+        json.dumps(
+            {
+                "sha256": first["audio"]["sha256"],
+                "gain_db": first["source"]["gain_db"],
+                "original_sha256": first["recording_id"],
+            }
+        )
+    )
+    second = prepare(
+        tmp_path / "second",
+        title="Song",
+        original=first_folder / "audio.flac",
+        prepared_source=adoption,
+        bpm=120,
+        first_downbeat=0,
+        section_evidence=source,
+    )
+    assert second["recording_id"] == first["recording_id"]
+    assert second["audio"]["sha256"] == first["audio"]["sha256"]
+    assert second["timeline"]["bars"] == bars
+    assert "spectral recurrence" in first["timeline"]["section_basis"]
+    samples = audio.decode_reference(first_folder / "audio.flac")
+    energies = [_db(samples[round(b["start"] * RATE) : round(b["end"] * RATE)]) for b in bars]
+    assert first["timeline"]["key_sections"] == key_section_ranges(bars, energies, [])
+    assert second["timeline"]["key_sections"] == key_section_ranges(
+        bars, energies, json.loads(source.read_text())["phrases"]
+    )
+    assert "supporting phrase similarity" in second["timeline"]["section_basis"]
+    assert second["timeline_revision"] != first["timeline_revision"]
+    assert second["timeline"]["section_evidence_sha256"] == audio.file_hash(source)
+    assert any(
+        "phrase_distance" in match
+        for section in second["timeline"]["sections"]
+        for match in section["evidence"]["similar_passages"]
+    )
 
 
 def test_youtube_source_uses_the_explicit_downloader(

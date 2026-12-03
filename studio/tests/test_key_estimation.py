@@ -131,6 +131,7 @@ def test_both_source_paths_use_the_same_mix_key(tmp_path: Path) -> None:
     assert first["tempo"] == 120 and second["tempo"] == 160
     assert first["mix_sha256"] == second["mix_sha256"] == sha
 
+    key_sections = [{"start_bar": 1, "end_bar": len(first["timeline"])}]
     recording = {
         "title": "Known progression",
         "timeline": {
@@ -139,6 +140,7 @@ def test_both_source_paths_use_the_same_mix_key(tmp_path: Path) -> None:
             "beats_per_bar": 4,
             "steps_per_beat": 2,
             "sections": first["sections"],
+            "key_sections": key_sections,
         },
     }
     bundle = {
@@ -152,6 +154,7 @@ def test_both_source_paths_use_the_same_mix_key(tmp_path: Path) -> None:
     source = build_source(tmp_path, recording, audio, bundle, [])
     assert source["key_candidate"] == first["key_candidate"]
     assert source["timeline"] == first["timeline"]
+    assert source["key_sections"] == key_sections
     assert source["mix_sha256"] == sha
 
 

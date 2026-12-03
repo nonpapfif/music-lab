@@ -155,6 +155,16 @@ class InspectTimelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ordered times within the bar"):
             inspect_timeline(self.manifest)
 
+    def test_key_sections_are_optional_but_must_cover_the_grid(self) -> None:
+        timeline = self.document["timeline"]
+        timeline["key_sections"] = [{"start_bar": 1, "end_bar": 1}]
+        self.write_manifest()
+        inspect_timeline(self.manifest)
+        timeline["key_sections"] = [{"start_bar": 2, "end_bar": 2}]
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, "key_sections"):
+            inspect_timeline(self.manifest)
+
     def test_bars_must_cover_all_audio_even_with_a_matching_hash(self) -> None:
         timeline = self.document["timeline"]
         timeline["sections"] = []

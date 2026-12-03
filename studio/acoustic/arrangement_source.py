@@ -60,6 +60,7 @@ def build_source(
         "steps_per_beat": timeline["steps_per_beat"],
         "timeline": bars,
         "sections": timeline.get("sections", []),
+        **({"key_sections": timeline["key_sections"]} if "key_sections" in timeline else {}),
         "phrases": source_evidence.phrases,
         "tracks": tracks,
         "duration_seconds": bundle["frames"] / bundle["sample_rate"],

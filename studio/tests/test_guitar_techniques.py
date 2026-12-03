@@ -8,10 +8,13 @@ from zipfile import ZipFile
 
 import numpy as np
 import pytest
+import soundfile as sf
 from pypdf import PdfReader
 
+from acoustic import analyzer
 from acoustic.features import RATE
 from acoustic.guitar_techniques import METHOD, detect, project
+from acoustic.media import EvidenceTrack, _digest
 from acoustic.note_model import NoteSpan
 from arrangement.allocation import arrange, parts
 from arrangement.domain import Record
@@ -21,6 +24,7 @@ from arrangement.score.notation import score_xml
 from arrangement.score.tablature import tab_pdf, tab_xml
 from research.guitar_dead_note import onset_refs, prepare_controls
 from research.guitar_technique import count, pairs
+from research.guitar_technique_score import CachedBasicPitch
 
 
 @pytest.mark.parametrize(
@@ -130,6 +134,9 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
     assert guitar_marks(p, assignment, (0.5,) * 4) == {}
     p["musician_edited_steps"] = []
     assert guitar_marks(p, assignment, (0.5,) * 4) == {(2, 67): ["P.M."]}
+    p["guitar_technique_evidence"][1]["method"] = "guitar-articulation-v1"
+    assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+    p["guitar_technique_evidence"][1]["method"] = METHOD
     p["guitar_technique_evidence"][1]["score"] = 0.99
     assert guitar_marks(p, assignment, (0.5,) * 4) == {}
     p["guitar_technique_evidence"][1]["score"] = float("nan")
@@ -139,6 +146,123 @@ def test_realized_musicxml_and_pdf_preserve_notes_and_ties(tmp_path: Path) -> No
     assert guitar_marks(p, assignment, (0.5,) * 4) == {}
     p["guitar_technique_evidence"] = None
     assert guitar_marks(p, assignment, (0.5,) * 4) == {}
+
+
+@pytest.mark.parametrize(
+    ("stem", "mode", "expected_marks"),
+    [
+        ("guitar", "dedicated", 1),
+        ("lead-guitar", "dedicated", 1),
+        ("rhythm-guitar", "dedicated", 1),
+        ("acoustic-guitar", "dedicated", 1),
+        ("electric-guitar", "dedicated", 1),
+        ("guitars", "dedicated", 1),
+        ("Lead_Guitar_2", "dedicated", 1),
+        ("guitar", "forwarded_separation", 0),
+        ("guitar", "built_in_separation", 0),
+        ("guitar", "prepared_reference", 0),
+    ],
+)
+def test_source_gate_and_supported_aliases_reach_real_tab(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stem: str,
+    mode: str,
+    expected_marks: int,
+) -> None:
+    t = np.arange(RATE * 2) / RATE
+    u = np.maximum(0, t - 0.5)
+    muted = 0.5 * np.exp(-30 * u) * (t >= 0.5) * np.sin(2 * np.pi * 440 * t)
+    note = NoteSpan(69, 0.5, 0.65, 0.9)
+    assert detect(muted, [note])[0]["kind"] == "palm_mute"
+    model = CachedBasicPitch([note])
+    model_path = tmp_path / "nmp.onnx"
+    model_path.touch()
+    monkeypatch.setattr(analyzer, "MODEL", model_path)
+    monkeypatch.setattr(analyzer, "BasicPitch", lambda _: model)
+    monkeypatch.setattr(analyzer, "add_string_evidence", lambda *_: None)
+
+    guitar = tmp_path / "guitar.wav"
+    reference = tmp_path / "reference.wav"
+    sf.write(guitar, muted, RATE)
+    mix = muted + 0.1 * np.sin(2 * np.pi * 220 * t) if mode == "forwarded_separation" else muted
+    sf.write(reference, mix, RATE)
+
+    class Estimate:
+        def extract(self, mix: Path, folder: Path) -> list[EvidenceTrack]:
+            path = folder / "estimate.wav"
+            path.write_bytes(guitar.read_bytes())
+            return [EvidenceTrack(stem, path, "test_estimate")]
+
+    separator = Estimate() if mode == "built_in_separation" else None
+    prepared = None
+    if mode == "prepared_reference":
+        digest = _digest(reference)
+        prepared = {
+            "audio": {"sha256": digest, "duration_seconds": 2.0},
+            "title": "Prepared",
+            "recording_id": digest,
+            "timeline_revision": "fixture",
+            "timeline": {
+                "tempo": 120,
+                "beats_per_bar": 4,
+                "steps_per_beat": 4,
+                "tempo_candidates": [],
+                "tempo_source": "user",
+                "first_downbeat": {"seconds": 0.0, "method": "user"},
+                "section_basis": "fixture",
+                "sections": [],
+                "bars": [
+                    {
+                        "bar": 1,
+                        "kind": "measure",
+                        "start": 0.0,
+                        "end": 2.0,
+                        "beats": [0.0, 0.5, 1.0, 1.5],
+                        "cell_starts": [i / 8 for i in range(16)],
+                    }
+                ],
+            },
+        }
+    source = analyzer.AudioAnalyzer(separator=separator).analyze(
+        reference,
+        tmp_path / "session",
+        bpm=120,
+        first_downbeat=0,
+        steps_per_beat=4,
+        stems=None if separator else {stem: guitar},
+        prepared_reference=prepared,
+    )
+    assert sum(len(p.get("guitar_technique_evidence", [])) for p in source["phrases"]) == (
+        expected_marks
+    )
+    profile = {
+        "name": "Guitar",
+        "players": [
+            {
+                "id": "Guitar",
+                "instrument": "guitar",
+                "roles": ["pulse", "harmony", "hook", "melody"],
+                "level": 3,
+                "range": [40, 85],
+                "polyphony": 5,
+                "simplify": True,
+            }
+        ],
+    }
+    decisions = arrange(source, profile)
+    tracks = list(parts(source, profile, decisions))
+    xml = score_xml(source["title"], 120, tracks, decisions, source, part_only=True)
+    tab = ET.fromstring(tab_xml(xml, "guitar"))
+    assert [el.text for el in tab.findall(".//other-technical")] == ["P.M."] * expected_marks
+    pdf = tmp_path / "tab.pdf"
+    tab_pdf(source, tracks[0][0], decisions, ScoreClock.from_source(source, 1), pdf, xml)
+    printed = "\n".join(page.extract_text() for page in PdfReader(pdf).pages)
+    assert printed.count("P.M.") == expected_marks
+
+    # An abstention must not remove musical notes.
+    if mode != "built_in_separation":
+        assert tab.findall(".//note/pitch")
 
 
 def test_technique_metrics_pair_once_and_distinguish_interval() -> None:

@@ -8,7 +8,8 @@ from acoustic.guitar_technique_features import FEATURES, Candidate, candidates
 from acoustic.note_model import NoteSpan
 
 Record = dict[str, Any]
-METHOD = "guitar-articulation-v1"
+# Earlier evidence did not distinguish dedicated recordings from separator estimates.
+METHOD = "guitar-articulation-v2"
 
 
 def technique_scores(candidate: Candidate) -> dict[str, float]:

@@ -13,7 +13,7 @@ import numpy as np
 from acoustic.features import RATE, Audio
 from acoustic.guitar_string_evidence import add_string_evidence
 from acoustic.guitar_technique_features import Candidate
-from acoustic.guitar_techniques import technique_scores
+from acoustic.guitar_techniques import METHOD, technique_scores
 from acoustic.note_model import BasicPitch, NoteSpan
 from acoustic.source_evidence import SourceEvidence
 from acoustic.structure import rank_phrases
@@ -120,7 +120,8 @@ def score_item(item: Record, profile: Record, output: Path, tabcnn: bool = False
     x = decode(Path(item["audio"]))
     timeline = fixed_grid(len(x) / RATE)
     result = GridTranscriber(
-        CachedBasicPitch([NoteSpan(**n) for n in item["raw_notes"]])
+        CachedBasicPitch([NoteSpan(**n) for n in item["raw_notes"]]),
+        dedicated_guitar=True,
     ).transcribe("guitar", "user_supplied", x, timeline, 4, 4)
     evidence = SourceEvidence(x, timeline)
     evidence.add_track(result)
@@ -149,6 +150,10 @@ def render_saved_item(item: Record, profile: Record, output: Path, saved: Path) 
             mark for mark in phrase.get("guitar_technique_evidence", []) if mark["kind"] in LABELS
         ]
         if marks:
+            if any(mark.get("method") != METHOD for mark in marks):
+                raise ValueError(
+                    "Reanalyze the dedicated recording; saved marks lack the source gate"
+                )
             phrase["guitar_technique_evidence"] = marks
         else:
             phrase.pop("guitar_technique_evidence", None)

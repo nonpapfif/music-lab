@@ -105,10 +105,16 @@ def build_source(item: Record, saved: Path | None, tabcnn: bool) -> tuple[Record
 
 def strip_marks(xml: bytes) -> bytes:
     root = ET.fromstring(xml)
-    for tech in root.findall(".//technical"):
-        for label in tech.findall("other-technical"):
-            if label.text and classify(label.text):
-                tech.remove(label)
+    for note in root.findall(".//note"):
+        for notations in note.findall("notations"):
+            for tech in notations.findall("technical"):
+                for label in tech.findall("other-technical"):
+                    if label.text and classify(label.text):
+                        tech.remove(label)
+                if not len(tech):
+                    notations.remove(tech)
+            if not len(notations):
+                note.remove(notations)
     ET.indent(root)
     return ET.tostring(root)
 

@@ -236,3 +236,50 @@ def merge_bend(notes: list[NoteSpan], event: Event) -> list[NoteSpan] | None:
         [replace(n, end=end) if n == event.note else n for n in notes if n not in removed],
         key=lambda n: (n.start, n.pitch),
     )
+
+
+def extend_sustained_bend(event: Event, c: Contour, notes: list[NoteSpan]) -> Event:
+    """Permit a confirmed held target past the feature window, never a new attack.
+
+    Protocol exercise bends can sustain a target for several seconds. The
+    classifier still sees the original bounded event; extending the merge is
+    a separate conservative decision using the unbroken target contour.
+    """
+    values = dict(zip(FEATURES, event.values))
+    amount = round(values["target"])
+    if amount not in (1, 2) or values["duration"] < 2.5 or values["target_error"] > 0.3:
+        return event
+    targets = [
+        n
+        for n in event.fragments
+        if n.pitch == event.note.pitch + amount
+        and n.end > event.end + 0.06
+        and n.end <= event.note.start + 12
+    ]
+    if len(targets) != 1:
+        return event
+    fragment = targets[0]
+    if any(
+        n != event.note
+        and n != fragment
+        and n.start >= event.end - 0.04
+        and n.start < fragment.end
+        and n.end > event.end
+        for n in notes
+    ):
+        return event
+    left = int(np.searchsorted(c.times, event.end))
+    right = int(np.searchsorted(c.times, fragment.end - 0.035))
+    if right <= left:
+        return event
+    pitch = c.pitch[left:right]
+    voiced = np.isfinite(pitch)
+    if (
+        voiced.mean() < 0.93
+        or c.periodicity[left:right].mean() < 0.85
+        or np.any([b - a > round(0.04 / STEP) for a, b in _runs(~voiced)])
+        or np.quantile(abs(pitch[voiced] - fragment.pitch), 0.95) > 0.4
+        or any(_attack(c, i) for i in range(left, right))
+    ):
+        return event
+    return replace(event, end=fragment.end)

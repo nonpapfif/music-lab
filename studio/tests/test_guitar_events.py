@@ -65,3 +65,20 @@ def test_ordinary_note_has_no_target_or_cycle() -> None:
     event = events(fixture(np.zeros(200)), [NoteSpan(60, 0, 0.9, 0.9)])[0]
     f = dict(zip(FEATURES, event.values))
     assert f["target"] == f["vibrato_cycles"] == 0
+
+
+def test_long_target_has_separate_continuation_guard() -> None:
+    from acoustic.guitar_events import extend_sustained_bend
+
+    t = np.arange(1800) * STEP
+    c = fixture(np.clip((t - 0.2) / 0.2, 0, 1))
+    notes = [NoteSpan(60, 0.0, 0.35, 0.9), NoteSpan(61, 0.4, 8.0, 0.9)]
+    event = events(c, notes)[0]
+    assert event.end < 3 and merge_bend(notes, event) is None
+    confirmed = extend_sustained_bend(event, c, notes)
+    assert confirmed.end == 8.0
+    assert len(merge_bend(notes, confirmed) or []) == 1
+    # A new pick at the target pitch makes the long target unsafe to merge.
+    c.energy[800:820] = 0.4
+    c.flux[800] = 3.0
+    assert extend_sustained_bend(event, c, notes) == event

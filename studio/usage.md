@@ -120,29 +120,67 @@ The dry mix is `guide.wav`. When a measured cue matches a declared performer eff
 `guide-effects.wav` auditions the same arrangement and timing with that live approximation.
 The cue sheet identifies the device, measurement and bypass point. Personal FLACs stay dry.
 
-## Experimental guitar palm-mute marks
+## Guitar performance cues
 
-Default scores do not print estimated palm muting. To review experimental `P.M.`
-candidates on a standalone guitar recording, pass `--guitar-palm-mute` and explicitly
-supply the same recording as a guitar stem:
+For a dedicated standalone guitar recording, supply the same recording as a guitar
+stem. The model-assisted route can print strict palm-mute cues by default.
+Pull-offs are off unless explicitly requested:
+
+```sh
+uv run --locked python -m studio run guitar.wav runs --backend auto \
+  --stem guitar=guitar.wav
+```
+
+Opt in to experimental pull-off cues (independent of palm muting):
+
+```sh
+uv run --locked python -m studio run guitar.wav runs --backend auto \
+  --stem guitar=guitar.wav --guitar-pull-off
+```
+
+Observed pull-off precision was 100% on Oslo protocol windows (4/4, conditional
+exact 95% interval 39.8–100%, F1 0.320) and 108 audited EG-IPT DI clips
+(3/3, 29.2–100%, F1 0.400). The paired mic transfer also gave 3/3
+(29.2–100%). These are not exact human note-time or original-fingering
+measurements. Four alternate-picked Guitar-TECHS P2 scales produced 33
+false cues (3.06/min, above the 0.5/min gate); review before playing.
+
+Opt in to the broader experimental palm-mute rule with `--guitar-palm-mute`:
 
 ```sh
 uv run --locked python -m studio run guitar.wav runs --backend auto \
   --stem guitar=guitar.wav --guitar-palm-mute
 ```
 
-The held-out exact-pitch/50 ms TAB precision was **67.35% DI / 66.00% amp**, below
-the frozen 80% target. Review marks before playing; roughly one in three emitted
-marks failed that matching criterion. The option does not enable marks for
-separator estimates, prepared recording manifests, distinct supplied stems or
-DSP-only analysis. It does not change notes, fingering, timing or playback.
+The strict default requires raw/grid agreement within 10 ms and the measured
+attack/grid agreement within 20 ms; its fresh AG-PT 50 ms actual TAB precision
+was 100% (16/16, exact conditional 95% interval 79.4–100%, low recall).
+In repeated electric Guitar-TECHS P2 DI/amp transfer it was 83.33% in each
+(5/6, 35.9–99.6%). The broader policy has 85.37% DI (35/41, 70.8–94.4%)
+and 91.18% amp (31/34, 76.3–98.1%) precision there, but some same-player
+hardware transfers still fall below 80%. These point estimates have wide
+intervals; review before playing. Strict PM produced no false marks on 405
+distinct IDMT ordinary controls (312 single-note, 88 chord, 5 excerpts,
+1044.21 s) or on the four alternate-picked scales. Its exact one-sided 95%
+upper bound is 0.737% for a similar independent IDMT control file with any
+false mark (0/405). This is scoped to that control set and file-level
+endpoint; not a guarantee for other performances. The explicit option
+selects the broader policy, not a change to note timing or fingering.
 
-The explicit selection is saved with the session and retained on retry, re-render
-and reanalysis. API callers can request it with
-`AnalysisOptions(guitar_palm_mute=True)` and turn it off on reanalysis with
-`AnalysisOptions(guitar_palm_mute=False)`. Older/default sources with no opt-in
-suppress marks even if experimental evidence is present. See
-[the frozen guitar technique evaluation](research/guitar-technique.md).
+The choices are saved independently with the session and retained on retry,
+re-render and reanalysis. API callers can opt in with
+`AnalysisOptions(guitar_pull_off=True)` or disable with
+`AnalysisOptions(guitar_pull_off=False)`. Earlier pull-off evidence without
+this selection is not printed; reanalysis is required to enable the cue.
+API callers can select the broader PM policy with
+`AnalysisOptions(guitar_palm_mute=True)` and return to the strict default
+with `AnalysisOptions(guitar_palm_mute=False)`. Earlier palm-mute evidence
+lacks the new attack-clock gate and is ignored; reanalyze the standalone
+recording. Distinct supplied stems, separator estimates, prepared recording
+manifests and DSP-only analysis abstain regardless of selection. A prepared
+session retains this restriction after reanalysis with a different clock and
+after reopening; re-rendering cannot revive earlier erroneous guitar evidence.
+See [round-two evaluation](research/guitar-motion.md).
 
 ## Music Copy workflows
 

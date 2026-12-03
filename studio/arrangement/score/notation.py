@@ -488,7 +488,11 @@ def score_xml(
                     flats=flats,
                     part_id=part_id,
                     guitar_articulations=guitar_marks(
-                        phrase, assignment, times, enabled=src.get("guitar_palm_mute") is True
+                        phrase,
+                        assignment,
+                        times,
+                        enabled=src.get("guitar_palm_mute") is True,
+                        pull_off_enabled=src.get("guitar_pull_off") is True,
                     ),
                 )
             offset += len(times)

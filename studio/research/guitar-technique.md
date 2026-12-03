@@ -1,4 +1,6 @@
-# Guitar technique evaluation
+# Guitar technique evaluation (historical round one)
+
+**Current implementation:** see [round-two evaluation](guitar-motion.md) for validated pull-off, strict default palm muting and the broader opt-in rule. The following is the historical frozen round-one policy and its evidence.
 
 The model-assisted guitar stem path in `acoustic/transcription.py` reuses the existing
 Basic Pitch candidates and source sample clock. Pitch-local normalized autocorrelation

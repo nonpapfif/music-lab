@@ -16,6 +16,7 @@ from accuracy.refresh import (
     adopt_refresh,
     invariant_failures,
     master_entry,
+    new_coverage_failures,
     receipt_items,
     validate_inventory,
 )
@@ -43,15 +44,40 @@ AREAS = {
     "song-agent": ("studio", "song_cases", "song_agent"),
     "alias-equivalence": ("studio", "alias_cases", "aliases"),
 }
+HEAVY_AREAS = set()
+
+
+def require_heavy_lock(data):
+    owner = data / "sep.lock/owner"
+    fields = owner.read_text().split() if owner.is_file() else []
+    if ROOT.name not in fields or "PID" not in fields:
+        raise ValueError("Heavy area requires the caller's exclusive sep.lock")
+    try:
+        pid = int(fields[fields.index("PID") + 1])
+        if pid <= 0:
+            raise ValueError
+        os.kill(pid, 0)
+    except (IndexError, ValueError, OSError) as error:
+        raise ValueError(
+            "Heavy lock owner is not live; report stale lock to supervisor"
+        ) from error
 
 
 def worker(area, data, assets, output, full, inject, inventory, refresh=False):
+    if area in HEAVY_AREAS and not inventory:
+        require_heavy_lock(data)
     if refresh and not full:
         raise ValueError("Baseline refresh must run the entire frozen cohort")
     lock = None
     previous = None
+    entry = None
     if not inventory:
-        entry = load(LOCK)["areas"][area]
+        entry = load(LOCK)["areas"].get(area)
+        if entry is None and not refresh:
+            raise ValueError(
+                f"No adopted baseline for {area}; review and refresh first"
+            )
+    if entry is not None:
         path = data / entry["inventory"]
         if digest(path) != entry["sha256"]:
             raise ValueError(f"Frozen inventory changed: {path}")
@@ -73,7 +99,8 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         return 0
     if refresh:
         fresh = context.inventory()
-        validate_inventory(previous, fresh)
+        if previous is not None:
+            validate_inventory(previous, fresh)
         write(output / "inventory.json", fresh)
         context.frozen = fresh
     start = time.monotonic()
@@ -93,8 +120,12 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
             raise ValueError(
                 "Recorded baseline summary does not match the frozen item metrics"
             )
-    failures = regressions(metrics, entry["noise"])
-    invariants = invariant_failures(area, rows) if refresh else []
+    failures = regressions(metrics, entry["noise"] if entry else {})
+    invariants = (
+        invariant_failures(area, rows) + new_coverage_failures(previous, rows)
+        if refresh
+        else []
+    )
     versions = {}
     for package in (
         "numpy",
@@ -183,9 +214,20 @@ def run(args):
             check=True,
         )
         overall["refresh_master"] = master
+        if HEAVY_AREAS.intersection(freeze["areas"]) and not args.heavy:
+            raise ValueError(
+                "Registered heavy coverage requires --heavy for complete refresh"
+            )
         write(output / "previous-lock.json", freeze)
     start = time.monotonic()
-    for area in dict.fromkeys(args.area or AREAS):
+    selected = list(
+        dict.fromkeys(args.area or [a for a in AREAS if a not in HEAVY_AREAS])
+    )
+    if args.heavy and not args.area:
+        selected = [*sorted(HEAVY_AREAS), *selected]
+    for area in selected:
+        if area in HEAVY_AREAS and not args.inventory:
+            require_heavy_lock(data)
         component = AREAS[area][0]
         python = (
             assets / ".venv/bin/python"
@@ -208,6 +250,16 @@ def run(args):
                     str(
                         data
                         / "transcription-gt/metric-env/lib/python3.12/site-packages"
+                    ),
+                    *(
+                        [
+                            str(
+                                data
+                                / "separation-sdr/eval-venv/lib/python3.12/site-packages"
+                            )
+                        ]
+                        if area == "live-separation"
+                        else []
                     ),
                 ]
             ),
@@ -277,10 +329,17 @@ def run(args):
             "baseline_source_commit": overall["git"],
             "model_sha256": overall["model_sha256"],
             "areas": {
-                area: master_entry(
-                    area, data, output / area, master, freeze["areas"][area]
-                )
-                for area in AREAS
+                **{
+                    area: entry
+                    for area, entry in freeze["areas"].items()
+                    if area not in selected
+                },
+                **{
+                    area: master_entry(
+                        area, data, output / area, master, freeze["areas"].get(area)
+                    )
+                    for area in selected
+                },
             },
         }
         if (
@@ -324,6 +383,11 @@ def main():
     parser.add_argument(
         "--area", choices=AREAS, action="append", help="Run specific areas"
     )
+    parser.add_argument(
+        "--heavy",
+        action="store_true",
+        help="Include Tsumugi specialists (full only; caller must hold sep.lock)",
+    )
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument(
         "--assets",
@@ -356,6 +420,15 @@ def main():
     parser.add_argument("--worker", choices=AREAS, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.heavy and not (args.full or args.refresh_baseline):
+        parser.error("--heavy requires --full or --refresh-baseline")
+    if (
+        not args.worker
+        and args.area
+        and HEAVY_AREAS.intersection(args.area)
+        and not args.heavy
+    ):
+        parser.error("Heavy areas require --heavy")
     if args.refresh_baseline and (args.inject or args.inventory or args.area):
         parser.error(
             "--refresh-baseline requires all areas and no injection or inventory-only mode"

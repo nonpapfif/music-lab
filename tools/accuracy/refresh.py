@@ -51,13 +51,42 @@ def receipt_items(inventory, recorded, area):
     return current
 
 
+def new_coverage_failures(previous, rows):
+    """New gates must reproduce predecessor receipts exactly before adoption."""
+    known = case_map(previous["full"]) if previous else {}
+    failures = []
+    for row in rows:
+        prior = known.get((row["cohort"], row["id"]), {})
+        for name, expected in row["expected"].items():
+            if name not in prior and row["actual"].get(name) != expected:
+                failures.append(
+                    f"New coverage differs from predecessor: {row['cohort']}/{row['id']}/{name}: "
+                    f"{row['actual'].get(name)} != {expected}"
+                )
+    return failures
+
+
 def invariant_failures(area, rows):
     """A baseline refresh may record reviewed accuracy trade-offs, not invalid artifacts."""
     failures = []
     for row in rows:
         for name, value in row["actual"].items():
             target = None
-            if area == "alias-equivalence" or name == "parity":
+            if area == "alias-equivalence" or name in {
+                "parity",
+                "evidence_sealed",
+                "resume_identical",
+                "key_schedule_equal",
+                "notes_admitted_equal",
+                "guitar_unchanged",
+                "route_equal",
+                "route_method_equal",
+                "config_sha256_equal",
+                "scores_equal",
+                "winner_equal",
+                "other_effects_equal",
+                "pad_unchanged",
+            }:
                 target = 1.0
             elif name.endswith(("physical_violations", "/violations")):
                 target = 0.0
@@ -77,14 +106,14 @@ def master_entry(area, data, output, master, prior):
         raise ValueError(f"Refresh inventory hash mismatch: {area}")
     items = receipt_items(inventory, recorded, area)
     modes = {}
-    noise = dict(prior["noise"])
+    noise = dict(prior["noise"] if prior else {})
     for mode in ("fast", "full"):
         rows = [
             {**row, "expected": value, "actual": value}
             for row in inventory[mode]
             for value in (items[(row["cohort"], row["id"])],)
         ]
-        metrics = aggregate(rows)
+        metrics = aggregate(rows) if rows else {}
         modes[mode] = {
             "cases": len(rows),
             "metrics": {
@@ -104,7 +133,9 @@ def master_entry(area, data, output, master, prior):
             "baseline_commit": master,
         },
         "noise": noise,
-        "noise_basis": prior["noise_basis"],
+        "noise_basis": prior["noise_basis"]
+        if prior
+        else "Exact frozen predecessor replay; 1e-9 floor",
     }
 
 
@@ -136,6 +167,8 @@ def receipt_metrics(entry, data, items):
                 ]
             ).items()
         }
+        if inventory[mode]
+        else {}
         for mode in ("fast", "full")
     }
 
@@ -144,13 +177,13 @@ def baseline_changes(previous, current, data):
     """Compare full adopted case eligibility as well as fast/full aggregate values."""
     changes = {}
     for area, entry in current["areas"].items():
-        prior = previous["areas"][area]
+        prior = previous["areas"].get(area)
         area_changes = {}
-        before, after = (
-            adopted_items(prior, data, area),
-            adopted_items(entry, data, area),
+        before = adopted_items(prior, data, area) if prior else {}
+        after = adopted_items(entry, data, area)
+        before_aggregate = (
+            receipt_metrics(prior, data, before) if prior else {"fast": {}, "full": {}}
         )
-        before_aggregate = receipt_metrics(prior, data, before)
         after_aggregate = receipt_metrics(entry, data, after)
         for mode, current_metrics in after_aggregate.items():
             old = before_aggregate[mode]

@@ -91,7 +91,7 @@ def dataset_weight(group: str) -> float:
 def compare(rows: list[Record], baseline: str = "master") -> Record:
     rng = np.random.default_rng(20261203)
     result = {}
-    keys = METRICS
+    keys: tuple[str, ...] = METRICS
     if rows and all(r["id"].startswith("aam-") for r in rows):
         keys = ("root", "majmin", "seg", "overseg", "underseg")
     elif rows and all(r["id"].startswith("Track") for r in rows):

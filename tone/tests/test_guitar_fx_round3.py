@@ -23,6 +23,7 @@ from guitar_fx_detail import (
     parameter_candidates,
     spectral_features,
 )
+from research.guitar_fx_mod_rate3 import real_manifests
 from research.guitar_fx_real_data import directory, extract_member
 from research.guitar_fx_real_evaluate import physical_values, real_row
 from research.guitar_fx_round3 import metrics, validate_training_players
@@ -168,6 +169,18 @@ class GuitarDetailTest(unittest.TestCase):
             self.assertIn("detail_modulation_phase_rate_candidates_hz", record["measurements"])
             self.assertTrue(np.isfinite(detail_features(audio)[0]).all())
             self.assertTrue(np.isfinite(modulation_features(audio)[0]).all())
+
+    def test_documented_rate_manifest_layout(self) -> None:
+        root = Path("/experiment")
+        expected = real_manifests(root)
+        readme = (Path(__file__).resolve().parents[1]/"README.md").read_text()
+        for manifest in expected.values():
+            relative = manifest.relative_to(root)
+            self.assertIn(f'"$experiment/{relative}"', readme)
+            self.assertIn(f'"$experiment/{relative.parent}"', readme)
+        alternate = real_manifests(root, root/"egfx/manifest.json", root/"idmt/manifest.json")
+        self.assertEqual(alternate["egfx"], root/"egfx/manifest.json")
+        self.assertEqual(alternate["idmt"], root/"idmt/manifest.json")
 
     def test_crc_and_metadata(self) -> None:
         buff = io.BytesIO()

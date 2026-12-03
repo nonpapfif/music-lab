@@ -153,7 +153,13 @@ def score_rate(rows: list[dict[str, Any]], v2: dict[str, Any], grid: dict[str, A
     output.with_name(output.name+"-items.json").write_text(json.dumps(items, indent=2))
 
 
-def test(root: Path, prior: Path) -> None:
+def real_manifests(root: Path, egfx: Path | None = None, idmt: Path | None = None
+                   ) -> dict[str, Path]:
+    return {"egfx": egfx or root/"data/egfx/official/manifest.json",
+            "idmt": idmt or root/"data/idmt/sample/manifest.json"}
+
+
+def test(root: Path, prior: Path, egfx: Path | None = None, idmt: Path | None = None) -> None:
     from research.guitar_fx_real_evaluate import real_row
     from research.guitar_fx_round3 import measure
 
@@ -170,9 +176,8 @@ def test(root: Path, prior: Path) -> None:
     score_rate(rows, v2, grid, selected, out/"fresh-rate-test")
     repeat = json.loads((root/"features-test.json").read_text())
     repeat.extend(read_grid(root/"au-grid", "test"))
-    for domain, folder in (("egfx", root/"data/egfx/official"),
-                           ("idmt", root/"data/idmt/sample")):
-        for item in json.loads((folder/"manifest.json").read_text()):
+    for domain, manifest in real_manifests(root, egfx, idmt).items():
+        for item in json.loads(manifest.read_text()):
             row = real_row(item, domain)
             if "mod_rate_hz" in row["truth"]:
                 repeat.append(measure(row))
@@ -184,8 +189,10 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("prior", type=Path)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--egfx-manifest", type=Path)
+    parser.add_argument("--idmt-manifest", type=Path)
     args = parser.parse_args()
     if args.test:
-        test(args.root, args.prior)
+        test(args.root, args.prior, args.egfx_manifest, args.idmt_manifest)
     else:
         main(args.root, args.prior)

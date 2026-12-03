@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from .instruments import source_family
+from .transcription_instruments import source_family
 
 Record = dict[str, Any]
 Chroma = NDArray[np.float64]

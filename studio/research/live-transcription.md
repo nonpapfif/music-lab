@@ -25,10 +25,15 @@ SSD. No audio or model download is needed.
   a symbolic diagnostic, not verified keys. Slakh notes are rendered MIDI,
   not human-instrument ground truth.
 - Three additional Slakh round-1 clean/live pairs contain actual cached
-  separation outputs. The prior chord benchmark aligned them to the full MIDI
-  clock using bass waveform correlation greater than 0.90. The full SW stems
-  are replayed through the Studio analyzer, with Mega synth as a separate
-  diagnostic. The round-2 live-only SW/Mega outputs are also scored.
+  separation outputs, but their parquet source clips were independently
+  cropped. A common bass-aligned MIDI clock is invalid. Recover each source's
+  individual offset from its waveform against the full source, require a
+  unique correlation of at least 0.90, and shift its MIDI notes independently.
+  Exclude ambiguous target labels and chord references if any pitched source
+  is unaligned. The resulting symbolic labels describe an artificial
+  cross-section mixture, not the original song. The full SW stems are replayed
+  through the Studio analyzer; Mega synth is a separate diagnostic. The
+  round-2 live-only SW/Mega outputs are also scored.
 
 The generator is pinned to the separation worker's source revision
 `59dd1d0284836f55c10d844ad93ec651dd138578`. Export the two files to the experiment
@@ -81,6 +86,7 @@ After freezing `selection.json`, run:
 "$PY" -m research.live_transcription "$E" test
 "$PY" -m research.live_transcription_harmony "$E" harmony --split test
 "$PY" -m research.live_transcription_harmony "$E" separated
+"$BASE/separation-sdr/eval-venv/bin/python" -m research.live_transcription_round1_alignment "$E"
 "$PY" -m research.live_transcription_harmony "$E" round1
 "$PY" -m research.live_transcription_summary "$E"
 "```
@@ -103,6 +109,15 @@ route (no additional model separation).
 
 See the external `REPORT.md` and `provenance.txt` for actual results, source
 hashes, accepted policy, and limitations.
+
+The optional prospective human-only confirmation uses the initial experiment's
+progression-1 human tuning scores and a newly unused set of 30 progression-2
+performances (players 03–05). It freezes a new clean-gated crowd/composite
+policy before replay. Run `python -m research.live_transcription_confirmation
+"$E" prepare` followed by `test` with the same root. The original and
+confirmation predictions remain separate. This is a follow-up experiment
+motivated by the first pilot, not a retrospective replacement of its held-out
+scores.
 
 After adopting an independently validated policy, run `verify-product
 --adopted guitar` (or the adopted family names from the report) from the

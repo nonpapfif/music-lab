@@ -273,8 +273,8 @@ MCOPY_ASSETS_ROOT=/path/to/installed/studio \
   CROSS_ROOT/references.json CROSS_ROOT/predicted-notes.json --stage infer
 python -m research.synth_cross_data CROSS_ROOT --stage estimated-midi \
   --note-receipts CROSS_ROOT/predicted-notes.json
-# Use the existing independent mir_eval metric environment, with Studio source.
-PYTHONPATH=/path/to/checkout/studio METRIC_PYTHON \
+# The existing metric environment supplies mir_eval, not NumPy/SciPy.
+PYTHONPATH=METRIC_SITE_PACKAGES:/path/to/checkout/studio STUDIO_PYTHON \
   /path/to/checkout/tone/research/synth_cross_transcribe.py \
   CROSS_ROOT/estimated.json CROSS_ROOT/note-metrics.json --stage score
 # Only after the original MiniFreak tuning freeze; no cross-synth fitting.

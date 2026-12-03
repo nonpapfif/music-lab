@@ -80,6 +80,45 @@ def verify_files(files: list[Record]) -> None:
             raise ValueError(f"Saved evidence changed: {item['path']}")
 
 
+def save_evidence(path: Path, record: Record) -> None:
+    """Pin the projected receipt independently of the producer-file digests."""
+    payload = json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    fingerprint = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    # Publish the receipt last, so an interrupted write is never a reusable attempt.
+    publish(path.with_suffix(".sha256"), fingerprint + "\n")
+    publish(path, payload)
+
+
+def load_evidence(path: Path, config: Record) -> Record:
+    """Refuse changed or pre-integrity receipts instead of trusting their projections."""
+    fingerprint = path.with_suffix(".sha256")
+    if not fingerprint.is_file():
+        raise ValueError(f"Unverified evidence receipt (missing SHA-256): {path}")
+    payload = path.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != fingerprint.read_text().strip():
+        raise ValueError(f"Saved evidence receipt changed: {path}")
+    record = json.loads(payload)
+    if (
+        not isinstance(record, dict)
+        or record.get("id") != f"{path.parent.parent.name}/{path.parent.name}"
+        or record.get("step") != path.parent.parent.name
+        or record.get("source_path") != config["audio"]["path"]
+        or record.get("source_sha256") != config["audio"]["sha256"]
+    ):
+        raise ValueError(f"Evidence receipt identity mismatch: {path}")
+    verify_files(record["artifacts"])
+    if (
+        record["step"] == "key"
+        and record["status"] == "complete"
+        and (
+            len(record["artifacts"]) != 1
+            or record["data"] != read(Path(record["artifacts"][0]["path"]))
+        )
+    ):
+        raise ValueError(f"Key receipt disagrees with verified producer output: {path}")
+    return record
+
+
 def validate_slug(value: str) -> str:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", value):
         raise argparse.ArgumentTypeError("Use a lowercase artist-song or version slug")
@@ -201,9 +240,8 @@ class Pipeline:
         directory.mkdir(exist_ok=True)
         deps = [self.results[d]["id"] for d in dependencies]
         for path in sorted(directory.glob("*/evidence.json"), reverse=True):
-            previous = read(path)
+            previous = load_evidence(path, self.config)
             if previous["status"] == "complete" and previous["dependencies"] == deps:
-                verify_files(previous["artifacts"])
                 self.results[name] = previous
                 return
         attempt = directory / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
@@ -256,6 +294,12 @@ class Pipeline:
                 record.update(
                     status="partial", reason="Tone matcher did not complete validation"
                 )
+            if name in ("guitar_fx", "vocal_fx") and any(
+                window.get("retryable") for window in data["windows"]
+            ):
+                record.update(
+                    status="partial", reason="FX window failed; resume to retry"
+                )
         except Unavailable as exc:
             record["reason"] = str(exc)
         except (
@@ -281,7 +325,7 @@ class Pipeline:
             record["source_time_range"].update(
                 start=offset + interval["start"], end=offset + interval["end"]
             )
-        save(attempt / "evidence.json", record)
+        save_evidence(attempt / "evidence.json", record)
         self.results[name] = record
         print(f"{name}: {record['status']}", flush=True)
 
@@ -352,6 +396,24 @@ class Pipeline:
         audio = self.data("recording")["audio_path"]
         report = self.command(work, "studio", ["-m", "song_key", audio])
         result = read(report)
+        if (
+            "key_candidate" not in result
+            or (
+                result["key_candidate"] is not None
+                and (
+                    not isinstance(result["key_candidate"], str)
+                    or not re.fullmatch(
+                        r"[A-G](?:#|b)? (?:major|minor)", result["key_candidate"]
+                    )
+                )
+            )
+            or result.get("source_path") != str(Path(audio).resolve())
+            or result.get("source_sha256") != self.data("recording")["audio"]["sha256"]
+            or not isinstance(result.get("model_sha256"), str)
+            or not re.fullmatch(r"[a-f0-9]{64}", result["model_sha256"])
+            or result.get("human_listening") != "not_verified"
+        ):
+            raise ValueError("Malformed key report or incorrect source identity")
         return result, [report], result["model_sha256"]
 
     def separation(self, work: Path) -> tuple[Record, list[Path], Any]:
@@ -437,6 +499,8 @@ class Pipeline:
         for stem in selected:
             args += ["--stem", stem]
         if method == "basic-pitch":
+            if not self.config.get("checkpoint"):
+                raise Unavailable("Basic Pitch checkpoint not installed")
             verify_files([self.config["checkpoint"]])
             args += ["--checkpoint", self.config["checkpoint"]["path"]]
         self.command(work, "studio", args)
@@ -609,6 +673,7 @@ class Pipeline:
                         "duration": length,
                         "status": "unconfirmed",
                         "reason": str(exc),
+                        "retryable": True,
                     }
                 )
                 continue
@@ -774,6 +839,10 @@ class Pipeline:
         ]
         for name, path in separation["stem_paths"].items():
             args += ["--stem", f"{name}={path}"]
+        if not self.config.get("checkpoint"):
+            raise Unavailable(
+                "Basic Pitch checkpoint not installed for model-assisted arrangement"
+            )
         verify_files([self.config["checkpoint"]])
         receipt = self.command(work, "studio", args)
         verify_files([self.config["checkpoint"]])
@@ -946,11 +1015,18 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
         if record["status"] not in ("complete", "partial"):
             summary: Any = {"unconfirmed": record.get("reason", record["status"])}
         elif name == "recording":
+            timeline = data["timeline"]
             summary = {
                 "source": data["source"],
                 "recording_id": data["recording_id"],
                 "audio": data["audio"],
-                "tempo_candidate": data["timeline"]["tempo"],
+                "tempo_candidate": (
+                    None
+                    if timeline["tempo_source"] == "fallback"
+                    else timeline["tempo"]
+                ),
+                "tempo_source": timeline["tempo_source"],
+                "grid_tempo": timeline["tempo"],
             }
         elif name in ("sections", "refined_sections"):
             summary = data
@@ -1099,7 +1175,12 @@ def claim_lines(step: str, data: Record) -> list[str]:
         return [
             f"- Recording identity: `{data['recording_id']}`.",
             f"- Prepared audio duration: {data['audio']['duration_seconds']:.3f} seconds.",
-            f"- Tempo candidate (not confirmed): {data['tempo_candidate']} BPM.",
+            (
+                f"- Tempo candidate (not confirmed): {data['tempo_candidate']} BPM "
+                f"(source: {data['tempo_source']})."
+                if data["tempo_candidate"] is not None
+                else f"- Musical tempo: unconfirmed; fallback grid only: {data['grid_tempo']} BPM."
+            ),
             f"- Source provenance: {compact(data['source'])}",
         ]
     if step in ("sections", "refined_sections"):
@@ -1400,11 +1481,24 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.action == "synthesize":
-            config = read(args.draft.parent.parent / "run.json")
+            root = args.draft.parent.parent.resolve()
+            config = read(root / "run.json")
+            verify_files([config["audio"]])
             index = read(args.draft / "evidence-index.json")
-            results = {name: read(Path(path)) for name, path in index.items()}
-            for record in results.values():
-                verify_files(record["artifacts"])
+            results = {}
+            for name, path in index.items():
+                receipt = Path(path).resolve()
+                if (
+                    receipt.parent.parent.parent != root
+                    or receipt.parent.parent.name != name
+                ):
+                    raise ValueError(
+                        f"Evidence index points outside its run or step: {receipt}"
+                    )
+                results[name] = load_evidence(receipt, config)
+            ids = {record["id"] for record in results.values()}
+            if any(set(record["dependencies"]) - ids for record in results.values()):
+                raise ValueError("Evidence index has inconsistent dependencies")
             evidence = claims(results)
             if read(args.draft / "claims.json") != evidence:
                 raise ValueError("Claims do not match saved evidence")
@@ -1423,6 +1517,7 @@ def main() -> int:
             raise ValueError("Existing recording bundle defines the source interval")
         output = args.output.absolute()
         assets = args.assets_root.resolve()
+        checkpoint = assets / "models/basic-pitch/nmp.onnx"
         configuration: Record = {
             "schema_version": 1,
             "audio": file_record(args.audio),
@@ -1445,7 +1540,7 @@ def main() -> int:
             or (LIVE_MODEL if args.kind == "live" else DEFAULT_MODEL),
             "targets": args.targets
             or (LIVE_TARGETS if args.kind == "live" else DEFAULT_TARGETS),
-            "checkpoint": file_record(assets / "models/basic-pitch/nmp.onnx"),
+            "checkpoint": file_record(checkpoint) if checkpoint.is_file() else None,
         }
         for key in (
             "recording_bundle",

@@ -76,7 +76,9 @@ schema 3; a schema-2 calibration is not compatible.
 
 Without calibration, the component commands use their signal-only rules.
 Guitar and vocal FX cover successive windows using the respective CLI
-analysis durations. The last short or unusable window is explicitly unconfirmed.
+analysis durations. The last short window is explicitly unconfirmed.
+A tool failure in a usable window leaves the step partial (or unconfirmed
+when none succeed), so resume retries it in a new immutable attempt.
 The guitar FX and shared synth ranking entry points must be present in the
 executing checkout. A baseline MiniFreak matcher alone does not make the
 shared ranking capability available. Until the relevant branches merge,
@@ -100,22 +102,31 @@ run inside an already acquired exclusive window without taking a second lock.
 
 The run directory is new on the first invocation. `run.json` records the
 selected input, asset/checkpoint hashes, model choices and options. Each step
-publishes a separate immutable `<step>/<attempt>/evidence.json`. Its record
+publishes a separate immutable `<step>/<attempt>/evidence.json` and its
+`evidence.sha256` receipt checksum. Its record
 contains source path and SHA-256, exact source interval, dependency evidence IDs,
 the tool and executing commit, model hash (or null), commands and streams,
 confidence (null when uncalibrated), analyst, reviewer, listening status, limits,
 status, original measured values and artifact hashes. Prepared-clock timestamps
 are not original-video timestamps; add the recording trim offset.
 
-Completed steps are reused only after their artifacts have been checked against
-the saved hashes. With the same arguments and `--resume`, unavailable, partial,
+Completed steps are reused only after both the receipt and its artifacts have
+been checked against the saved hashes. The key receipt must also match its
+verified producer report. An unsealed receipt from an earlier implementation
+is not reusable; start a fresh run, optionally with its verified input bundles.
+With the same arguments and `--resume`, unavailable, partial,
 or failed steps are attempted in a fresh attempt folder. Prior results remain
 untouched. Successful measurements from an earlier checkout retain their
 original commit; start a new run to compare two tool versions. If the input,
 calibration, checkpoint or other frozen options differ, resume is refused.
+If the Basic Pitch checkpoint is not installed, the dependent raw-note and
+model-assisted arrangement steps remain unconfirmed; independent measurements
+still run. Start a fresh run if the checkpoint becomes available.
 
 The draft and its evidence index are in the newest `drafts/<attempt>/`. A
 missing component, model, unsupported layer or failed command is visible.
+An invalid key report is a failed, retryable step. A fallback timing grid is
+not a measured musical tempo and is labeled separately in the draft.
 The note links to full underlying measurement files, raw note candidates and
 arrangement decisions. Only machine candidates are asserted. In particular,
 all instrument presence, score accuracy, exact FX and human listening remain

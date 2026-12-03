@@ -92,7 +92,10 @@ GuitarSet is human-performed acoustic guitar with hexaphonic-pickup-derived anno
 not a commercial electric guitar stem. Slakh is synthesized from MIDI and certain bass
 patches sound an octave below the original MIDI. These public corpora may overlap model
 training data; the tuning/test split is held out from **threshold selection**, not guaranteed
-held out from model training. The controlled separated condition below retains the original
+held out from model training. Basic Pitch documents both GuitarSet and Slakh in training;
+Tsumugi and MuScriptor both disclose Lakh MIDI training ancestry (Slakh's composition source).
+Exact membership in these held-out items is unknown, so the public-corpus results are retrospective.
+The controlled separated condition below retains the original
 Slakh note labels. No listening review, notation-grid postprocessing, or playing feasibility
 is assessed by the raw note metrics.
 
@@ -158,13 +161,49 @@ MuScriptor's original held-out sweep can be resumed with `--minutes 45 --parts g
 and then `--parts bass`. This bounds each invocation without changing the frozen model
 configuration or item order. Its cache verifies both the model hash and the input hash.
 
-## Completed specialist comparison
+## Independent new-performance panel
+
+The independent review generated 20 new SoundFont performances after checkpoint publication,
+freezing labels and waveforms before inference, and separated ten mixtures made from the
+first performance of every patch. Macro onset+pitch / onset+offset F1, current Basic Pitch
+master `8dc32be` versus stock Tsumugi:
+
+| Condition | Clips | Basic Pitch | Tsumugi |
+| --- | ---: | ---: | ---: |
+| Isolated synth | 8 | 0.794/0.360 | 0.982/0.946 |
+| Separated synth | 4 | 0.476/0.185 | 0.633/0.507 |
+| Isolated piano/organ | 8 | 0.602/0.059 | 0.653/0.653 |
+| Separated piano/organ | 4 | 0.475/0.060 | 0.585/0.540 |
+| Isolated acoustic guitar | 4 | 0.924/0.502 | 1.000/1.000 |
+| SW-separated guitar | 2 | 0.796/0.515 | 0.910/0.868 |
+
+All four isolated synth patches improved on both metrics; one church-organ patch regressed
+in onset F1 (0.344 to 0.181). The new sequences reduce composition overlap risk but two
+SoundFonts are not played instruments or microphone recordings. The separated panel reuses
+the new isolated performances; it was designed after isolated inference without score-based
+exclusions. Keep Basic Pitch as the default; the synth/keys/guitar specialists remain opt-ins
+and MuScriptor stays research-only. See the external experiment review/REVIEW.md and REPORT.md
+for item identities, provenance disclosures, model rankings and limitations.
+
+## Historical specialist comparison
 
 All frozen isolated and controlled-separated items were evaluated. The full results,
 paired item/group statistics, device-equivalence receipts, and source hashes reside
 in the external experiment REPORT.md and followup-comparison.json. The supported
 product opt-ins use stock Tsumugi (bias 0.0); the research tuning selections remain
-recorded separately.
+recorded separately. The Basic Pitch rows below refer to the earlier `36eea5d` decoder,
+not the current production baseline. The measured improvement relative to master `8dc32be`
+(PR 47 synth release refinement, PR 58 guitar release refinement and PR 63 verified SW
+guitar decoder) is recorded separately. Run the current full default path without altering
+the frozen parameter sweep or old predictions:
+
+```sh
+"$A/.venv/bin/python" -m research.transcription_gt.product_basic "$E" "$E/current-master-8dc32be"
+```
+
+Use a new output directory for each revision. It records the current checkout revision,
+model hash, all raw note/score rows, and verifies the frozen source, label and separated
+bundle identities. The verified SW guitar outputs use the provenance-specific decoder.
 
 - GuitarSet: Tsumugi has the strongest overall onset F1 (0.865 tuned); Basic Pitch
   has the strongest offset F1 (0.553). Acoustic accompaniment improves on both

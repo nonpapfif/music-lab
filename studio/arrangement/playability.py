@@ -1,8 +1,10 @@
 """Instrument-specific voicing, fingering and skill adjustments."""
 
 from dataclasses import dataclass
+from math import isfinite
 
 from acoustic import instruments
+from acoustic.difficulty import attack_density_level
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
 
 SOURCE_FAMILIES = instruments.SOURCE_FAMILIES
@@ -124,6 +126,31 @@ def sings_lead(phrase: Record, choice: Choice) -> bool:
     )
 
 
+def playable_guitar_pulse(phrase: Record, setup: InstrumentSetup) -> bool:
+    """A chord or register difficulty rating does not establish excessive strum rate."""
+    if (
+        setup.instrument != "guitar"
+        or setup.level < 3
+        or source_family(phrase.get("instrument")) != "guitar"
+        or phrase.get("base_role", phrase["role"]) != "pulse"
+        or phrase.get("musician_edited_steps")
+    ):
+        return False
+    evidence = phrase.get("difficulty_evidence")
+    if not isinstance(evidence, dict):
+        return False
+    attacks, rate = evidence.get("attacks"), evidence.get("attacks_per_second")
+    return (
+        type(attacks) is int
+        and attacks >= 0
+        and isinstance(rate, (int, float))
+        and not isinstance(rate, bool)
+        and isfinite(rate)
+        and rate >= 0
+        and attack_density_level(attacks, rate) <= setup.level
+    )
+
+
 def realize(
     phrase: Record, player: Performer, setup: InstrumentSetup, steps: int, rests: set[int]
 ) -> Choice | None:
@@ -145,6 +172,7 @@ def realize(
         or drum_role
         or family == "vocals"
         or (base_role == "bass" and setup.level >= 3)
+        or playable_guitar_pulse(phrase, setup)
     )
     flexible = setup.simplify
     lower_skill = phrase["level"] > setup.level

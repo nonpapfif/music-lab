@@ -3,6 +3,10 @@
 from itertools import pairwise
 
 
+def attack_density_level(attacks: int, rate: float) -> int:
+    return 1 + sum(rate > limit for limit in (3.0, 5.0, 7.0, 10.0)) if attacks >= 3 else 1
+
+
 def assess_difficulty(
     cells: list[list[int]],
     holds: list[list[int]],
@@ -23,9 +27,7 @@ def assess_difficulty(
     shifts = sum(distance >= 7 and delta <= 0.40 for distance, delta in motion)
     offbeats = sum(all(abs(t - beat) > 0.015 for beat in beats) for t, _ in attacks)
     width = max((len(c) for c in cells), default=0)
-    density_level = (
-        1 + sum(rate > limit for limit in (3.0, 5.0, 7.0, 10.0)) if len(attacks) >= 3 else 1
-    )
+    density_level = attack_density_level(len(attacks), rate)
     level = max(1, min(5, width), density_level)
     if shifts >= 2:
         level = min(5, level + 1)

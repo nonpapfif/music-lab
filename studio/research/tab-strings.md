@@ -64,3 +64,39 @@ and a four-player cluster bootstrap is a sensitivity check. See the external
 GuitarSet is a human acoustic-guitar corpus with string annotations, not a separated electric
 guitar performance. Model evidence and these fret/hand constraints do not verify actual
 fingering comfort or listening quality. No hardware test is implied.
+
+
+## Independent electric-guitar replay
+
+The shipped checkpoint is GuitarProFX (DAFx 2024), not the later Guitar-TECHS-augmented
+TabCNN model. The [published training method](https://www.dafx.de/paper-archive/2024/papers/DAFx24_paper_99.pdf)
+lists GuitarSet and synthetic DadaGP performance tracks using recorded tones. The
+[Guitar-TECHS release](https://zenodo.org/records/14963133) (CC BY 4.0) contains
+separate real performances. The evaluation preserves the original audio, string-number
+MIDI/JAMS labels, and the same 50 ms matching rule; labels outside standard-tuning
+0–24 fret range are counted as excluded. The P3 direct-input music archive is the
+primary new independent collection. The predetermined P1/P2 scale/chord mirror
+subset contributes a separate structured-material check. The underlying
+Guitar-TECHS paper notes that the MIDI clock may differ from audio by up to 100 ms.
+No clock alignment was optimized using scoring labels. Some excerpts use a capo;
+pitch-derived frets describe standard-tuning absolute position, not independently
+video-confirmed fingers.
+
+From Studio, use the saved external assets and manifest. The old EGSet12 sources
+are read only. New source analysis runs into a fresh output path.
+
+```sh
+E=/Volumes/external/music/experiments/accuracy-20261203/tab-strings
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+"$P" -m research.tab_strings_independent --root "$E/independent" \
+  --review "$E/review" --manifest "$E/independent/manifest.json" \
+  --output "$E/independent/new-grid4" --workers 2
+```
+
+The actual EGSet12 song 10 regression is asserted in this runner (both profiles'
+60/60 matching pitch attacks retain exact TAB at grid4). The unit fixture also
+covers repeated open G/B with contradictory audio and long legacy score-only
+passages. The external report records the real CLI and saved-session rerender
+checks and separate independent paired intervals. Treat the old GuitarSet scores
+as training-overlapping historical diagnostics, not independent claims.

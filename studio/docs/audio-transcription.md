@@ -68,7 +68,12 @@ lead-guitar, rhythm-guitar, acoustic-guitar, electric-guitar, and guitars use th
 settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth settings.
 Keyboard labels (including digital-piano, electric-piano, organ and harpsichord) are
 eligible for the unchanged keyboard decoder. These aliases do not rename layer IDs
-or change the arrangement family or base role.
+or change the arrangement family or base role. Source MIDI programs and note-based
+ensemble chord/key evidence follow the transcription family as well. In particular,
+lead/rhythm guitar keep their harmony role instead of acquiring native guitar's
+pulse protection. The 19-label CLI test verifies the model settings, original
+source IDs and roles, source programs, and nonempty ensemble harmony on fixed
+model-free evidence.
 
 Compatibility means that arranging the same already-transcribed source retains identical
 exports. A new default audio transcription may intentionally change its score and other

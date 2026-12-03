@@ -1,5 +1,7 @@
 from typing import Any
 
+import pytest
+
 from acoustic.harmony_map import apply_harmony_map
 
 
@@ -93,3 +95,42 @@ def test_numbered_stems_use_only_their_own_bass_evidence() -> None:
         source["phrases"].append({**phrase, "instrument": "bass_2", "cells": [[48]] * 8})
     apply_harmony_map(source)
     assert all("/" not in c["symbol"] for c in source["ensemble_chord_candidates"])
+
+
+@pytest.mark.parametrize(
+    ("canonical", "alias"),
+    [
+        ("guitar", "lead-guitar"),
+        ("guitar", "rhythm-guitar"),
+        ("keys", "digital-piano"),
+        ("keys", "organ"),
+        ("keys", "harpsichord"),
+        ("synth", "synth-lead"),
+        ("synth", "synth-pad"),
+    ],
+)
+def test_pitched_aliases_contribute_same_chords_and_local_key(canonical: str, alias: str) -> None:
+    def progression(label: str) -> dict[str, Any]:
+        source = vamp(36)
+        source["tracks"] = [{"name": label, "events": []}]
+        source["phrases"] = [
+            {
+                "id": f"{label}-{bar}",
+                "bar": bar,
+                "instrument": label,
+                "role": "harmony",
+                "base_role": "harmony",
+                "cells": [[60, 63, 67] if bar % 4 else [55, 59, 62]] * 8,
+            }
+            for bar in range(1, 9)
+        ]
+        apply_harmony_map(source)
+        return source
+
+    expected, actual = progression(canonical), progression(alias)
+    assert expected["ensemble_chord_candidates"]
+    assert expected["local_key_candidates"][0]["name"] == "C minor"
+    assert actual["ensemble_chord_candidates"] == expected["ensemble_chord_candidates"]
+    assert actual["local_key_candidates"] == expected["local_key_candidates"]
+    assert all(p["id"].startswith(alias + "-") for p in actual["phrases"])
+    assert all(p["base_role"] == "harmony" for p in actual["phrases"])

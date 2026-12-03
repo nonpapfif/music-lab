@@ -74,6 +74,17 @@ def file_record(path: Path) -> Record:
     return {"path": str(path.resolve(strict=True)), "sha256": digest(path)}
 
 
+def section_model_hash(sections: list[Record]) -> str | None:
+    hashes = set()
+    for section in sections:
+        evidence = section.get("evidence")
+        value = evidence.get("functional_model_sha256") if isinstance(evidence, dict) else None
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            return None
+        hashes.add(value)
+    return next(iter(hashes)) if len(hashes) == 1 else None
+
+
 def verify_files(files: list[Record]) -> None:
     for item in files:
         if digest(Path(item["path"])) != item["sha256"]:
@@ -387,7 +398,7 @@ class Pipeline:
                 "source_timeline_commit": self.results["recording"]["git_commit"],
             },
             [],
-            None,
+            section_model_hash(timeline["sections"]),
         )
 
     def key(self, work: Path) -> tuple[Record, list[Path], Any]:
@@ -617,7 +628,7 @@ class Pipeline:
                 ],
             },
             [adoption, manifest, Path(result["audio_path"]), dsp_source],
-            None,
+            section_model_hash(result["timeline"]["sections"]),
         )
 
     def fx(self, work: Path, kind: str) -> tuple[Record, list[Path], Any]:
@@ -896,8 +907,11 @@ class Pipeline:
         self.stage(
             "sections",
             ("recording",),
-            "recording_timeline section_candidates",
-            ["Activity-derived labels are not confirmed verse/chorus boundaries."],
+            "recording_timeline section estimates",
+            [
+                "Boundaries follow the proposed bar grid.",
+                "Repeated passages and functional role candidates require listening review.",
+            ],
             self.sections,
         )
         self.stage(
@@ -952,7 +966,7 @@ class Pipeline:
             ("recording", "dsp"),
             "recording_timeline --section-evidence",
             [
-                "Alternative section-candidate revision based on measured phrase evidence.",
+                "Alternative section-candidate revision with measured phrase evidence.",
                 "Original prepared audio, bar grid and stem identities are unchanged.",
                 "No human annotation of semantic section labels.",
             ],
@@ -1190,11 +1204,16 @@ def claim_lines(step: str, data: Record) -> list[str]:
             f"- Source provenance: {compact(data['source'])}",
         ]
     if step in ("sections", "refined_sections"):
-        return [f"- Boundary method: {data['basis']}."] + [
-            f"- {section['name']}: bars {section['start_bar']}–{section['end_bar']}, "
-            f"{section['start']:.3f}–{section['end']:.3f} s (prepared clock)."
-            for section in data["sections"]
-        ]
+        lines = [f"- Boundary method: {data['basis']}."]
+        for section in data["sections"]:
+            evidence = section.get("evidence")
+            group = evidence.get("repeat_group") if isinstance(evidence, dict) else None
+            repeat = f", repeat group {group}" if type(group) is int and group > 0 else ""
+            lines.append(
+                f"- {section['name']}: bars {section['start_bar']}–{section['end_bar']}, "
+                f"{section['start']:.3f}–{section['end']:.3f} s (prepared clock{repeat})."
+            )
+        return lines
     if step == "key":
         return [f"- Global key candidate: {data['key_candidate'] or 'unconfirmed'}."]
     if step == "separation":

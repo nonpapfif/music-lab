@@ -59,11 +59,15 @@ non-band coverage are therefore used when available rather than substituting
 the standalone DSP-only grid for the arrangement. Its model status and
 source/chord evidence are recorded separately.
 
-The initial section map is activity-derived. After DSP transcription, the
-agent also runs the timeline command with its existing section-evidence
-option against the exact prepared audio and bar clock. It records the
-alternative phrase/recurrence-based candidate revision separately, and
-does not change the original timeline revision or stem identities.
+The initial full-song section map uses beat-synchronous chroma, MFCC, band
+activity and spectral recurrence on the proposed bar grid. Its repeating
+groups and functional role names are candidates for rehearsal review.
+After DSP transcription, the agent runs the timeline command with its
+existing section-evidence option against the exact prepared audio and bar
+clock, adding phrase similarity and hook evidence. It records this alternate
+candidate revision separately and preserves the original timeline revision
+and stem identities. See the [section accuracy benchmark](../studio/research/structure-accuracy.md)
+for the evaluated scope and remaining label uncertainty.
 
 When available, pass the independently fitted guitar/vocal JSON calibrations
 matching the executing component schema. The merged vocal FX analyzer uses

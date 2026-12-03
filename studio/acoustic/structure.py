@@ -5,9 +5,9 @@ from typing import Any
 
 import numpy as np
 
-from .section_features import section_candidates
+from .section_features import estimate_sections, section_candidates
 
-__all__ = ["rank_phrases", "section_candidates"]
+__all__ = ["estimate_sections", "rank_phrases", "section_candidates"]
 
 
 def _shape(phrase: dict[str, Any]) -> tuple[tuple[int, ...], ...]:

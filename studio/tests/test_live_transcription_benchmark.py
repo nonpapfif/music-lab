@@ -16,6 +16,7 @@ from research.live_transcription import (
     settings_grid,
 )
 from research.live_transcription_data import clip_notes
+from research.live_transcription_release import release_correction
 from research.live_transcription_round1_alignment import align
 from research.live_transcription_summary import paired
 
@@ -107,3 +108,21 @@ def test_alignment_rejects_repeated_indistinguishable_sections() -> None:
     result = align(full, clip)
     assert result["correlation"] == pytest.approx(1.0)
     assert not result["valid"]
+
+
+def test_release_correction_preserves_attacks_and_bounds_next_note() -> None:
+    baseline = [
+        NoteSpan(60, 0.2, 0.7, 0.8),
+        NoteSpan(64, 0.3, 0.6, 0.9),
+        NoteSpan(60, 0.8, 1.1, 0.7),
+    ]
+    alternative = [
+        NoteSpan(60, 0.22, 0.95, 0.6),
+        NoteSpan(64, 0.6, 0.8, 0.7),
+        NoteSpan(60, 0.79, 1.0, 0.9),
+    ]
+    amended = release_correction(baseline, alternative, 1.0, 1.5)
+    assert [(n.pitch, n.start, n.score) for n in amended] == [
+        (n.pitch, n.start, n.score) for n in baseline
+    ]
+    assert [n.end for n in amended] == pytest.approx([0.8, 0.6, 1.0])

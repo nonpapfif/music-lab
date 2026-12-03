@@ -62,6 +62,7 @@ class GridTranscriber:
         ambiguous_bass: dict[int, dict[str, float]] | None = None,
         family_for: Callable[[object], str | None] = source_family,
         tsumugi_spans: list[NoteSpan] | None = None,
+        dedicated_guitar: bool = False,
     ):
         self.model = model
         self.mix = mix
@@ -69,6 +70,7 @@ class GridTranscriber:
         self.ambiguous_bass = ambiguous_bass or {}
         self.family_for = family_for
         self.tsumugi_spans = tsumugi_spans
+        self.dedicated_guitar = dedicated_guitar
 
     def transcribe(
         self,
@@ -364,9 +366,10 @@ class GridTranscriber:
                 )
 
         if (
-            isinstance(specialist, BasicPitch)
+            self.dedicated_guitar
+            and isinstance(specialist, BasicPitch)
             and model_family == "guitar"
-            and origin != "unseparated_mix"
+            and origin == "user_supplied"
         ):
             from .guitar_techniques import add_technique_evidence
 

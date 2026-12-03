@@ -2,8 +2,9 @@
 
 from math import isfinite
 
+from acoustic.guitar_techniques import METHOD
+from acoustic.transcription_instruments import source_family
 from arrangement.domain import Record
-from arrangement.playability import source_family
 
 LABELS = {"palm_mute": "P.M."}
 
@@ -23,7 +24,7 @@ def guitar_marks(
         return {}
     marks: dict[tuple[int, int], list[str]] = {}
     for item in evidence:
-        if not isinstance(item, dict) or item.get("method") != "guitar-articulation-v1":
+        if not isinstance(item, dict) or item.get("method") != METHOD:
             continue
         step, pitch, kind, score = (
             item.get("step"),

@@ -160,6 +160,15 @@ class AudioAnalyzer:
                 mix=mix if origin.endswith("_estimate") else None,
                 ambiguous_bass=bass_evidence,
                 tsumugi_spans=bass_spans.get(name),
+                # A supplied stem alone is not proof of isolation: the song agent
+                # supplies separator outputs through the same interface.
+                dedicated_guitar=(
+                    bool(stems)
+                    and prepared_reference is None
+                    and origin == "user_supplied"
+                    and transcription_family(name) == "guitar"
+                    and np.array_equal(x, mix)
+                ),
                 vocal_side=decode(dest, side=True)
                 if source_family(name) == "vocals" and not source_name(name).startswith("backing")
                 else None,

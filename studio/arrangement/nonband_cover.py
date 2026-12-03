@@ -138,7 +138,7 @@ def invalid_live_guitar(shape: Record, setup: InstrumentSetup) -> bool:
 def enforce_live_frets(roster: list[Performer], rows: list[Record], cover: bool) -> None:
     """Repair core shapes for the physical guitar, independently of layer coverage."""
     setups = {
-        (p.name, setup.equipment): setup
+        (p.name, setup.index): setup
         for p in roster
         for setup in p.setups
         if setup.instrument == "guitar"
@@ -147,7 +147,7 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record], cover: bool)
     for row in rows:
         if row["status"] != "assigned" or row["instrument"] != "guitar":
             continue
-        setup = setups[row["player"], row["equipment"]]
+        setup = setups[row["player"], row["_setup_index"]]
         if cover or setup.max_fret < 24:
             guitars.append((row, setup))
     if not any(
@@ -161,7 +161,10 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record], cover: bool)
         if (
             prior
             and prior[0]["bar"] == row["bar"] - 1
-            and all(prior[0][key] == row[key] for key in ("source_instrument", "base_role"))
+            and all(
+                prior[0][key] == row[key]
+                for key in ("source_instrument", "base_role", "_setup_index")
+            )
         ):
             last = prior[1]
         for step, (cell, held, shape) in enumerate(
@@ -380,10 +383,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
                     if not supports_cover(phrase, setup):
                         continue
                     if occupied:
-                        if (
-                            occupied["instrument"] != setup.instrument
-                            or occupied.get("equipment") != setup.equipment
-                        ):
+                        if occupied["_setup_index"] != setup.index:
                             continue
                     elif setup.equipment and (setup.equipment, bar) in gear:
                         continue
@@ -436,6 +436,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
                     current = result.physical
                     if (
                         prior["instrument"] == setup.instrument
+                        and prior["_setup_index"] == setup.index
                         and prior["source_instrument"] == anchor["source_instrument"]
                         and prior["base_role"] == anchor["base_role"]
                         and positions(prior_staff["cells"][-1], prior_staff["technique"][-1]).get(
@@ -457,6 +458,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
                 owner=player.name,
                 instrument=setup.instrument,
                 equipment=setup.equipment,
+                _setup_index=setup.index,
                 available_effects=sorted(setup.effects),
                 processor=setup.processor,
                 player_level=setup.level,

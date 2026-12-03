@@ -75,6 +75,7 @@ def voice(
             owner=player,
             player_level=setup.level,
             equipment=setup.equipment,
+            _setup_index=setup.index,
             processor=setup.processor,
             available_effects=sorted(setup.effects),
             available_players=sorted(set(row["available_players"]) | {player}),

@@ -30,6 +30,8 @@ individual decisions, allocation method and guide paths.
   A barre cannot cross a played string at a lower fret. The named Miyavi Telecaster's constraints
   also apply to core guitar parts without non-band coverage, including legacy saved profiles.
   Its effective pitch ceiling is MIDI 85 even if an older profile declares a higher range.
+  Players with several guitars use the selected setup's own limit, even when their equipment
+  names are equal or omitted. A shared layer cannot occupy another of the player's setups.
   A core guitar chord outside the applicable limits is revoiced, or reduced only when
   simplification is declared and no legal fingering exists; the source ledger and explicit
   change mark remain. The keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment

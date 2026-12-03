@@ -251,7 +251,9 @@ def realize(
 
 def maintain_holds(rows: list[Record]) -> None:
     """Keep held pitches on their original string or hand, or record an explicit new attack."""
-    previous: dict[tuple[str, str | None], tuple[int, str, str, str | None, dict[int, int]]] = {}
+    previous: dict[
+        tuple[str, str | None, int], tuple[int, str, str, str | None, dict[int, int]]
+    ] = {}
     for row in rows:
         if row["status"] != "assigned":
             continue
@@ -262,7 +264,7 @@ def maintain_holds(rows: list[Record]) -> None:
             row.get("base_role") or row["role"],
         )
         source = row.get("source_instrument")
-        staff = (player, source if instrument == "drums" else None)
+        staff = (player, source if instrument == "drums" else None, row["_setup_index"])
         prior_bar, prior_sound, prior_role, prior_source, last = previous.get(
             staff, (-1, "", "", None, {})
         )

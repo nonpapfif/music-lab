@@ -157,6 +157,7 @@ def decision(phrase: Record, choice: Choice | None, options: list[Choice]) -> Re
         "status": status,
         "source_cells": cells,
         "equipment": choice.setup.equipment if choice else None,
+        "_setup_index": choice.setup.index if choice else None,
         "available_effects": sorted(choice.setup.effects) if choice else [],
         "processor": choice.setup.processor if choice else None,
         "player_level": choice.setup.level if choice else None,
@@ -262,6 +263,9 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     enforce_live_frets(roster, decisions, cover)
     if cover:
         cover_sources(source, roster, decisions)
+    # Setup identity is needed during realization, not in the published decision ledger.
+    for row in decisions:
+        row.pop("_setup_index")
     return decisions
 
 

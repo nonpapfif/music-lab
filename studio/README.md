@@ -43,5 +43,10 @@ worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studi
 The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
 See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 
+For the five-piece band, pass `--profile band-live` to the Studio run. The allocator
+reserves core parts, then covers additional source notes using available guitar,
+piano or synth capacity. See the [arrangement engine](docs/arrangement-engine.md)
+for its limits, source coverage cues and the offline MIDI benchmark.
+
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.

@@ -19,6 +19,20 @@ individual decisions, allocation method and guide paths.
   kit and percussion material in one bar. Each source keeps its own ledger row. The physical
   part counts one attack for a shared pitch and respects hand, pedal and polyphony limits.
   Multiple profiled drummers retain independent parts.
+- The five-piece `band-live` profile opts into `cover_non_band`. It reserves the existing
+  core band assignments first and considers the additional source lines afterward.
+  `arrangement.nonband_cover` classifies pitched evidence as lead, counter-melody, riff,
+  rhythmic stab, sustain or harmony. It admits complete note spans (octave reductions
+  allowed), prioritizing the upper line, musical importance and source note coverage.
+  It can add a line to a busy piano or guitar without removing or moving existing notes.
+  The combined physical shape must fit two hands or the guitar's six strings and 21 frets;
+  keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
+  limits still apply. A synth carries one suggested sound type, not an assumed split/layer.
+  This is a two-stage heuristic, not a proof of globally optimal non-band coverage.
+  Individual source ledgers remain intact; `shared_cover` links participating phrase IDs and
+  the anchor's `cover_performance` holds the single combined physical part.
+  Bass, drums and the lead singer do not become extra melodic accompaniment players.
+  An explicitly profiled backing singer can still sing a separate backing line.
 - For fixed instruments the dynamic program optimizes each independent bar. It uses the previous
   owner as a continuity preference. For multi-instrument performers `arrangement.song_schedule`
   uses HiGHS binary optimization across the entire passage. Each solve fixes the preceding optimum before
@@ -49,7 +63,12 @@ individual decisions, allocation method and guide paths.
 
 The allocator optimizes the validated candidates. Fingering is a per-shape approximation and
 the musical suitability of an inferred source, fingering or effect cue requires listening and
-playing. One instrument part occupies the bar even during internal rests. The model does not
+playing. One instrument setup occupies the bar even during internal rests. The live coverage
+profile may fill spare capacity on that setup; it does not assume independent tones
+on a shared guitar or keyboard. Additional source effects on shared parts remain evidence
+and are not independently auditioned. Undetected or unpitched loops/effects are unresolved,
+not invented notes. Suggested synth patches and the provisional keyboard ranges require rehearsal
+validation. Other profiles retain the original one-phrase allocation. The model does not
 simulate breathing, pedal routing, vocal lyrics, string bends, exact patch loads or a performer's
 movement between instruments. The tempo map assumes a quarter-note beat. Guide timbres are
 generated locally and do not reproduce the original instruments.
@@ -64,7 +83,8 @@ TAB pitches, independent vocal parts and sample-aligned mix-minus files.
 A flexible player keeps the rhythm of a vocal, hook or drum phrase. Intermediate and advanced
 bass players also keep bass attacks. When a double stop is physically impossible, the bass
 retains its lower note. The review flags protected rhythms above the player's declared level.
-A backing vocal from a named vocal source needs a vocal setup. The lead singer retains the lead
+For the default profiles, a backing vocal from a named vocal source needs a vocal setup.
+The live coverage profile can instead play an unsung backing harmony on an available instrument. The lead singer retains the lead
 when both voices overlap. To sing a harmony at the same time, enable backing vocals on an
 instrumentalist who can sing that line. The extra staff belongs to that musician. A single guitar source can supply two live guitar parts where a sustained voice and
 independent attacks overlap at least twice, or where three distinct simultaneous dyads exhibit
@@ -73,7 +93,10 @@ notes tied across a barline remain with their original performer. An idle, capab
 must have an available setup. Both ledger rows retain the source phrase ID and identify their
 live voicing. Numbered or separately supplied guitar parts retain their independent identities. Parts borrowed from another source identify it on the score.
 Cells explicitly at rest across the instrument's sources are protected. A quiet piano stem
-alone does not rule out playing a residual strings or synth part on keys.
+alone does not rule out playing a residual strings or synth part on keys. The live coverage
+profile may intentionally borrow additional source material during an original guitar or piano
+tacet without changing the core source's ledger. The score and `cues.md` identify each borrowed
+line and suggested sound by section; omitted and unresolved sources remain visible.
 
 Run `uv run --locked python rearrange.py examples/passage.json profiles/six-two-guitars.json out/example`
 to export the score, individual parts and `cues.md`. The cue sheet identifies each assigned
@@ -112,3 +135,25 @@ pedal cues. A fermata marks the written hold without changing the recorded timel
 effect candidates remain labeled as possible effects. Audio-only input does not establish
 lyrics, original repeat instructions, a fermata or a named pedal. The staff and string parts
 include the available cues.
+
+## Coverage evaluation
+
+The reusable benchmark reads external Slakh2100 Redux MIDI files, using the release's
+validation/test split and the first 12 complete 4/4 bars of eligible tracks. It measures
+per-source pitch-class onsets and adjacent top-line attack coverage for non-band sources,
+exact-pitch onsets for core sources, and validates the actual physical staves.
+The 50 ms metric uses one-to-one matching with no offset criterion. The second metric
+uses the quantized 16th-note grid. Compare with the same benchmark and profile against
+the baseline checkout.
+
+```sh
+python -m research.arrangement_cover.evaluate /path/to/slakh2100_flac_redux \
+  /path/to/results --split test --count 24
+python -m research.arrangement_cover.evaluate_audio /path/to/source.json \
+  profiles/band-live.json /path/to/audio-results.json --midi /path/to/all_src.mid
+```
+
+The audio evaluator separately reports analysis-source fidelity and pooled MIDI matches.
+The real residual stem does not identify independent ground-truth tracks, so its pooled
+score is not proof that each source melody was recovered. Neither metric establishes
+musical fidelity by ear.

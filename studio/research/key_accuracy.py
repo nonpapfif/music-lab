@@ -19,6 +19,7 @@ from acoustic.key_estimation import (
     PROFILES,
     KeyEvidence,
     collect_evidence,
+    estimate_key,
     key_frames,
     key_scores,
     likely_key,
@@ -353,10 +354,46 @@ def test(root: Path) -> None:
     )
 
 
+def test_product(root: Path) -> None:
+    """Re-score shipped key estimation on fresh audio without changing the historical lock."""
+    rows = read_rows(root / "test")
+    locked = json.loads((root / "locked.json").read_text())["primary"]
+    results = []
+    for row in rows:
+        item = row["item"]
+        audio = Path(item["audio"])
+        if digest(audio) != row["audio_sha256"]:
+            raise ValueError(f"Source changed since frozen evaluation: {audio}")
+        old = predict(row, locked)[0]
+        current = estimate_key(decode(audio))
+        results.append(
+            {
+                "item": item,
+                "predictions": {"baseline": row["baseline"], "primary": old, "product": current},
+                "scores": {
+                    name: score(item["key"], key)
+                    for name, key in (
+                        ("baseline", row["baseline"]),
+                        ("primary", old),
+                        ("product", current),
+                    )
+                },
+            }
+        )
+    methods = ("baseline", "primary", "product")
+    write(
+        root / "product-guard-summary.json",
+        {name: measure(rows, [r["predictions"][name] for r in results]) for name in methods},
+    )
+    write(root / "product-guard-predictions.json", results)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("stage", choices=("train", "tune", "test", "select", "score"))
+    parser.add_argument(
+        "stage", choices=("train", "tune", "test", "select", "score", "score-product")
+    )
     parser.add_argument(
         "--dataset", choices=("gtzan", "guitarset", "giantsteps", "all"), default="all"
     )
@@ -371,6 +408,9 @@ def main() -> None:
     elif args.stage == "score":
         validate_split(output, args.root / "datasets", "test")
         test(output)
+    elif args.stage == "score-product":
+        validate_split(output, args.root / "datasets", "test")
+        test_product(output)
     else:
         if args.stage == "test" and not (output / "locked.json").is_file():
             raise ValueError("Freeze model selection before extracting test data")

@@ -1,12 +1,14 @@
 """Synthetic key evidence and rotation invariance checks."""
 
 import hashlib
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
+from scipy.signal import lfilter
 
 from acoustic.analyzer import AudioAnalyzer
 from acoustic.arrangement_source import build_source
@@ -20,6 +22,8 @@ from acoustic.key_estimation import (
     likely_key,
     rotated_features,
 )
+from arrangement.score.export import cue_sheet, score_xml
+from arrangement.score.playback import tone
 
 
 def progression(chords: Sequence[tuple[int, ...]], *, semitones: float = 0.0) -> Audio:
@@ -149,3 +153,58 @@ def test_both_source_paths_use_the_same_mix_key(tmp_path: Path) -> None:
     assert source["key_candidate"] == first["key_candidate"]
     assert source["timeline"] == first["timeline"]
     assert source["mix_sha256"] == sha
+
+
+def percussion(bpm: int, kit: bool = False) -> Audio:
+    step = round(RATE * 60 / bpm / 2)
+    wave = np.zeros(32 * step)
+    for i in range(32):
+        for note, level in ((36, 0.5), (38, 0.23), (42, 0.08)):
+            hit = i % 4 == 0 if note == 36 else i % 4 == 2 if note == 38 else True
+            if not kit:
+                hit = note == 36 and i % 2 == 0
+            if hit:
+                wave[i * step : (i + 1) * step] += level * tone(note, step, "drums")
+    return wave
+
+
+@pytest.mark.parametrize("bpm", [90, 120, 150])
+def test_kick_only_does_not_print_key(tmp_path: Path, bpm: int) -> None:
+    path = tmp_path / "kick.wav"
+    sf.write(path, percussion(bpm), RATE)
+    result = AudioAnalyzer().analyze(path, tmp_path / "analysis", backend="dsp")
+    assert result["key_candidate"] is None
+    assert "Estimated key:" not in cue_sheet(result, [])
+    # A non-drum chart in the same arrangement must not inherit a made-up key.
+    bars: list[list[list[int]]] = [
+        [[] for _ in range(result["beats_per_bar"] * result["steps_per_beat"])]
+        for _ in result["timeline"]
+    ]
+    xml = ET.fromstring(
+        score_xml(
+            "Kick only", result["tempo"], [({"id": "Keys", "instrument": "keys"}, bars)], [], result
+        )
+    )
+    assert xml.find(".//key") is None
+
+
+@pytest.mark.parametrize("bpm", [90, 120, 150])
+def test_unpitched_kit_has_no_key(bpm: int) -> None:
+    assert estimate_key(percussion(bpm, kit=True)) is None
+
+
+@pytest.mark.parametrize("seed", [13, 31])
+def test_low_frequency_noise_has_no_key(seed: int) -> None:
+    noise = np.random.default_rng(seed).normal(size=8 * RATE)
+    colored = lfilter([1.0], [1.0, -0.995], noise)
+    assert estimate_key(np.asarray(0.65 * colored / max(abs(colored)))) is None
+
+
+def test_pitched_progression_over_drums_keeps_key() -> None:
+    x = progression(MAJOR_C)
+    drums = np.resize(percussion(120, kit=True), len(x))
+    assert estimate_key(x + drums) == "C major"
+
+
+def test_repeating_kit_does_not_accumulate_a_key() -> None:
+    assert estimate_key(np.tile(percussion(90, kit=True), 10)) is None

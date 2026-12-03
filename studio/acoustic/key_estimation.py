@@ -54,6 +54,7 @@ class KeyFrames:
     tonalness: Audio
     times: Audio
     duration: float
+    pitched_seconds: Audio
 
 
 def _normalize(hist: Audio) -> Audio:
@@ -71,7 +72,8 @@ def key_frames(x: Audio) -> KeyFrames:
     chroma = np.zeros((len(frames), 12))
     bass = np.zeros_like(chroma)
     tonalness = np.zeros(len(frames))
-    observations: list[tuple[NDArray[np.int64], Audio, Audio]] = []
+    observations: list[tuple[NDArray[np.int64], Audio, Audio, NDArray[np.bool_]]] = []
+    pitched = np.zeros_like(chroma, dtype=bool)
     window = np.hanning(FRAME)
     low = round(55 * FRAME / RATE)
     high = round(5000 * FRAME / RATE)
@@ -101,14 +103,25 @@ def key_frames(x: Audio) -> KeyFrames:
         )
         pitch = 69 + 12 * np.log2((index + delta) * RATE / FRAME / 440)
         relative = np.sqrt(center / np.maximum(middle[frame].max(axis=1), 1e-12))
-        observations.append((np.asarray(frame + start, dtype=np.int64), pitch, relative))
+        # A sweeping drum transient can concentrate power in a few FFT bins without
+        # a stable pitch. Require a narrow peak carrying a meaningful share of the
+        # whole spectrum, including sub-bass power outside the chroma range.
+        power = spectrum**2
+        total = power[:, :high].sum(axis=1)
+        narrow = power[frame, index - 1] + power[frame, index] + power[frame, index + 1]
+        neighborhood = sum(power[frame, index + j] for j in range(-6, 7))
+        supported = (narrow >= 0.005 * np.maximum(total[frame], 1e-12)) & (
+            narrow >= 0.60 * neighborhood
+        )
+        observations.append((np.asarray(frame + start, dtype=np.int64), pitch, relative, supported))
         tune_weight = relative * (pitch >= 45) * (pitch < 91) * concentration[frame]
         tuning += complex(np.sum(tune_weight * np.exp(2j * np.pi * pitch)))
     offset = np.angle(tuning) / (2 * np.pi) if abs(tuning) > 0 else 0.0
-    for frame, pitch, relative in observations:
+    for frame, pitch, relative, supported in observations:
         tuned = pitch - offset
         nearest = np.rint(tuned)
         pc = nearest.astype(np.int64) % 12
+        pitched[frame[supported], pc[supported]] = True
         weights = relative * np.cos(np.pi * (tuned - nearest)) ** 2
         np.add.at(chroma, (frame, pc), weights)
         # Emphasize low-register fundamentals without requiring a bass stem.
@@ -120,7 +133,16 @@ def key_frames(x: Audio) -> KeyFrames:
     # Suppress isolated transients and preserve sustained harmonic content.
     chroma = ndimage.median_filter(chroma, size=(3, 1), mode="nearest") * weights[:, None]
     bass = ndimage.median_filter(bass, size=(3, 1), mode="nearest") * weights[:, None]
-    return KeyFrames(chroma, bass, tonalness, np.arange(len(frames)) * HOP / RATE, len(x) / RATE)
+    stable = ndimage.minimum_filter1d(pitched, size=3, axis=0, mode="constant")
+    pitched_seconds = stable.sum(axis=0).astype(np.float64) * HOP / RATE
+    return KeyFrames(
+        chroma,
+        bass,
+        tonalness,
+        np.arange(len(frames)) * HOP / RATE,
+        len(x) / RATE,
+        pitched_seconds,
+    )
 
 
 def collect_evidence(
@@ -209,6 +231,11 @@ def rotated_features(evidence: KeyEvidence) -> Audio:
 
 def estimate_key(x: Audio) -> str | None:
     """Return the frozen spectral key candidate; never depend on an estimated beat grid."""
-    evidence = collect_evidence(key_frames(x))
+    frames = key_frames(x)
+    # Key signatures need evidence beyond one resonating drum or a narrowband noise peak.
+    minimum_support = max(0.30, 0.015 * frames.duration)
+    if np.count_nonzero(frames.pitched_seconds >= minimum_support) < 3:
+        return None
+    evidence = collect_evidence(frames)
     scores = rotated_features(evidence) @ np.asarray(WEIGHTS)
     return likely_key(scores, evidence, margin=0.0)

@@ -88,6 +88,50 @@ def score(root: Path, split: str) -> None:
     save(root/f"{split}-independent-summary.json", output)
 
 
+def parameter_summary(root: Path, split: str) -> None:
+    """Report raw nominal dial errors and conditional support, not just group penalties."""
+    selected = json.loads((root/"selected.json").read_text())
+    key = f"{selected['name']}-{selected['budget']}"
+    results = [json.loads(p.read_text()) for p in sorted((root/split).glob("*/results.json"))]
+    groups = sorted({r["row"]["domain"] for r in results})
+    out: dict[str, Any] = {}
+    fields = {
+        "gain": None, "bass": None, "treble": None,
+        "position": None, "distance": None,
+        "comp": "comp", "drive": "drive", "chorus_mix": "chorus_mix",
+        "chorus_rate": "chorus_mix", "delay_mix": "delay_mix",
+        "delay_ms": "delay_mix", "delay_feedback": "delay_mix",
+        "reverb_mix": "reverb_mix", "reverb_decay": "reverb_mix",
+    }
+    for domain in ["all", *groups]:
+        subset = [r for r in results if domain == "all" or r["row"]["domain"] == domain]
+        out[domain] = {}
+        for method in ("baseline", "matched"):
+            pairs = [(r["initial"] if method == "baseline" else r["options"][key]["settings"],
+                      r["truth"]) for r in subset]
+            values: dict[str, Any] = {
+                "n": len(pairs),
+                "amp_exact": float(np.mean([s["amp"] == t["amp"] for s, t in pairs])),
+                "mic_exact": float(np.mean([s["mic"] == t["mic"] for s, t in pairs])),
+            }
+            values["presence_accuracy"] = {field: float(np.mean([
+                bool(s[field]) == bool(t[field]) for s, t in pairs]))
+                for field in ("comp", "drive", "chorus_mix", "delay_mix", "reverb_mix")}
+            values["dial_mae"] = {}
+            for field, active in fields.items():
+                errors = [abs(float(s[field])-float(t[field])) for s, t in pairs
+                          if active is None or (s[active] and t[active])]
+                values["dial_mae"][field] = {
+                    "n": len(errors), "mae": float(np.mean(errors)) if errors else None}
+            values["same_amp_dial_mae"] = {}
+            for field in ("gain", "bass", "treble"):
+                same_amp = [abs(s[field]-t[field]) for s, t in pairs if s["amp"] == t["amp"]]
+                values["same_amp_dial_mae"][field] = {
+                    "n": len(same_amp), "mae": float(np.mean(same_amp)) if same_amp else None}
+            out[domain][method] = values
+    save(root/f"{split}-parameter-summary.json", out)
+
+
 def recipe_baseline(root: Path, split: str, model_path: Path) -> None:
     """Secondary baseline: align the v2 projection with the existing QC recipe dial choices."""
     model = json.loads(model_path.read_text())
@@ -176,6 +220,7 @@ def main() -> None:
         recipe_baseline(a.root, a.split, a.recipe_baseline)
     else:
         score(a.root, a.split)
+        parameter_summary(a.root, a.split)
 
 
 if __name__ == "__main__":

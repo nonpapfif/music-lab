@@ -28,7 +28,16 @@ from guitar_tone_match import (
     sha,
     write,
 )
-from guitar_tone_match2 import RIDGES, Rig, RigRenderer, chorus, from_v1, search2, to_v1
+from guitar_tone_match2 import (
+    RIDGES,
+    Rig,
+    RigRenderer,
+    chorus,
+    from_v1,
+    qc_candidates2,
+    search2,
+    to_v1,
+)
 from guitar_tone_rigs import (
     CAB_PREFIXES,
     FAMILIES,
@@ -404,6 +413,9 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
             for field in ("cab_position_nominal_error", "cab_distance_nominal_error"):
                 diagnostic.pop(field, None)
             report["qc_parameters"] = diagnostic
+            sheet = prior.parent/"qc-device-sheet"
+            report["qc_candidate"] = qc_candidates2(best_rig, sheet)
+            report["qc_sheet_sha256"] = sha(sheet/"QC_4.1.1_Plugins.csv")
         write(dest/f"{name}.wav", audio)
         save(dest/f"{name}-trace.json", trace)
         save(partial, report)

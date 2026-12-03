@@ -1,0 +1,117 @@
+from typing import Any
+
+import numpy as np
+import pytest
+
+from acoustic.chord_estimation import (
+    SYMBOLS,
+    ChordSettings,
+    HarmonyAudio,
+    apply_chord_path,
+    decode_chords,
+    key_prior,
+    model_logits,
+    rotated_features,
+    viterbi,
+)
+from acoustic.features import RATE, Audio
+from arrangement.score.clock import ScoreClock
+from arrangement.score.markings import ScoreMarkings
+
+
+def tone(pitches: list[int], seconds: float = 2) -> Audio:
+    time = np.arange(round(seconds * RATE)) / RATE
+    return np.asarray(
+        sum(0.15 * np.sin(2 * np.pi * 440 * 2 ** ((p - 69) / 12) * time) for p in pitches),
+        dtype=np.float64,
+    )
+
+
+def test_seventh_evidence_and_key_spelling() -> None:
+    source: dict[str, Any] = {
+        "tempo": 120,
+        "beats_per_bar": 4,
+        "steps_per_beat": 2,
+        "key_candidate": "Gb major",
+        "timeline": [
+            {"bar": 1, "start": 0.0, "end": 2.0, "cell_starts": [s / 4 for s in range(8)]}
+        ],
+    }
+    audio = tone([54, 58, 61, 65])
+    chroma, bass, strength = HarmonyAudio(audio).features(np.arange(9) / 4)
+    path = decode_chords(
+        chroma,
+        bass,
+        strength,
+        source["key_candidate"],
+        ChordSettings(bass_weight=0, key_weight=0.12, seventh_bias=-0.02),
+    )
+    assert all(SYMBOLS[i] == "F#maj7" for i in path)
+    apply_chord_path(source, path, chroma)
+    markings = ScoreMarkings(source, ScoreClock.from_source(source, 1))
+    assert markings.chords[1][0].symbol == "Gbmaj7"
+    assert markings.chords[1][0].estimated
+
+
+def test_viterbi_resists_one_cell_outlier_but_preserves_sustained_change() -> None:
+    emissions = np.array([[1, 0], [1, 0], [0.9, 1], [1, 0], [0, 1], [0, 1]])
+    assert viterbi(emissions, 0).tolist() == [0, 0, 1, 0, 1, 1]
+    assert viterbi(emissions, 0.2).tolist() == [0, 0, 0, 0, 1, 1]
+
+
+def test_transposition_equivariance() -> None:
+    generator = np.random.default_rng(23)
+    chroma, bass = generator.random((2, 12)), generator.random((2, 12))
+    weights = generator.random((9, 25))
+    logits = model_logits(rotated_features(chroma, bass), weights).reshape(2, 9, 12)
+    shifted = model_logits(
+        rotated_features(np.roll(chroma, 5, axis=1), np.roll(bass, 5, axis=1)), weights
+    )
+    np.testing.assert_allclose(shifted.reshape(2, 9, 12), np.roll(logits, 5, axis=2))
+    assert key_prior("C major")[SYMBOLS.index("C")] > key_prior("C major")[SYMBOLS.index("F#")]
+
+
+@pytest.mark.parametrize("kind", ["silence", "sine", "saw", "kick", "kit"])
+def test_no_new_chords_on_nonpolyphonic_controls(kind: str) -> None:
+    from tests.test_key_estimation import percussion
+
+    time = np.arange(RATE * 2) / RATE
+    if kind == "silence":
+        audio = np.zeros_like(time)
+    elif kind == "sine":
+        audio = tone([45])
+    elif kind == "saw":
+        audio = np.asarray(
+            sum(0.25 / h * np.sin(2 * np.pi * 110 * h * time) for h in range(1, 18)),
+            dtype=np.float64,
+        )
+    else:
+        audio = percussion(120, kit=kind == "kit")
+    clock = np.arange(0, len(audio) / RATE + 1e-8, 0.25)
+    chroma, bass, strength = HarmonyAudio(audio).features(clock)
+    path = decode_chords(chroma, bass, strength, None, ChordSettings())
+    assert all(path == len(SYMBOLS))
+
+
+def test_separate_bass_evidence_excludes_drums() -> None:
+    guitar = tone([60, 64, 67, 71])
+    bass = tone([36])
+    drums = tone([45, 48, 51])
+    evidence = HarmonyAudio(guitar + bass + drums)
+    evidence.add("guitar", guitar)
+    evidence.add("bass", bass)
+    evidence.add("drums", drums)
+    chroma, low, _ = evidence.features(np.arange(9) / 4)
+    assert np.all(low.argmax(axis=1) == 0)
+    assert np.mean(chroma[:, 9]) < 0.05
+
+
+def test_unsupported_bars_keep_legacy_candidates() -> None:
+    old = {"bar": 2, "step": 0, "through_bar": 2, "symbol": "Cm"}
+    source: dict[str, Any] = {
+        "timeline": [{"bar": 1, "cell_starts": [0, 1]}, {"bar": 2, "cell_starts": [2, 3]}],
+        "ensemble_chord_candidates": [old],
+    }
+    apply_chord_path(source, np.array([0, 0, len(SYMBOLS), len(SYMBOLS)]), np.ones((4, 12)) / 12)
+    assert [x["symbol"] for x in source["ensemble_chord_candidates"]] == ["C", "Cm"]
+    assert source["ensemble_chord_candidates"][1] == old

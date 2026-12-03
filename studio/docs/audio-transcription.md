@@ -148,13 +148,15 @@ Stem audio and existing saved sources are unchanged. See the
 
 Studio's heavier specialist opt-ins `--tsumugi-guitar`, `--tsumugi-synth`, and
 `--tsumugi-keys` use the existing isolated Music Copy worker for the requested labeled
-stems. The held-out isolated benchmark favors Tsumugi for synth and piano/organ on both
-onset+pitch and offset metrics, and for acoustic accompaniment rather than solo guitar.
+stems. A reviewer's independent new-performance panel favors the Tsumugi synth opt-in on
+isolated and separated tonal lead/pad clips; piano/organ results vary by patch. Historical
+GuitarSet/Slakh comparisons are threshold-held-out, not verified training-independent.
 The Basic Pitch default, stem audio, layer IDs, arrangement base roles and other tracks
-remain unchanged. Keep Basic Pitch for separated guitar: Tsumugi lost on all three
-controlled SW-separated clips. Tsumugi remains the supported synth/keys opt-in, with
-broader isolated evidence than MuScriptor; separated organ and dense synth-pad
-accuracy remain uncertain. See [usage and model requirements](../usage.md#command-line).
+remain unchanged. Keep Basic Pitch for separated guitar: on three retrospective verified
+SW outputs master `8dc32be` scores 0.503/0.346 versus stock Tsumugi 0.197/0.178.
+MuScriptor remains research-only. Select one synth decoder; Tsumugi guitar can use
+optional guitar-string evidence but not the Basic Pitch-validated technique cues.
+See [usage and model requirements](../usage.md#command-line).
 
 ## Entry points
 

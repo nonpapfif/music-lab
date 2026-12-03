@@ -24,6 +24,26 @@ a fresh output directory on every run. For a repeatability check, rerun an archi
 the recorded WAV, MIDI, factory list, and search settings. Compare preset bytes and fresh reload
 measurements before listening.
 
+### Offline matcher reload experiment
+
+Use a disposable output directory on external storage for repeated plugin measurements.
+The real-render evaluation samples distinct saved settings, excludes its historical tuning
+presets, saves raw WAVs, and applies a six-step preset-volume change to a separate copy.
+
+```sh
+uv run --locked --offline python -m scripts.evaluate_minifreak_reload \
+  /path/to/saved-presets /path/to/performance.mid /path/to/new-experiment \
+  --limit 96 --seed 20261203 --workers 1
+uv run --locked --offline python -m scripts.evaluate_minifreak_reload \
+  /path/to/saved-presets /path/to/performance.mid /path/to/new-experiment \
+  --metrics-only
+```
+
+The first command records the selected hashes and per-preset receipts. The second prints
+matched ordered-group results and a partition-based sensitivity analysis. The latter
+is not an independent set of plugin renders. Silent, clipped and failed groups are
+retained in the receipts rather than counted as acoustic-rule decisions.
+
 ## Mantra presets
 
 The builder and codec use the Python 3.12 standard library. The builder starts from a binary

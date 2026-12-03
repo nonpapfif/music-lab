@@ -105,15 +105,10 @@ def fresh_metrics(row, seal):
         for layer in row["layers"]:
             if "integrated" in layer:
                 result.update(
-                    {
-                        layer["id"] + "/" + k + "_f1": v["f1"]
-                        for k, v in layer["integrated"].items()
-                    }
+                    {layer["id"] + "/" + k + "_f1": v["f1"] for k, v in layer["integrated"].items()}
                 )
     elif row["step"] == "vocal-tune":
-        result["tune_presence_accuracy"] = float(
-            bool(row["truth"]) == row["integrated"]
-        )
+        result["tune_presence_accuracy"] = float(bool(row["truth"]) == row["integrated"])
         result["schema_equal"] = float(row["schema"] == 4)
     return result
 
@@ -124,12 +119,8 @@ def replay_bundle(root, assets, output, previous):
     from song_agent_arrangement_eval import normalized_source
 
     config = load(previous / "run.json")
-    record = agent.load_evidence(
-        next((previous / "recording").glob("*/evidence.json")), config
-    )
-    sep = agent.load_evidence(
-        next((previous / "separation").glob("*/evidence.json")), config
-    )
+    record = agent.load_evidence(next((previous / "recording").glob("*/evidence.json")), config)
+    sep = agent.load_evidence(next((previous / "separation").glob("*/evidence.json")), config)
     config.update(
         recording_bundle=agent.file_record(Path(record["data"]["manifest_path"])),
         stem_bundle=agent.file_record(Path(sep["data"]["manifest_path"])),
@@ -140,9 +131,7 @@ def replay_bundle(root, assets, output, previous):
     output.mkdir()
     runner = agent.Pipeline(output, config, None)
     runner.stage("recording", (), "recording_timeline", [], runner.recording)
-    runner.stage(
-        "separation", ("recording",), "saved stem bundle", [], runner.separation
-    )
+    runner.stage("separation", ("recording",), "saved stem bundle", [], runner.separation)
     actual = harness.completed(runner, "separation")["data"]
     fields = {
         k: actual[k] == sep["data"][k]
@@ -157,9 +146,7 @@ def replay_bundle(root, assets, output, previous):
         )
     }
     notes = harness.raw_notes(runner)
-    runner.stage(
-        "arrangement", ("recording", "separation"), "studio run", [], runner.arrangement
-    )
+    runner.stage("arrangement", ("recording", "separation"), "studio run", [], runner.arrangement)
     record = harness.completed(runner, "arrangement")
     data = record["data"]
     library = Path(data["review_path"]).parents[2]
@@ -172,9 +159,9 @@ def replay_bundle(root, assets, output, previous):
     )
     direct_source = Path(receipt["source"])
     direct_review = load(Path(receipt["arrangement"]) / "review.json")
-    equal_source = normalized_source(
-        Path(data["analysis_source_path"])
-    ) == normalized_source(direct_source)
+    equal_source = normalized_source(Path(data["analysis_source_path"])) == normalized_source(
+        direct_source
+    )
     equal_decisions = data["decisions"] == direct_review["decisions"]
     harness.finish(runner)
     return {
@@ -183,18 +170,16 @@ def replay_bundle(root, assets, output, previous):
         ),
         "bundle_reused": float(actual["reused_bundle"]),
         "evidence_sealed": run_sealed(output),
-        "guitar_decoder_route": float(
-            data["separated_guitar_decoder_parts"] == ["guitar"]
-        ),
+        "guitar_decoder_route": float(data["separated_guitar_decoder_parts"] == ["guitar"]),
         "synth_combined_route": float(data["synth_pitch_combined"] is True),
         **{
             f"note_count_equal/{r['id']}": float(
                 r["count"]
                 == next(
                     x["count"]
-                    for x in load(root / "song-agent/round2-live-parity/summary.json")[
-                        "items"
-                    ][0]["raw_notes"]["layers"]
+                    for x in load(root / "song-agent/round2-live-parity/summary.json")["items"][0][
+                        "raw_notes"
+                    ]["layers"]
                     if x["id"] == r["id"]
                 )
             )
@@ -244,9 +229,7 @@ def song_round2(ctx):
         for r in ctx.read(root / "round2-new-parity-v2/summary.json")["items"]
     }
     ranker = ctx.read(root / "round2-ranker-domain-parity/summary.json")["items"][0]
-    ranker_slakh = ctx.read(root / "round2-review-ranker-slakh-8683001/summary.json")[
-        "items"
-    ][0]
+    ranker_slakh = ctx.read(root / "round2-review-ranker-slakh-8683001/summary.json")["items"][0]
     ctx.file(ctx.root / "synth-pitch/test-base/manifest.json")
     ctx.file(ctx.root / "synth-pitch-2/fresh-test.json")
     ctx.file(ctx.root / "structure/frozen-strict.json")
@@ -321,9 +304,7 @@ def song_round2(ctx):
                     rows = harness.vocal_tune(ctx.root, ctx.assets, dest)
                 vocal_results.update(
                     {
-                        r["id"]: fresh_metrics(
-                            r, run_sealed(dest / ("tune-" + r["id"]))
-                        )
+                        r["id"]: fresh_metrics(r, run_sealed(dest / ("tune-" + r["id"])))
                         for r in rows
                     }
                 )
@@ -349,9 +330,7 @@ def song_round2(ctx):
                 actual = harness.replay_saved(r, dest, refined_only=True)[0]
             return {
                 "parity": float(actual["equal"]),
-                "section_count_equal": float(
-                    actual["section_count"] == o["section_count"]
-                ),
+                "section_count_equal": float(actual["section_count"] == o["section_count"]),
                 "evidence_sealed": float(all(sealed(x, c) for x in p)),
             }
 
@@ -384,9 +363,7 @@ def song_round2(ctx):
         )
 
     bundle_run = root / "round2-live-parity/live"
-    freeze_evidence(
-        ctx, bundle_run, {"recording", "separation", "notes", "arrangement"}
-    )
+    freeze_evidence(ctx, bundle_run, {"recording", "separation", "notes", "arrangement"})
     old = ctx.read(root / "round2-live-parity/summary.json")["items"][0]
     expected = {
         "parity": 1.0,
@@ -403,9 +380,7 @@ def song_round2(ctx):
         with patch.object(harness, "direct", side_effect=current_direct):
             return replay_bundle(ctx.root, ctx.assets, dest, bundle_run)
 
-    ctx.add(
-        "round2/saved-live-bundle", "Track01880", expected, saved_bundle, quick=False
-    )
+    ctx.add("round2/saved-live-bundle", "Track01880", expected, saved_bundle, quick=False)
 
     for name, run, step in (
         ("guitar", root / "round2-new-parity-v2/guitar-tone", "guitar_tone"),
@@ -417,9 +392,7 @@ def song_round2(ctx):
             if ctx.inject:
                 record = next(p for p in ps if p.parent.parent.name == "recording")
                 return {
-                    "evidence_sealed": damage_one_artifact(
-                        record, c, ctx.output / "seal-probe" / n
-                    )
+                    "evidence_sealed": damage_one_artifact(record, c, ctx.output / "seal-probe" / n)
                 }
             return {"evidence_sealed": float(all(sealed(p, c) for p in ps))}
 

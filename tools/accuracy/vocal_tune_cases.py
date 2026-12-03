@@ -13,18 +13,14 @@ def tune_metrics(truth, pred, present, equal, route):
         "route_equal": float(route),
     }
     if "tune_strength" in truth:
-        result["negative_mae/attack"] = -abs(
-            pred["tune_strength"] - truth["tune_strength"]
-        )
+        result["negative_mae/attack"] = -abs(pred["tune_strength"] - truth["tune_strength"])
     return result
 
 
 def paired_tune(truth, before, after, before_present, after_present, equal, route):
     result = tune_metrics(truth, after, after_present, equal, route)
     target = bool(truth["tune"])
-    result["gain/presence_hit"] = float(after_present == target) - float(
-        before_present == target
-    )
+    result["gain/presence_hit"] = float(after_present == target) - float(before_present == target)
     if "tune_strength" in truth:
         result["gain/negative_mae_attack"] = abs(
             before["tune_strength"] - truth["tune_strength"]
@@ -36,9 +32,7 @@ def tune_replay(row, model, inject):
     from vocal_fx import analyze, read_audio
 
     audio = read_audio(Path(row["audio"]), 0, 30)
-    off = analyze(
-        audio, model["base"], key=row.get("key"), key_mode=row.get("key_mode", "major")
-    )
+    off = analyze(audio, model["base"], key=row.get("key"), key_mode=row.get("key_mode", "major"))
     on = analyze(
         audio,
         model["base"] if inject else model,
@@ -71,9 +65,7 @@ def vocal_tune(ctx):
     )
     ctx.file(root / "review-fix-product-parity.log")
     prior = {
-        r["label"]: r
-        for r in ctx.read(root / "test-v4-items.json")
-        if r["domain"] == "separated"
+        r["label"]: r for r in ctx.read(root / "test-v4-items.json") if r["domain"] == "separated"
     }
     ctx.fast_limits["tune-separated"] = 8
     seen = set()
@@ -82,10 +74,7 @@ def vocal_tune(ctx):
         if row["label"] not in prior or row["split"] != "test":
             continue
         old = prior[row["label"]]
-        if any(
-            row["truth"].get(k) != old["truth"].get(k)
-            for k in ("tune", "tune_strength")
-        ):
+        if any(row["truth"].get(k) != old["truth"].get(k) for k in ("tune", "tune_strength")):
             raise ValueError("Separated Tune label differs from receipt")
         seen.add(row["label"])
         expected = paired_tune(

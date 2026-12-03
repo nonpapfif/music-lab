@@ -28,9 +28,7 @@ def replay_tone(reference, initial, matched, inject, start=0, duration=4):
 
     def metrics(path):
         x = read(path, 0, duration)
-        return distance(p, profile(x), EVAL_WEIGHTS), float(
-            np.mean(np.abs(mel - logmel(x)))
-        )
+        return distance(p, profile(x), EVAL_WEIGHTS), float(np.mean(np.abs(mel - logmel(x))))
 
     return tone_metrics(metrics(initial), metrics(initial if inject else matched))
 
@@ -68,11 +66,7 @@ def replay_search(initial, trace, weights, budget, truth_amp, inject):
     return {
         "trace_equal": float(not unseen and actual == trace[:budget]),
         "winner_equal": float(asdict(best) == winner["settings"]),
-        **(
-            {"amp_family_exact": float(best.amp == truth_amp)}
-            if truth_amp is not None
-            else {}
-        ),
+        **({"amp_family_exact": float(best.amp == truth_amp)} if truth_amp is not None else {}),
     }
 
 
@@ -127,9 +121,7 @@ def guitar_tone(ctx):
         ):
             return {
                 **replay_tone(ref, a, b, ctx.inject),
-                **replay_search(
-                    settings, t, selected["weights"], budget, amp, ctx.inject
-                ),
+                **replay_search(settings, t, selected["weights"], budget, amp, ctx.inject),
             }
 
         ctx.fast_limits["saved/" + row["domain"]] = 1

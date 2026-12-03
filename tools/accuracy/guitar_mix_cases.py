@@ -46,9 +46,7 @@ def guitar_mix(ctx):
     root = ctx.root / "guitar-mix-notes"
     rows = [r for r in ctx.read(root / "frozen.json")["items"] if r["split"] == "test"]
     receipt = {r["id"]: r for r in ctx.read(root / "results-test.json")}
-    product = {
-        r["id"]: r for r in ctx.read(root / "merge-pr61/eval/product-verification.json")
-    }
+    product = {r["id"]: r for r in ctx.read(root / "merge-pr61/eval/product-verification.json")}
     checkpoint = ctx.file(ctx.assets / "models/basic-pitch/nmp.onnx", SHA256)
     if {r["id"] for r in rows} != receipt.keys() or receipt.keys() != product.keys():
         raise ValueError("Separated guitar holdout differs")
@@ -60,15 +58,11 @@ def guitar_mix(ctx):
         if bundle["stems"]["guitar"]["sha256"] != product[ident]["guitar_sha256"]:
             raise ValueError("Guitar provenance differs from receipt")
         inputs = [(row["label"], row["label_sha256"])]
-        inputs.extend(
-            (manifest.parent / s["path"], s["sha256"]) for s in bundle["stems"].values()
-        )
+        inputs.extend((manifest.parent / s["path"], s["sha256"]) for s in bundle["stems"].values())
         layer = bundle["layer_map"]
         inputs.append((manifest.parent / layer["path"], layer["sha256"]))
         expected = {
-            **paired_metrics(
-                note_metrics(old["baseline"]), note_metrics(old["candidate"])
-            ),
+            **paired_metrics(note_metrics(old["baseline"]), note_metrics(old["candidate"])),
             "route_equal": 1.0,
         }
         ctx.add(

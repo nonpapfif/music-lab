@@ -55,10 +55,9 @@ def bass_expected(ctx, item, stock, baseline, prior):
     before = clipped_notes(ctx.read(raw / "frame=0.29,onset=0.52,min=7.json"), item["duration"])
     after = stock_notes(stock, item["duration"])
     reference = item["reference"]
-    if (
-        note_metrics(score(reference, before)) != note_metrics(baseline)
-        or note_metrics(score(reference, after)) != note_metrics(prior)
-    ):
+    if note_metrics(score(reference, before)) != note_metrics(baseline) or note_metrics(
+        score(reference, after)
+    ) != note_metrics(prior):
         raise ValueError("Bass folded-score inputs do not reproduce the raw predecessor")
     return folded_metrics(reference, before, after)
 
@@ -107,8 +106,7 @@ def tsumugi(ctx):
 
     root = ctx.root / "transcription-gt"
     base = {
-        (r["dataset"], r["id"]): r
-        for r in ctx.read(root / "current-master-8dc32be/per-item.json")
+        (r["dataset"], r["id"]): r for r in ctx.read(root / "current-master-8dc32be/per-item.json")
     }
     ctx.file(ctx.assets / "models/basic-pitch/nmp.onnx", SHA256)
     ctx.file(
@@ -120,11 +118,7 @@ def tsumugi(ctx):
         "e836d5b30a29ad2301726aedb9ae348db927fbb4813359cdfb2e304ba3084501",
     )
     for name in ("infer.py", "../inference/windowed.py", "../inference/types.py"):
-        ctx.file(
-            (
-                ctx.assets / "vendor/tsumugi/instrument_agnostic_amt/amt/cli" / name
-            ).resolve()
-        )
+        ctx.file((ctx.assets / "vendor/tsumugi/instrument_agnostic_amt/amt/cli" / name).resolve())
 
     @lru_cache(maxsize=1)
     def model():

@@ -103,9 +103,7 @@ def ranker_route_metrics(report, presets, expected, config_sha):
         "route_method_equal": float(route.get("method") == "separated_ranker_v1"),
         "config_sha256_equal": float(route.get("config_sha256") == config_sha),
         "scores_equal": float(actual == expected),
-        "winner_equal": float(
-            Path(report["selected_source"]["source"]) == presets[winner]
-        ),
+        "winner_equal": float(Path(report["selected_source"]["source"]) == presets[winner]),
     }
 
 
@@ -130,8 +128,7 @@ def synth_route(ctx):
         on = matcher_ranking(ctx.output / "ranking-route-on", pair, ctx.inject)
         return {
             **on,
-            "gain/route_method_equal": on["route_method_equal"]
-            - off["route_method_equal"],
+            "gain/route_method_equal": on["route_method_equal"] - off["route_method_equal"],
         }
 
     ctx.add(

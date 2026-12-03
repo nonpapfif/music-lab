@@ -94,9 +94,7 @@ def invariant_failures(area, rows):
             elif name.endswith(("physical_violations", "/violations")):
                 target = 0.0
             if target is not None and value != target:
-                failures.append(
-                    f"{row['cohort']}/{row['id']}/{name}: {value} != {target}"
-                )
+                failures.append(f"{row['cohort']}/{row['id']}/{name}: {value} != {target}")
     return failures
 
 
@@ -221,7 +219,9 @@ def baseline_changes(previous, current, data):
             load(data / prior["inventory"]).get("receipt_successors", {}) if prior else {}
         )
         successors = load(data / entry["inventory"]).get("receipt_successors", {})
-        added = {path: receipt for path, receipt in successors.items() if path not in old_successors}
+        added = {
+            path: receipt for path, receipt in successors.items() if path not in old_successors
+        }
         if added:
             area_changes["receipt_successors"] = added
         if eligibility:
@@ -268,12 +268,8 @@ def value_changes(changes):
 
 def persist_baseline(candidate, data):
     """Copy accepted receipts into permanent, content-checked baseline storage."""
-    source_commit = candidate.get(
-        "baseline_source_commit", candidate.get("baseline_commit")
-    )
-    if not isinstance(source_commit, str) or not re.fullmatch(
-        r"[0-9a-f]{7,40}", source_commit
-    ):
+    source_commit = candidate.get("baseline_source_commit", candidate.get("baseline_commit"))
+    if not isinstance(source_commit, str) or not re.fullmatch(r"[0-9a-f]{7,40}", source_commit):
         raise ValueError("Baseline needs an immutable source commit")
     destination = data / "accuracy-suite/baselines" / source_commit[:7]
     permanent = deepcopy(candidate)
@@ -356,22 +352,15 @@ def adopt_refresh(
         return result
     for area, entry in candidate["areas"].items():
         actual = receipt_metrics(entry, data, adopted_items(entry, data, area))
-        if any(
-            entry["baseline"][mode]["metrics"] != metrics
-            for mode, metrics in actual.items()
-        ):
-            result["refresh_rejected"] = (
-                f"Candidate aggregate summary differs from receipt: {area}"
-            )
+        if any(entry["baseline"][mode]["metrics"] != metrics for mode, metrics in actual.items()):
+            result["refresh_rejected"] = f"Candidate aggregate summary differs from receipt: {area}"
             write(output / "baseline-candidate.json", candidate)
             return result
     if digest(lock_path) != previous_sha:
         raise ValueError("Prior lock changed during refresh; candidate not adopted")
     candidate = persist_baseline(candidate, data)
     if digest(lock_path) != previous_sha:
-        raise ValueError(
-            "Prior lock changed while copying receipts; candidate not adopted"
-        )
+        raise ValueError("Prior lock changed while copying receipts; candidate not adopted")
     write(output / "baseline-candidate.json", candidate)
     pending = lock_path.with_suffix(".json.pending")
     write(pending, candidate)

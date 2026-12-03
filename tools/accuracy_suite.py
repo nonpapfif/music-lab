@@ -67,9 +67,7 @@ def require_heavy_lock(data):
             raise ValueError
         os.kill(pid, 0)
     except (IndexError, ValueError, OSError) as error:
-        raise ValueError(
-            "Heavy lock owner is not live; report stale lock to supervisor"
-        ) from error
+        raise ValueError("Heavy lock owner is not live; report stale lock to supervisor") from error
 
 
 def worker(area, data, assets, output, full, inject, inventory, refresh=False):
@@ -83,9 +81,7 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
     if not inventory:
         entry = load(LOCK)["areas"].get(area)
         if entry is None and not refresh:
-            raise ValueError(
-                f"No adopted baseline for {area}; review and refresh first"
-            )
+            raise ValueError(f"No adopted baseline for {area}; review and refresh first")
     if entry is not None:
         path = data / entry["inventory"]
         if digest(path) != entry["sha256"]:
@@ -126,14 +122,10 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
             },
         }
         if recorded != computed:
-            raise ValueError(
-                "Recorded baseline summary does not match the frozen item metrics"
-            )
+            raise ValueError("Recorded baseline summary does not match the frozen item metrics")
     failures = regressions(metrics, entry["noise"] if entry else {})
     invariants = (
-        invariant_failures(area, rows) + new_coverage_failures(previous, rows)
-        if refresh
-        else []
+        invariant_failures(area, rows) + new_coverage_failures(previous, rows) if refresh else []
     )
     versions = {}
     for package in (
@@ -157,9 +149,7 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         "items": rows,
         "failures": failures,
         "inputs": context.hashes,
-        "inventory_sha256": digest(output / "inventory.json")
-        if refresh
-        else entry["sha256"],
+        "inventory_sha256": digest(output / "inventory.json") if refresh else entry["sha256"],
         "refresh": refresh,
         "invariant_failures": invariants,
         "python": sys.version,
@@ -189,9 +179,7 @@ def run(args):
     overall = {
         "mode": mode,
         "injected": args.inject,
-        "git": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-        ).strip(),
+        "git": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "git_status": subprocess.check_output(
             ["git", "status", "--short"], cwd=ROOT, text=True
         ).splitlines(),
@@ -224,14 +212,10 @@ def run(args):
         )
         overall["refresh_master"] = master
         if HEAVY_AREAS.intersection(freeze["areas"]) and not args.heavy:
-            raise ValueError(
-                "Registered heavy coverage requires --heavy for complete refresh"
-            )
+            raise ValueError("Registered heavy coverage requires --heavy for complete refresh")
         write(output / "previous-lock.json", freeze)
     start = time.monotonic()
-    selected = list(
-        dict.fromkeys(args.area or [a for a in AREAS if a not in HEAVY_AREAS])
-    )
+    selected = list(dict.fromkeys(args.area or [a for a in AREAS if a not in HEAVY_AREAS]))
     if args.heavy and not args.area:
         selected = [*sorted(HEAVY_AREAS), *selected]
     for area in selected:
@@ -256,17 +240,9 @@ def run(args):
                 [
                     str(ROOT / component),
                     str(ROOT / "tools"),
-                    str(
-                        data
-                        / "transcription-gt/metric-env/lib/python3.12/site-packages"
-                    ),
+                    str(data / "transcription-gt/metric-env/lib/python3.12/site-packages"),
                     *(
-                        [
-                            str(
-                                data
-                                / "separation-sdr/eval-venv/lib/python3.12/site-packages"
-                            )
-                        ]
+                        [str(data / "separation-sdr/eval-venv/lib/python3.12/site-packages")]
                         if area == "live-separation"
                         else []
                     ),
@@ -324,9 +300,7 @@ def run(args):
         else:
             record["error"] = "Worker did not publish a complete receipt"
         overall["areas"][area] = record
-        print(
-            f"{area}: exit {result.returncode} ({record['seconds']:.1f}s)", flush=True
-        )
+        print(f"{area}: exit {result.returncode} ({record['seconds']:.1f}s)", flush=True)
     overall["seconds"] = time.monotonic() - start
     bad = any(r["exit_code"] or "error" in r for r in overall["areas"].values())
     if args.refresh_baseline and not bad:
@@ -338,32 +312,20 @@ def run(args):
             "baseline_source_commit": overall["git"],
             "model_sha256": overall["model_sha256"],
             "areas": {
+                **{area: entry for area, entry in freeze["areas"].items() if area not in selected},
                 **{
-                    area: entry
-                    for area, entry in freeze["areas"].items()
-                    if area not in selected
-                },
-                **{
-                    area: master_entry(
-                        area, data, output / area, master, freeze["areas"].get(area)
-                    )
+                    area: master_entry(area, data, output / area, master, freeze["areas"].get(area))
                     for area in selected
                 },
             },
         }
         if (
             digest(LOCK) != overall["baseline_sha256"]
-            or subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-            ).strip()
+            or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
             != overall["git"]
-            or subprocess.check_output(
-                ["git", "status", "--short"], cwd=ROOT, text=True
-            ).strip()
+            or subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True).strip()
         ):
-            raise ValueError(
-                "Checkout or prior lock changed during refresh; candidate not adopted"
-            )
+            raise ValueError("Checkout or prior lock changed during refresh; candidate not adopted")
         overall.update(
             adopt_refresh(
                 freeze,
@@ -386,12 +348,8 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--full", action="store_true", help="All listed frozen test cases"
-    )
-    parser.add_argument(
-        "--area", choices=AREAS, action="append", help="Run specific areas"
-    )
+    parser.add_argument("--full", action="store_true", help="All listed frozen test cases")
+    parser.add_argument("--area", choices=AREAS, action="append", help="Run specific areas")
     parser.add_argument(
         "--heavy",
         action="store_true",
@@ -401,9 +359,7 @@ def main():
     parser.add_argument(
         "--assets",
         type=Path,
-        default=Path(
-            os.environ.get("MCOPY_ASSETS_ROOT", "~/Music/music-lab/studio")
-        ).expanduser(),
+        default=Path(os.environ.get("MCOPY_ASSETS_ROOT", "~/Music/music-lab/studio")).expanduser(),
     )
     parser.add_argument(
         "--inject",
@@ -431,12 +387,7 @@ def main():
     args = parser.parse_args()
     if args.heavy and not (args.full or args.refresh_baseline):
         parser.error("--heavy requires --full or --refresh-baseline")
-    if (
-        not args.worker
-        and args.area
-        and HEAVY_AREAS.intersection(args.area)
-        and not args.heavy
-    ):
+    if not args.worker and args.area and HEAVY_AREAS.intersection(args.area) and not args.heavy:
         parser.error("Heavy areas require --heavy")
     if args.refresh_baseline and (args.inject or args.inventory or args.area):
         parser.error(

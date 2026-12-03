@@ -62,8 +62,7 @@ def replay_blend(source, reference, sw, mega, output, inject):
         score(ref, baseline),
         score(ref, delivered(wave)),
         digest(paths["guitar"]) == digest(sw / "guitar.wav"),
-        evidence["routes"]["keys"]
-        == "sw-piano-delivery-gain-and-mega-keys-equal-average"
+        evidence["routes"]["keys"] == "sw-piano-delivery-gain-and-mega-keys-equal-average"
         and evidence["routes"]["guitar"] == "sw",
     )
 
@@ -72,9 +71,7 @@ def live_separation(ctx):
     for version in ("round2", "round2c"):
         root = ctx.root / "separation-sdr" / version
         frozen = ctx.read(root / "frozen-rendered.json")
-        manifest = load(
-            ctx.file(root / "frozen-dataset.json", frozen["dataset_sha256"])
-        )
+        manifest = load(ctx.file(root / "frozen-dataset.json", frozen["dataset_sha256"]))
         policy = ctx.read(root / "confirmed-policy.json")
         ctx.file(root / "test-summary.json", policy["test_summary_sha256"])
         if version == "round2" and policy["confirmed"] != {
@@ -118,8 +115,8 @@ def live_separation(ctx):
                 cohort,
                 ident,
                 expected,
-                lambda s=source, r=reference, a=sw, b=mega, v=version, i=ident: (
-                    replay_blend(s, r, a, b, ctx.output / v / i, ctx.inject)
+                lambda s=source, r=reference, a=sw, b=mega, v=version, i=ident: replay_blend(
+                    s, r, a, b, ctx.output / v / i, ctx.inject
                 ),
                 inputs,
                 quick=version == "round2" and row["synth_active"],

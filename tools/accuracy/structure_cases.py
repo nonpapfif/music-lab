@@ -47,8 +47,7 @@ def structure(ctx):
         raise ValueError("Section receipt belongs to another manifest")
     prior = {(r["dataset"], r["id"]): r for r in receipt["items"]}
     raw = {
-        (r["dataset"], r["id"]): r
-        for r in ctx.read(root / "review-fix/raw-annotation-hashes.json")
+        (r["dataset"], r["id"]): r for r in ctx.read(root / "review-fix/raw-annotation-hashes.json")
     }
     rows = [r for r in manifest if r["split"] == "test"]
     if {(r["dataset"], r["id"]) for r in rows} != prior.keys():
@@ -95,6 +94,4 @@ def structure(ctx):
             result = compare(d, manifest, e)
             return {"key_schedule_equal": float(json.loads(json.dumps(result)) == old)}
 
-        ctx.add(
-            "key-window", name, {"key_schedule_equal": 1.0}, key_replay, quick=False
-        )
+        ctx.add("key-window", name, {"key_schedule_equal": 1.0}, key_replay, quick=False)

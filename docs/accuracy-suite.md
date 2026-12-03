@@ -4,7 +4,7 @@
 
 The offline suite protects the frozen accuracy gains first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage also extends through PR #66. It measures current production code with the same
+revision in the lock. Coverage also extends through PR #66, with reviewed compatibility receipts for PR #67 on master after #68. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -26,6 +26,8 @@ the existing `transcription-gt/metric-env`. No environment sync, installation,
 network API, download, device operation, or new separation inference is performed.
 All runs use new SSD output directories; prior runs are read-only. Ordinary fast/full runs never load Tsumugi. The optional
 heavy area requires an exclusive shared sep.lock owned by the invoking checkout.
+The owner line must contain the invoking checkout's directory name, a literal
+`PID` field, and a live owner PID. Use that checkout name in the queue.
 Do not run it while another heavy job is reserved or active.
 
 `--full` uses every case in the registered full test partitions below. Fast mode
@@ -94,7 +96,23 @@ The full cohorts and score definitions are recorded in
 | guitar-tone | 18 saved Nolly matched and seed renders plus 12 saved QC transfer captures. Re-execute search proposal/choice on recorded scalar losses; score persisted matched audio by current profile/log-mel distances. | Candidate WAVs for all 36 proposals were not retained, so candidate loss extraction from fresh audio is not gated. No plugin or hardware access. |
 | synth-tone / round3-route | Execute actual separated matcher ranking stage on one frozen query's pair matrix with option on/off. Verify route, config, scores and winner. | Render boundary is stubbed with frozen pair rows; no plugin opened. |
 | song-agent / round2 | Current section, synth-ranker/combined, vocal Tune, DSP/harmony and refined-section direct replay; saved live bundle notes/arrangement route; evidence hash seals and no-recompute resume. | Fresh Nolly/MiniFreak matcher renders and fresh separator parity explicitly ungated. Their render variation and runtime prevent a clean deterministic offline oracle. Saved tone evidence seals are gated, not fresh end-to-end matcher parity. |
-| tsumugi (heavy) | Stock bias 0.0 Slakh bass (49), synth (32) and keys/organ (38); actual specialist routes vs current Basic Pitch. | Full only, explicit `--heavy`, under caller-owned `sep.lock`. Raw MIDI labels; no octave correction. |
+| tsumugi (heavy) | Stock bias 0.0 Slakh bass (49), synth (32) and keys/organ (38); actual specialist routes vs current Basic Pitch. | Full only, explicit `--heavy`, under caller-owned `sep.lock`. Preserve raw MIDI scores; bass additionally gates octave-folded onset and offset F1 and paired gains. The raw bass zero is a label-register artifact, not evidence of model failure. |
+
+PR #67 intentionally restored the global key outside regional key windows. The
+structure auto key-window and 14 of 60 live-release key schedules have reviewed
+successor receipts; DSP and the other 46 schedules are unchanged. Both historical
+receipts and successors are hash-pinned. The refresh report lists every changed
+schedule under `receipt_successors`; the adapter checks independently that only
+the documented global-fallback schedule and its score key signatures changed.
+The live replay also checks the original ensemble chord evidence.
+
+The Slakh bass samples generally sound an octave below written MIDI labels.
+The bass stock raw Tsumugi onset/offset F1 remains zero on those labels, while
+the octave-folded gate preserves exact pitch-class and onset/offset timing
+(50 ms, 50 cents, release max 50 ms or 20% of duration). It folds both arms
+and labels modulo 12 without fitting a register shift to predictions, so a
+missing or wrong-note specialist output fails accuracy even if routing is
+correct. It does not establish octave accuracy.
 
 MiniFreak parameter recovery in the unmerged synth-search experiment, novel separation
 outputs, matched plugin state generation, and real-world listening/hardware are not
@@ -221,12 +239,14 @@ silence regressions. With registered heavy coverage, refresh requires `--heavy` 
 The command captures the local `origin/master` revision and
 executing suite commit; it refuses a dirty checkout or a master not in the branch
 history. It revalidates every previously frozen file, fast/full case and historical metric,
-allows explicitly added cohorts/metrics, and measures the current production path
+allows explicitly added cohorts/metrics and reviewed successor receipts without
+removing historical files, and measures the current production path
 on all full cases. It refuses broken alias equality, integration parity, and
 physical artifact validity. Each area's complete result and fresh inventory are
 written to a new SSD run; the previous lock, candidate lock, all changed
 fast/full metric values and counts, and changed individual full-case metric
-values are saved alongside the summary. Eligibility is compared against the
+values are saved alongside the summary. Reviewed successor receipts list the
+old/new hashes, reason and exact per-case diffs in `baseline-changes.json`. Eligibility is compared against the
 previously adopted full receipt, not the historical prediction. Even a
 full-only swap with identical counts and means is listed by case ID and
 metric in `baseline-changes.json`. By default any changed eligibility

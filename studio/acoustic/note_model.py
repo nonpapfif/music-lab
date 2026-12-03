@@ -38,15 +38,24 @@ class NoteModel(Protocol):
 
 
 class BasicPitch:
+    synth_pitch_ranker = False
+    synth_pitch_combined = False
+
     def __init__(
         self,
         path: Path = MODEL,
         *,
         stage_error: Callable[[str, Path, Exception], RuntimeError] | None = None,
+        synth_pitch_ranker: bool = False,
+        synth_pitch_combined: bool = False,
     ):
         if _digest(path) != SHA256:
             raise ValueError(f"Basic Pitch checkpoint checksum mismatch: {path}")
+        if synth_pitch_ranker and synth_pitch_combined:
+            raise ValueError("Choose one synth pitch decoder")
         self.path = path
+        self.synth_pitch_ranker = synth_pitch_ranker
+        self.synth_pitch_combined = synth_pitch_combined
         try:
             ort = importlib.import_module("onnxruntime")
         except ImportError as exc:
@@ -59,7 +68,7 @@ class BasicPitch:
         opts.intra_op_num_threads = 2
         self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
-    def predict(self, x: Audio, *, family: str | None = None) -> list[NoteSpan]:
+    def _activations(self, x: Audio) -> tuple[Audio, Audio, float]:
         # Align each block independently to original sample time to avoid clock drift.
         advance = WINDOW - 2 * MARGIN * HOP
         padded = np.pad(x.astype(np.float32), (MARGIN * HOP, WINDOW))
@@ -75,16 +84,19 @@ class BasicPitch:
             onsets.append(onset[0, MARGIN:-MARGIN])
         sample_step = advance / (OUTPUT_FRAMES - 2 * MARGIN)
         count = int(np.ceil(len(x) / sample_step))
-        activity = np.concatenate(notes)[:count]
-        attacks = np.concatenate(onsets)[:count]
+        return np.concatenate(notes)[:count], np.concatenate(onsets)[:count], sample_step
+
+    @staticmethod
+    def _decode(
+        activity: Audio,
+        attacks: Audio,
+        samples: int,
+        sample_step: float,
+        frame_threshold: float,
+        onset_threshold: float,
+        minimum_frames: int,
+    ) -> list[NoteSpan]:
         spans: list[NoteSpan] = []
-        # Instrument settings were selected before scoring held-out examples.
-        if family == "guitar":
-            frame_threshold, onset_threshold, minimum_frames = 0.47, 0.70, 7
-        elif family == "synth":
-            frame_threshold, onset_threshold, minimum_frames = 0.20, 0.70, 10
-        else:
-            frame_threshold, onset_threshold, minimum_frames = 0.29, 0.52, 7
         for k in range(activity.shape[1]):
             mask = activity[:, k] >= frame_threshold
             edges = np.flatnonzero(np.diff(np.r_[False, mask, False]))
@@ -106,8 +118,62 @@ class BasicPitch:
                         NoteSpan(
                             k + 21,
                             begin * sample_step / RATE,
-                            min(len(x), end * sample_step) / RATE,
+                            min(samples, end * sample_step) / RATE,
                             round(score, 3),
                         )
                     )
-        return sorted(spans, key=lambda n: n.start)
+        spans.sort(key=lambda n: n.start)
+        return spans
+
+    def predict(
+        self,
+        x: Audio,
+        *,
+        family: str | None = None,
+        guitar_baseline: list[NoteSpan] | None = None,
+        guitar_from_mix: bool = False,
+    ) -> list[NoteSpan]:
+        activity, attacks, sample_step = self._activations(x)
+        # Instrument settings were selected before scoring held-out examples.
+        if family == "guitar":
+            settings = (0.47, 0.70, 7)
+        elif family in {"synth", "brass"}:
+            settings = (0.20, 0.70, 10)
+        elif family in {"other", "strings", "woodwind"}:
+            settings = (0.15, 0.70, 15)
+        else:
+            settings = (0.29, 0.52, 7)
+        if family == "guitar" and guitar_from_mix:
+            from .guitar_mix_decoder import decode_guitar_mix
+
+            spans = decode_guitar_mix(activity, attacks, len(x), sample_step / RATE)
+        else:
+            spans = self._decode(activity, attacks, len(x), sample_step, *settings)
+        if family == "guitar" and guitar_baseline is not None:
+            guitar_baseline.extend(spans)
+        if family == "guitar" and spans:
+            from .note_release import guitar_release_input, match_release_candidates
+
+            cleaned = guitar_release_input(x)
+            if cleaned is not None:
+                other_activity, other_attacks, other_step = self._activations(cleaned)
+                alternate = self._decode(
+                    other_activity, other_attacks, len(cleaned), other_step, 0.20, 0.70, 4
+                )
+                return match_release_candidates(spans, alternate, 1.0, len(x) / RATE)
+        if family == "synth" and spans:
+            from .note_release import refine_synth_releases
+
+            released = refine_synth_releases(x, spans, activity, attacks, sample_step / RATE)
+            if self.synth_pitch_ranker:
+                from .synth_pitch import refine_synth_pitches
+
+                return refine_synth_pitches(x, released)
+            if self.synth_pitch_combined:
+                from .general_synth_pitch import refine_general_synth_pitches
+
+                return refine_general_synth_pitches(
+                    x, released, activity, attacks, sample_step / RATE
+                )
+            return released
+        return spans

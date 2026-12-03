@@ -9,7 +9,8 @@ Existing jobs and sessions use their recorded source and state paths.
 | Task | Setup, commands, and results |
 | --- | --- |
 | Recording timelines, stem separation and layer evidence, audio transcription, band arrangements and scores, Music Copy, and PDF score analysis | [Studio](studio/README.md) |
-| MiniFreak patches and matching, Mantra presets and measurements, Neural DSP preset editing, and native Quad Cortex planning and automation | [Tone](tone/README.md), [Quad Cortex](tone/quad_cortex/) |
+| MiniFreak patches and matching, Mantra preset building, vocal FX analysis and measurements, guitar effect analysis and inverse matching, Neural DSP preset editing, and native Quad Cortex planning and automation | [Tone](tone/README.md), [Quad Cortex](tone/quad_cortex/) |
+| Integrated recording-to-band evidence and draft song note | [Song agent](docs/song-agent.md), `python3 tools/song_agent.py run` |
 
 The [timeline command](studio/docs/recording-timeline.md) runs `python -m recording_timeline`
 from `studio/`. Its [entry point](studio/recording_timeline/__main__.py) calls `bundle.prepare`
@@ -35,6 +36,24 @@ python3 tools/song_analysis.py kenshi-yonezu-kanden/official-mv
 ```
 
 The lookup prints the [KANDEN official MV note](analysis/kenshi-yonezu-kanden/official-mv.md).
+
+## Analyze a recording for band rehearsal
+
+The [song agent](docs/song-agent.md) runs the local Studio and Tone commands in their
+separate environments, preserves structured evidence and produces a review-pending draft.
+It does not send audio to an LLM or overwrite an existing song note.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+python3 tools/song_agent.py run /path/to/recording.flac /path/to/new-run \
+  --artist-song artist-song --version official-audio --title "Artist - Song" --kind studio
+```
+
+Resume with the same arguments and `--resume`. Read the newest `drafts/*/draft.md`
+and its evidence index. Missing capabilities and unresolved values remain unconfirmed.
+For live recordings, select `--kind live`; the live separation profile is required.
+The calling agent may order the evidence using the saved synthesis prompt. It cannot add
+musical values through the synthesis interface.
 
 ## Gemini audio analysis
 

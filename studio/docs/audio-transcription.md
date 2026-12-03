@@ -33,20 +33,75 @@ MIDI uses 120 BPM to encode elapsed time. Use the exact stem IDs from `inspect-s
 The flag `--stem` can be repeated. [Model and pilot inventory](transcription-migration-inventory.md)
 covers source versions, local checkpoints, TabCNN, Tsumugi, and MuScriptor.
 
-For explicitly labeled guitar stems, Basic Pitch uses frame threshold 0.47 and onset-peak
+For an isolated explicitly labeled guitar stem, Basic Pitch uses frame threshold 0.47 and onset-peak
 threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder changes only
 note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar
 tuning splits and measured on their separate test splits: GuitarSet onset+pitch F1 0.640 to
 0.797 (80 human-performed recordings), Slakh guitar F1 0.643 to 0.659 (50 MIDI-rendered stems).
+Guitar note admission is unchanged by the live-noise release refinement. When the
+broadband ratio and stationary-floor flatness and power exceed their frozen thresholds,
+a stationary-noise-suppressed
+temporary waveform supplies a second, lower-frame-threshold candidate. Only matched
+same-pitch releases are replaced, within 50 ms attack proximity and before the next
+same-pitch attack. The admitted pitch, onset, confidence, and note count are unchanged.
+On 30 held-out GuitarSet accompaniment recordings, composite-live onset+offset F1
+improved from 0.2200 to 0.3836 (paired 95% interval +0.0962 to +0.2309), with identical
+onset F1. All 30 paired clean clips, 80 prior clean GuitarSet clips, and 50 clean Slakh
+guitar clips (including 30 electric-guitar programs) retain the master notes exactly.
+The stationary-floor guard was selected using separate tuning audio to reject clean
+distorted harmonics. Studio's regional key evidence uses the original admitted
+guitar spans, not the revised releases; the arrangement still uses the refined spans.
+This is a noise-evidence heuristic, not a live-venue classifier.
+The input recording and delivered stems are never rewritten. See the
+[live-condition benchmark](../research/live-transcription.md).
+Those splits are held out from decoder tuning, not from Basic Pitch's published training corpora.
+For guitar in a verified SW Fixed separation bundle with the evaluated model hash,
+use a separate onset-led decoder. Its frame threshold is 0.38, onset-peak threshold 0.70,
+minimum four frames, and release after two consecutive below-threshold frames.
+Strong residual legato activity is retained, and each candidate is anchored to a nearby
+pitch-specific attack within seven frames without crossing the previous same-pitch release.
+Pass the verified bundle to Studio using `--stem-bundle /path/to/manifest.json` instead
+of individual `--stem` arguments. The song agent does this automatically. The bundle
+must match the recording; the guitar output hash is checked again after import and
+on reanalysis. A verified version-1 live-video ensemble uses the same policy only
+for a guitar output explicitly routed to the evaluated SW component. The ensemble
+identity, component identity and output label must agree. The historical SW native
+receipt remains valid; on another configured assets root the native receipt must
+match the locally resolved registry and the path-independent model settings and
+asset-content fingerprint must match the evaluated model. Unknown or unprovable
+producer identities are not promoted. Ordinary supplied stems, even with aligned
+accompaniment, and outputs of unevaluated separators use the legacy guitar admission policy. Both admission
+policies feed the same live-noise release refinement; Studio captures admitted spans
+before refining releases, so a release-only change cannot change regional key evidence.
+The frozen human Guitar-TECHS/MUSDB controlled mixtures improved separated guitar
+onset+pitch F1 from 0.444 to 0.671 on 26 recordings (paired composition bootstrap
+95% improvement interval +0.174 to +0.287); onset+offset F1 rose from 0.262 to 0.474.
+The 12 official music performances alone improved onset F1 from 0.521 to 0.690.
+This does not assume standard tuning, filter a note solely because of a competing stem,
+or change separation audio. The isolated guitar settings and non-guitar note decoders
+remain unchanged. Full score accuracy, other separators, and actual concert recordings
+remain unverified. See the [guitar mixture benchmark](../research/guitar-mix-notes.md).
+
 For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
 ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
 (32 stems); absolute accuracy remains low and no human-performed synth reference was tested.
+Synth candidates additionally bridge same-pitch gaps up to 120 ms when the following entry
+lacks a strong attack. A pitch-specific energy envelope then refines the release within
+the recording and before the next admitted same-pitch attack. Extension beyond the
+original model release is bounded to 500 ms and requires frame activity. The keyboard
+decoder, score grid and physical arrangement constraints are unchanged. See the
+[release evaluation](../research/synth_duration.py) for the paired Slakh benchmark.
 The full Studio workflow and the raw stem CLI use the same transcription aliases:
 lead-guitar, rhythm-guitar, acoustic-guitar, electric-guitar, and guitars use the guitar
 settings; synth-lead, synth-pad, synthesizer and synthesiser use the synth settings.
 Keyboard labels (including digital-piano, electric-piano, organ and harpsichord) are
 eligible for the unchanged keyboard decoder. These aliases do not rename layer IDs
-or change the arrangement family or base role.
+or change the arrangement family or base role. Source MIDI programs and note-based
+ensemble chord/key evidence follow the transcription family as well. In particular,
+lead/rhythm guitar keep their harmony role instead of acquiring native guitar's
+pulse protection. The 19-label CLI test verifies the model settings, original
+source IDs and roles, source programs, and nonempty ensemble harmony on fixed
+model-free evidence.
 
 Compatibility means that arranging the same already-transcribed source retains identical
 exports. A new default audio transcription may intentionally change its score and other
@@ -55,8 +110,41 @@ arrangement artifacts on a fixed source (26 non-PDF files byte-identical, 10 PDF
 identical decoded page content), while the default six-piece audio run changed 33 of 38
 exports after normalizing generated IDs and comparing PDF page content. This is the
 expected effect of the measured note accuracy improvement, not a renderer regression.
-Other instrument thresholds remain unchanged. See the
-[evaluation harness and method](../research/transcription_gt/README.md).
+The residual `other` decoder uses frame threshold 0.15, onset-peak threshold 0.70,
+and a 15-frame minimum. In Studio auto analysis, a residual note is withheld when its
+pitch-specific harmonic amplitude is below one eighth of the strongest aligned guitar
+or keyboard evidence. The comparison uses the transcription alias map, so equivalent
+guitar and keyboard labels receive the same filter without changing layer IDs or roles.
+Synth labels retain the existing behavior and are not new comparison stems.
+This is a conservative leakage heuristic, not source identification.
+The same 24 held-out live-like Slakh mixtures improved pooled residual exact-pitch onset
+F1 from 0.095 to 0.141, with unchanged guitar/keyboard note counts and matching.
+The band-live pooled pitch-class arrangement F1 improved from 0.169 to 0.209.
+Explicit strings and woodwind evidence uses the sustained residual settings; brass uses
+frame threshold 0.20, onset threshold 0.70, and a ten-frame minimum. Named strings
+(including bowed_strings), brass and woodwind (including the wind alias) are now
+eligible for Basic Pitch without changing the source identifier. In Studio auto analysis,
+guitar/keyboard dominance gates use amplitude ratios 0.125 for strings/brass and 0.50
+for woodwind. When several additional family stems are supplied, coincident same-pitch
+notes are attributed to the stronger named candidate if the weaker named candidate is
+less than half its amplitude. A named candidate with at least one quarter of the aligned
+residual pitch amplitude takes precedence over the redundant residual candidate. The
+attack tolerance is 100 ms, with at least half of the shorter note overlapping.
+Independent same-family source identities and nonoverlapping notes are preserved.
+Unknown residual content stays unknown; no automatic pad, organ, or backing-voice label
+is inferred from a generic separated output.
+
+The evaluated combined route used SW Fixed guitar/piano/other and Mega-53 bowed_strings,
+brass and woodwind. With the same named stems on 24 held-out live-like Slakh excerpts,
+raw pooled exact-pitch F1 improved from 0.074 to 0.150 and band-live performed pitch-class
+F1 from 0.125 to 0.199, with identical core matching. The combined route is optional;
+the simpler residual route achieved 0.209 performed pitch-class F1 on this cohort.
+With the same dedicated-only inputs, pooled exact raw F1 improved from 0.082 to 0.216
+and performed pitch-class F1 from 0.130 to 0.233. Brass and woodwind led the named-family
+gains; strings remain weak. The cross-route comparison does not establish a new default.
+Stem audio and existing saved sources are unchanged. See the
+[non-band audio evaluation](../research/nonband_audio/README.md) and the separate
+[transcription ground-truth benchmark](../research/transcription_gt/README.md).
 
 Studio's heavier specialist opt-ins `--tsumugi-guitar`, `--tsumugi-synth`, and
 `--tsumugi-keys` use the existing isolated Music Copy worker for the requested labeled
@@ -104,3 +192,19 @@ A generated eight-second chord sequence was prepared by recording-timeline, sepa
 Demucs, and transcribed by DSP and Basic Pitch. Test a short reviewed excerpt before relying
 on a model for difficult passages. The acceptance check compares pitch, onset and release
 against the excerpt and records unreviewed notes by stem.
+
+
+For an explicitly identified MiniFreak synth stem, append `--synth-pitch-ranker` to the
+Basic Pitch command (with `--stem synth` or another recognized synth-family label).
+It is incompatible with DSP. The opt-in is recorded under `transcription.synth_pitch_ranker`
+in the candidate manifest; the original method and v1 structure stay unchanged.
+The default remains the ordinary release-refined synth decoder due to Slakh register regressions.
+See [synth pitch accuracy](../research/synth-pitch.md).
+
+For general synth material, append `--synth-pitch-combined` instead. It selects a
+conservative pitch hypothesis only when both waveform and network evidence support
+it, and re-evaluates weak candidates and attack timing. When clip-level evidence
+is insufficient, it returns the ordinary release-refined candidates unchanged. The manifest records
+`transcription.synth_pitch_combined: true` only when selected. Both opt-ins require
+Basic Pitch and a recognized synth stem; they are mutually exclusive. The default
+decoder remains unchanged. See the [general synth pitch benchmark](../research/general-synth-pitch.md).

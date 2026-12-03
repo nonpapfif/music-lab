@@ -13,7 +13,7 @@ from acoustic.arrangement_source import build_source
 from acoustic.note_model import SHA256, BasicPitch
 from acoustic.source_midi import SourceMidiWriter
 from acoustic.transcription import GridTranscriber
-from acoustic.transcription_instruments import source_family
+from acoustic.transcription_instruments import source_family, sw_guitar_stems
 from acoustic.transcription_media import AudioStageError, _digest, decode
 from audio_transcription import (
     Record,
@@ -80,9 +80,24 @@ def transcribe_stems(
     output: Path,
     method: str,
     checkpoint: Path | None,
+    *,
+    synth_pitch_ranker: bool = False,
+    synth_pitch_combined: bool = False,
 ) -> Path:
     if not layer_ids:
         raise ValueError("Select at least one stem")
+    if synth_pitch_ranker and synth_pitch_combined:
+        raise ValueError("Choose one synth pitch decoder")
+    if synth_pitch_combined and (
+        method != "basic-pitch" or not any(source_family(name) == "synth" for name in layer_ids)
+    ):
+        raise ValueError(
+            "Combined synth pitch decoder requires Basic Pitch and a recognized synth stem"
+        )
+    if synth_pitch_ranker and (
+        method != "basic-pitch" or not any(source_family(name) == "synth" for name in layer_ids)
+    ):
+        raise ValueError("Synth pitch ranker requires Basic Pitch and a recognized synth stem")
     if method == "dsp" and (recording_path is None or checkpoint is not None):
         raise ValueError("DSP requires --recording and uses no checkpoint")
     if method == "basic-pitch" and checkpoint is None:
@@ -120,7 +135,14 @@ def transcribe_stems(
     if not 4 <= tempo <= 300:
         raise ValueError("MIDI tempo must be in 4..300")
 
-    model = BasicPitch(checkpoint, stage_error=AudioStageError) if checkpoint is not None else None
+    model = None
+    if checkpoint is not None:
+        if synth_pitch_ranker:
+            model = BasicPitch(checkpoint, stage_error=AudioStageError, synth_pitch_ranker=True)
+        elif synth_pitch_combined:
+            model = BasicPitch(checkpoint, stage_error=AudioStageError, synth_pitch_combined=True)
+        else:
+            model = BasicPitch(checkpoint, stage_error=AudioStageError)
     bars, meter, steps = grid(timeline, duration) if model is None else ([], 0, 0)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as temporary:
@@ -173,6 +195,8 @@ def transcribe_stems(
                 "transcription": {
                     "method": method,
                     "checkpoint_sha256": SHA256 if model else None,
+                    **({"synth_pitch_ranker": True} if synth_pitch_ranker else {}),
+                    **({"synth_pitch_combined": True} if synth_pitch_combined else {}),
                 },
                 "midi_tempo_bpm": tempo,
                 "midi_tempo_basis": (
@@ -202,6 +226,7 @@ def write_candidates(
     layers = []
     writer = SourceMidiWriter(family_for=source_family)
     transcriber = GridTranscriber(family_for=source_family)
+    mixed_guitars = sw_guitar_stems(bundle)
     for layer_id in layer_ids:
         audio_path = Path(bundle["stem_paths"][layer_id])
         samples = decode(audio_path)
@@ -211,7 +236,11 @@ def write_candidates(
             kind = "quantized_source_candidates"
             evidence = {key: value for key, value in evidence.items() if key != "hist"}
         else:
-            spans = model.predict(samples, family=source_family(layer_id))
+            family = source_family(layer_id)
+            if layer_id in mixed_guitars:
+                spans = model.predict(samples, family=family, guitar_from_mix=True)
+            else:
+                spans = model.predict(samples, family=family)
             kind = "raw_model_spans"
             evidence = {}
         spans = [

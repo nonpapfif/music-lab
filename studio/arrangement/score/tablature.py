@@ -7,6 +7,7 @@ from xml.etree import ElementTree as ET
 from arrangement.domain import Record
 from arrangement.percussion_parts import performed_bars
 from arrangement.score.clock import ScoreClock
+from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.markings import ScoreMarkings
 from arrangement.score.notation import element
 
@@ -93,7 +94,17 @@ def tab_pdf(
         row = rows.get(number)
         fermatas = marks.fermatas.get(number, set())
         if row:
-            fermatas = fermatas | set(phrases[row["phrase"]].get("fermatas", []))
+            phrase = phrases[row["phrase"]]
+            fermatas = fermatas | set(phrase.get("fermatas", []))
+            for (step, _), technique_labels in guitar_marks(
+                phrase,
+                row,
+                clock.cell_lengths[index],
+                enabled=source.get("guitar_palm_mute") is True,
+                pull_off_enabled=source.get("guitar_pull_off") is True,
+            ).items():
+                string = row["technique"][step]["string_fret"][0][0]
+                labels.append(f"Step {step + 1} / string {string}: {' '.join(technique_labels)}")
         labels.extend(f"Step {step + 1}: fermata" for step in sorted(fermatas))
         cue_lines = simpleSplit("  |  ".join(labels), "Helvetica", 8, width - 115) if labels else []
         block = 80 + max(0, len(cue_lines) - 1) * 10

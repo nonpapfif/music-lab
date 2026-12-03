@@ -13,6 +13,7 @@ from arrangement.domain import Cells, Record
 from arrangement.percussion_parts import performed_bars
 from arrangement.playability import source_family
 from arrangement.score.clock import ScoreClock
+from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.live_effects import measured_cues
 from arrangement.score.markings import ChordMark, ScoreMarkings, key_signature
 from arrangement.score.performance import Tracks, sounding_events
@@ -131,6 +132,7 @@ def bar_notes(
     lyrics: list[str | None] | None = None,
     flats: bool = False,
     part_id: str = "",
+    guitar_articulations: dict[tuple[int, int], list[str]] | None = None,
 ) -> None:
     partial = measure.get("implicit") == "yes"
     for start, length, note_type in rhythmic_spans(
@@ -185,14 +187,22 @@ def bar_notes(
                 element(note, "staff", staff)
             string_fret = fingering.get((position, n)) if fingering and n is not None else None
             fermata = not j and fermatas and start + length - 1 in fermatas
-            if types or string_fret or fermata:
+            articulations = (
+                guitar_articulations.get((start, n), [])
+                if guitar_articulations and n is not None and "stop" not in types
+                else []
+            )
+            if types or string_fret or fermata or articulations:
                 notation = ET.SubElement(note, "notations")
                 for kind in types:
                     ET.SubElement(notation, "tied", type=kind)
-                if string_fret:
+                if string_fret or articulations:
                     technical = ET.SubElement(notation, "technical")
-                    element(technical, "string", string_fret[0])
-                    element(technical, "fret", string_fret[1])
+                    if string_fret:
+                        element(technical, "string", string_fret[0])
+                        element(technical, "fret", string_fret[1])
+                    for label in articulations:
+                        element(technical, "other-technical", label)
                 if fermata:
                     ET.SubElement(notation, "fermata")
             if not j and n is not None and lyrics and lyrics[start]:
@@ -477,6 +487,13 @@ def score_xml(
                     lyrics=lyrics,
                     flats=flats,
                     part_id=part_id,
+                    guitar_articulations=guitar_marks(
+                        phrase,
+                        assignment,
+                        times,
+                        enabled=src.get("guitar_palm_mute") is True,
+                        pull_off_enabled=src.get("guitar_pull_off") is True,
+                    ),
                 )
             offset += len(times)
     ET.indent(root)

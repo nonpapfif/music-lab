@@ -18,6 +18,11 @@ uv run --locked python -m minifreak_lab.matcher reference.wav performance.mid \
 ```
 
 The matcher compares 48 kHz render features and opens saved candidates on fresh plugin instances.
+For a mixed or residual-heavy reference, opt in with `--factory-ranking shared`.
+For an aligned set of ten Mega53 separated outputs, `--factory-ranking separated --stem-map
+stems.json` applies the frozen multi-stem ranker to factory retrieval. The original default,
+fine search and reload validation scores are unchanged.
+See the [retrieval benchmark](research/README.md).
 Check `outputs/my-match/manifest.json` for the ranking and reload evidence. The run also saves
 editable A/B presets and candidate WAVs. Use the same timeline origin for the WAV and MIDI and
 a fresh output directory on every run. For a repeatability check, rerun an archived phrase with
@@ -69,6 +74,82 @@ PY
 Pitch intervals inferred from separated stems are candidates. Harmonies and Doubler settings
 are suggestions for recreating the vocal parts.
 
+## Vocal FX analysis
+
+The on-demand `vocal_fx` CLI measures a bounded excerpt of an existing vocal stem. It keeps
+the left/right relationship, fits decay after vocal offsets, measures coherent echoes, estimates
+F0 and side/lead pitch intervals, and summarizes dynamics and spectral balance. FFmpeg and
+the existing Tone NumPy environment are sufficient for inference.
+
+```sh
+work=$(mktemp -d)
+uv run --locked python -m vocal_fx /path/to/vocals.flac "$work/estimate.json" \
+  --start 51.8 --duration 14.5 --bpm 120 \
+  --calibration /Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/calibration.json
+python3.12 -c 'import json, sys; from pathlib import Path; from mantra_presets import build_mantra; build_mantra(Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3]))["mantra_fields"])' \
+  "/Library/Audio/Presets/Neural DSP/Mantra/Default.xml" "$work/Candidate.xml" "$work/estimate.json"
+```
+
+Use a new output JSON and preset path. Without `--calibration`, the command uses the limited
+signal-only baseline, not the validated calibrated estimator. The external calibration is generated
+by the [benchmark recipe](documentation/vocal-fx-analysis.md); it is not downloaded automatically.
+The report includes measurements, per-effect candidate presence, parameter estimates and their
+methods, source and calibration hashes, and a `mantra_fields` dictionary accepted by
+`build_mantra`. A prior-based estimate is a starting setting rather than an identified knob.
+Use `--bpm` only with a known tempo; the nearest note value is reported separately from free delay
+time. A supplied `--key` is a known Major tonic (C=0) and permits a scale-based harmony candidate.
+The builder translates the C-based tonic into Mantra's A-based stored key and synchronizes
+the global scale with the current-version custom-scale mirror; the legacy single-scale
+layout remains supported.
+
+The candidate uses Hall, Analog Delay, Chorus, Tube compression and a fixed high shelf as
+approximation families. It is not a reconstruction of the original mixing session. A recording
+with natural backing vocals, instrument leakage or room reverb may produce similar measurements.
+The source-only inverse problem is especially ambiguous for pitch correction strength,
+compression, EQ and saturation. Audition the result on a mono lead and check output level,
+including the template's retained limiter. Human listening remains pending.
+
+The reviewed schema-3 calibration corrects the AU high-shelf render flags and uses joint
+chromatic/scale interval hypotheses. Effect-presence macro-F1 is 0.685 on 168 held-out
+renders; delay-time MAE is 19.8 ms. On a fresh 64-clip singer-disjoint harmony challenge,
+exact mode-plus-interval accuracy rose from 0.484 to 0.859 and mode accuracy from 0.750
+to 0.859 versus the original calibration. On 32 newly separated challenge clips, exact
+mode-plus-interval accuracy rose from 0.469 to 0.844. Direction accuracy remained 1.0.
+These results
+do not establish exact studio settings; see the benchmark recipe and external report.
+
+For separated vocal phrases, opt in to the frozen second-round Tune asset:
+`/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-tune-separated-v4.json`.
+Use it explicitly as `--calibration`. Schema 4 applies only the Tune detector and
+attack estimate over schema 3. All other effect estimates, thresholds, and harmony
+decisions retain schema-3 behavior. The original signal-only and schema-3 paths
+remain available.
+
+On 72 held-out separated clips, Tune F1 increased from 0 to 0.476 (5/16 positives,
+0/56 false positives). Tune attack MAE decreased from 0.290 to 0.132.
+Paired singer-bootstrap 95% improvement intervals were [0.222, 0.667] and
+[0.125, 0.189]. The detector missed all eight weak/medium attacks and eleven
+positives overall. Its evidence supports auditioning strong correction on
+similar separated phrases. Use schema 3 for the earlier sustained-vowel domain.
+False positives are singer-dependent: at 30-second analysis duration, one of six
+earlier clean-phrase singers (vocadito_2) triggered Tune on 10 of 24 untuned clips,
+and two of four earlier clean sustained-vowel singers triggered Tune on untuned clips.
+The vocadito_2 false-positive rate after separation is unverified. Treat each
+positive Tune detection as a candidate to audition.
+The asset SHA-256 is recorded in the experiment's `REPORT.md`.
+The corrected-key separated rerun retained the same Tune counts and attack MAE.
+The corrected experimental known-key harmony joint result fell from 24/24 to
+22/24, supporting retention of schema-3 harmony.
+
+The full second-round and clean-only calibrations remain research artifacts.
+The working EQ and harmony controls continue to use schema 3. See the
+[second-round recipe](documentation/vocal-fx-analysis.md#second-round)
+for the corrected AU root convention, experimental score tables, and replay commands.
+
+With a confirmed Natural Minor key, use `--key 9 --key-mode minor` for A minor.
+The supplied tonic and mode determine the preset scale for a diatonic candidate.
+The `harmony_scale` estimate indicates chromatic (0) or diatonic (1).
+
 ## Mantra measurements
 
 Use macOS, Apple's command-line tools, the installed Mantra Audio Unit, and the optional
@@ -112,6 +193,9 @@ while preserving existing permission bits. The replacement omits the old file's 
 and extended attributes. Hard links continue to point to the old file. For an output symlink,
 the codec keeps the link and replaces its existing referent. It rejects dangling output symlinks.
 The destination directory must allow creating the temporary file and replacing the target.
+For repeated field names, a tag-qualified name such as `voicePair1.voice1Interval` selects
+exactly one matching tag/field. A literal field name still takes precedence, and ambiguous
+plain or qualified matches are rejected.
 
 ## Quad Cortex native automation
 
@@ -149,6 +233,433 @@ Read the usage guide before operating the device. The supervised 2026-12-02 inve
 confirmed standard-8 MIDI addressing and scene selection using a one-off sender. The new helper
 and its first actual save/reload still require supervised hardware validation; sound and level
 remain unverified.
+
+## Guitar stem effect candidates
+
+Analyze a mono or stereo guitar estimate locally using the existing Tone runtime.
+The command reads one 1–60 second window and emits JSON; no Quad Cortex connection
+or preset write is involved.
+
+```sh
+uv run --locked python -m guitar_fx /path/to/guitar.flac --start 30 --duration 10 --bpm 105
+```
+
+For the measured candidate, pass a locally fitted model JSON explicitly:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+uv run --locked python -m guitar_fx /path/to/guitar.flac --duration 10 \
+  --bpm 105 --model "$experiment/guitar_fx_model.json"
+```
+
+The 2026-12-03 benchmark improved the ten-head mean balanced accuracy from 42.7% to
+68.9% on 560 controlled held-out GuitarSet pickup renders (67.5% on the persisted WAVs,
+versus 42.7% rules). It did not improve the AU
+transfer score (73.4% rules versus 69.6% fitted) and separation reduced the fitted
+score. The model is therefore opt-in and its real-stem output remains pending listening.
+The signal-only rules are a diagnostic baseline, not a verified FX transcription.
+Measurements include crest, spectral envelope and percentiles, side-energy fraction,
+periodicity and echo recurrence. The candidate chain uses the native QC catalog and the
+existing guitar recipe. Its block values require level-matched listening on the user's
+instrument; they are not recovered plugin parameters. Supply recording BPM explicitly
+to derive a potential delay subdivision.
+
+The local benchmark in `research/guitar_fx_evaluate.py` renders published pickup recordings
+through controlled settings with source-disjoint training, tuning and test data.
+Use a separate experiment directory for datasets, render audio, model JSON and results:
+
+```sh
+experiment=/path/to/new/experiment
+mkdir -p "$experiment"/{data,renders,logs}
+python3 research/guitar_fx_data.py "$experiment/data/guitarset"
+PYTHONPATH=. uv run --locked python research/guitar_fx_evaluate.py "$experiment"
+PYTHONPATH=. uv run --locked python research/guitar_fx_evaluate.py "$experiment" --score-files
+```
+
+The data helper uses a pinned CC BY 4.0 GuitarSet pickup mirror; training, tuning and
+test are disjoint by original player. The test metrics and item-level labels/predictions
+are saved under the experiment directory. `--score-files` uses the frozen model and
+persisted held-out WAVs, without fitting. See the experiment's `REPORT.md` for tolerances,
+AU/BS Roformer/agy checks, limitations, and the four existing song-stem candidates.
+The model JSON includes training features and fitted coefficients, so do not put it or
+rendered audio in Git. No device control is implemented in this analyzer.
+
+### Real-plugin and separated-domain benchmark
+
+Round 2 uses the same player-disjoint GuitarSet sources, re-read at four seconds,
+and actual Nolly X, Cory Wong X and Tim Henson X AU settings with exact readback
+receipts. The five shared effect-presence heads have compatible labels across the
+synthetic, AU and separated domains. The independently fitted subtype heads remain
+hypotheses; an AU reverb switch does not supply a room/hall ground truth. Nominal
+amp and cab dial probes do not imply a universal QC gain or physical cabinet setting.
+
+The tuning-selected separation-trained RBF-capable model improved the common
+five-head balanced recall on the 240 held-out real-plugin AU clips from 47.77% to
+72.54%, and on 120 separated held-out clips from 46.06% to 70.04% (60 AU and
+60 synthetic origins). Original comparable-label balanced recall increased from
+64.81% to 76.46% on AU and 36.00% to 59.66% after separation. The experiment
+retains four predeclared alternatives and the frozen Round-1 comparison.
+Exact numeric/subtype parameters are still uncertain, including delay-time accuracy.
+The opt-in artifact is:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+uv run --locked python -m guitar_fx /path/to/guitar.flac --model "$experiment/round2/models/selected-model.json"
+```
+
+The version-2 fitted-model format supports presence gating and optional nonlinear
+ridge heads. The old version-1 artifact remains supported. The CLI uses the saved
+model's benchmark window when no duration is specified; a different window is flagged.
+Nothing applies presets or changes the default separation route.
+
+The experiment uses the established external experiment root and installed runtime:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+for plugin in Nolly 'Cory Wong' 'Tim Henson'; do
+  PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --plugin "$plugin"
+done
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" \
+  --backing /path/to/slakh-test-excerpts
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+PYTHONPATH=. uv run --locked python research/run_guitar_fx_separation.py "$experiment"
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --collect-separated
+PYTHONPATH=. uv run --locked python research/guitar_fx_round2_fit.py "$experiment"
+```
+
+The separator command requires the shared queue/lock to permit this worker and
+respects queued turns; it may return 75 when another worker is reserved or waiting.
+Only an explicitly supervisor-granted multi-batch turn permits `--exclusive-window`;
+that option still keeps the 60-minute lock limit and requeues pending work.
+Resume pending batches only when authorized by the queue. The 280 prepared mix
+windows have disjoint player and backing-track splits. All receipts, rendered audio,
+fitted models and per-domain scored items remain in `round2/` outside Git.
+The two-domain `--no-sep` ablation is a separate comparison, not a substitute for
+the measured separated-domain benchmark.
+
+### Detailed delay, modulation and gain candidates (opt-in)
+
+Round 3 adds a targeted estimator to the established four-second v2 artifact:
+whitened autocorrelation and cepstral recurrence for delay, modulation spectra
+and harmonic/nonlinear features. The frozen first-wave model was selected only
+on the existing tuning players, including actual separated training stems and
+short-note augmentation. No defaults or device actions change.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+uv run --locked python -m guitar_fx /path/to/guitar.flac --bpm 120 \
+  --model "$experiment/selected-model.json"
+```
+
+The first wave improves delay within 30 ms on the 120 separated clips from
+9.5% to 64.3% of labelled delay examples, and the correct subdivision with
+delay presence from 6.5% to 41.9%. It improves exact four-family agreement on
+72 IDMT guitar notes (23.6% to 40.3%) and 195 independently recorded EGFxSet
+hardware-effect notes (3.1% to 5.6%). AU delay tolerance improves from 10.8%
+to 54.2%, but mean absolute error worsens because of large outliers. Real
+modulation rate and nominal gain remain unreliable; hardware class accuracy
+is still low. The reported nominal amp-gain fraction is a fitted AU control
+coordinate, not a recovered physical or QC knob. It is kept separate from the
+QC starting chain. All candidates remain pending user listening.
+
+The reusable benchmark reads the prior frozen splits and writes only to a new
+experiment directory. Obtain the IDMT outer archive from
+[Zenodo](https://zenodo.org/records/7544032) under CC BY-NC-ND 4.0 (evaluation
+only) and extract its nested `Gitarre monophon.zip`. The
+[EGFxSet](https://zenodo.org/records/7044411) helper reads a deterministic
+subset directly from official ZIP byte ranges and verifies each member's CRC.
+Keep both datasets, generated audio, model JSON, and scores outside Git.
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+experiment=/path/to/new/experiment
+mkdir -p "$experiment"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/data/egfx/official"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/data/idmt/sample" \
+  --idmt-archive "/path/to/Gitarre monophon.zip"
+uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" fit
+uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" test
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
+  "$experiment/data/egfx/official/manifest.json" egfx
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
+  "$experiment/data/idmt/sample/manifest.json" idmt
+```
+
+The separate fresh AU-setting grid reuses the same disjoint player splits,
+but independently renders new readback-verified configurations. Run train,
+tune, fit, then test and score in that order. Installed AUs are used offline.
+
+```sh
+for stage in train tune fit test score; do
+  uv run --locked python -m research.guitar_fx_au_grid3 "$experiment" "$prior" "$stage"
+done
+```
+
+The expanded configuration artifact is separately opt-in at
+`$experiment/au-grid/selected-model.json`. On 288 fresh AU clips (36 new
+configurations and held-out players), delay MAE improves 85.0 to 52.4 ms,
+feedback MAE 0.071 to 0.065, mix 0.096 to 0.071, and nominal amp gain fraction
+0.168 to 0.148. Modulation rate is still a weak target. A held-out physical
+Marshall gain sweep shows improved within-phrase relative gain ordering,
+not improved absolute dial recovery. For this independent probe:
+
+```sh
+uv run --locked python -m research.guitar_fx_real_data "$experiment/marshall" --marshall
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment/au-grid" "$prior" \
+  "$experiment/marshall/manifest.json" marshall
+```
+
+A final, separately tuned stereo/cepstral rate head adds interchannel phase
+and time-varying comb-filter evidence. On a second fresh Cory Wong setting
+holdout (80 active-rate labels), its MAE improves 0.779 to 0.723 Hz; within
+0.5 Hz coverage declines 43.8% to 36.3%. Repeated assessments of earlier
+AU and EGFxSet examples improve MAE, but IDMT rate estimates regress.
+This remains an optional candidate, not a universally reliable rate measurement.
+
+```sh
+uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior"
+uv run --locked python -m research.guitar_fx_mod_rate3 "$experiment" "$prior" --test
+uv run --locked python -m guitar_fx /path/to/guitar.flac \
+  --model "$experiment/mod-rate/selected-model.json"
+```
+
+For existing nonstandard dataset locations, pass `--egfx-manifest PATH` and
+`--idmt-manifest PATH` to the rate test command.
+
+See the external experiment's `REPORT.md` for numeric tolerances, coverage,
+paired per-item evidence and limits. The original v1/v2 artifacts still run.
+
+
+### Real-recording family adaptation (opt-in)
+
+Round 4 learns drive, modulation, delay and reverb presence and active
+subtype from real monophonic recordings in addition to the original
+synthetic, AU and actual separated training data. A learned note-like
+audio gate abstains on other passages and returns the earlier v3
+hypotheses. The scalar heads are unchanged, but a changed active-family
+hypothesis can affect whether the CLI reports that family's scalar.
+This is not a complete multi-effect classifier for a live mix.
+
+The physical-instrument folds are distinct: the mixed artifact learns
+IDMT Schecter and EGFxSet Stratocaster notes and is tested on IDMT
+Chester notes. The cross-hardware artifact never learns from EGFxSet
+and is tested on new EGFxSet notes. Bass instruments and the original
+controlled tuning player guide selection. IDMT does not provide
+performer identities, and EGFxSet uses one physical guitar; we cannot
+claim player-disjoint performance or split EGFxSet by pickup as if
+pickups were independent instruments.
+
+The local experiment contains frozen source data manifests, official
+archive CRC receipts and audio/model hashes. Reuse the original
+round-3 data and rate-model artifact, including its fresh AU setting
+receipts. In a fresh experiment directory, make the already obtained
+second IDMT inner archive available at
+`$experiment/data/idmt2/Gitarre monophon2.zip` and the measured cabinet
+and room IRs at `$experiment/data/ir/` as described in the round-4
+report. The bass stage uses the already downloaded outer archive
+prefix. Keep dataset audio, model artifacts and experiment results local
+and outside Git; see publisher licenses in the report.
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+experiment=/path/to/new/experiment
+for stage in freeze idmt-first idmt-second bass egfx; do
+  uv run --locked python -m research.guitar_fx_real_round4_data "$experiment" "$prior" "$stage"
+done
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" prepare
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" fit
+uv run --locked python -m research.guitar_fx_round4 "$experiment" "$prior" test
+```
+
+The first selected artifacts improved real family agreement, but a
+few controlled false routes reduced joint delay tolerance. The
+conservative confirmation repeats the same training/tuning protocol
+with the largest predeclared gate margin (0.1) and new real dry-note
+keys. Use another fresh directory with the same cabinet/room IRs and
+second IDMT inner archive in its data folder:
+
+```sh
+confirm=/path/to/new/confirmation
+uv run --locked python -m research.guitar_fx_real_round4_data "$confirm" "$prior" freeze \
+  --exclude-split "$experiment/split.json"
+for stage in idmt-first idmt-second bass egfx; do
+  uv run --locked python -m research.guitar_fx_real_round4_data "$confirm" "$prior" "$stage"
+done
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" prepare
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" fit --minimum-margin 0.1
+uv run --locked python -m research.guitar_fx_round4 "$confirm" "$prior" test --fresh-au
+```
+
+The conservative mixed candidate improves exact four-family agreement
+on 960 new held-out IDMT Chester notes from 25.3% to 69.2% (+43.9
+percentage points; paired dry-note cluster 95% interval +40.6 to
++47.0 pp). All 1,304 controlled predictions, including the original
+AU/separated sets and the separate rate-setting grid, remain equal
+to v3. The separately fitted cross-hardware artifact improves fresh
+EGFxSet notes from 9.2% to 26.2% (paired interval +11.3 to +23.1 pp);
+all measured controlled scalar and exact-family metrics remain equal,
+with one improved separated reverb decision. Hardware-note accuracy
+is still weak. Use the conservative mixed candidate for audition;
+neither candidate changes the default signal rules, stem audio, or
+any device. Pass the local artifact explicitly:
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-4
+uv run --locked python -m guitar_fx /path/to/guitar.wav \
+  --model "$experiment/conservative/mixed/selected-model.json"
+```
+
+The output includes
+a routing score and active-routing indicator under `measurements`.
+The external report specifies the exact family accuracy, paired
+dry-note cluster confidence intervals, controlled non-regression
+checks and unresolved real-hardware limitations.
+
+## Guitar tone inverse matching (opt-in)
+
+Unlike the effect classifier, `guitar_tone_match` renders candidate amp, cab/mic, drive,
+compression and post-FX settings against an actual reference stem. It uses macOS,
+the installed Archetype Nolly X Audio Unit, Pedalboard, and the existing Tone runtime.
+It never invokes Cortex Control, MIDI, or a preset save. For a useful comparison,
+record your own clean DI of the same part, with no effects. Select a short window
+with representative playing and note decays.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
+  /Volumes/external/music/outputs/my-new-tone-match \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --start 30 --duration 4 --di /path/to/played-dry.wav --di-start 0
+```
+
+Without a matching own DI, prepare a manifest of dry guitar recordings whose
+performances do not overlap the reference. Each row has a path (absolute or
+relative to the manifest), and an optional id. The CLI chooses a coarse
+spectral-range/articulation match starting at one second. Similarity cannot
+identify whether a processed reference came from the same performance.
+Do not offer the reference's original dry recording as a candidate.
+
+For example, when the reference is known to be from held-out GuitarSet players
+04/05, use only the earlier training players as a probe library. Do not use
+the full dataset manifest. Choose a new manifest path:
+
+```sh
+library=/path/to/new/disjoint-di-library.json
+uv run --locked --offline python -c \
+  'import json, sys; print(json.dumps([r for r in json.load(open(sys.argv[1])) if r["split"] == "train"]))' \
+  "$experiment/guitar-fx/data/guitarset/manifest.json" > "$library"
+
+uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
+  /Volumes/external/music/outputs/my-new-library-match \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --probe-library "$library"
+```
+
+For a known original DI, pass its `--reference-di-id ID` (requires IDs on every
+library row), its `--reference-di-sha256 SHA256`, or both; candidates matching
+either are excluded before ranking. A known original DI hash also prevents
+using that file as an explicit `--di`. Identical reference file hashes are
+always excluded. Unknown provenance, transformed copies with an unknown
+original hash, and aliases with different IDs cannot be reliably detected.
+The output labels library selection as `library_di` and records
+`probe_independence: unverified` even when known original IDs/hashes are excluded.
+
+The `GUITAR_TONE_DI_LIBRARY` environment variable can supply the manifest.
+Use a fresh output directory. The default input convention is RMS 0.12 with a peak
+guard; `--preserve-di-level` uses the recorded level of a calibrated own DI instead.
+Neither convention identifies the original guitar or its input gain. Mono references
+are compared to folded mono outputs; no stereo effect is inferred from missing stereo.
+The reference and own DI are truncated to the same available duration before
+estimation and rendering (minimum one second); library probes must cover the
+actual reference window. The receipt distinguishes requested_duration_s,
+actual duration_s and model_window_matches. Use the frozen version-2 model and
+four-second window for the measured comparison. Without `--model`, the rules
+provide the initial candidate. A shortened window or custom budget is outside
+the frozen benchmark.
+
+The output directory contains:
+
+- `match.json`: initial v2 estimates, optimized and quantized AU settings,
+  current installed AU binary hash, full readback, exact candidate trace, and
+  QC listening candidates.
+- `reference.wav`: level-matched original excerpt (different performance if an
+  alternate DI was used).
+- `initial.wav`, `matched.wav`, and `default.wav`: A/B renders of the same probe DI,
+  using the initial projection, best rendered candidate, and fresh AU default.
+
+The loss compares multi-resolution spectral envelopes, level-conditioned spectral
+contrast and harmonic/noise proxies, dynamic distributions, modulation power,
+echo recurrence and natural decay. It does not compare waveforms or assume identical
+notes/phase. Only the active amp-matched cabinet and audible mic controls are
+searched: the AU's independent unlinked cab selector and link-on mic edits were
+acoustically inert in the host probe despite readback. Nolly's four amp families,
+their respective cabinet ordinal, three mic types, mic position/distance, bass/treble,
+native compressor/OD/delay/reverb and Pedalboard chorus (after the AU) are supported.
+Other effects, mids/presence/master, independent cabs, dual cabs and arbitrary routing
+are not recovered; fixed AU controls are retained in the readback.
+
+The `preferred_licensed_blocks` field uses the QC catalog's Nolly plugin-ported block
+names and their required Archetype Nolly X license. The native stock block list is an
+unranked approximate listening alternative, not a measured equivalence. Neither AU
+dial parity nor QC acoustic parity is established by a shared block name.
+No spreadsheet tone tags, unverified model ranking or hardware automation is used.
+
+When verified QC reamp data are available, opt in with `--qc-lookup MANIFEST` and
+`--qc-lookup-input INPUT_ID` (when more than one recorded DI is available).
+The separately developed optional `quad_cortex.reamp_dataset` loader checks the
+capture/input hashes and readback receipts. Only verified fresh rows can enter
+the ranker; historical scenes are test-only. The lookup ranks exact measured settings
+from the selected fixed DI and writes `qc-lookup-best.wav`; it cannot synthesize
+unrecorded stock amp/knob responses or the user's DI. A manual `{"schema": 1,
+"captures": [...]}` manifest can instead provide `device`, `settings`, `path`,
+`start_s`, and `duration_s` per row. With `--qc-lookup-input INPUT_ID`,
+only rows whose `di` field equals that ID are ranked; an absent match is an error.
+Such rows are reported as user-supplied, readback-provenance-unverified audio
+rather than verified QC captures.
+
+Reproduce the different-DI benchmark using new external output:
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+techs=/Volumes/external/music/experiments/accuracy-20261203/tab-strings/independent/manifest.json
+work=/path/to/new/experiment
+mkdir -p "$work"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" freeze \
+  --prior "$prior" --techs "$techs"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" tune \
+  --model "$prior/round2/models/selected-model.json"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" summarize-tune
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" test \
+  --model "$prior/round2/models/selected-model.json"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" summarize-test
+uv run --locked --offline python -m research.guitar_tone_metrics "$work" test
+```
+
+The tuning and held-out splits are disjoint by source/probe player and piece.
+Reused separated windows are actual prior Slakh mixtures and BS Roformer guitar
+estimates, not additive-noise mocks. The original DI and known settings create
+the reference and same-probe oracle only; the search never receives them.
+The tuning-selected 36-render balanced objective reduced clean-reference
+profile distance from 0.2896 to 0.1832 on all 18 different-DI heldout clips
+(paired gain 0.1064, 95% piece-bootstrap interval 0.0578–0.1915), with all 18
+improving. On six actual separated references it reduced clean distance from
+0.2338 to 0.1636 (gain interval 0.0471–0.0835). Independent log-mel distance
+improved from 5.832 to 3.181 dB overall and 4.643 to 2.964 dB after separation.
+Exact nominal amp family improved from 27.8% to 50.0%, while mic identity,
+EQ and compression can worsen. Scores are acoustic proxies, not human
+listening results; equivalent audible tones need not recover unique physical
+settings. A separate 12-scene real Quad Cortex Out 3 capture test on alternate
+Miyavi Telecaster pickup takes reduced normalized-input profile distance from
+0.3942 to 0.3098 (paired slot gain interval 0.0513–0.1209) and independent log-mel
+distance from 8.048 to 5.948 dB. Preserving the recorded DI input level on
+the same 12 scenes reduced profile distance from 0.4033 to 0.3095 and log-mel
+distance from 7.154 to 5.363 dB under the unchanged search configuration.
+All 12 profile distances improved in both modes. Original switches and stock
+amp/cab identities are not uniquely recovered; normalized stock amp name
+matches remain 2/12 and recorded-level matches are 1/12. No new hardware
+capture or PCOM-equivalence proof exists. See the external `guitar-tone-match/REPORT.md`
+for frozen results, scope, paired raw-dial errors, variation floors and both
+real-QC input-level conventions.
 
 ## Verify
 

@@ -51,8 +51,88 @@ for its limits, source coverage cues and the offline MIDI benchmark.
 For the independent key-accuracy research harness and external results, see
 [key accuracy](research/key-accuracy.md).
 
+Full-song recording and Studio section candidates use beat-synchronous spectral
+recurrence, with section role and repetition evidence for rehearsal cues. See
+[section accuracy](research/structure-accuracy.md) for the annotated benchmark.
+
 The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
+The [non-band audio benchmark](research/nonband_audio/README.md) evaluates residual note
+recovery and family attribution on the same frozen separated mixtures through band-live.
+
+For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
+harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and
+release estimator remain the default: the selector improved the independent MiniFreak
+render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
+for the split, commands, measured limitations and review status.
+The [guitar mixture benchmark](research/guitar-mix-notes.md) measures those
+raw notes after default guitar separation on controlled, independently annotated
+electric guitar performances.
+
+The [live-condition benchmark](research/live-transcription.md) adds paired room, crowd,
+spill and codec ablations, and replays aligned cached separator outputs.
+
+For other synth material, `--synth-pitch-combined` selects a separate calibrated
+waveform/neural timing and register combiner with clip-level abstention. The independent
+118-item guard confirmation improved onset F1 (0.491 to 0.589) and conditional register
+MAE (2.870 to 2.546 semitones). It remains opt-in pending broader real-song verification. See [general synth pitch accuracy](research/general-synth-pitch.md).
+
+Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
+path. Model-assisted guitar analysis also saves candidate string probabilities when the local
+pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,
+and unsupported audio formats preserve the original admitted fingering. See
+[the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
+
+On a model-assisted standalone guitar recording explicitly supplied as a guitar stem
+with the same decoded samples as the reference, Studio can add strict palm-mute
+cues by default. Experimental pull-off cues require explicit `--guitar-pull-off`
+(default off) and two retained monophonic attacks on the same realized string,
+with no intervening attack. On fresh player-disjoint Oslo
+protocol windows its actual TAB F1 is 0.320 (4/4 predicted windows correct,
+conditional exact precision 95% interval 39.8–100%). The audited EG-IPT DI
+subset (108 clips) and paired dynamic mic transfer each give clip F1 0.400
+(3/3, interval 29.2–100%). Artificial 50 ms note F1 is 0.560
+(7/7, interval 59.0–100%). These do not measure human note-time or original
+fingering accuracy. Independent review found 33 false pull-offs on four
+Guitar-TECHS P2 alternate-picked scales (3.06/min), exceeding the 0.5/min
+gate; use the option only as a review aid.
+
+Strict default `P.M.` requires the physical damping gate and both raw-note and
+measured attack clocks to agree with the written grid. Fresh recording-disjoint
+AG-PT confirmation gives 16/16 correct (50 ms pitch+onset F1 0.086,
+conditional exact precision 95% interval 79.4–100%); repeated electric
+Guitar-TECHS P2 DI/amp each give 5/6 correct (83.33%, interval 35.9–99.6%).
+Recall is low. The strict policy produced zero false marks on 405 distinct
+IDMT ordinary controls (312 single-note, 88 chord, 5 musical excerpts) and
+on the four P2 scales. The scoped one-sided exact 95% upper bound is 0.737%
+for a similar independent IDMT control file containing at least one false mark
+(0/405), not a per-note or universal performance guarantee.
+The broader experimental `--guitar-palm-mute` policy reaches
+35/41 DI (85.37%, interval 70.8–94.4%), 31/34 amp (91.18%, 76.3–98.1%) and
+43/53 on the first AG-PT test (81.13%, 68.0–90.6%), but some hardware
+transfers remain below 80%. These are point-estimate gates, not population
+precision guarantees. Reanalysis is required for older palm-mute evidence.
+Distinct supplied stems, neural estimates, prepared recording manifests and DSP-only
+analysis abstain, including after changing a prepared session's clock.
+Saved pull-off evidence without an explicit selection does not print.
+Treat all cues as evidence to review, not verified playing instructions. TAB PDFs use step/string cues and MusicXML uses note-linked technical
+text. Notes, timing, fingering, playback and stem audio are unchanged.
+See [round-two guitar motion and palm-mute evaluation](research/guitar-motion.md)
+and the [historical round-one evaluation](research/guitar-technique.md).
+Bends, slides, hammer-ons, vibrato and dead notes remain unmarked.
 
 Run `make check` for model-free tests and the static Python checks.
 See [development and tests](usage.md#development-and-tests) for setup and separate checks.
+
+Studio's estimated score chords use tuning-corrected harmonic chroma, bass context,
+the estimated global key, and a smoothed chord sequence. The mix/single-stem and
+explicit DSP multiple pitched stem routes use separately selected decoder parameters.
+Other multiple pitched stem backends retain the note-grid harmony map pending validation.
+The estimates remain hypotheses;
+supplied chords and existing score key-spelling rules take precedence. See
+[chord recognition accuracy](research/chord-accuracy.md) for the reproducible
+evaluation commands and data scope.
+
+For labelled separation benchmarks and controlled live-like conditions, see
+[the offline research utilities](research/README.md). They use separate external data
+and do not change the default separation path.

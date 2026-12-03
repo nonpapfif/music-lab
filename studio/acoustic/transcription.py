@@ -10,12 +10,13 @@ from .difficulty import assess_difficulty
 from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
 from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .instruments import source_family, source_name
+from .nonband import NONBAND_CORE_RATIOS, residual_notes
 from .note_grid import NearestNoteGrid
 from .note_model import BasicPitch, NoteModel, NoteSpan
 from .percussion import percussion_grid
 from .transcription_instruments import source_family as transcription_family
 
-PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
+PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", *NONBAND_CORE_RATIOS})
 
 ROLES = {
     "vocals": "melody",
@@ -62,6 +63,13 @@ class GridTranscriber:
         ambiguous_bass: dict[int, dict[str, float]] | None = None,
         family_for: Callable[[object], str | None] = source_family,
         tsumugi_spans: list[NoteSpan] | None = None,
+        residual_comparison: list[Audio] | None = None,
+        model_spans: list[NoteSpan] | None = None,
+        dedicated_guitar: bool = False,
+        guitar_baseline: list[NoteSpan] | None = None,
+        guitar_from_mix: bool = False,
+        guitar_palm_mute: bool = False,
+        guitar_pull_off: bool = False,
     ):
         self.model = model
         self.mix = mix
@@ -69,6 +77,13 @@ class GridTranscriber:
         self.ambiguous_bass = ambiguous_bass or {}
         self.family_for = family_for
         self.tsumugi_spans = tsumugi_spans
+        self.residual_comparison = residual_comparison or []
+        self.model_spans = model_spans
+        self.dedicated_guitar = dedicated_guitar
+        self.guitar_baseline = guitar_baseline
+        self.guitar_from_mix = guitar_from_mix
+        self.guitar_palm_mute = guitar_palm_mute
+        self.guitar_pull_off = guitar_pull_off
 
     def transcribe(
         self,
@@ -94,12 +109,33 @@ class GridTranscriber:
         )
         # Model aliases must not replace the original arrangement family or role.
         model_family = transcription_family(name) if isinstance(self.model, BasicPitch) else family
-        specialist = self.model if model_family in PITCHED_MODEL_TRACKS else None
         tsumugi = self.tsumugi_spans is not None
+        specialist = self.model if not tsumugi and model_family in PITCHED_MODEL_TRACKS else None
         if self.tsumugi_spans is not None:
             spans = self.tsumugi_spans
+        elif isinstance(specialist, BasicPitch) and self.model_spans is not None:
+            spans = self.model_spans
         elif isinstance(specialist, BasicPitch):
-            spans = specialist.predict(x, family=model_family)
+            if model_family == "guitar" and self.guitar_from_mix:
+                spans = specialist.predict(
+                    x,
+                    family=model_family,
+                    guitar_from_mix=True,
+                    guitar_baseline=self.guitar_baseline,
+                )
+            elif model_family == "guitar" and self.guitar_baseline is not None:
+                spans = specialist.predict(
+                    x, family=model_family, guitar_baseline=self.guitar_baseline
+                )
+            else:
+                spans = specialist.predict(x, family=model_family)
+            if model_family in NONBAND_CORE_RATIOS:
+                spans = residual_notes(
+                    spans,
+                    x,
+                    self.residual_comparison,
+                    minimum_ratio=NONBAND_CORE_RATIOS[model_family],
+                )
         else:
             spans = specialist.predict(x) if specialist else []
         grid = (
@@ -363,6 +399,24 @@ class GridTranscriber:
                     backing, candidate["continuations"], starts, end, bar["beats"], "backing"
                 )
 
+        if (
+            self.dedicated_guitar
+            and isinstance(specialist, BasicPitch)
+            and model_family == "guitar"
+            and origin == "user_supplied"
+        ):
+            from .guitar_techniques import (
+                add_motion_evidence,
+                add_strict_palm_evidence,
+                add_technique_evidence,
+            )
+
+            if self.guitar_palm_mute:
+                add_technique_evidence(x, phrases, timeline, spans)
+            else:
+                add_strict_palm_evidence(x, phrases, timeline, spans)
+            if self.guitar_pull_off:
+                add_motion_evidence(x, phrases, timeline, spans)
         return {
             "phrases": phrases,
             "chords": chords,

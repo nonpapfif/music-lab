@@ -7,7 +7,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 from statistics import fmean, median, pstdev
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 
@@ -28,11 +28,13 @@ from minifreak_lab.match_render import (
     RenderConfig,
     write_raw_wav,
 )
-from minifreak_lab.matcher import CachedRender, Candidate, RenderCache, _evaluate
+from minifreak_lab.matcher import CachedRender, Candidate, RenderCache, _evaluate, _search
 from research.synth_search_data import RATE, dump
 
 # Stage 1 compares all objectives at the same budget. Stage 2 compares the tuning winner
 # to its extended budget. Clean balanced perceptual distance is fixed before tuning.
+SearchName = Literal["balanced", "masked", "baseline", "legacy"]
+LEGACY_BUDGET = 24
 OBJECTIVE_BUDGET = 36
 EXTENDED_BUDGET = 72
 OBJECTIVE_CHOICES: tuple[Objective, ...] = ("baseline", "balanced", "masked")
@@ -41,7 +43,7 @@ BOOTSTRAP_COUNT = 2000
 SEARCH_CODE = Path(__file__).parents[1] / "minifreak_lab/match_refine.py"
 
 
-def config_id(objective: Objective, budget: int) -> str:
+def config_id(objective: SearchName, budget: int) -> str:
     return f"{objective}-{budget}"
 
 
@@ -206,7 +208,7 @@ def evaluate_query(
     out: Path,
     segment: dict[str, Any],
     ranked: list[tuple[Candidate, PatchInspection]],
-    configs: list[tuple[Objective, int]],
+    configs: list[tuple[SearchName, int]],
 ) -> str:
     ident = str(segment["id"])
     baseline, inspection = ranked[0]
@@ -232,16 +234,22 @@ def evaluate_query(
             continue
         directory.mkdir(parents=True, exist_ok=False)
         before = cache.render_count
-        revised, edits, tuning = refine(
-            baseline,
-            renderer,
-            inspection,
-            ref,
-            budget,
-            factory,
-            lambda e: _evaluate(cache, baseline.artifacts.preset, e, ref),
-            objective=objective,
-        )
+        if objective == "legacy":
+            revised, edits, tuning = _search(
+                cache, baseline, inspection, ref, budget, "full", factory
+            )
+            tuning["reason"] = "legacy_edit_selected" if edits else "legacy_no_edit"
+        else:
+            revised, edits, tuning = refine(
+                baseline,
+                renderer,
+                inspection,
+                ref,
+                budget,
+                factory,
+                lambda e: _evaluate(cache, baseline.artifacts.preset, e, ref),
+                objective=objective,
+            )
         dump(directory / "search.json", tuning)
         found.append((directory, revised, edits, tuning, cache.render_count - before))
     if not found:
@@ -414,7 +422,7 @@ def accept_refinement(metrics: dict[str, Any]) -> bool:
 
 
 def run(
-    root: Path, out: Path, split: str, configs: list[tuple[Objective, int]], workers: int
+    root: Path, out: Path, split: str, configs: list[tuple[SearchName, int]], workers: int
 ) -> None:
     out.mkdir(parents=True, exist_ok=True)
     pairs, failed = build_pairs(root, out, split)
@@ -450,10 +458,10 @@ def run(
         )
 
 
-def choose(out: Path, configs: list[tuple[Objective, int]]) -> tuple[Objective, int]:
+def choose(out: Path, configs: list[tuple[SearchName, int]]) -> tuple[SearchName, int]:
     """Prefer lower clean perceptual error; penalize settings-error regressions in ties."""
 
-    def rank(config: tuple[Objective, int]) -> tuple[float, float, int]:
+    def rank(config: tuple[SearchName, int]) -> tuple[float, float, int]:
         metrics = json.loads((out / config_id(*config) / "summary.json").read_text())["metrics"]
         return metrics["clean_balanced"]["delta"], metrics["edited_mae"]["delta"], config[1]
 
@@ -462,21 +470,25 @@ def choose(out: Path, configs: list[tuple[Objective, int]]) -> tuple[Objective, 
 
 def freeze(root: Path, out: Path) -> None:
     tune = out / "tune"
-    initial = [(objective, OBJECTIVE_BUDGET) for objective in OBJECTIVE_CHOICES]
+    initial: list[tuple[SearchName, int]] = [
+        (objective, OBJECTIVE_BUDGET) for objective in OBJECTIVE_CHOICES
+    ]
     winner = choose(tune, [c for c in initial if c[0] != "baseline"])
-    configs = [winner, (winner[0], EXTENDED_BUDGET)]
+    configs: list[tuple[SearchName, int]] = [winner, (winner[0], EXTENDED_BUDGET)]
     selected = choose(tune, configs)
     dump(
         out / "frozen.json",
         {
             "objective": selected[0],
             "budget": selected[1],
-            "weights": OBJECTIVES[selected[0]],
+            "weights": OBJECTIVES[cast(Objective, selected[0])],
+            "legacy_control": {"method": "full", "budget": LEGACY_BUDGET},
             "tuning_objective_winner": winner[0],
             "selection_rule": "minimum paired clean balanced delta",
             "search_code_sha256": sha(SEARCH_CODE),
             "split_sha256": sha(root / "split.json"),
             "test_mixture_sha256": sha(root / "test/manifest.json"),
+            "legacy_control_sha256": sha(Path(__file__).parents[1] / "minifreak_lab/matcher.py"),
             "tuning_summaries": {
                 config_id(*c): sha(tune / config_id(*c) / "summary.json")
                 for c in [*initial, configs[1]]
@@ -546,7 +558,9 @@ def main() -> None:
     args = parser.parse_args()
     root, out = args.data, args.out
     out.mkdir(parents=True, exist_ok=True)
-    initial = [(objective, OBJECTIVE_BUDGET) for objective in OBJECTIVE_CHOICES]
+    initial: list[tuple[SearchName, int]] = [
+        (objective, OBJECTIVE_BUDGET) for objective in OBJECTIVE_CHOICES
+    ]
     if args.stage == "precache-tune":
         precache_tune(root, out / "tune", args.workers)
     elif args.stage == "tune-objective":
@@ -573,7 +587,35 @@ def main() -> None:
             raise ValueError("Frozen objective or tuning evidence changed")
         if (out / "test" / config_id(objective, budget) / "summary.json").exists():
             raise FileExistsError("Frozen test has already been scored")
-        run(root, out / "test", "test", [(objective, budget)], args.workers)
+        if frozen["legacy_control"] != {"method": "full", "budget": LEGACY_BUDGET} or (
+            frozen["legacy_control_sha256"]
+            != sha(Path(__file__).parents[1] / "minifreak_lab/matcher.py")
+        ):
+            raise ValueError("Frozen legacy control changed")
+        run(
+            root,
+            out / "test",
+            "test",
+            [("legacy", LEGACY_BUDGET), (objective, budget)],
+            args.workers,
+        )
+        legacy = out / "test" / config_id("legacy", LEGACY_BUDGET)
+        adaptive = out / "test" / config_id(objective, budget)
+        rows = [json.loads(p.read_text()) for p in sorted(adaptive.glob("*/result.json"))]
+        controls = [json.loads((legacy / row["id"] / "result.json").read_text()) for row in rows]
+        comparison = {
+            key: paired([r["b"][key] for r in controls], [r["b"][key] for r in rows])
+            for key in (
+                "clean_balanced",
+                "clean_baseline",
+                "separated_balanced",
+                "separated_baseline",
+            )
+        }
+        comparison["edited_mae"] = paired(
+            [r["b_mae"] for r in controls], [r["b_mae"] for r in rows]
+        )
+        dump(out / "test/comparison-legacy.json", comparison)
 
 
 if __name__ == "__main__":

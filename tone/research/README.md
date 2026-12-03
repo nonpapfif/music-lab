@@ -219,3 +219,10 @@ no failed fresh finalist readbacks. Parameter MAE (continuous normalized error,
 categorical mismatch), all covered group errors, and clean-distance ratios are
 reported separately. The ratio is a level-insensitive blind-comparison proxy,
 not a human listening result.
+
+The frozen test additionally runs the existing full 24-trial search as a fixed,
+untuned secondary control on identical separated references and factory seeds.
+This is not another tuning candidate. The per-item independent A takes are
+shared, and an additional paired comparison reports legacy B versus adaptive B
+with the same metrics and intervals. The primary acceptance gate remains the
+retrieval-only comparison specified above.

@@ -38,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.add_argument(
         "--tsumugi-bass", action="store_true", help="Use Music Copy's local bass transcription"
     )
+    pipeline.add_argument(
+        "--synth-pitch-ranker",
+        action="store_true",
+        help="Opt into the experimental MiniFreak synth pitch hypothesis ranker",
+    )
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
@@ -89,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.steps_per_beat,
                     reference,
                     tsumugi_bass=args.tsumugi_bass,
+                    synth_pitch_ranker=args.synth_pitch_ranker,
                 ),
             )
         key = job.key

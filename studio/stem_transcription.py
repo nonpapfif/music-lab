@@ -80,9 +80,15 @@ def transcribe_stems(
     output: Path,
     method: str,
     checkpoint: Path | None,
+    *,
+    synth_pitch_ranker: bool = False,
 ) -> Path:
     if not layer_ids:
         raise ValueError("Select at least one stem")
+    if synth_pitch_ranker and (
+        method != "basic-pitch" or not any(source_family(name) == "synth" for name in layer_ids)
+    ):
+        raise ValueError("Synth pitch ranker requires Basic Pitch and a recognized synth stem")
     if method == "dsp" and (recording_path is None or checkpoint is not None):
         raise ValueError("DSP requires --recording and uses no checkpoint")
     if method == "basic-pitch" and checkpoint is None:
@@ -120,7 +126,13 @@ def transcribe_stems(
     if not 4 <= tempo <= 300:
         raise ValueError("MIDI tempo must be in 4..300")
 
-    model = BasicPitch(checkpoint, stage_error=AudioStageError) if checkpoint is not None else None
+    model = None
+    if checkpoint is not None:
+        model = (
+            BasicPitch(checkpoint, stage_error=AudioStageError, synth_pitch_ranker=True)
+            if synth_pitch_ranker
+            else BasicPitch(checkpoint, stage_error=AudioStageError)
+        )
     bars, meter, steps = grid(timeline, duration) if model is None else ([], 0, 0)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as temporary:
@@ -173,6 +185,7 @@ def transcribe_stems(
                 "transcription": {
                     "method": method,
                     "checkpoint_sha256": SHA256 if model else None,
+                    **({"synth_pitch_ranker": True} if synth_pitch_ranker else {}),
                 },
                 "midi_tempo_bpm": tempo,
                 "midi_tempo_basis": (

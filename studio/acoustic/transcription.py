@@ -363,6 +363,14 @@ class GridTranscriber:
                     backing, candidate["continuations"], starts, end, bar["beats"], "backing"
                 )
 
+        if (
+            isinstance(specialist, BasicPitch)
+            and model_family == "guitar"
+            and origin != "unseparated_mix"
+        ):
+            from .guitar_techniques import add_technique_evidence
+
+            add_technique_evidence(x, phrases, timeline, spans)
         return {
             "phrases": phrases,
             "chords": chords,

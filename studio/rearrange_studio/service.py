@@ -47,6 +47,7 @@ class AnalysisOptions:
     synth_pitch_ranker: bool | None = None
     guitar_palm_mute: bool | None = None
     guitar_mix_provenance: Data | None = None
+    guitar_pull_off: bool | None = None
     synth_pitch_combined: bool | None = None
 
     def validate(self) -> None:
@@ -163,6 +164,7 @@ class StudioService:
                 **({"tsumugi_bass": True} if options.tsumugi_bass else {}),
                 **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
+                **({"guitar_pull_off": True} if options.guitar_pull_off is True else {}),
                 **({"synth_pitch_combined": True} if options.synth_pitch_combined else {}),
                 **(
                     {"guitar_mix_provenance": options.guitar_mix_provenance}
@@ -214,6 +216,7 @@ class StudioService:
         if state.get("prepared_reference") and any(
             state.get(name) != settings[name] for name in settings if name != "backend"
         ):
+            # Keep the key: a null prepared clock still identifies prepared input.
             settings["prepared_reference"] = None
         if options.tsumugi_bass is not None and (options.tsumugi_bass or "tsumugi_bass" in state):
             settings["tsumugi_bass"] = options.tsumugi_bass
@@ -225,6 +228,10 @@ class StudioService:
             options.guitar_palm_mute or "guitar_palm_mute" in state
         ):
             settings["guitar_palm_mute"] = options.guitar_palm_mute
+        if options.guitar_pull_off is not None and (
+            options.guitar_pull_off or "guitar_pull_off" in state
+        ):
+            settings["guitar_pull_off"] = options.guitar_pull_off
         if options.synth_pitch_combined is not None and (
             options.synth_pitch_combined or "synth_pitch_combined" in state
         ):

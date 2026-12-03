@@ -4,12 +4,21 @@ from bisect import bisect_left
 from typing import Any
 
 from acoustic.features import Audio
+from acoustic.guitar_motion import MOTION_KINDS, MOTION_METHOD, motion_marks, motions
+from acoustic.guitar_pm_clock import (
+    STRICT_PALM_ENABLED,
+    attack_anchors,
+    clock_pass,
+    refined_physical,
+)
 from acoustic.guitar_technique_features import FEATURES, Candidate, candidates
 from acoustic.note_model import NoteSpan
 
 Record = dict[str, Any]
-# Earlier evidence did not distinguish dedicated recordings from separator estimates.
-METHOD = "guitar-articulation-v2"
+# New attack-clock precision gate requires reanalysis of earlier PM evidence.
+METHOD = "guitar-articulation-v3"
+LEGACY_METHOD = "guitar-articulation-v2"
+STRICT_METHOD = "guitar-articulation-strict-v1"
 
 
 def technique_scores(candidate: Candidate) -> dict[str, float]:
@@ -30,18 +39,25 @@ def technique_scores(candidate: Candidate) -> dict[str, float]:
     return {kind: score for kind, score in scores.items() if score >= 1.0}
 
 
-def detect(x: Audio, notes: list[NoteSpan]) -> list[Record]:
-    return [
-        {
-            "pitch": c.note.pitch,
-            "start": c.note.start,
-            "end": c.note.end,
-            "kind": kind,
-            "score": round(score, 4),
-        }
-        for c in candidates(x, notes)
-        for kind, score in technique_scores(c).items()
-    ]
+def detect(x: Audio, notes: list[NoteSpan], *, strict: bool = False) -> list[Record]:
+    marks = []
+    for c in candidates(x, notes):
+        if not refined_physical(dict(zip(FEATURES, c.features)), strict):
+            continue
+        attack = attack_anchors(x, c.note).get("attack35")
+        if attack is not None:
+            marks.append(
+                {
+                    "pitch": c.note.pitch,
+                    "start": c.note.start,
+                    "end": c.note.end,
+                    "kind": "palm_mute",
+                    "score": 1.0,
+                    "attack_anchor": attack,
+                    "method": STRICT_METHOD if strict else METHOD,
+                }
+            )
+    return marks
 
 
 def project(
@@ -69,10 +85,22 @@ def project(
         counts[key] = counts.get(key, 0) + 1
     by_bar = {p["bar"]: p for p in phrases if p.get("cells")}
     for mark in marks:
-        if mark["kind"] != "palm_mute":
+        kind = mark["kind"]
+        method = mark.get("method")
+        motion = method == MOTION_METHOD and kind in MOTION_KINDS
+        palm = kind == "palm_mute" and method in (METHOD, STRICT_METHOD, LEGACY_METHOD)
+        if not palm and not motion:
             continue
         index = position(mark["start"])
         pitch = mark["pitch"]
+        if method in (METHOD, STRICT_METHOD):
+            attack = mark.get("attack_anchor")
+            if (
+                not isinstance(attack, (int, float))
+                or isinstance(attack, bool)
+                or not clock_pass(mark["start"], starts[index], attack, method == STRICT_METHOD)
+            ):
+                continue
         if counts.get((index, pitch)) != 1:
             continue
         bar, step = bar_steps[index]
@@ -84,12 +112,61 @@ def project(
             or pitch in phrase["continuations"][step]
         ):
             continue
-        phrase.setdefault("guitar_technique_evidence", []).append(
-            {"step": step, **mark, "method": METHOD}
-        )
+        if motion:
+            if kind == "bend" and (
+                mark["motion_end"] > mark["end"] + 0.06
+                or any(
+                    (n.start != mark["start"] or n.pitch != pitch)
+                    and n.start < mark["motion_end"]
+                    and n.end > mark["start"] + 0.04
+                    for n in notes
+                )
+            ):
+                # Never print a bend against an unmerged separate target note.
+                continue
+            if kind in {"slide", "hammer_on", "pull_off"}:
+                other_start = mark["target_start"] if kind == "slide" else mark["source_start"]
+                other_pitch = mark["target_pitch"] if kind == "slide" else mark["source_pitch"]
+                other_index = position(other_start)
+                other_bar, other_step = bar_steps[other_index]
+                if (
+                    other_bar != bar
+                    or other_step == step
+                    or other_step >= len(phrase["cells"])
+                    or counts.get((other_index, other_pitch)) != 1
+                    or phrase["cells"][other_step] != [other_pitch]
+                    or other_pitch in phrase["continuations"][other_step]
+                    or (kind == "slide" and other_step <= step)
+                    or (kind != "slide" and other_step >= step)
+                ):
+                    continue
+                earlier_step, later_step = sorted((step, other_step))
+                earlier_pitch = pitch if earlier_step == step else other_pitch
+                if any(
+                    phrase["cells"][i] != [earlier_pitch]
+                    or earlier_pitch not in phrase["continuations"][i]
+                    for i in range(earlier_step + 1, later_step)
+                ):
+                    continue
+                mark = {**mark, "other_step": other_step, "other_pitch": other_pitch}
+        phrase.setdefault("guitar_technique_evidence", []).append({"step": step, **mark})
 
 
 def add_technique_evidence(
     x: Audio, phrases: list[Record], timeline: list[Record], notes: list[NoteSpan]
 ) -> None:
     project(phrases, timeline, notes, detect(x, notes))
+
+
+def add_motion_evidence(
+    x: Audio, phrases: list[Record], timeline: list[Record], notes: list[NoteSpan]
+) -> None:
+    if MOTION_KINDS:
+        project(phrases, timeline, notes, motion_marks(motions(x, notes), notes))
+
+
+def add_strict_palm_evidence(
+    x: Audio, phrases: list[Record], timeline: list[Record], notes: list[NoteSpan]
+) -> None:
+    if STRICT_PALM_ENABLED:
+        project(phrases, timeline, notes, detect(x, notes, strict=True))

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
@@ -78,7 +79,7 @@ def fixed_grid(seconds: float) -> list[Record]:
     return timeline
 
 
-def tab_notes(xml: bytes) -> list[Record]:
+def tab_notes(xml: bytes, classify: Callable[[str], str | None] | None = None) -> list[Record]:
     """Read printed note intervals, chord onsets and ties from actual TAB XML."""
     root = ET.fromstring(xml)
     divisions = int(root.findtext("./part/measure/attributes/divisions", "1"))
@@ -107,9 +108,10 @@ def tab_notes(xml: bytes) -> list[Record]:
             )
             tie = {el.get("type") for el in note.findall("tie")}
             kinds = [
-                labels[el.text]
+                kind
                 for el in note.findall("notations/technical/other-technical")
-                if el.text in labels
+                if el.text is not None
+                and (kind := (classify(el.text) if classify else labels.get(el.text))) is not None
             ]
             if "stop" in tie and pitch in open_notes:
                 previous = open_notes[pitch]
@@ -131,6 +133,7 @@ def score_item(item: Record, profile: Record, output: Path, tabcnn: bool = False
     result = GridTranscriber(
         CachedBasicPitch([NoteSpan(**n) for n in item["raw_notes"]]),
         dedicated_guitar=True,
+        guitar_palm_mute=True,
     ).transcribe("guitar", "user_supplied", x, timeline, 4, 4)
     evidence = SourceEvidence(x, timeline)
     evidence.add_track(result)

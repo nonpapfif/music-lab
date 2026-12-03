@@ -4,7 +4,7 @@ import mido
 
 from acoustic.note_model import NoteSpan
 from acoustic.quality_fixture import Attack
-from research.score_loss import midi_attacks, summary
+from research.score_loss import midi_attacks, playability_probe, row_attacks, summary
 from research.score_loss_ground_truth import attack_groups, fidelity
 
 
@@ -57,3 +57,43 @@ def test_ground_truth_diagnostics_separate_rhythm_voicing_register_and_duration(
     assert result["attack_group_onset"]["f1"] == 1
     assert result["matched_chord_pitch_class_jaccard"] == 1
     assert result["matched_pitch_class_register_mae"] == 4
+
+
+def test_range_probe_counts_octave_collision_separately_from_skill() -> None:
+    from arrangement.allocation import arrange
+
+    phrase = {
+        "id": "high",
+        "bar": 1,
+        "instrument": "guitar",
+        "role": "pulse",
+        "level": 2,
+        "required": True,
+        "cells": [[85, 97], [], [], []],
+        "continuations": [[], [], [], []],
+    }
+    source = {
+        "title": "Octave collision",
+        "tempo": 120,
+        "steps_per_beat": 1,
+        "phrases": [phrase],
+        "timeline": [{"bar": 1, "start": 0, "end": 2, "cell_starts": [0, 0.5, 1, 1.5]}],
+    }
+    profile = {
+        "name": "Guitar",
+        "players": [
+            {
+                "id": "Guitar",
+                "instrument": "guitar",
+                "roles": ["pulse"],
+                "range": [40, 85],
+                "polyphony": 5,
+                "level": 3,
+                "simplify": True,
+            }
+        ],
+    }
+    chosen = arrange(source, profile)
+    folded, neutral, outside = playability_probe(source, profile, chosen)
+    assert outside == 1
+    assert row_attacks(folded, source) == row_attacks(neutral, source) == [Attack(85, 0)]

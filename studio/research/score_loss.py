@@ -134,11 +134,12 @@ def replay(source: Record, profile: Record) -> tuple[list[Record], list[Record],
 
 def playability_probe(
     source: Record, profile: Record, selected: list[Record]
-) -> tuple[list[Record], int]:
+) -> tuple[list[Record], list[Record], int]:
     """Replay the chosen setup without its phrase-level skill penalty (not reallocation)."""
     players = {p["id"]: Performer.from_record(p) for p in performing_parts(profile)}
     phrases = {p["id"]: p for p in source["phrases"]}
-    no_skill = []
+    range_only: list[Record] = []
+    no_skill: list[Record] = []
     folds = 0
     for row in selected:
         player = players[row["player"]]
@@ -147,6 +148,18 @@ def playability_probe(
         folds += sum(not setup.low <= a.pitch <= setup.high for a in row_attacks([phrase], source))
         group = [p for p in phrases.values() if p["bar"] == row["bar"]]
         rests = allocation.source_rests(group).get(setup.instrument, set())
+        mapped_cells = []
+        mapped_holds = []
+        for i, (notes, held) in enumerate(zip(phrase["cells"], phrase["continuations"])):
+            origins: dict[int, set[int]] = {}
+            for note in notes if i not in rests else []:
+                available = [p for p in range(setup.low, setup.high + 1) if (p - note) % 12 == 0]
+                if available:
+                    folded = min(available, key=lambda p: abs(p - note))
+                    origins.setdefault(folded, set()).add(note)
+            mapped_cells.append(list(origins))
+            mapped_holds.append([p for p, ns in origins.items() if ns <= set(held)])
+        range_only.append({**row, "cells": mapped_cells, "continuations": mapped_holds})
         choice = realize(
             {**phrase, "level": min(phrase["level"], setup.level)},
             player,
@@ -156,7 +169,7 @@ def playability_probe(
         )
         if choice:
             no_skill.append({**row, "cells": choice.cells, "continuations": choice.continuations})
-    return no_skill, folds
+    return range_only, no_skill, folds
 
 
 def measure(folder: Path, clips: Path) -> Record:
@@ -209,7 +222,7 @@ def measure(folder: Path, clips: Path) -> Record:
         onsets = librosa.onset.onset_detect(
             y=audio, sr=22050, hop_length=256, units="time"
         ).tolist()
-        neutral, folds = playability_probe(source, profile, assigned_rows(pre_hold))
+        range_only, neutral, folds = playability_probe(source, profile, assigned_rows(pre_hold))
         trace = {
             "raw_model": raw,
             "raw_midi": [
@@ -233,6 +246,7 @@ def measure(folder: Path, clips: Path) -> Record:
             "stages": {name: summary(notes, onsets, raw) for name, notes in trace.items()},
             "playability_probe": {
                 "source_attacks_outside_assigned_range": folds,
+                "range_and_rest_only": summary(row_attacks(range_only, source), onsets, raw),
                 "without_phrase_skill_penalty": summary(row_attacks(neutral, source), onsets, raw),
             },
         }

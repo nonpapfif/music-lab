@@ -149,3 +149,27 @@ def test_isolated_open_string_without_audio_preserves_admitted_shape() -> None:
     ]
     assert optimize(cells, 5, 21, True) == [((1, 0),), ((1, 0),), ()]
     assert optimize(cells, 5, 21, True, Weights(audio=0)) == [((1, 0),), ((1, 0),), ()]
+
+
+def test_repeated_open_position_passage_with_conflicting_audio_keeps_baseline() -> None:
+    # The EGSet12 track 10 regression: repeated open G/B with low-fret
+    # neighbors. Audio incorrectly favors D/5 and G/4.
+    cells = [
+        Cell((55,), (), ((3, 0),), {55: [0, 0, 0.01, 0.99, 0, 0]}),
+        Cell((59,), (), ((2, 0),), {59: [0, 0.01, 0.99, 0, 0, 0]}),
+        Cell((57,), (), ((3, 2),), {57: [0, 0, 0.01, 0.99, 0, 0]}),
+    ] * 3
+    expected = [c.baseline for c in cells]
+    assert optimize(cells, 5, 21, True) == expected
+    legacy = [Cell(c.notes, c.held, c.baseline, {}) for c in cells]
+    assert optimize(legacy, 5, 21, True) == expected
+
+
+def test_long_score_only_passage_preserves_existing_fret_assignment() -> None:
+    cells = [
+        Cell((64,), (), ((1, 0),), {}),
+        Cell((66,), (), ((1, 2),), {}),
+        Cell((69,), (), ((1, 5),), {}),
+        Cell((71,), (), ((1, 7),), {}),
+    ]
+    assert optimize(cells, 5, 21, True) == [c.baseline for c in cells]

@@ -13,8 +13,9 @@ pitch-order string crossings. The temporal cost penalizes nearby hand shifts and
 string jumps. In model-assisted analysis only, the optional pinned CPU TabCNN supplies
 string-specific timbre evidence projected onto the existing pitch cells. It cannot add or
 remove a pitch. Weak or unavailable scores do not force a position. The model supports frets
-0–19; higher positions remain available to the score-only constraints. DSP-only and saved
-older analysis use the score-only policy. Re-analyze a source with the installed local
+0–19; higher positions remain available to the score-only constraints. Without usable audio evidence, DSP-only and saved
+older analysis preserve the original admitted fingering. A strongly open-position passage
+also keeps its admitted shapes when the audio model disagrees. Re-analyze a source with the installed local
 checkpoint to obtain audio evidence. Edited cells ignore their old scores.
 
 ## Reproduce
@@ -43,8 +44,11 @@ The evaluation reuses the existing 120-recording GuitarSet manifest, cached TabC
 probabilities and decoded notes, and held-out grid4 Studio source analysis from the score-loss
 review. It verifies source and label hashes, model identity and source coordinate range. The
 tuning and test groups are disjoint by performer: 40 recordings from players 00/01, 80 from
-02–05. No test recording was used to fit the shape prior or select its weights. The original
-models may have training-set overlap; this is not an independent test of model training.
+02–05. No locally held-out recording was used to fit the shape prior or select its weights.
+However, the pinned GuitarProFX checkpoint was trained on GuitarSet (five of six players)
+plus synthetic GuitarProFX; the GuitarSet comparison is training-overlapping, not independent
+model validation. Exact fold identity is unverified. Independent electric-guitar comparisons
+are documented in the external report.
 
 Three complementary conditions: isolated 50 ms ground-truth attack groups (unquantized pitches,
 no held-tail modeling), ground-truth notes mapped onto the same Studio grid, and the actual

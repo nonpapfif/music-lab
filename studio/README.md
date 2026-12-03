@@ -57,7 +57,7 @@ raw note candidates against public annotated audio/MIDI on separate tuning and t
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local
 pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,
-and unsupported audio formats use the score-only fingering policy. See
+and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
 
 Run `make check` for model-free tests and the static Python checks.

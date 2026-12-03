@@ -63,8 +63,14 @@ pitch-specific attack within seven frames without crossing the previous same-pit
 Pass the verified bundle to Studio using `--stem-bundle /path/to/manifest.json` instead
 of individual `--stem` arguments. The song agent does this automatically. The bundle
 must match the recording; the guitar output hash is checked again after import and
-on reanalysis. Ordinary supplied stems, even with aligned accompaniment, and outputs
-of unevaluated separators use the legacy guitar admission policy. Both admission
+on reanalysis. A verified version-1 live-video ensemble uses the same policy only
+for a guitar output explicitly routed to the evaluated SW component. The ensemble
+identity, component identity and output label must agree. The historical SW native
+receipt remains valid; on another configured assets root the native receipt must
+match the locally resolved registry and the path-independent model settings and
+asset-content fingerprint must match the evaluated model. Unknown or unprovable
+producer identities are not promoted. Ordinary supplied stems, even with aligned
+accompaniment, and outputs of unevaluated separators use the legacy guitar admission policy. Both admission
 policies feed the same live-noise release refinement; Studio captures admitted spans
 before refining releases, so a release-only change cannot change regional key evidence.
 The frozen human Guitar-TECHS/MUSDB controlled mixtures improved separated guitar

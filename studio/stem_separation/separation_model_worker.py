@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -20,10 +21,28 @@ def model_identity_sha256(model: dict[str, Any], assets: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
-def model_sha256(model: dict[str, Any]) -> str:
+def model_asset_hashes(model: dict[str, Any]) -> dict[str, str]:
     paths = {asset["path"] for asset in model.get("assets", [])}
     paths.update(model[key] for key in ("config", "checkpoint") if model.get(key))
-    return model_identity_sha256(model, {path: file_sha256(Path(path)) for path in paths})
+    return {path: file_sha256(Path(path)) for path in paths}
+
+
+def model_functional_sha256(model: dict[str, Any], assets: dict[str, str], root: Path) -> str:
+    """Bind relative registry settings and asset contents, independent of installation root."""
+    portable = deepcopy(model)
+    for key in ("model_dir", "config", "checkpoint"):
+        if key in portable:
+            portable[key] = Path(portable[key]).relative_to(root).as_posix()
+    for asset in portable.get("assets", []):
+        asset["path"] = Path(asset["path"]).relative_to(root).as_posix()
+    relative_assets = {
+        Path(path).relative_to(root).as_posix(): digest for path, digest in assets.items()
+    }
+    return model_identity_sha256(portable, relative_assets)
+
+
+def model_sha256(model: dict[str, Any]) -> str:
+    return model_identity_sha256(model, model_asset_hashes(model))
 
 
 def load_model(model: dict[str, Any]) -> tuple[Any, Any]:

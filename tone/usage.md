@@ -48,6 +48,13 @@ on the same timeline. Lower scores indicate closer measurements. Gain difference
 for scoring. A mono recording omits the stereo component. Silent and full-scale renders
 are excluded, and presets that require external audio are listed separately.
 
+Factory retrieval also uses spectral similarity weighted by shared activity (the smaller
+of both clips' relative frame levels at each spectral resolution). This reduces the influence
+of unrelated energy during quiet candidate frames. The shortlist is ordered by
+`ranking_score`: 50% original score and 50% shared-activity spectrum. The manifest retains
+the original `score` and its components, including for fine parameter search and reload
+validation. It identifies the retrieval method and weights under `factory_ranking`.
+
 - `shortlist/` contains up to three raw WAVs from the closest usable candidates. If one or two
   survive, the existing candidates and verified A/B are saved with status `partial_shortlist`.
 - `A.vstpreset` is the closest factory preset. The default `full` search renders changes to the

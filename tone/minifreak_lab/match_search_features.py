@@ -113,7 +113,7 @@ def _hellinger(left: tuple[Audio, ...], right: tuple[Audio, ...]) -> float:
     )
 
 
-def _shared_activity_distance(reference: PhraseFeatures, candidate: PhraseFeatures) -> float:
+def shared_activity_distance(reference: PhraseFeatures, candidate: PhraseFeatures) -> float:
     """Compare spectra when both clips are active, excluding accompaniment-only gaps."""
     values = []
     for (t, tl), (a, al) in zip(reference.spectrum, candidate.spectrum, strict=True):
@@ -121,6 +121,19 @@ def _shared_activity_distance(reference: PhraseFeatures, candidate: PhraseFeatur
         shape = np.sqrt(np.square(t - a).sum(axis=1) / 2)
         values.append(_average(shape, weight) if weight.sum() > 1e-9 else 1.0)
     return float(np.mean(values))
+
+
+FACTORY_RANKING_METHOD = "shared_spectral_activity_v1"
+FACTORY_RANKING_WEIGHTS = {"baseline": 0.5, "shared": 0.5}
+
+
+def factory_ranking_score(
+    reference: PhraseFeatures, candidate: PhraseFeatures, baseline_score: float
+) -> float:
+    """Mix the original distance with the shared-active spectrum for retrieval only."""
+    return FACTORY_RANKING_WEIGHTS["baseline"] * baseline_score + FACTORY_RANKING_WEIGHTS[
+        "shared"
+    ] * shared_activity_distance(reference, candidate)
 
 
 def _coverage_distance(reference: PhraseFeatures, candidate: PhraseFeatures) -> float:
@@ -152,7 +165,7 @@ def search_components(
     base = distance(reference, candidate)
     components: dict[str, float] = {
         "baseline": float(base["score"]),
-        "shared": _shared_activity_distance(reference, candidate),
+        "shared": shared_activity_distance(reference, candidate),
         "coverage": _coverage_distance(reference, candidate),
         "pooled": _hellinger(target.pools, actual.pools),
         "broad": _hellinger(target.broad, actual.broad),

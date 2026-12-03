@@ -27,7 +27,8 @@ python -m research.synth_rank_eval NEW_OUTPUT --split tune --stage clean
 python -m research.synth_rank_eval NEW_OUTPUT --split tune --stage mix
 python -m research.synth_rank_eval NEW_OUTPUT --split tune --stage separated
 python -m research.synth_rank_eval NEW_OUTPUT --split test --stage separated
-python -m research.synth_refinement_eval NEW_OUTPUT --split test --method shared
+python -m research.synth_refinement_eval NEW_OUTPUT --split test --method shared --fine-baseline
+python -m research.synth_song_candidates NEW_OUTPUT NEW_CANDIDATE_DIRECTORY --method shared
 ```
 
 The cache format is the historical `minifreak-lab.match-render.v2` receipt. Each case must have
@@ -52,3 +53,10 @@ it does not reproduce adaptive VST trial generation. MFCC uses 40 triangular mel
 The cache benchmark measures retrieval among the original case-specific candidate lists, not
 the full current factory library. Factory categories are human metadata, not verified audible
 instrument identity. The fresh render generator is independent of this cache replay.
+
+The selected production candidate changes only coarse factory retrieval: half the baseline
+distance plus half the shared-activity spectral score. Its test replay keeps the original
+fine-selection distance. This does not change render-cache keys, reload comparisons or RMS
+validation. The song-candidate command copies cached VST3 preset states and WAVs into a fresh
+directory, using the archived reference/MIDI pair. Its receipts explicitly mark fresh plugin
+validation and human listening as pending.

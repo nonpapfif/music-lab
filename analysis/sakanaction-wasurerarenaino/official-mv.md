@@ -87,3 +87,20 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
 - Window-level effect estimates, measurements and QC starting values: `/Volumes/external/music/experiments/accuracy-20261203/guitar-fx/songs/sakanaction-wasurerarenaino.json`
 - Confidence: low for exact original effects or settings. Transfer to Archetype AUs was weaker than fixed rules, and separation reduced controlled-render accuracy. The archived separation review is not listening-verified.
 - Reviewer: pending the user's ear; no human listening or QC hardware validation was performed. No preset was applied.
+
+## MiniFreak retrieval replay (2026-12-03)
+
+The archived 2026-11-25 analysis of the same official MV identifies the exposed intro pluck
+at 13.5–19.1 s. Its source SHA-256 differs from the retained FLAC above; the evaluated
+reference/MIDI pair is specifically the archived
+`/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/intro/`.
+The MIDI was produced by approximate automatic transcription. The archived renders use
+MiniFreak V 4.0.2.6369; live 5.1.2 initialization was blocked.
+
+The shared-activity retrieval replay (Codex, deterministic spectral measurement; independent
+review and human listening pending) orders Wasure Funk Pluck, Plastic Pluck, Wasure Synth Brass.
+The cached refined Wasure Funk Pluck candidate has an original reference distance of 0.2532,
+versus 0.2871 for the unedited source. Audition-only copies and exact settings are under
+`/Volumes/external/music/experiments/accuracy-20261203/synth-tone/song-candidates/intro/`.
+This is moderate-confidence ranking evidence, not a confirmed instrument identity or an
+approval to replace the user's saved brass or prechorus strings patch.

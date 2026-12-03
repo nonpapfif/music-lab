@@ -60,6 +60,11 @@ release estimator remain the default: the selector improved the independent Mini
 render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
 for the split, commands, measured limitations and review status.
 
+For other synth material, `--synth-pitch-combined` selects a separate calibrated
+waveform/neural timing and register combiner with clip-level abstention. The independent
+118-item guard confirmation improved onset F1 (0.491 to 0.589) and conditional register
+MAE (2.870 to 2.546 semitones). It remains opt-in pending broader real-song verification. See [general synth pitch accuracy](research/general-synth-pitch.md).
+
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local
 pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,

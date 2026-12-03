@@ -19,8 +19,9 @@ import numpy as np
 import soundfile as sf
 from scipy.stats import beta
 
+from acoustic.guitar_contour import contour
 from acoustic.guitar_event_model import CLASSES, EVENT_METHOD, load_model, probabilities
-from acoustic.guitar_events import FEATURES, Event, merge_bend
+from acoustic.guitar_events import FEATURES, Event, extend_sustained_bend, merge_bend
 from acoustic.guitar_string_evidence import project_scores
 from acoustic.guitar_techniques import project
 from acoustic.note_model import NoteSpan
@@ -131,7 +132,7 @@ def merge_candidates(
             if merged is None:
                 continue
             notes = merged
-            mark = {**mark, "end": max(event.end, event.note.end)}
+            mark = {**mark, "end": max(event.end, event.note.end), "motion_end": event.end}
         result.append(mark)
     return notes, result
 
@@ -221,10 +222,20 @@ def note_count(item: Record, notes: list[NoteSpan], interval: bool) -> Record:
     return {"tp": tp, "fp": len(preds) - tp, "fn": len(refs) - tp, "seconds": item["seconds"]}
 
 
-def item_eval(job: tuple[Record, Record, Record, str]) -> Record:
+def item_eval(job: tuple[Record, Record, Record, str], *, extend: bool = False) -> Record:
     item, model, profile, kind = job
     raw = [NoteSpan(**n) for n in item["raw_notes"]]
     candidates = predicted(item, model, kind)
+    if (
+        extend
+        and kind == "bend"
+        and any(
+            m["confidence"] >= THRESHOLDS[0] and any(n.end > e.end + 0.06 for n in e.fragments)
+            for e, m in candidates
+        )
+    ):
+        c = contour(decode(Path(item["audio"])))
+        candidates = [(extend_sustained_bend(e, c, raw), m) for e, m in candidates]
     row: Record = {
         "id": item["id"],
         "cohort": item["cohort"],

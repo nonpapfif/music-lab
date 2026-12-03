@@ -14,9 +14,6 @@ import numpy as np
 from guitar_tone_features import RATE
 from guitar_tone_match import Settings, sha, write
 from guitar_tone_match2 import (
-    AMP_NAMES,
-    CAB_NAMES,
-    PRE_NAMES,
     Rig,
     RigRenderer,
     envelope,
@@ -131,19 +128,13 @@ class Tone2Tests(unittest.TestCase):
     def test_mapping_uses_plugin_qualified_names(self) -> None:
         licenses = {"nolly": "Archetype: Nolly X", "cory": "Archetype: Cory Wong X",
                     "tim": "Archetype: Tim Henson X"}
-        rows = [(v, licenses[k.split(":")[0]]) for k, v in AMP_NAMES.items()]
-        rows.extend((v, licenses[k.split(":")[0]]) for k, v in CAB_NAMES.items())
-        rows.extend((v, licenses[k]) for k, pair in PRE_NAMES.items() for v in pair)
-        rows.extend((v, licenses["nolly"]) for v in ("Nolly Graphic-9", "Nolly Delay-2",
-                                                    "Nolly Reverb"))
-        rows.append(("Cab 1", "Archetype: Rabea X"))
+        fixture = Path(__file__).parent/"fixtures/guitar_tone2_qc_names.csv"
+        with fixture.open() as f:
+            rows = [(r["QC Block"], r["Required Plugin"]) for r in csv.DictReader(f)]
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             sheet = directory/"QC_4.1.1_Plugins.csv"
-            with sheet.open("w") as f:
-                writer = csv.writer(f)
-                writer.writerow(("QC Block", "Required Plugin"))
-                writer.writerows(rows)
+            sheet.write_bytes(fixture.read_bytes())
             (directory/"Devices.csv").write_text("Name\nVintage Chorus\n")
             rig = Rig(family="cory:Clean", cab="tim:Cherubs", chorus_mix=30.,
                       comp=40., drive=40., eq=(1.,)*9, delay_mix=30., reverb_mix=40.)
@@ -172,6 +163,56 @@ class Tone2Tests(unittest.TestCase):
             with patch("sys.argv", args[:3]+["--di", str(original)]):
                 with self.assertRaises(SystemExit):
                     main()
+
+    def test_library_exclusion_and_common_window_receipt(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ref, other, source = (root/f"{n}.wav" for n in ("ref", "other", "source"))
+            x = dry()
+            write(ref, x)
+            write(source, np.tile(np.asarray(x*.3, np.float32), (1, 3)))
+            write(other, np.tile(np.flip(x, axis=1), (1, 3)))
+            manifest = root/"library.json"
+            manifest.write_text(json.dumps([{"id": "source", "path": str(source)},
+                                            {"id": "other", "path": str(other)}]))
+            class FakeV1:
+                def render(self, di: np.ndarray, _: Settings) -> np.ndarray:
+                    return di
+
+                def factory_audio(self, di: np.ndarray) -> np.ndarray:
+                    return di
+
+            def fake_search(ref: np.ndarray, di: np.ndarray, initial: Rig, *args: object
+                            ) -> tuple[Rig, np.ndarray, list[dict[str, float]]]:
+                return initial, di.mean(axis=0, keepdims=True), [{"loss": .1}]
+
+            asset = root/"unused.npz"
+            asset.write_bytes(b"test")
+            lib = library()
+            lib.metadata["plugin_hashes"] = {}
+            with (patch("guitar_tone_match2.CabLibrary.load", return_value=lib),
+                  patch("guitar_tone_match2.Renderer", return_value=FakeV1()),
+                  patch("guitar_tone_match2.estimate", return_value={}),
+                  patch("guitar_tone_match2.from_estimates", return_value=Settings()),
+                  patch("guitar_tone_match2.search2", side_effect=fake_search)):
+                args = ["tone2", str(ref), str(root/"library-out"), "--cab-irs", str(asset),
+                        "--probe-library", str(manifest), "--reference-di-id", "source"]
+                with patch("sys.argv", args):
+                    main()
+                receipt = json.loads((root/"library-out/match.json").read_text())
+                self.assertEqual(receipt["di"], str(other))
+                self.assertEqual(receipt["duration_s"], 1.)
+                long_ref = root/"long.wav"
+                write(long_ref, np.tile(x, (1, 2)))
+                short_di = root/"short.wav"
+                write(short_di, np.flip(x, axis=1))
+                args = ["tone2", str(long_ref), str(root/"own-out"), "--cab-irs", str(asset),
+                        "--di", str(short_di), "--duration", "2"]
+                with patch("sys.argv", args):
+                    main()
+                receipt = json.loads((root/"own-out/match.json").read_text())
+                self.assertEqual(receipt["duration_s"], 1.)
+                self.assertEqual(receipt["requested_duration_s"], 2.)
 
     def test_missing_hash_or_linearity_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

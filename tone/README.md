@@ -661,6 +661,56 @@ capture or PCOM-equivalence proof exists. See the external `guitar-tone-match/RE
 for frozen results, scope, paired raw-dial errors, variation floors and both
 real-QC input-level conventions.
 
+## Multi-family guitar tone matching (experimental, opt-in)
+
+The separate `guitar_tone_match2` command extends the Nolly-only matcher with Cory Wong X
+and Tim Henson X amp families, measured independent cabinet/mic impulse responses,
+Nolly Original graphic EQ and a bounded sensitivity search. Existing
+`guitar_tone_match` behavior is unchanged; no existing pipeline calls v2 automatically.
+The measurement prerequisite passes on a controlled tuning DI. Held-out accuracy is
+not implied by that check. See the external experiment report for the completed gates.
+
+Use the installed macOS Audio Units and the locked Tone runtime. Build the IR asset
+once to a new external path, never into Git. The command measures each named cabinet
+and mic on the selected position/distance grid, checks its two-amplitude linearity, and
+saves current AU binary hashes and the measured EQ model. A loader rejects incompatible
+AU binaries or missing linearity evidence. The refined 11×7 grid is based on a sampled
+Nolly cabinet measurement, not a hardware-equivalent mic model.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+work="$experiment/guitar-tone-match-2"
+uv run --locked --offline python -m guitar_tone_rigs build-cabs "$work/cabs-new.npz" \
+  --position-steps 10 --distance-steps 6 --workers 4
+uv run --locked --offline python -m guitar_tone_match2 /path/to/guitar.flac \
+  "$work/new-audition" --di /path/to/dry.wav --cab-irs "$work/cabs-new.npz" \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --qc-sheet "$experiment/qc-device-sheet" --duration 4 --ridge strong --starts 1 --budget 120
+```
+
+Use a distinct dry performance for the probe, preferably the same part played again.
+Like v1, the CLI supports `--probe-library`, known-original exclusion by
+`--reference-di-id` / `--reference-di-sha256`, common-window truncation, and
+`--preserve-di-level` for a calibrated own DI. Distinct file hashes cannot prove
+unknown performance provenance. The report contains the exact input paths/hashes,
+input-level convention, matched settings, AU readbacks, per-dial sensitivities,
+model-versus-real-EQ reload loss, and measured asset hash. The output WAVs are the
+reference, v1 estimate, fresh Nolly default, and the actual final v2 audition.
+All renders stay local. The EQ model guides search; the final audio uses actual AU EQ
+where active and the measured cabinet IR.
+
+With `--qc-sheet`, emitted names are checked against the licensed plugin-name and
+stock device-name columns; duplicated block names are disambiguated by plugin.
+Cabinet ordinal mapping, exact knob parity and hardware acoustic equivalence remain
+unverified. Do not infer the original pickup or exact rig from a level-invariant match.
+
+The reusable evaluation is `research.guitar_tone2_evaluate`. Its frozen external split,
+selection, paired results and report live in the sibling `guitar-tone-match-2`
+experiment directory. It uses separate tuning and held-out commands; selection requires
+all tuning rows, and held-out rendering requires the frozen selection. Run the Tone
+verification commands below and compare the saved WAVs on a representative different-DI
+phrase before using the new candidate for rehearsal.
+
 ## Verify
 
 ```sh

@@ -119,6 +119,17 @@ class MantraAUContractTests(unittest.TestCase):
                         cases.append({"id": identifier, "state": str(state)})
                         expected[identifier] = (root, effect, 1)
                 for effect in ("harmony", "tune"):
+                    identifier = f"{layout}-minor-{effect}"
+                    edits = preset_fields({effect: 1., "harmony_scale": 1.,
+                                           "harmony_interval": -2.}, key=9, key_mode="minor")
+                    target = folder / f"{identifier}.xml"
+                    build_mantra(source, target, edits)
+                    state = folder / f"{identifier}.state"
+                    state.write_bytes(state_from_preset(
+                        base.read_bytes(), load(target, "mantra")))
+                    cases.append({"id": identifier, "state": str(state)})
+                    expected[identifier] = (9, effect, 2)
+                for effect in ("harmony", "tune"):
                     identifier = f"{layout}-chromatic-{effect}"
                     edits = preset_fields({effect: 1., "harmony_scale": 0.,
                                            "harmony_interval": 7.})

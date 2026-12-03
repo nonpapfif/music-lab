@@ -190,6 +190,10 @@ def guitar_fx(ctx):
             [(row["path"], None)],
         )
 
+    from .guitar_detail_cases import guitar_detail
+
+    guitar_detail(ctx)
+
 
 def minifreak(ctx):
     from minifreak_lab.matcher import reload_rms_metrics

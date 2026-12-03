@@ -85,17 +85,34 @@ def delay_features(audio: Audio) -> tuple[list[float], dict[str, float]]:
                     "detail_echo_mix": mix, "detail_echo_peak": float(curves[2][lag])}
 
 
-def spectral_features(audio: Audio) -> tuple[list[float], dict[str, float]]:
-    """Modulation spectra of timbre, periodicity, level and harmonic structure."""
+def _active_stft(audio: Audio, n: int, hop: int) -> tuple[Audio, np.ndarray, np.ndarray]:
+    """Keep fitted framing, but recover support when a sparse tail misses every frame."""
     x = audio.mean(axis=0)
     if float(np.mean(x**2)) < float(np.mean(audio**2))*.01:
         x = audio[0]
+
+    def transform(signal: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        stft = np.fft.rfft(
+            np.lib.stride_tricks.sliding_window_view(signal, n)[::hop]*np.hanning(n))
+        total = (np.abs(stft)**2).sum(axis=1)
+        return stft, total > max(float(total.max())*.001, 1e-12)
+
+    stft, active = transform(x)
+    if not active.any():
+        # Include the sparse onset in the interior of a Hann window, not at its zero edge.
+        audio = np.pad(audio, ((0, 0), (0, n)))
+        stft, active = transform(np.pad(x, (0, n)))
+    if not active.any():
+        raise ValueError("No active detailed audio frames")
+    return audio, stft, active
+
+
+def spectral_features(audio: Audio) -> tuple[list[float], dict[str, float]]:
+    """Modulation spectra of timbre, periodicity, level and harmonic structure."""
     n, hop = 2048, 240
-    frames = np.lib.stride_tricks.sliding_window_view(x, n)[::hop]
-    amp = np.abs(np.fft.rfft(frames*np.hanning(n), axis=1))
-    power = amp**2
+    _, stft, active = _active_stft(audio, n, hop)
+    power = np.abs(stft)**2
     total = power.sum(axis=1)
-    active = total > max(float(total.max())*.001, 1e-12)
     log_total = np.log(np.maximum(total, float(total.max())*1e-7))
     relative = power/np.maximum(total[:, None], 1e-12)
     freqs = np.fft.rfftfreq(n, 1/SR)
@@ -266,13 +283,9 @@ def modulation_features(audio: Audio) -> tuple[np.ndarray, list[float]]:
     """Modulation spectra of cepstrum, inter-channel phase and instantaneous frequency."""
     n, hop = 2048, 240
     window = np.hanning(n)
-    x = audio.mean(axis=0)
-    if np.mean(x*x) < .01*np.mean(audio*audio):
-        x = audio[0]
-    stft = np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, n)[::hop]*window)
+    audio, stft, active = _active_stft(audio, n, hop)
     power = np.abs(stft)**2
     total = power.sum(axis=1)
-    active = total > max(float(total.max())*.001, 1e-12)
     logp = np.log(np.maximum(power/np.maximum(total[:, None], 1e-12), 1e-9))
     cepstrum = np.fft.irfft(logp, n, axis=1)
     tracks: list[np.ndarray] = []

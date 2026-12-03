@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import io
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -128,6 +131,43 @@ class GuitarDetailTest(unittest.TestCase):
                 rate["estimates"]["mod_rate_hz"],
                 rate["measurements"]["detail_modulation_phase_rate_candidates_hz"][0])
             self.assertEqual(rate["estimates"]["modulation"], "tremolo")
+
+    def test_sparse_supported_tail_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audio = np.zeros((1, 24110), np.float32)
+            audio[0, -180:] = .1*np.sin(2*np.pi*196*np.arange(180)/SR)
+            path = root/"tail.wav"
+            with AudioFile(str(path), "w", SR, 1) as out:
+                out.write(audio)
+            vector, _ = features(audio)
+            reference = np.ones((1, 4*SR), np.float32)*.1
+            extra, _ = detail_features(reference)
+            length = len(vector)+len(extra)
+            model = {
+                "version": VERSION, "window_seconds": 4,
+                "mean": [0.]*len(vector), "scale": [1.]*len(vector), "features": [],
+                "heads": {name: {"method": "rules"} for name in CLASSES},
+                "numeric": {name: {"method": "rules", "min": -12000., "max": 12000.}
+                            for name in NUMERIC},
+                "detail": {"version": 1, "mean": [0.]*length, "scale": [1.]*length,
+                           "heads": {}},
+                "modulation_detail": {"method": "direct", "index": 0},
+            }
+            model_path = root/"model.json"
+            model_path.write_text(json.dumps(model))
+            result = subprocess.run(
+                [sys.executable, "-m", "guitar_fx", str(path), "--model", str(model_path)],
+                cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            record = json.loads(result.stdout)
+            self.assertAlmostEqual(record["duration_s"], 24110/SR)
+            self.assertEqual(record["quad_cortex"]["status"], "pending_user_listening")
+            self.assertIn("window_warning", record)
+            self.assertIn("detail_modulation_phase_rate_candidates_hz", record["measurements"])
+            self.assertTrue(np.isfinite(detail_features(audio)[0]).all())
+            self.assertTrue(np.isfinite(modulation_features(audio)[0]).all())
 
     def test_crc_and_metadata(self) -> None:
         buff = io.BytesIO()

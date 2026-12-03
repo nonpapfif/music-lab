@@ -285,6 +285,50 @@ confirmed standard-8 MIDI addressing and scene selection using a one-off sender.
 and its first actual save/reload still require supervised hardware validation; sound and level
 remain unverified.
 
+## Recorded Quad Cortex reamp lookup
+
+The read-only dataset loader in `quad_cortex/reamp_dataset.py` returns captured
+audio for an exact played waveform and complete block readback. It does not model
+the device or process arbitrary new DI. It verifies WAV metadata and SHA-256 on
+read, and requires a matching receipt, safe standard-8 slot (8A onward), firmware,
+Cortex Control version, calibrated latency, and In 1 -> Out 3 at master 50 for
+fresh measured entries. Missing or ambiguous parameter combinations are not
+interpolated. Historical complete-preset recordings are excluded from candidate
+and exact lookup and require explicit test-only access.
+
+Prepare a new external experiment directory with the original DI exports and the
+read-only Bank 7 evidence:
+
+```sh
+experiment=/path/to/new-experiment
+mkdir -p "$experiment"
+python -m research.qc_reamp_prepare "$experiment" \
+  --di "$HOME/Music/Logic/Miyavi Tele DI - Reamp WAV" \
+  --historical "/path/to/out3-no-utility-2026-11-29.iwVHfy"
+python -m unittest tests.test_qc_reamp_dataset tests.test_qc_reamp_metrics -v
+```
+
+The preparation command copies the source files and verifies hashes and native
+48 kHz mono samples. It emits the 20-stock-amp and 15-ported-amp measurement
+plan, nine input variants, an initially empty fresh measurement manifest, and a
+separate historical test-only manifest. It does not touch the device and cannot
+establish parameter or sound equivalence. The offline AU render entry point is
+`python -m research.qc_reamp_au MANIFEST REQUEST OUTPUT.wav`; it checks
+every requested parameter and records all AU parameters before and after rendering.
+The comparison utilities in `research/qc_reamp_metrics.py` measure bypass delay
+and gain, level-matched log-band differences, short-time RMS envelope error and
+single-tone harmonic distortion. See the external experiment report before using
+the dataset.
+
+```python
+from pathlib import Path
+from quad_cortex.reamp_dataset import ReampDataset
+
+bank = ReampDataset(Path("/path/to/dataset-v1/manifest.json"))
+for row in bank.candidates("P1-8s", "Brit 2203"):
+    audio = bank.read(row.id)  # raw 48 kHz mono; no normalization
+```
+
 ## Guitar stem effect candidates
 
 Analyze a mono or stereo guitar estimate locally using the existing Tone runtime.

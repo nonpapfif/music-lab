@@ -590,8 +590,14 @@ improved from 5.832 to 3.181 dB overall and 4.643 to 2.964 dB after separation.
 Exact nominal amp family improved from 27.8% to 50.0%, while mic identity,
 EQ and compression can worsen. Scores are acoustic proxies, not human
 listening results; equivalent audible tones need not recover unique physical
-settings. See the external `guitar-tone-match/REPORT.md` for the frozen results,
-scope, paired raw-dial errors, variation floors and real-QC transfer.
+settings. A separate 12-scene real Quad Cortex Out 3 capture test on alternate
+Miyavi Telecaster pickup takes reduced normalized-input profile distance from
+0.3942 to 0.3098 (paired slot gain interval 0.0513–0.1209) and independent log-mel
+distance from 8.048 to 5.948 dB. The original documented switches and stock
+amp/cab identities are not uniquely recovered. No new hardware capture or
+PCOM-equivalence proof exists. See the external `guitar-tone-match/REPORT.md`
+for frozen results, scope, paired raw-dial errors, variation floors and both
+real-QC input-level conventions.
 
 ## Verify
 

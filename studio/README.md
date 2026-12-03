@@ -53,6 +53,8 @@ For the independent key-accuracy research harness and external results, see
 
 The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
+The [non-band audio benchmark](research/nonband_audio/README.md) evaluates residual note
+recovery and family attribution on the same frozen separated mixtures through band-live.
 
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local

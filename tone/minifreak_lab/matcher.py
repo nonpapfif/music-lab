@@ -660,6 +660,46 @@ def _search(
     )
 
 
+def reload_rms_metrics(
+    pre_save_rms_db: list[float], rms_db: list[float], enough_takes: bool
+) -> dict[str, Any]:
+    """Measure the production level gate on complete pre-save/reload groups."""
+    varied_rms_db = [abs(left - right) for left, right in combinations(rms_db, 2)]
+    pre_save_varied_rms_db = [abs(a - b) for a, b in combinations(pre_save_rms_db, 2)]
+    rms_spreads = varied_rms_db + pre_save_varied_rms_db
+    rms_limit = max(RELOAD_RMS_DB_FLOOR, 1.25 * max(rms_spreads, default=0.0))
+    pre_save_rms_center = median(pre_save_rms_db)
+    rms_shift = rms_shift_limit = None
+    rms_gap = rms_gap_limit = None
+    if enough_takes:
+        rms_shift = abs(median(rms_db) - pre_save_rms_center)
+        rms_shift_limit = max(RELOAD_RMS_DB_FLOOR, RELOAD_RMS_DB_SHIFT_FACTOR * median(rms_spreads))
+        # Compare all cross-group pairs against the measured within-group variation.
+        # Keep the median-based cap so a large outlier cannot inflate the gap allowance.
+        within_rms = fmean(rms_spreads)
+        rms_gap = fmean(abs(a - b) for a in pre_save_rms_db for b in rms_db) - within_rms
+        rms_gap_limit = min(
+            rms_shift_limit, max(RELOAD_RMS_DB_FLOOR, RELOAD_RMS_DB_GAP_FACTOR * within_rms)
+        )
+    rms_passed = (
+        rms_gap is not None
+        and rms_gap_limit is not None
+        and rms_gap <= rms_gap_limit
+        and all(abs(db - pre_save_rms_center) <= rms_limit for db in rms_db)
+    )
+    return {
+        "pre_save_repeat_pairwise_rms_db": pre_save_varied_rms_db,
+        "repeat_pairwise_rms_db": varied_rms_db,
+        "reload_rms_db_limit": rms_limit,
+        "reload_rms_db_difference_range": [min(rms_db), max(rms_db)] if rms_db else None,
+        "reload_rms_db_shift": rms_shift,
+        "reload_rms_db_shift_limit": rms_shift_limit,
+        "reload_rms_db_gap": rms_gap,
+        "reload_rms_db_gap_limit": rms_gap_limit,
+        "reload_rms_validation_passed": rms_passed,
+    }
+
+
 def _verify(
     output: Path,
     label: str,
@@ -781,31 +821,7 @@ def _verify(
         if row.get("pre_save_rms_difference_db") is not None
     ]
     pre_save_rms_db = [20 * math.log10(a.rms / candidate.features.rms) for a in pre_save_measured]
-    varied_rms_db = [abs(left - right) for left, right in combinations(rms_db, 2)]
-    pre_save_varied_rms_db = [abs(a - b) for a, b in combinations(pre_save_rms_db, 2)]
-    rms_spreads = varied_rms_db + pre_save_varied_rms_db
-    rms_limit = max(RELOAD_RMS_DB_FLOOR, 1.25 * max(rms_spreads, default=0.0))
-    pre_save_rms_center = median(pre_save_rms_db)
-    rms_shift = rms_shift_limit = None
-    rms_gap = rms_gap_limit = None
-    if enough_takes:
-        rms_shift = abs(median(rms_db) - pre_save_rms_center)
-        rms_shift_limit = max(RELOAD_RMS_DB_FLOOR, RELOAD_RMS_DB_SHIFT_FACTOR * median(rms_spreads))
-        # Compare all cross-group pairs against the measured within-group variation.
-        # Keep the median-based cap so a large outlier cannot inflate the gap allowance.
-        within_rms = fmean(rms_spreads)
-        rms_gap = (
-            fmean(abs(a - b) for a in pre_save_rms_db for b in rms_db) - within_rms
-        )
-        rms_gap_limit = min(
-            rms_shift_limit, max(RELOAD_RMS_DB_FLOOR, RELOAD_RMS_DB_GAP_FACTOR * within_rms)
-        )
-    rms_passed = (
-        rms_gap is not None
-        and rms_gap_limit is not None
-        and rms_gap <= rms_gap_limit
-        and all(abs(db - pre_save_rms_center) <= rms_limit for db in rms_db)
-    )
+    rms = reload_rms_metrics(pre_save_rms_db, rms_db, enough_takes)
     scores = [r["reference_distance"]["score"] for r in repeats if r.get("reference_distance")]
     passed = (
         gap is not None
@@ -829,16 +845,8 @@ def _verify(
         "reload_distance_gap_limit": gap_limit,
         "pre_save_repeats": pre_save_repeats,
         "pre_save_repeat_pairwise_distances": pre_save_varied,
-        "pre_save_repeat_pairwise_rms_db": pre_save_varied_rms_db,
-        "repeat_pairwise_rms_db": varied_rms_db,
-        "reload_rms_db_limit": rms_limit,
-        "reload_rms_db_difference_range": [min(rms_db), max(rms_db)] if rms_db else None,
-        "reload_rms_db_shift": rms_shift,
-        "reload_rms_db_shift_limit": rms_shift_limit,
-        "reload_rms_db_gap": rms_gap,
-        "reload_rms_db_gap_limit": rms_gap_limit,
-        "reload_rms_validation_passed": rms_passed,
-        "reload_validation_passed": passed and rms_passed,
+        **rms,
+        "reload_validation_passed": passed and rms["reload_rms_validation_passed"],
         "reference_score_range": [min(scores), max(scores)] if scores else None,
         "reference_score_median": median(scores) if scores else None,
     }

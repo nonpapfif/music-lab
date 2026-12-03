@@ -30,7 +30,7 @@ def test_guitar_thresholds_do_not_change_other_families() -> None:
     baseline = model.predict(x)
     assert [n.pitch for n in baseline] == [40, 45]
     assert [n.pitch for n in model.predict(x, family="guitar")] == [45]
-    for family in ("bass", "keys", "synth", "other", "vocals"):
+    for family in ("bass", "keys", "other", "vocals"):
         assert model.predict(x, family=family) == baseline
 
 
@@ -45,6 +45,19 @@ def test_guitar_note_splits_require_stronger_attack() -> None:
     x = np.zeros(22050)
     assert len(model.predict(x)) == 2
     assert len(model.predict(x, family="guitar")) == 1
+
+
+def test_synth_lower_frame_threshold_and_longer_note_minimum() -> None:
+    model = fake_model()
+    activity, attacks = model.session.run.return_value
+    activity.fill(0)
+    attacks.fill(0)
+    activity[0, MARGIN + 1 : MARGIN + 9, 19] = 0.8
+    activity[0, MARGIN + 1 : MARGIN + 13, 24] = 0.25
+    attacks[0, MARGIN + 1, (19, 24)] = 0.8
+    x = np.zeros(22050)
+    assert [n.pitch for n in model.predict(x)] == [40]
+    assert [n.pitch for n in model.predict(x, family="synth")] == [45]
 
 
 def test_grid_transcriber_routes_guitar_family() -> None:

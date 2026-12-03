@@ -38,7 +38,11 @@ threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder chan
 note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar
 tuning splits and measured on their separate test splits: GuitarSet onset+pitch F1 0.640 to
 0.797 (80 human-performed recordings), Slakh guitar F1 0.643 to 0.659 (50 MIDI-rendered stems).
-See the [evaluation harness and method](../research/transcription_gt/README.md).
+For the recognized synth family, frame threshold 0.20, onset-peak threshold 0.70, and a
+ten-frame minimum improved held-out Slakh synth lead/pad onset+pitch F1 from 0.168 to 0.227
+(32 stems); absolute accuracy remains low and no human-performed synth reference was tested.
+Other instrument defaults remain unchanged. See the
+[evaluation harness and method](../research/transcription_gt/README.md).
 
 ## Entry points
 

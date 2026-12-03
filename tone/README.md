@@ -483,6 +483,152 @@ The external report specifies the exact family accuracy, paired
 dry-note cluster confidence intervals, controlled non-regression
 checks and unresolved real-hardware limitations.
 
+## Guitar tone inverse matching (opt-in)
+
+Unlike the effect classifier, `guitar_tone_match` renders candidate amp, cab/mic, drive,
+compression and post-FX settings against an actual reference stem. It uses macOS,
+the installed Archetype Nolly X Audio Unit, Pedalboard, and the existing Tone runtime.
+It never invokes Cortex Control, MIDI, or a preset save. For a useful comparison,
+record your own clean DI of the same part, with no effects. Select a short window
+with representative playing and note decays.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
+  /Volumes/external/music/outputs/my-new-tone-match \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --start 30 --duration 4 --di /path/to/played-dry.wav --di-start 0
+```
+
+Without a matching own DI, prepare a manifest of dry guitar recordings whose
+performances do not overlap the reference. Each row has a path (absolute or
+relative to the manifest), and an optional id. The CLI chooses a coarse
+spectral-range/articulation match starting at one second. Similarity cannot
+identify whether a processed reference came from the same performance.
+Do not offer the reference's original dry recording as a candidate.
+
+For example, when the reference is known to be from held-out GuitarSet players
+04/05, use only the earlier training players as a probe library. Do not use
+the full dataset manifest. Choose a new manifest path:
+
+```sh
+library=/path/to/new/disjoint-di-library.json
+uv run --locked --offline python -c \
+  'import json, sys; print(json.dumps([r for r in json.load(open(sys.argv[1])) if r["split"] == "train"]))' \
+  "$experiment/guitar-fx/data/guitarset/manifest.json" > "$library"
+
+uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
+  /Volumes/external/music/outputs/my-new-library-match \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --probe-library "$library"
+```
+
+For a known original DI, pass its `--reference-di-id ID` (requires IDs on every
+library row), its `--reference-di-sha256 SHA256`, or both; candidates matching
+either are excluded before ranking. A known original DI hash also prevents
+using that file as an explicit `--di`. Identical reference file hashes are
+always excluded. Unknown provenance, transformed copies with an unknown
+original hash, and aliases with different IDs cannot be reliably detected.
+The output labels library selection as `library_di` and records
+`probe_independence: unverified` even when known original IDs/hashes are excluded.
+
+The `GUITAR_TONE_DI_LIBRARY` environment variable can supply the manifest.
+Use a fresh output directory. The default input convention is RMS 0.12 with a peak
+guard; `--preserve-di-level` uses the recorded level of a calibrated own DI instead.
+Neither convention identifies the original guitar or its input gain. Mono references
+are compared to folded mono outputs; no stereo effect is inferred from missing stereo.
+The reference and own DI are truncated to the same available duration before
+estimation and rendering (minimum one second); library probes must cover the
+actual reference window. The receipt distinguishes requested_duration_s,
+actual duration_s and model_window_matches. Use the frozen version-2 model and
+four-second window for the measured comparison. Without `--model`, the rules
+provide the initial candidate. A shortened window or custom budget is outside
+the frozen benchmark.
+
+The output directory contains:
+
+- `match.json`: initial v2 estimates, optimized and quantized AU settings,
+  current installed AU binary hash, full readback, exact candidate trace, and
+  QC listening candidates.
+- `reference.wav`: level-matched original excerpt (different performance if an
+  alternate DI was used).
+- `initial.wav`, `matched.wav`, and `default.wav`: A/B renders of the same probe DI,
+  using the initial projection, best rendered candidate, and fresh AU default.
+
+The loss compares multi-resolution spectral envelopes, level-conditioned spectral
+contrast and harmonic/noise proxies, dynamic distributions, modulation power,
+echo recurrence and natural decay. It does not compare waveforms or assume identical
+notes/phase. Only the active amp-matched cabinet and audible mic controls are
+searched: the AU's independent unlinked cab selector and link-on mic edits were
+acoustically inert in the host probe despite readback. Nolly's four amp families,
+their respective cabinet ordinal, three mic types, mic position/distance, bass/treble,
+native compressor/OD/delay/reverb and Pedalboard chorus (after the AU) are supported.
+Other effects, mids/presence/master, independent cabs, dual cabs and arbitrary routing
+are not recovered; fixed AU controls are retained in the readback.
+
+The `preferred_licensed_blocks` field uses the QC catalog's Nolly plugin-ported block
+names and their required Archetype Nolly X license. The native stock block list is an
+unranked approximate listening alternative, not a measured equivalence. Neither AU
+dial parity nor QC acoustic parity is established by a shared block name.
+No spreadsheet tone tags, unverified model ranking or hardware automation is used.
+
+When verified QC reamp data are available, opt in with `--qc-lookup MANIFEST` and
+`--qc-lookup-input INPUT_ID` (when more than one recorded DI is available).
+The separately developed optional `quad_cortex.reamp_dataset` loader checks the
+capture/input hashes and readback receipts. Only verified fresh rows can enter
+the ranker; historical scenes are test-only. The lookup ranks exact measured settings
+from the selected fixed DI and writes `qc-lookup-best.wav`; it cannot synthesize
+unrecorded stock amp/knob responses or the user's DI. A manual `{"schema": 1,
+"captures": [...]}` manifest can instead provide `device`, `settings`, `path`,
+`start_s`, and `duration_s` per row. With `--qc-lookup-input INPUT_ID`,
+only rows whose `di` field equals that ID are ranked; an absent match is an error.
+Such rows are reported as user-supplied, readback-provenance-unverified audio
+rather than verified QC captures.
+
+Reproduce the different-DI benchmark using new external output:
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+techs=/Volumes/external/music/experiments/accuracy-20261203/tab-strings/independent/manifest.json
+work=/path/to/new/experiment
+mkdir -p "$work"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" freeze \
+  --prior "$prior" --techs "$techs"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" tune \
+  --model "$prior/round2/models/selected-model.json"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" summarize-tune
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" test \
+  --model "$prior/round2/models/selected-model.json"
+uv run --locked --offline python -m research.guitar_tone_evaluate "$work" summarize-test
+uv run --locked --offline python -m research.guitar_tone_metrics "$work" test
+```
+
+The tuning and held-out splits are disjoint by source/probe player and piece.
+Reused separated windows are actual prior Slakh mixtures and BS Roformer guitar
+estimates, not additive-noise mocks. The original DI and known settings create
+the reference and same-probe oracle only; the search never receives them.
+The tuning-selected 36-render balanced objective reduced clean-reference
+profile distance from 0.2896 to 0.1832 on all 18 different-DI heldout clips
+(paired gain 0.1064, 95% piece-bootstrap interval 0.0578–0.1915), with all 18
+improving. On six actual separated references it reduced clean distance from
+0.2338 to 0.1636 (gain interval 0.0471–0.0835). Independent log-mel distance
+improved from 5.832 to 3.181 dB overall and 4.643 to 2.964 dB after separation.
+Exact nominal amp family improved from 27.8% to 50.0%, while mic identity,
+EQ and compression can worsen. Scores are acoustic proxies, not human
+listening results; equivalent audible tones need not recover unique physical
+settings. A separate 12-scene real Quad Cortex Out 3 capture test on alternate
+Miyavi Telecaster pickup takes reduced normalized-input profile distance from
+0.3942 to 0.3098 (paired slot gain interval 0.0513–0.1209) and independent log-mel
+distance from 8.048 to 5.948 dB. Preserving the recorded DI input level on
+the same 12 scenes reduced profile distance from 0.4033 to 0.3095 and log-mel
+distance from 7.154 to 5.363 dB under the unchanged search configuration.
+All 12 profile distances improved in both modes. Original switches and stock
+amp/cab identities are not uniquely recovered; normalized stock amp name
+matches remain 2/12 and recorded-level matches are 1/12. No new hardware
+capture or PCOM-equivalence proof exists. See the external `guitar-tone-match/REPORT.md`
+for frozen results, scope, paired raw-dial errors, variation floors and both
+real-QC input-level conventions.
+
 ## Verify
 
 ```sh

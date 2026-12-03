@@ -29,9 +29,11 @@ class EffectCue:
 def measured_cues(decisions: list[Record]) -> list[EffectCue]:
     result = []
     for row in decisions:
-        if row.get("shared_cover") and not row.get("cover_performance"):
-            # A borrowed voice shares the primary player's tone. Independent source
-            # effects would modify the core part too, so do not audition these.
+        if (row.get("shared_cover") and not row.get("cover_performance")) or (
+            row.get("shared_layers") and not row.get("layer_performance")
+        ):
+            # A borrowed voice or keyboard layer shares the primary player's tone. Independent
+            # source effects would modify the core part too, so do not audition these.
             continue
         evidence = row.get("effects")
         if row["status"] != "assigned" or not isinstance(evidence, dict):

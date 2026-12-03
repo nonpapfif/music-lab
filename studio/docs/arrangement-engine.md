@@ -39,6 +39,17 @@ individual decisions, allocation method and guide paths.
   This is a two-stage heuristic, not a proof of globally optimal non-band coverage.
   Individual source ledgers remain intact; `shared_cover` links participating phrase IDs and
   the anchor's `cover_performance` holds the single combined physical part.
+- Keyboard and synth aliases (keyboard, keyboards, electric-piano, digital-piano, organ,
+  harpsichord, piano, synthesizer, synthesiser, synth-lead, synth-pad) are core sources with
+  their native fit and rest protection; they never receive cover fields.
+  `arrangement.keyboard_layers` lets simultaneous core keys, synth and guitar parts share one
+  playable staff. The whole-song schedule may count a second part only on a selected keyboard
+  host candidate (a keys setup splits or layers; a synth patch layers only synth sources).
+  After non-band cover, a solo core keyboard part is refitted by whole note spans when that keeps
+  more source attacks, and remaining core parts are admitted as layers on keys, synth or guitar
+  staves. Physical hand, string, range, polyphony, attack-density, switch and equipment limits
+  are unchanged. `shared_layers` links the phrase IDs and the anchor's `layer_performance` holds
+  the combined part (non-band `cover_performance`, when present, holds the same staff).
   Bass, drums and the lead singer do not become extra melodic accompaniment players.
   A performer with a lead vocal setup is excluded from backing candidates, even when
   that backing phrase is required or the singer is otherwise idle. A separately declared

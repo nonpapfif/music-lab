@@ -1,18 +1,102 @@
 """Test the regression gate without any installed models or external dataset."""
 
 import json
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from accuracy.alias_cases import normalized, xml_semantics
 from accuracy.core import Context, aggregate, digest, identity, regressions, write
 from accuracy.refresh import baseline_changes, invariant_failures, master_entry, validate_inventory
-from accuracy.studio_cases import invalid_string_shape
+from accuracy.studio_cases import chords, invalid_string_shape
 from accuracy.tone_cases import guitar_numeric_metrics
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_full_and_fast_chord_cases_use_the_same_current_raw_analyzer(self):
+        item = {
+            "id": "raw-probe",
+            "split": "test",
+            "audio": "mix.wav",
+            "audio_sha256": "audio-hash",
+            "annotation": "label.lab",
+            "annotation_sha256": "label-hash",
+            "stems": {"other": "other.wav"},
+            "reference": [],
+        }
+        old = dict.fromkeys(("root", "majmin", "sevenths", "seg"), 0.8)
+        current = dict.fromkeys(old, 0.4)
+
+        class ProbeContext(Context):
+            def read(self, path):
+                name = path.name
+                if name.endswith("manifest.json"):
+                    return [item]
+                if name == "rows.json":
+                    return [{"id": item["id"], "candidate": old}]
+                if name == "selection.json":
+                    return {}
+                return []
+
+            def file(self, path, expected=None):
+                return Path(path)
+
+        def module(name, **attributes):
+            value = types.ModuleType(name)
+            value.__dict__.update(attributes)
+            return value
+
+        def analyze(_audio, _output, *, backend, steps_per_beat, stems):
+            self.assertEqual(stems, {"other": Path("other.wav")})
+            return {
+                "mix_sha256": item["audio_sha256"],
+                "steps_per_beat": steps_per_beat,
+                "requested_backend": backend,
+                "note_model_status": "ready",
+                "duration_seconds": 1.0,
+            }
+
+        raw = Mock(side_effect=analyze)
+        modules = {
+            "numpy": module("numpy", asarray=lambda x: x),
+            "acoustic": module("acoustic"),
+            "acoustic.analyzer": module(
+                "acoustic.analyzer", AudioAnalyzer=lambda: types.SimpleNamespace(analyze=raw)
+            ),
+            "acoustic.harmony_map": module("acoustic.harmony_map", apply_harmony_map=Mock()),
+            "research": module("research"),
+            "research.chord_accuracy": module(
+                "research.chord_accuracy",
+                adjusted_reference=lambda x, _: x,
+                markings=lambda x: x,
+                metrics=lambda _reference, _estimated: current,
+            ),
+            "research.chord_tuning": module(
+                "research.chord_tuning", evaluate=Mock(), load_items=Mock()
+            ),
+        }
+        with patch.dict(sys.modules, modules):
+            for full in (False, True):
+                ctx = ProbeContext(Path("data"), Path("assets"), Path("output"), full=full)
+                chords(ctx)
+                case = next(c for c in ctx.selected(full) if c.cohort == "slakh-auto4")
+                actual = case.evaluate()
+                self.assertEqual(actual, current)
+                rows = [
+                    {
+                        "cohort": case.cohort,
+                        "id": case.id,
+                        "expected": case.expected,
+                        "actual": actual,
+                    }
+                ]
+                self.assertEqual(len(regressions(aggregate(rows), {})), 4)
+        self.assertEqual(raw.call_count, 2)
+        self.assertEqual(raw.call_args_list[0], raw.call_args_list[1])
+
     def test_conditional_eligibility_cannot_move_between_recordings(self):
         rows = [
             {
@@ -79,7 +163,11 @@ class RegressionGateTest(unittest.TestCase):
                 {"cohort": "mic", "id": "new", "expected": {"f1": 0.7}},
             ],
         }
+        original["fast"] = original["full"]
+        expanded["fast"] = expanded["full"]
         validate_inventory(original, expanded)
+        with self.assertRaisesRegex(ValueError, "fast case removed"):
+            validate_inventory(original, {**expanded, "fast": expanded["full"][1:]})
         with self.assertRaisesRegex(ValueError, "removed or changed"):
             validate_inventory(expanded, original)
         with self.assertRaisesRegex(ValueError, "case removed"):

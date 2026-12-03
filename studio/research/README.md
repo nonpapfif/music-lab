@@ -117,6 +117,12 @@ positive paired SI-SDR, active SDR margin 0.1 dB), not from the first test's sco
   --root "$EXP/round2b" --prior-tuning-policy "$EXP/round2/selected-policy.json"
 ```
 
+For a larger independent final replication, use `--test-items 32` and a second
+`--prior-manifest` to exclude the first confirmation as well. Pass that second
+manifest to both confirmation commands via `--previous-confirmation-manifest`.
+Every cohort has its own frozen input/selection receipts. Report failed gates
+as well as positive metrics; do not select a weight from held-out scores.
+
 Run `make check` for offline tests. Check `metrics-*.json` and
 `priority-metrics-*.json` for the measured scores, and the worker jobs and logs for
 input/model identity. No listening or instrument-role verification is implied.

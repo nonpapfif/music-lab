@@ -91,6 +91,22 @@ SDR; active-reference SDR was essentially unchanged on average, as was
 SI-SDR. Use the existing piano model for known piano-only recordings unless
 an alternate estimate is justified by comparison. The grouped option is
 intended for keyboard mixtures, not a universal replacement for piano.
+
+The larger follow-up used 24 frozen, full-source Slakh test tracks with active
+guitar and keyboard references, balanced synth presence and AAC/Opus live-like
+conditions. The unchanged grouped keys route improved mean paired SDR by
+0.59 dB, SI-SDR by 6.61 dB (95% track-bootstrap CI +2.31 to +11.82 dB;
+19/24 wins), and active-reference SDR by 0.65 dB. On all 80 distinct held-out
+tracks from that test and two subsequent guitar-confirmation cohorts, the
+descriptive mean gains were +0.70, +6.84 and +0.74 dB respectively (median
+paired SI-SDR +1.13 dB). These are virtual-instrument multitracks rendered
+with synthetic room, spill and crowd, not real isolated concert stems.
+The proposed dereverb and guitar subtype ensembles did not pass the
+prespecified all-metric guitar release gate on independent tests, despite
+positive SI-SDR evidence for the subtype ensemble. Keep the existing SW
+guitar route. KBS and Pretender official-live overlap checks are stability
+diagnostics without ground truth, not accuracy measurements.
+
 See the measured per-item evidence in
 `/Volumes/external/music/experiments/accuracy-20261203/separation-sdr/REPORT.md`.
 

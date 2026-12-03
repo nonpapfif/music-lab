@@ -21,7 +21,7 @@ from .note_model import MODEL, BasicPitch, NoteSpan
 from .rhythm import _grid, source_timeline
 from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
-from .structure import rank_phrases, section_candidates
+from .structure import estimate_sections, rank_phrases
 from .transcription import PITCHED_MODEL_TRACKS, GridTranscriber
 from .transcription_instruments import source_family as transcription_family
 from .tsumugi import transcribe_bass, validate_bass_assets
@@ -190,11 +190,14 @@ class AudioAnalyzer:
                 }
             )
         rank_phrases(evidence.phrases, timeline)
-        sections = (
-            section_candidates(timeline, evidence.mix_levels, evidence.phrases)
-            if prepared_reference is None
-            else shared["sections"]
-        )
+        section_basis = "bar chroma, rhythmic attacks, ensemble density, level and recurrence"
+        if prepared_reference is None:
+            sections, basis = estimate_sections(
+                timeline, evidence.mix_levels, evidence.phrases, mix
+            )
+            section_basis = basis or section_basis
+        else:
+            sections = shared["sections"]
         source = {
             "title": path.stem if prepared_reference is None else prepared_reference["title"],
             "tempo": round(tempo) if prepared_reference is None else tempo,
@@ -221,7 +224,7 @@ class AudioAnalyzer:
             "key_candidate": estimate_key(mix),
             "chord_candidates": evidence.chords,
             "uncertain_regions": evidence.uncertain,
-            "section_basis": "bar chroma, rhythmic attacks, ensemble density, level and recurrence",
+            "section_basis": section_basis,
             "limitations": [
                 "Meter phase is an accent-based candidate unless a first downbeat was supplied.",
                 "Attacks and continuations are proposals from grid pitch and waveform evidence.",

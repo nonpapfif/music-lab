@@ -51,6 +51,10 @@ for its limits, source coverage cues and the offline MIDI benchmark.
 For the independent key-accuracy research harness and external results, see
 [key accuracy](research/key-accuracy.md).
 
+Full-song recording and Studio section candidates use beat-synchronous spectral
+recurrence, with section role and repetition evidence for rehearsal cues. See
+[section accuracy](research/structure-accuracy.md) for the annotated benchmark.
+
 The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
 

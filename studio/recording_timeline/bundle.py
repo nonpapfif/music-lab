@@ -14,7 +14,7 @@ from acoustic.recording_manifest import timeline_hash
 from acoustic.rhythm import _grid, source_timeline
 
 from .audio import decode_reference, download_youtube, file_hash, inspect_audio, render_reference
-from .sections import section_candidates
+from .sections import estimate_sections
 
 
 def _adopt(
@@ -111,6 +111,7 @@ def _timing(
         ):
             raise ValueError("Section evidence belongs to different audio or a different clock")
         phrases = data["phrases"]
+    sections, basis = estimate_sections(bars, energies, phrases, samples)
     return {
         "coordinate_system": "prepared-audio-seconds",
         "tempo": tempo,
@@ -120,8 +121,8 @@ def _timing(
         "steps_per_beat": steps,
         "first_downbeat": downbeat,
         "bars": bars,
-        "sections": section_candidates(bars, energies, phrases),
-        "section_basis": "bar-activity-and-phrases" if phrases else "bar-activity",
+        "sections": sections,
+        "section_basis": basis or ("bar-activity-and-phrases" if phrases else "bar-activity"),
         "section_evidence_sha256": evidence_hash,
     }
 

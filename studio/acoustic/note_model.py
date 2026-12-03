@@ -81,9 +81,9 @@ class BasicPitch:
         # Instrument settings were selected before scoring held-out examples.
         if family == "guitar":
             frame_threshold, onset_threshold, minimum_frames = 0.47, 0.70, 7
-        elif family == "synth":
+        elif family in {"synth", "brass"}:
             frame_threshold, onset_threshold, minimum_frames = 0.20, 0.70, 10
-        elif family == "other":
+        elif family in {"other", "strings", "woodwind"}:
             frame_threshold, onset_threshold, minimum_frames = 0.15, 0.70, 15
         else:
             frame_threshold, onset_threshold, minimum_frames = 0.29, 0.52, 7

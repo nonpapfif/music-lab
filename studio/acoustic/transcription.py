@@ -10,13 +10,13 @@ from .difficulty import assess_difficulty
 from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
 from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .instruments import source_family, source_name
-from .nonband import residual_notes
+from .nonband import NONBAND_CORE_RATIOS, residual_notes
 from .note_grid import NearestNoteGrid
 from .note_model import BasicPitch, NoteModel, NoteSpan
 from .percussion import percussion_grid
 from .transcription_instruments import source_family as transcription_family
 
-PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", "other"})
+PITCHED_MODEL_TRACKS = frozenset({"piano", "keys", "guitar", "bass", "synth", *NONBAND_CORE_RATIOS})
 
 ROLES = {
     "vocals": "melody",
@@ -64,6 +64,7 @@ class GridTranscriber:
         family_for: Callable[[object], str | None] = source_family,
         tsumugi_spans: list[NoteSpan] | None = None,
         residual_comparison: list[Audio] | None = None,
+        model_spans: list[NoteSpan] | None = None,
     ):
         self.model = model
         self.mix = mix
@@ -72,6 +73,7 @@ class GridTranscriber:
         self.family_for = family_for
         self.tsumugi_spans = tsumugi_spans
         self.residual_comparison = residual_comparison or []
+        self.model_spans = model_spans
 
     def transcribe(
         self,
@@ -101,10 +103,17 @@ class GridTranscriber:
         tsumugi = self.tsumugi_spans is not None
         if self.tsumugi_spans is not None:
             spans = self.tsumugi_spans
+        elif isinstance(specialist, BasicPitch) and self.model_spans is not None:
+            spans = self.model_spans
         elif isinstance(specialist, BasicPitch):
             spans = specialist.predict(x, family=model_family)
-            if model_family == "other":
-                spans = residual_notes(spans, x, self.residual_comparison)
+            if model_family in NONBAND_CORE_RATIOS:
+                spans = residual_notes(
+                    spans,
+                    x,
+                    self.residual_comparison,
+                    minimum_ratio=NONBAND_CORE_RATIOS[model_family],
+                )
         else:
             spans = specialist.predict(x) if specialist else []
         grid = (

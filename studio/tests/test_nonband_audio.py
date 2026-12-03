@@ -76,3 +76,107 @@ def test_analyzer_does_not_turn_quiet_core_bleed_into_residual_part(
     assert tracks["other"]["model_notes"] == []
     assert [n["pitch"] for n in tracks["guitar"]["model_notes"]] == [69]
     assert all(not any(p["cells"] or []) for p in result["phrases"] if p["instrument"] == "other")
+
+
+def test_family_attribution_keeps_distinct_and_independently_labeled_notes() -> None:
+    from acoustic.nonband import attribute_notes
+
+    time = np.arange(RATE) / RATE
+    tone = np.sin(2 * np.pi * 440 * time)
+    note = NoteSpan(69, 0.1, 0.4, 0.8)
+    duplicate = NoteSpan(69, 0.12, 0.43, 0.9)
+    repeated = NoteSpan(69, 0.5, 0.8, 0.9)
+    groups = {
+        "strings": ("strings", [duplicate], tone),
+        "strings-2": ("strings", [duplicate], tone * 0.1),
+        "brass": ("brass", [duplicate, repeated], tone * 0.1),
+        "other": ("other", [note, repeated], tone),
+    }
+    selected = attribute_notes(groups, residual_ratio=0.25)
+    assert selected["strings"] == [duplicate]
+    assert selected["strings-2"] == [duplicate]  # separate same-family evidence
+    assert selected["brass"] == [repeated]
+    assert selected["other"] == [repeated]  # weaker brass does not displace residual
+
+
+@pytest.mark.parametrize(
+    ("name", "model_family"),
+    [
+        ("strings", "strings"),
+        ("bowed_strings", "strings"),
+        ("brass", "brass"),
+        ("woodwind", "woodwind"),
+        ("wind", "woodwind"),
+    ],
+)
+def test_named_pitched_stem_routing(name: str, model_family: str) -> None:
+    from acoustic.transcription import GridTranscriber
+
+    model = object.__new__(BasicPitch)
+    activity = np.zeros((1, OUTPUT_FRAMES, 88), dtype=np.float32)
+    attacks = np.zeros_like(activity)
+    activity[0, 16:36, 40] = 0.24
+    attacks[0, 16, 40] = 0.9
+    model.session = Mock(run=Mock(return_value=(activity, attacks)))
+    model.predict = Mock(wraps=model.predict)  # type: ignore[method-assign]
+    timeline = [
+        {
+            "bar": 1,
+            "start": 0.0,
+            "end": 1.0,
+            "beats": [0.0, 0.5],
+            "cell_starts": [0.0, 0.25, 0.5, 0.75],
+        }
+    ]
+    result = GridTranscriber(model).transcribe(name, "user_supplied", np.zeros(RATE), timeline, 2)
+    assert model.predict.call_args.kwargs == {"family": model_family}
+    assert result["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
+    assert [span["pitch"] for span in result["model_notes"]] == [61]
+    assert result["phrases"][0]["instrument"] == name
+
+
+def test_analyzer_prefers_named_family_without_double_counting_residual(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import soundfile as sf
+
+    from acoustic import analyzer
+
+    model = object.__new__(BasicPitch)
+    activity = np.zeros((1, OUTPUT_FRAMES, 88), dtype=np.float32)
+    attacks = np.zeros_like(activity)
+    activity[0, 20:60, 48] = 0.9
+    attacks[0, 20, 48] = 0.9
+    model.session = Mock(run=Mock(return_value=(activity, attacks)))
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    monkeypatch.setattr(analyzer, "BasicPitch", Mock(return_value=model))
+
+    t = np.arange(RATE) / RATE
+    pad = 0.2 * np.sin(2 * np.pi * 440 * t)
+    core = 0.2 * np.sin(2 * np.pi * 261.625565 * t)
+    waves = {"guitar": core, "other": pad, "brass": pad * 0.05, "strings": pad}
+    stems = {}
+    for name, wave in waves.items():
+        path = tmp_path / f"{name}.wav"
+        sf.write(path, wave, RATE)
+        stems[name] = path
+    mix = tmp_path / "mix.wav"
+    sf.write(mix, core + pad, RATE)
+    result = analyzer.AudioAnalyzer().analyze(
+        mix,
+        tmp_path / "out",
+        stems=stems,
+        bpm=120,
+        first_downbeat=0,
+        backend="auto",
+    )
+    tracks = {r["name"]: r for r in result["tracks"]}
+    assert [n["pitch"] for n in tracks["guitar"]["model_notes"]] == [69]
+    assert [n["pitch"] for n in tracks["strings"]["model_notes"]] == [69]
+    assert tracks["other"]["model_notes"] == tracks["brass"]["model_notes"] == []
+    assert all(
+        t["transcription_backend"] == "basic_pitch_onnx_and_spectrum" for t in tracks.values()
+    )
+    assert {p["instrument"] for p in result["phrases"]} == set(stems)

@@ -53,6 +53,8 @@ def validate(source: Record, profile: Record) -> None:
     beats, steps = grid(source)
     if not integer(beats, 1, 16) or type(steps) is not int or steps not in (1, 2, 4):
         raise ValueError("Expected 1-16 quarter beats per bar and 1, 2 or 4 steps per beat")
+    if type(profile.get("cover_non_band", False)) is not bool:
+        raise TypeError("cover_non_band must be true or false")
     players = records(profile, "players")
     if len(players) > 16:
         raise ValueError("Expected at most sixteen players")

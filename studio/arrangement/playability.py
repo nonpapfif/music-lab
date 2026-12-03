@@ -10,8 +10,29 @@ source_family = instruments.source_family
 source_name = instruments.source_name
 
 
+def fretting_fingers(shape: list[list[int]]) -> int:
+    """Minimum positions with barres; a lower played fret interrupts the barre."""
+    ordered = sorted(shape)
+    count = 0
+    for fret in {f for _, f in ordered if f > 0}:
+        active = False
+        for _, f in ordered:
+            if f < fret:
+                active = False
+            elif f == fret and not active:
+                count += 1
+                active = True
+    return count
+
+
 def fret_assignment(
-    notes: list[int], tuning: tuple[int, ...], span: int, fixed: dict[int, int] | None = None
+    notes: list[int],
+    tuning: tuple[int, ...],
+    span: int,
+    fixed: dict[int, int] | None = None,
+    *,
+    max_fret: int = 24,
+    max_fingers: int | None = None,
 ) -> list[list[int]] | None:
     """Return distinct string/fret pairs in pitch order."""
 
@@ -19,6 +40,8 @@ def fret_assignment(
         index: int, used: set[int], shape: list[list[int]], ceiling: int
     ) -> list[list[int]] | None:
         if index == len(notes):
+            if max_fingers is not None and fretting_fingers(shape) > max_fingers:
+                return None
             return shape
         for string, open_note in enumerate(tuning):
             if fixed and notes[index] in fixed and fixed[notes[index]] != len(tuning) - string:
@@ -38,7 +61,7 @@ def fret_assignment(
 
     if len(notes) > len(tuning):
         return None
-    for ceiling in range(25):
+    for ceiling in range(max_fret + 1):
         result = place(0, set(), [], ceiling)
         if result is not None:
             return result

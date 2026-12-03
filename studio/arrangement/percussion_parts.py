@@ -75,6 +75,11 @@ def performed_bars(decisions: list[Record]) -> dict[tuple[str, int], Record]:
         if row["status"] != "assigned":
             continue
         key = row["player"], row["bar"]
+        if row.get("cover_performance"):
+            by_part[key] = {**row, **row["cover_performance"]}
+            continue
+        if row.get("shared_cover"):
+            continue
         if key not in by_part or not row.get("shared_percussion"):
             by_part[key] = row
             continue

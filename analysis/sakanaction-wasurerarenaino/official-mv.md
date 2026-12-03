@@ -35,3 +35,17 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 ## Rehearsal tones
 
 The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6songs-20261128/02-sakanaction-wasurerarenaino`. Its cue sheet is the Markdown file at the root of `~/Music/mantra-rehearsal-6songs-20261128`. These settings are rehearsal choices.
+
+## 2026-12-03 live-arrangement experiment
+
+- Analyst: arrangement-cover worker; method: fresh Studio auto transcription of the existing aligned local stems, followed by measured live-profile allocation and physical-staff evidence review. The baseline and candidate source phrases and 90-bar timelines were identical. Tempo was supplied at 86 BPM; the first downbeat remains estimated.
+- Scope: the entire retained 0–248.69 s of the same recording (source SHA-256 matches above). Of 21 detected backing-harmony candidate phrases, containing 45 onset events on the analysis grid, the previous arrangement covered 0 events. The new five-piece live profile covers 42 of 45 across 20 phrases on the user's current guitar tone, while the full-time keyboardist retains the synth part. Core source attacks matched 4,108 of 6,972 before and 4,106 after. The two lost attacks were necessary single-note reductions of otherwise impossible 21-fret guitar chords at bars 85 and 88; the final physical-shape check found no violations.
+- Outputs: `/Volumes/external/music/experiments/accuracy-20261203/arrangement-cover/user-final-render-v2/` contains review.json, the full and individual score PDFs/MusicXML, TAB, guide MIDI/audio and cues.md. The latter identifies each covered harmony by section and bar. The full score has 30 pages and the seven individual staff/TAB PDFs are readable by the PDF parser.
+- Evidence limit: these are source-analysis fidelity measurements, not independently annotated backing-vocal ground truth. Confidence is high in the counted realized note events and modeled shape checks; the detected harmony, patch suitability, physical hand movement, and actual live performance still need listening/rehearsal verification. The previously extracted SW fixed BS-Roformer and Mega-53 stems remain marked not reviewed. Independent reviewer pending; no human listening or hardware changes.
+- Reproduction, dataset results and caveats: `/Volumes/external/music/experiments/accuracy-20261203/arrangement-cover/REPORT.md`.
+
+## 2026-12-03 independent-review correction
+
+- The previous live arrangement metrics above describe the pre-review version. The reviewed fix preserves the lead singer, declared roles and strict skill limits and also checks four-finger guitar fretting positions, including interrupted barres.
+- Replayed the identical 90-bar saved Studio source. Corrected backing coverage is 38 of 45 detected attacks (prior 42, baseline 0); core is unchanged from the prior 4,106 of 6,972. The corrected guitar checker reports three violations in the baseline, five in the prior candidate and zero in the corrected candidate. An independent parse of the corrected TAB MusicXML note durations found zero illegal fretting positions in 504 nonempty intervals.
+- The corrected rehearsal package is `/Volumes/external/music/experiments/accuracy-20261203/arrangement-cover/review-fixes/user-render/`. Its full score and seven individual staff/TAB PDFs parsed successfully. See the current review-correction section of the experiment REPORT.md. Method remains evidence/metric review; actual backing-vocal identity, hand movements, tone and listening are unverified.

@@ -51,3 +51,22 @@ The prior Mantra set has 5 section presets under `~/Music/mantra-rehearsal-6song
 The audio-only pass for MV 6lnS-8FVod4 fitted 404 beats at 92.998 BPM (median error 6.05 ms). The report treats 4/4 as a working hypothesis and flags the intro and ending downbeats. Check the prepared time origin before transferring bar positions.
 
 Source: `/Volumes/external/T7/music/music-copy-lab/runs/universe-blind-score-20261104-01/audio-first/analysis.json`.
+
+## Vocal FX measurement candidates (2026-12-03)
+
+- Stem: `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/local/Universe/bs-roformer-sw-fixed-installed/vocals.flac` (SHA-256 `3bcaa3414cdc4229a43e30130368e00cf8ff067e3e231a4ee1d280f846934be8`).
+- Matched recording source: `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/input.flac`; source manifest `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/source.json`.
+- Analyst: Codex, local 16 kHz stereo signal measurements and frozen VocalSet-calibrated Mantra/Pedalboard estimator (SHA-256 `a8789534612c6242c4e1f973cceaf976478cb934922d53b0d10ec46afbcb5da1`).
+- These are provisional recreation settings, not identified original FX or a replacement for prior rehearsal presets.
+- Times below are prepared-stem / music times; add 31 s for the retained MV timeline.
+- Verse/chorus boundaries, supplied Major tonics and tempo follow the existing rehearsal and timing evidence; they are not fresh key/tempo measurements.
+
+| Prepared time (s) | Signal measurements | Mantra starting candidate | Evidence |
+| --- | --- | --- | --- |
+| 22.0–31.0 | Side/mid -17.3 dB; best coherent lag 88 ms (prominence 0.015) | Hall mix 0.3931, decay 0.41774, pre 35.654 ms (pre-delay prior) | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/official-hige-dandism-universe/official-mv/verse-1.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/official-hige-dandism-universe/official-mv/verse-1.xml) |
+| 61.0–71.0 | Side/mid -12.3 dB; best coherent lag 85 ms (prominence 0.021) | No positive model decision; dry comparison candidate only | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/official-hige-dandism-universe/official-mv/chorus-1.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/official-hige-dandism-universe/official-mv/chorus-1.xml) |
+| 216.0–226.0 | Side/mid -9.4 dB; best coherent lag 75 ms (prominence 0.026) | No positive model decision; dry comparison candidate only | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/official-hige-dandism-universe/official-mv/final-chorus.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/official-hige-dandism-universe/official-mv/final-chorus.xml) |
+
+- Confidence: low on original-song FX attribution. The held-out separated-render benchmark reached macro-F1 0.495; correction effects and exact harmony mode/interval remain weak. A lag is not a confirmed echo, and no positive decision is not proof of absence.
+- Existing section-specific harmony/width candidates remain valid hypotheses. Any disagreement with this blind pass is unresolved; do not replace the prior settings without a vocal A/B.
+- Reviewer: automated exact field read-back through `build_mantra`; original source and installed preset were unchanged. No real-song listening or AU playback of these candidate files was performed. Human and independent review are pending.

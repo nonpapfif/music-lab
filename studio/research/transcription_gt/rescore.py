@@ -136,15 +136,66 @@ def sounding_bass(root: Path) -> dict[str, Any]:
     }
 
 
+def keyboard_families(root: Path) -> dict[str, Any]:
+    items = [
+        i
+        for ds in ("slakh-keys", "slakh-synth")
+        for i in json.loads((root / f"{ds}-manifest.json").read_text())
+    ]
+    groups = {
+        "keys": [i for i in items if i["program"] // 8 in (0, 2)],
+        "synth": [i for i in items if i["program"] // 8 in (10, 11)],
+    }
+    output: dict[str, dict[str, Any]] = {}
+    rows: list[dict[str, Any]] = []
+    for family, group in groups.items():
+        tuning = {
+            cfg.name: summary(
+                [
+                    row(i, cfg.name, i["reference"], prediction(root, i, cfg.name))
+                    for i in group
+                    if i["split"] == "tune"
+                ]
+            )
+            for cfg in basic.grid()
+        }
+        best = select(tuning, basic.DEFAULT.name)
+        output[family] = {"setting": best, "tuning": tuning}
+    (root / "keyboard-families-selection.json").write_text(json.dumps(output, indent=2))
+    for family, group in groups.items():
+        best = output[family]["setting"]
+        family_rows = [
+            {
+                **row(i, setting, i["reference"], prediction(root, i, setting)),
+                "family": family,
+                "program": i["program"],
+            }
+            for i in group
+            if i["split"] == "test"
+            for setting in dict.fromkeys([basic.DEFAULT.name, best])
+        ]
+        rows.extend(family_rows)
+        output[family]["test"] = {
+            setting: summary([r for r in family_rows if r["setting"] == setting])
+            for setting in dict.fromkeys([basic.DEFAULT.name, best])
+        }
+    (root / "keyboard-families-per-item.json").write_text(json.dumps(rows, indent=2))
+    return output
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
-    parser.add_argument("mode", choices=["common-guitar", "common-keyboard", "sounding-bass"])
+    parser.add_argument(
+        "mode", choices=["common-guitar", "common-keyboard", "keyboard-families", "sounding-bass"]
+    )
     args = parser.parse_args()
     if args.mode == "common-guitar":
         output = common_setting(args.root, "guitar", ("guitarset", "slakh"))
     elif args.mode == "common-keyboard":
         output = common_setting(args.root, "keyboard", ("slakh-keys", "slakh-synth"))
+    elif args.mode == "keyboard-families":
+        output = keyboard_families(args.root)
     else:
         output = sounding_bass(args.root)
     (args.root / f"{args.mode}-summary.json").write_text(json.dumps(output, indent=2))

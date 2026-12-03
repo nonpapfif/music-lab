@@ -39,6 +39,7 @@ for ds in guitarset slakh; do
 done
 "$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" common-guitar
 "$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" common-keyboard
+"$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" keyboard-families
 "$A/environments/musiccopy/bin/python" -m research.transcription_gt.rescore "$E" sounding-bass
 ```
 
@@ -78,7 +79,8 @@ Tune Basic Pitch over frame threshold (0.20, 0.29, 0.38, 0.47), onset peak thres
 Maximize onset+pitch macro F1 on the tuning split; offset F1 breaks ties, then prefer default.
 Freeze settings before test evaluation. The common guitar setting is selected from the
 equal-weight average of the two guitar tuning-domain scores. The common keyboard setting uses
-the two keyboard cohorts analogously. A secondary bass analysis applies
+the two keyboard cohorts analogously. The keyboard-families mode independently selects
+settings for piano/organ and synth lead/pad from their pooled tuning items. A secondary bass analysis applies
 the [published YourMT3 Slakh octave convention](https://huggingface.co/spaces/mimbres/YourMT3/blob/main/amt/src/utils/preprocess/preprocess_slakh.py)
 and never chooses a transposition using estimates or test scores.
 

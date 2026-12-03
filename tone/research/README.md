@@ -273,6 +273,8 @@ MCOPY_ASSETS_ROOT=/path/to/installed/studio \
   CROSS_ROOT/references.json CROSS_ROOT/predicted-notes.json --stage infer
 python -m research.synth_cross_data CROSS_ROOT --stage estimated-midi \
   --note-receipts CROSS_ROOT/predicted-notes.json
+# Optional reference-free factory renders for these fixed estimated performances.
+python -m research.synth_cross_eval CROSS_ROOT --stage precache-estimated
 # The existing metric environment supplies mir_eval, not NumPy/SciPy.
 PYTHONPATH=METRIC_SITE_PACKAGES:/path/to/checkout/studio STUDIO_PYTHON \
   /path/to/checkout/tone/research/synth_cross_transcribe.py \
@@ -301,3 +303,15 @@ The external `slakh-metadata-audit.json` records actual source patch identities
 and verifies the original Slakh metadata hashes. No parameter ground truth
 relative to MiniFreak exists for these non-MiniFreak sources. A distance gain
 is evidence of acoustic approximation, not exact physical/control recovery.
+
+The completed 2026-12-03/04 experiment passed the edited-MiniFreak held-out
+gate (30 cases: clean balanced .23147 to .20770 vs retrieval and .23452 to
+.20770 vs legacy full-24; edited-axis MAE .37726 to .32246). The fixed
+balanced-72 policy also reduced aggregate cross-synth clean balanced distance
+vs both retrieval and clean best factory, with known MIDI (.29967/.28910 to
+.24618) and estimated MIDI (.31087/.29303 to .26290). All 32 cross conditions
+completed with fresh independent evaluation reopens. No acoustic test score
+was used for tuning. Slakh-only comparisons to the best factory were inconclusive;
+the stronger Surge gains do not establish exact real-song synthesis or user
+perceptual preferences. The detailed external REPORT.md retains paired intervals,
+per-item evidence, note metrics, raw source/target/license hashes and limits.

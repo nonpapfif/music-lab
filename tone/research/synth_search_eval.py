@@ -12,7 +12,14 @@ from typing import Any, Literal, cast
 import numpy as np
 
 from minifreak_lab._file_hash import sha
-from minifreak_lab.match_features import Audio, PhraseFeatures, distance, measure, read_wav
+from minifreak_lab.match_features import (
+    Audio,
+    NoteSpans,
+    PhraseFeatures,
+    distance,
+    measure,
+    read_wav,
+)
 from minifreak_lab.match_refine import (
     OBJECTIVES,
     SCREEN_STEP,
@@ -170,12 +177,15 @@ def independent_measure(
     prefix: str,
     ref: PhraseFeatures,
     clean: PhraseFeatures,
+    *,
+    evaluation_spans: NoteSpans | None = None,
 ) -> dict[str, Any]:
     phrase = renderer.midi_info
     if phrase is None:
         raise ValueError("Expected MIDI performance")
-    clean_metric = PerceptualMetric(clean, RATE, phrase.note_spans, "balanced", noisy=False)
-    sep_metric = PerceptualMetric(ref, RATE, phrase.note_spans, "balanced")
+    spans = phrase.note_spans if evaluation_spans is None else evaluation_spans
+    clean_metric = PerceptualMetric(clean, RATE, spans, "balanced", noisy=False)
+    sep_metric = PerceptualMetric(ref, RATE, spans, "balanced")
     rows: list[dict[str, Any]] = []
     for i in range(2):
         take = renderer.render(path)
@@ -183,7 +193,7 @@ def independent_measure(
             abs(take.raw_readback[k] - v) > 0.0002 for k, v in settings.items()
         ):
             raise ValueError("Independent evaluation readback differs")
-        features = usable_features(take.audio, take.sample_rate, ref.frame_count, phrase.note_spans)
+        features = usable_features(take.audio, take.sample_rate, ref.frame_count, spans)
         wav = dest / f"{prefix}-{i}.wav"
         write_raw_wav(wav, take.audio, take.sample_rate)
         rows.append(

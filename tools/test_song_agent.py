@@ -166,6 +166,50 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("Musical tempo: unconfirmed; fallback grid only: 120.0 BPM", note)
         self.assertNotIn("Tempo candidate", note)
 
+    def test_v1_grid_without_tempo_provenance_is_unconfirmed_on_resume(self):
+        def action(work):
+            return (
+                {
+                    "recording_id": self.config["audio"]["sha256"],
+                    "source": {"trim_offset_seconds": 0, "trim_end_seconds": 2.0},
+                    "audio": {"duration_seconds": 2.0},
+                    "timeline": {"tempo": 120.0, "tempo_candidates": []},
+                },
+                [],
+                None,
+            )
+
+        first = self.runner()
+        first.stage("recording", (), "timeline", [], action)
+        agent.save(self.root / "run.json", self.config)
+        first_evidence = agent.claims(first.results)
+        initial = agent.draft(self.root, self.config, first_evidence, None, None)
+
+        resumed = self.runner()
+        resumed.stage(
+            "recording",
+            (),
+            "timeline",
+            [],
+            lambda work: self.fail("Recording must be reused"),
+        )
+        evidence = agent.claims(resumed.results)
+        self.assertEqual(evidence, first_evidence)
+        values = next(iter(evidence.values()))["values"]
+        self.assertIsNone(values["tempo_candidate"])
+        self.assertIsNone(values["tempo_source"])
+        self.assertEqual(values["grid_tempo"], 120.0)
+        draft = agent.draft(self.root, self.config, evidence, None, None)
+        self.assertNotEqual(draft, initial)
+        for path in (initial, draft):
+            note = path.read_text()
+            self.assertIn(
+                "Musical tempo: unconfirmed; grid only: 120.0 BPM (unknown provenance)",
+                note,
+            )
+            self.assertNotIn("Tempo candidate", note)
+            self.assertNotIn("fallback grid", note)
+
     def test_malformed_successful_key_report_fails_and_retries(self):
         def run_key(data):
             runner = self.runner()

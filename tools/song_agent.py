@@ -848,8 +848,7 @@ class Pipeline:
             "--profile",
             "band-live",
         ]
-        for name, path in separation["stem_paths"].items():
-            args += ["--stem", f"{name}={path}"]
+        args += ["--stem-bundle", separation["manifest_path"]]
         if not self.config.get("checkpoint"):
             raise Unavailable(
                 "Basic Pitch checkpoint not installed for model-assisted arrangement"

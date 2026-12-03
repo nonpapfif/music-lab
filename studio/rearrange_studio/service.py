@@ -46,6 +46,7 @@ class AnalysisOptions:
     tsumugi_bass: bool | None = None
     synth_pitch_ranker: bool | None = None
     guitar_palm_mute: bool | None = None
+    guitar_mix_provenance: Data | None = None
 
     def validate(self) -> None:
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
@@ -159,6 +160,11 @@ class StudioService:
                 **({"tsumugi_bass": True} if options.tsumugi_bass else {}),
                 **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
+                **(
+                    {"guitar_mix_provenance": options.guitar_mix_provenance}
+                    if options.guitar_mix_provenance
+                    else {}
+                ),
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference

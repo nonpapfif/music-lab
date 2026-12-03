@@ -9,9 +9,12 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from acoustic.file_identity import file_sha256
 from acoustic.guitar_mix_decoder import decode_guitar_mix
 from acoustic.note_model import MARGIN, OUTPUT_FRAMES, BasicPitch
 from acoustic.transcription import GridTranscriber
+from acoustic.transcription_instruments import SW_FIXED_SHA256
+from audio_transcription import inspect_stems
 from research.guitar_mix_notes import STEP, Policy, decode_policy
 from stem_transcription import write_candidates
 
@@ -82,8 +85,9 @@ def test_grid_transcriber_uses_context_only_for_guitar() -> None:
     assert piano["model_notes"] == []
 
 
-def test_analyzer_routes_aligned_accompaniment_to_guitar_decoder(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("verified", [False, True])
+def test_analyzer_routes_only_verified_separation_to_guitar_decoder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verified: bool
 ) -> None:
     from acoustic import analyzer
 
@@ -95,36 +99,44 @@ def test_analyzer_routes_aligned_accompaniment_to_guitar_decoder(
     monkeypatch.setattr(analyzer, "add_string_evidence", Mock())
     paths = {}
     tone = 0.05 * np.sin(np.arange(44100) * (2 * np.pi * 110 / 44100))
-    for stem in ("mix", "guitar", "piano"):
+    for stem in ("mix", "guitar", "bass"):
         path = tmp_path / f"{stem}.flac"
-        sf.write(path, np.column_stack((tone, tone)), 44100)
+        wave = tone * (2 if stem == "mix" else 1)
+        sf.write(path, np.column_stack((wave, wave)), 44100)
         paths[stem] = path
+    provenance = {
+        "model": {"id": "bs-roformer-sw-fixed-installed", "sha256": SW_FIXED_SHA256},
+        "source_audio_sha256": file_sha256(paths["mix"]),
+        "stems": {"guitar": {"sha256": file_sha256(paths["guitar"])}},
+    }
     source = analyzer.AudioAnalyzer().analyze(
         paths["mix"],
         tmp_path / "analysis",
         bpm=120,
         first_downbeat=0,
         backend="auto",
-        stems={name: paths[name] for name in ("guitar", "piano")},
+        stems={name: paths[name] for name in ("guitar", "bass")},
+        guitar_mix_provenance=provenance if verified else None,
     )
     tracks = {track["name"]: track for track in source["tracks"]}
-    assert [note["pitch"] for note in tracks["guitar"]["model_notes"]] == [40]
-    assert tracks["piano"]["model_notes"] == []
+    assert [note["pitch"] for note in tracks["guitar"]["model_notes"]] == ([40] if verified else [])
+    assert tracks["bass"]["model_notes"] == []
 
 
 @pytest.mark.parametrize(
-    ("companions", "model_id", "expected"),
+    ("companions", "model_id", "model_hash", "expected"),
     [
-        (["piano"], "generated-fixture", [40]),
-        (["drums"], "generated-fixture", [40]),
-        (["rhythm-guitar"], "generated-fixture", []),
-        ([], "guitar-bsroformer", [40]),
-        ([], "bs-roformer-sw-fixed-installed", [40]),
-        ([], "isolated", []),
+        (["bass"], "multitrack-import", "", []),
+        (["drums"], "htdemucs_6s", SW_FIXED_SHA256, []),
+        (["rhythm-guitar"], "generated-fixture", "", []),
+        ([], "guitar-bsroformer", SW_FIXED_SHA256, [40]),
+        (["bass"], "bs-roformer-sw-fixed-installed", SW_FIXED_SHA256, [40]),
+        (["bass"], "bs-roformer-sw-fixed-installed", "0" * 64, []),
+        ([], "isolated", "", []),
     ],
 )
 def test_raw_guitar_context_does_not_require_selecting_companion(
-    tmp_path: Path, companions: list[str], model_id: str, expected: list[int]
+    tmp_path: Path, companions: list[str], model_id: str, model_hash: str, expected: list[int]
 ) -> None:
     paths = {}
     for stem in ["guitar", *companions]:
@@ -135,8 +147,12 @@ def test_raw_guitar_context_does_not_require_selecting_companion(
         tmp_path,
         {
             "stem_paths": paths,
-            "model": {"id": model_id},
-            "stems": {name: {"path": path} for name, path in paths.items()},
+            "model": {"id": model_id, "sha256": model_hash},
+            "source_audio_sha256": "1" * 64,
+            "stems": {
+                name: {"path": path, "sha256": file_sha256(Path(path))}
+                for name, path in paths.items()
+            },
         },
         ["guitar"],
         1.0,
@@ -147,3 +163,81 @@ def test_raw_guitar_context_does_not_require_selecting_companion(
     )
     record = json.loads((tmp_path / result[0]["notes"]["path"]).read_text())
     assert [n["pitch"] for n in record["notes"]] == expected
+
+
+@pytest.mark.parametrize("companions", [[], ["bass"]])
+def test_studio_cli_imports_verified_bundle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    companions: list[str],
+) -> None:
+    from acoustic import analyzer
+    from studio import main
+
+    model = model_with_short_note()
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    monkeypatch.setattr(analyzer, "MODEL", checkpoint)
+    monkeypatch.setattr(analyzer, "BasicPitch", Mock(return_value=model))
+    monkeypatch.setattr(analyzer, "add_string_evidence", Mock())
+    mix = tmp_path / "mix.flac"
+    sf.write(mix, np.zeros((44100, 2)), 44100)
+    stems = {}
+    for name in ["lead-guitar-1", *companions]:
+        path = tmp_path / f"{name}.flac"
+        sf.write(path, np.full((44100, 2), 0.01), 44100)
+        stems[name] = {"path": path.name, "sha256": file_sha256(path)}
+    identity = {
+        "recording_id": file_sha256(mix),
+        "source_audio_sha256": file_sha256(mix),
+        "timeline_revision": "a" * 64,
+    }
+    layers = tmp_path / "layers.json"
+    layers.write_text(
+        json.dumps(
+            {
+                **identity,
+                "coordinate_system": "prepared-audio-seconds",
+                "layers": [{"layer_id": name} for name in stems],
+            }
+        )
+    )
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                **identity,
+                "schema_version": 1,
+                "sample_rate": 44100,
+                "channels": 2,
+                "frames": 44100,
+                "model": {"id": "guitar-bsroformer", "sha256": SW_FIXED_SHA256},
+                "stems": stems,
+                "layer_map": {"path": layers.name, "sha256": file_sha256(layers)},
+            }
+        )
+    )
+    assert inspect_stems(manifest)["stem_paths"]["lead-guitar-1"]
+    assert (
+        main(
+            [
+                "run",
+                str(mix),
+                str(tmp_path / "library"),
+                "--backend",
+                "auto",
+                "--bpm",
+                "120",
+                "--first-downbeat",
+                "0",
+                "--stem-bundle",
+                str(manifest),
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    source = json.loads(Path(result["source"]).read_text())
+    track = next(t for t in source["tracks"] if t["name"] == "lead-guitar-1")
+    assert [note["pitch"] for note in track["model_notes"]] == [40]

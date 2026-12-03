@@ -38,15 +38,19 @@ class NoteModel(Protocol):
 
 
 class BasicPitch:
+    synth_pitch_ranker = False
+
     def __init__(
         self,
         path: Path = MODEL,
         *,
         stage_error: Callable[[str, Path, Exception], RuntimeError] | None = None,
+        synth_pitch_ranker: bool = False,
     ):
         if _digest(path) != SHA256:
             raise ValueError(f"Basic Pitch checkpoint checksum mismatch: {path}")
         self.path = path
+        self.synth_pitch_ranker = synth_pitch_ranker
         try:
             ort = importlib.import_module("onnxruntime")
         except ImportError as exc:
@@ -114,5 +118,10 @@ class BasicPitch:
         if family == "synth" and spans:
             from .note_release import refine_synth_releases
 
-            return refine_synth_releases(x, spans, activity, attacks, sample_step / RATE)
+            released = refine_synth_releases(x, spans, activity, attacks, sample_step / RATE)
+            if self.synth_pitch_ranker:
+                from .synth_pitch import refine_synth_pitches
+
+                return refine_synth_pitches(x, released)
+            return released
         return spans

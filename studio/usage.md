@@ -157,6 +157,24 @@ field, so Studio uses a fixed, uncalibrated weight of 0.5. The session manifest 
 the opt-in and the bass track identifies its transcription backend. Missing assets
 or a failed worker stop the run; there is no fallback for the opted-in bass track.
 
+### Experimental MiniFreak pitch hypotheses
+
+For a known MiniFreak synth stem, opt into the harmonic-layer pitch ranker:
+
+```sh
+uv run --locked python -m studio run reference.flac runs --backend auto \
+  --stem synth=minifreak.flac --synth-pitch-ranker
+```
+
+This requires an aligned recognized synth-family stem and the existing Basic Pitch checkpoint.
+It is not a default or a general synthesizer MIDI-register correction. The independent MiniFreak
+render benchmark improved raw onset/pitch and register measures, but the frozen Slakh register
+and guide MIDI measures did not. Strong detune and glide cases remain difficult. Review the result
+against the ordinary Basic Pitch path before using it as a score. The option is recorded in the
+session and source, survives retry/reanalysis, and only changes synth note hypotheses after the
+usual release refinement. No stem audio changes. DSP and custom transcriber routes cannot use it.
+See [synth pitch accuracy](research/synth-pitch.md).
+
 ## Components and handoffs
 
 | Component | Responsibility and output |

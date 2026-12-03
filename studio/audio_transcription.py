@@ -192,6 +192,11 @@ def main() -> None:
     transcribe.add_argument("--output", type=Path, required=True, help="New output directory")
     transcribe.add_argument("--method", choices=("basic-pitch", "dsp"), default="basic-pitch")
     transcribe.add_argument("--checkpoint", type=Path, help="Existing Basic Pitch ONNX file")
+    transcribe.add_argument(
+        "--synth-pitch-ranker",
+        action="store_true",
+        help="Opt into the experimental MiniFreak synth pitch hypothesis ranker",
+    )
     args = parser.parse_args()
     try:
         if args.command == "inspect-stems":
@@ -208,6 +213,7 @@ def main() -> None:
                     args.output,
                     args.method,
                     args.checkpoint,
+                    synth_pitch_ranker=args.synth_pitch_ranker,
                 )
             )
     except (ImportError, OSError, ValueError, RuntimeError, TypeError) as error:

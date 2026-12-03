@@ -261,6 +261,76 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(failure.exception.code, 1)
         self.assertEqual(list(path.parent.glob("agent-*.md")), original)
 
+    def test_arrangement_uses_model_assisted_studio_path_and_checks_identity(self):
+        checkpoint = self.root / "model.onnx"
+        checkpoint.write_bytes(b"model")
+        self.config["checkpoint"] = agent.file_record(checkpoint)
+        runner = self.runner()
+        runner.results = {
+            "recording": {
+                "data": {
+                    "manifest_path": "/recording/manifest.json",
+                    "recording_id": "recording-id",
+                    "timeline_revision": "revision-id",
+                    "audio": {"sha256": "audio-id"},
+                }
+            },
+            "separation": {"data": {"stem_paths": {"guitar": "/stem/guitar.flac"}}},
+        }
+        work = self.root / "attempt"
+        variant = work / "library/session/variant"
+        variant.mkdir(parents=True)
+        source = variant / "source.json"
+        source_data = {
+            "recording_id": "recording-id",
+            "timeline_revision": "revision-id",
+            "mix_sha256": "audio-id",
+            "requested_backend": "auto",
+            "note_model_status": "ready",
+        }
+        agent.save(source, source_data)
+        agent.save(
+            variant / "review.json",
+            {
+                "allocation": {
+                    "status": "candidate",
+                    "non_band_coverage": {"method": "cover"},
+                },
+                "decisions": [],
+                "practice_tracks": [],
+            },
+        )
+        receipt = work / "receipt.json"
+        agent.save(receipt, {"source": str(source), "arrangement": str(variant)})
+        with patch.object(runner, "command", return_value=receipt) as command:
+            data, artifacts, model_hash = runner.arrangement(work)
+        self.assertEqual(
+            command.call_args.args[2],
+            [
+                "-m",
+                "studio",
+                "run",
+                "/recording/manifest.json",
+                str(work / "library"),
+                "--backend",
+                "auto",
+                "--profile",
+                "band-live",
+                "--stem",
+                "guitar=/stem/guitar.flac",
+            ],
+        )
+        self.assertTrue(data["non_band_coverage_available"])
+        self.assertEqual(model_hash, agent.digest(checkpoint))
+        self.assertIn(source, artifacts)
+        source_data["timeline_revision"] = "wrong-revision"
+        source.write_text(json.dumps(source_data))
+        with (
+            patch.object(runner, "command", return_value=receipt),
+            self.assertRaises(ValueError),
+        ):
+            runner.arrangement(work)
+
 
 if __name__ == "__main__":
     unittest.main()

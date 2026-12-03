@@ -120,8 +120,13 @@ def target_envelope(target: Profile) -> np.ndarray:
 
 def prescreen(audio: Audio, target: np.ndarray, ir_power: np.ndarray,
               indices: np.ndarray, k: int = TOP_K) -> np.ndarray:
-    predictions = envelope(ir_power[indices]*power_spectrum(audio)[None, :])
-    scores = np.mean(abs(predictions-target), axis=1)
+    power = power_spectrum(audio)
+    scores = np.empty(len(indices), np.float64)
+    # Bound temporary spectral matrices; this preserves the exact pre-screen score.
+    for offset in range(0, len(indices), 256):
+        selected = indices[offset:offset+256]
+        predictions = envelope(ir_power[selected]*power[None, :])
+        scores[offset:offset+len(selected)] = np.mean(abs(predictions-target), axis=1)
     return indices[np.argsort(scores, kind="stable")[:k]]
 
 
@@ -219,9 +224,13 @@ def linear_fit(renderer: RigRenderer, audio: Audio, rig: Rig, target: Profile, r
                           if not restricted or row["cab"] == rig.family])
     shortlist = prescreen(audio, target_envelope(target), renderer.ir_power, indices, k)
     winner = (rig, audio, float("inf"))
+    n = audio.shape[-1]
+    size = 1 << (n + library.irs.shape[1] - 2).bit_length()
+    signal = np.fft.rfft(audio, size)
     for i in shortlist:
         row = library.rows[i]
-        candidate = convolve(audio, library.irs[i])
+        candidate = np.asarray(np.fft.irfft(signal*np.fft.rfft(library.irs[i], size),
+                                             size)[..., :n], np.float32)
         gains, hp, lp = choose_eq(library, candidate, target_envelope(target), ridge)
         s = replace(rig, eq=gains, hpf=hp, lpf=lp,
                     **{key: row[key] for key in ("cab", "mic", "position", "distance")})
@@ -232,6 +241,12 @@ def linear_fit(renderer: RigRenderer, audio: Audio, rig: Rig, target: Profile, r
         if loss < winner[2]:
             winner = (s, candidate, loss)
     return winner
+
+
+def quantize_switch_dials(rig: Rig) -> Rig:
+    # Integer AU effect controls must not remain active at a rounded-zero dial.
+    return replace(rig, comp=float(round(rig.comp)), drive=float(round(rig.drive)),
+                   delay_mix=float(round(rig.delay_mix)), reverb_mix=float(round(rig.reverb_mix)))
 
 
 def amp_key(rig: Rig) -> tuple[Any, ...]:
@@ -265,8 +280,8 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
         raise ValueError(f"Need budget >= {MIN_BUDGET} and starts 1 or 3")
     target = profile(reference)
     trace: list[dict[str, Any]] = []
-    a_cache: dict[tuple[Any, ...], Audio] = {}
-    b_cache: dict[tuple[Any, ...], Audio] = {}
+    a_cache: dict[tuple[Any, ...], Audio | None] = {}
+    b_cache: dict[tuple[Any, ...], Audio | None] = {}
     hits: dict[tuple[Any, ...], tuple[Rig, Audio, float]] = {}
     used = 0
     best = (initial, di, float("inf"))
@@ -274,6 +289,7 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
     def attempt(s: Rig, phase: str, *, promote: bool = True
                 ) -> tuple[Rig, Audio, float] | None:
         nonlocal used, best
+        s = quantize_switch_dials(s)
         ak = amp_key(s)
         ek = effect_key(s)
         # Inactive effects are equivalent regardless of unused times/decays.
@@ -282,29 +298,41 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
         bk = ak+ek
         key = bk+(s.chorus_mix, s.chorus_rate if s.chorus_mix else 0.)
         if key in hits:
-            return hits[key]
+            result = hits[key]
+            if promote and result[2] < best[2]:
+                best = result
+            return result
         cost = int(ak not in a_cache)+int((s.delay_mix > 0 or s.reverb_mix > 0)
                                           and bk not in b_cache)
         if used+cost+2 > budget:
             return None
-        if ak not in a_cache:
-            a_cache[ak] = renderer.memo_render(ak, lambda: renderer.amp.render(di, s))
-            used += 1
-        a = a_cache[ak]
-        if s.delay_mix or s.reverb_mix:
-            if bk not in b_cache:
-                b_cache[bk] = renderer.memo_render(
-                    bk, lambda: renderer.post.render(a, s, model_eq=True))
-                used += 1
-            a = b_cache[bk]
+        used += cost
+        # Across tuning options, already scored candidates still count toward the
+        # logical render budget, but their exact cached search scores need no new AU call.
         fit_key = key+(ridge, restricted, weights)
-        if renderer.cache and fit_key in renderer.fit_cache:
+        if renderer.cache and fit_key in renderer.fit_cache and phase != "v1_start":
+            a_cache.setdefault(ak, None)
+            if s.delay_mix or s.reverb_mix:
+                b_cache.setdefault(bk, None)
             cached_rig, cached_score = renderer.fit_cache[fit_key]
-            result = (cached_rig, a, cached_score)
+            result = (cached_rig, di, cached_score)
         else:
+            a = a_cache.get(ak)
+            if a is None:
+                a = renderer.memo_render(ak, lambda: renderer.amp.render(di, s))
+                a_cache[ak] = a
+            if s.delay_mix or s.reverb_mix:
+                b = b_cache.get(bk)
+                if b is None:
+                    b = renderer.memo_render(bk, lambda: renderer.post.render(a, s, model_eq=True))
+                    b_cache[bk] = b
+                a = b
             result = linear_fit(renderer, a, s, target, ridge, restricted, weights)
             if renderer.cache:
                 renderer.fit_cache[fit_key] = (result[0], result[2])
+            # Only the final actual AU audition is returned; keep score/settings,
+            # not hundreds of redundant candidate waveforms.
+            result = (result[0], di, result[2])
         hits[key] = result
         trace.append({"phase": phase, "requested": asdict(s), "settings": asdict(result[0]),
                       "loss": result[2], "au_renders": used})
@@ -317,6 +345,7 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
         raise RuntimeError("Budget cannot include initial estimate")
     idx = renderer.nearest(initial)
     row = renderer.library.rows[idx]
+    initial = quantize_switch_dials(initial)
     fixed = replace(initial, **{k: row[k] for k in ("cab", "mic", "position", "distance")})
     fixed_a = a_cache[amp_key(initial)]
     if initial.delay_mix or initial.reverb_mix:
@@ -324,6 +353,8 @@ def search2(reference: Audio, di: Audio, initial: Rig, renderer: RigRenderer,
               initial.delay_feedback if initial.delay_mix else 0., initial.reverb_mix,
               initial.reverb_decay if initial.reverb_mix else 0.)
         fixed_a = b_cache[amp_key(initial)+ek]
+    if fixed_a is None:
+        raise RuntimeError("Initial estimate has no rendered audio")
     fixed_audio = renderer.audition(chorus(convolve(fixed_a, renderer.library.irs[idx]), fixed))
     fixed_loss = distance(target, profile(fixed_audio), weights)
     trace.append({"phase": "v1_fixed_cab", "settings": asdict(fixed), "loss": fixed_loss,

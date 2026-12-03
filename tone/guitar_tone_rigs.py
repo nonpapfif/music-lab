@@ -87,7 +87,8 @@ def configure(plugin: Any, values: dict[str, Any]) -> dict[str, Any]:
     for key, value in values.items():
         got = getattr(plugin, key)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
-            tolerance = 2. if key == "delay_2_time" else .51
+            tolerance = (2. if key == "delay_2_time" else
+                         .006 if key in ("cab_l_position", "cab_l_distance") else .51)
             if abs(float(got) - value) > tolerance:
                 raise ValueError(f"AU readback mismatch: {key}: {got}, requested {value}")
             actual[key] = float(got)

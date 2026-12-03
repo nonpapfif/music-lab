@@ -174,6 +174,46 @@ def truth_render(audio: Audio, rig: Rig, amps: AmpHost, post: PostHost
     return normalize(chorus(result, rig), .1), receipt
 
 
+def actual_truth(rig: Rig, receipt: dict[str, Any]) -> Rig:
+    """Use the source's actual in-plugin dial readbacks as ground-truth labels."""
+    f = FAMILIES[rig.family]
+    amp = receipt["amp"]
+    cab = receipt.get("cab", amp)
+    post = receipt["post"]
+    def generic_tone(name: str) -> float:
+        v = float(amp[name])
+        return v/.24+50. if f.amp == "Funk" else v
+    prefix = (f.amp.lower()+"_amp_eq_" if f.plugin == "nolly" else
+              CAB_PREFIXES[f.plugin][f.amp]+"_eq_" if f.plugin == "cory" else
+              f.amp.lower()+"_eq_")
+    bands = (("65_hz", "125_hz", "250_hz", "500_hz", "1_khz", "2_khz",
+              "4_khz", "8_khz", "16_khz") if f.plugin == "cory" else
+             tuple(f"band_{i}" for i in range(1, 10)))
+    rig = replace(rig, gain=float(amp[f.gain]), bass=generic_tone(f.bass),
+                  treble=generic_tone(f.treble), comp=float(amp[f.comp+"_compression"]),
+                  drive=float(amp[f.drive+"_drive"]),
+                  eq=tuple(float(amp[prefix+b]) for b in bands))
+    if rig.cab != "none":
+        rig = replace(rig, position=float(cab["cab_l_position"]),
+                      distance=float(cab["cab_l_distance"]))
+    if post:
+        rig = replace(rig, delay_ms=float(post["delay_2_time"]),
+                      delay_mix=float(post["delay_2_mix"]),
+                      delay_feedback=float(post["delay_2_feedback"]),
+                      reverb_mix=float(post["reverb_mix"]),
+                      reverb_decay=float(post["reverb_decay"].rstrip("s")))
+    return rig
+
+
+def verify_prior(prior: Path, folder: Path, files: tuple[str, ...]) -> None:
+    manifest = json.loads((prior/"artifacts-sha256.json").read_text())
+    for name in files:
+        path = folder/name
+        expected = manifest.get(str(path.relative_to(prior)))
+        if not expected or sha(path) != expected:
+            raise ValueError(f"PR55 persisted artifact checksum mismatch: {path}")
+
+
 def measure(target: Audio, clean: Audio, oracle: Audio, audio: Audio,
             settings: Rig | None, truth: Rig | None) -> dict[str, Any]:
     p, c = profile(audio), profile(clean)
@@ -204,7 +244,7 @@ def option_name(ridge: str, starts: int, budget: int) -> str:
 
 def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
              library: CabLibrary, model_path: Path, options: list[tuple[str, int, int]],
-             mode: str = "") -> None:
+             asset_hash: str, mode: str = "") -> None:
     dest = root/"runs"/source_set/mode/row["id"]
     if (dest/"results.json").exists():
         return
@@ -214,6 +254,7 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
     truth: Rig | None
     if source_set == "qc":
         old = prior/"qc-transfer"/mode/row["id"]
+        verify_prior(prior, old, ("result.json", "matched.wav", "baseline.wav", "default.wav"))
         original, probe = Path(row["original_di"]), Path(row["di"])
         if sha(Path(row["reference"])) != row["source_sha256"]:
             raise ValueError("QC reference hash mismatch")
@@ -248,6 +289,11 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
         di = prepare_di(read(probe, row["probe_start"], 3.), 1.)
         if source_set in ("t1", "h1"):
             old = prior/"revision2"/row["split"]/row["id"]
+            verify_prior(prior, old, ("results.json", "probe.wav", "oracle-probe.wav",
+                                      "balanced-36.wav", "initial.wav", "factory-default.wav",
+                                      "target.wav"))
+            if row["domain"] != "separated":
+                verify_prior(prior, old, ("reference.wav",))
             previous = json.loads((old/"results.json").read_text())
             if previous["row"] != row:
                 raise ValueError("PR55 result/split mismatch")
@@ -270,12 +316,14 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
             if (dest/"truth-readback.json").exists() and (dest/"oracle.wav").exists():
                 clean = read(dest/"reference.wav", 0., 4.)
                 oracle = read(dest/"oracle.wav", 0., 4.)
+                tr = json.loads((dest/"truth-readback.json").read_text())["source"]
             else:
                 amps, post = AmpHost(), PostHost()
                 clean, tr = truth_render(source_di, truth, amps, post)
                 oracle, oracle_readback = truth_render(di, truth, amps, post)
                 save(dest/"truth-readback.json", {"source": tr, "oracle": oracle_readback})
                 del amps, post
+            truth = actual_truth(truth, tr)
             target = clean
             write(dest/"reference.wav", clean)
             initial = from_v1(from_estimates(estimate(dest/"reference.wav", 0., 4., model)))
@@ -312,6 +360,8 @@ def run_item(root: Path, prior: Path, source_set: str, row: dict[str, Any],
                              old/"factory-default.wav", 0., 4.)
     result: dict[str, Any] = {
         "row": row, "audit": audit, "prior": before, "initial": asdict(initial),
+        "asset_sha256": asset_hash, "model_sha256": sha(model_path),
+        "plugin_hashes": library.metadata["plugin_hashes"],
         "truth": asdict(truth) if truth else row["truth"],
         "baseline": measure(target, clean, oracle, baseline_audio, initial, truth),
         "default": measure(target, clean, oracle, default_audio, None, truth),
@@ -393,12 +443,17 @@ def select(root: Path, prior: Path) -> None:
         scores[name] = dict(score=float((np.mean(oracle)+np.mean(clean))/2),
                             parameter_error=float(np.mean(param)),
                             ridge=ridge, starts=starts, budget=budget)
+    assets = {r["asset_sha256"] for r in all_results}
+    models = {r["model_sha256"] for r in all_results}
+    if len(assets) != 1 or len(models) != 1:
+        raise ValueError("Tuning receipts mix incompatible measured assets or models")
     best = min(scores, key=lambda k: (scores[k]["score"], scores[k]["parameter_error"]))
     out = root/"selected.json"
     if out.exists():
         raise FileExistsError(out)
     save(out, scores[best] | {"option": best, "scores": scores,
-                              "split_sha256": sha(root/"split-hashes.json")})
+                              "split_sha256": sha(root/"split-hashes.json"),
+                              "asset_sha256": assets.pop(), "model_sha256": models.pop()})
 
 
 def summarize(root: Path, prior: Path) -> None:
@@ -540,6 +595,7 @@ def main() -> None:
         return
     if not args.cab_irs or not args.model:
         parser.error("Rendering requires --cab-irs and --model")
+    asset_hash = sha(args.cab_irs)
     library = CabLibrary.load(args.cab_irs)
     if args.command == "tune":
         names: tuple[str, ...] = ("t1", "t2")
@@ -549,6 +605,8 @@ def main() -> None:
         chosen = json.loads((args.root/"selected.json").read_text())
         if chosen["split_sha256"] != sha(args.root/"split-hashes.json"):
             raise ValueError("Selection split changed")
+        if chosen["asset_sha256"] != asset_hash or chosen["model_sha256"] != sha(args.model):
+            raise ValueError("Selected asset or model checksum mismatch")
         options = [(chosen["ridge"], chosen["starts"], chosen["budget"])]
     found = False
     for name in names:
@@ -556,7 +614,7 @@ def main() -> None:
             if args.item and row["id"] != args.item:
                 continue
             found = True
-            run_item(args.root, args.prior, name, row, library, args.model, options,
+            run_item(args.root, args.prior, name, row, library, args.model, options, asset_hash,
                      args.mode if name == "qc" else "")
     if not found:
         raise ValueError(f"Unknown item: {args.item}")

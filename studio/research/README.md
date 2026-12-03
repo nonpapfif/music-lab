@@ -102,6 +102,21 @@ original documented video and its 44.1 kHz stereo FLAC in `round2/real-official`
 The KBS recheck reuses the verified Round 1 component renders. No ground truth exists
 for either live recording.
 
+If the cleanup candidate fails and the blend family warrants confirmation, acquire
+a fresh, disjoint official test sample with `--prior-manifest`. The confirmation
+candidate is selected only from the original validation results (weighted blends,
+positive paired SI-SDR, active SDR margin 0.1 dB), not from the first test's scores:
+
+```sh
+"$EXP/eval-venv/bin/python" -m research.fetch_slakh_live \
+  --output "$EXP/round2b" --prior-manifest "$EXP/round2/frozen-dataset.json"
+"$EXP/eval-venv/bin/python" -m research.live_round2 prepare-confirmation \
+  --root "$EXP/round2b" --prior-tuning-policy "$EXP/round2/selected-policy.json"
+# Only under the shared model inference lock.
+"$EXP/eval-venv/bin/python" -m research.live_round2 run-confirmation \
+  --root "$EXP/round2b" --prior-tuning-policy "$EXP/round2/selected-policy.json"
+```
+
 Run `make check` for offline tests. Check `metrics-*.json` and
 `priority-metrics-*.json` for the measured scores, and the worker jobs and logs for
 input/model identity. No listening or instrument-role verification is implied.

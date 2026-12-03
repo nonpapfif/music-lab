@@ -129,6 +129,22 @@ def parameter_summary(root: Path, split: str) -> None:
                 values["same_amp_dial_mae"][field] = {
                     "n": len(same_amp), "mae": float(np.mean(same_amp)) if same_amp else None}
             out[domain][method] = values
+        common: dict[str, Any] = {}
+        for field, active in fields.items():
+            valid = [r for r in subset if active is None or
+                     (r["truth"][active] and r["initial"][active] and
+                      r["options"][key]["settings"][active])]
+            before = [abs(float(r["initial"][field])-float(r["truth"][field])) for r in valid]
+            after = [abs(float(r["options"][key]["settings"][field]) -
+                         float(r["truth"][field])) for r in valid]
+            common[field] = {"n": len(valid)}
+            if valid:
+                common[field].update(baseline=float(np.mean(before)),
+                                     matched=float(np.mean(after)),
+                                     paired_gain=paired([b-a for a, b in
+                                                         zip(after, before, strict=True)],
+                                                        [r["row"]["piece"] for r in valid]))
+        out[domain]["common_support_dial_mae"] = common
     save(root/f"{split}-parameter-summary.json", out)
 
 

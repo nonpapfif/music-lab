@@ -10,6 +10,7 @@ from .difficulty import assess_difficulty
 from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
 from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .instruments import source_family, source_name
+from .nonband import residual_notes
 from .note_grid import NearestNoteGrid
 from .note_model import BasicPitch, NoteModel, NoteSpan
 from .percussion import percussion_grid
@@ -62,6 +63,7 @@ class GridTranscriber:
         ambiguous_bass: dict[int, dict[str, float]] | None = None,
         family_for: Callable[[object], str | None] = source_family,
         tsumugi_spans: list[NoteSpan] | None = None,
+        residual_comparison: list[Audio] | None = None,
     ):
         self.model = model
         self.mix = mix
@@ -69,6 +71,7 @@ class GridTranscriber:
         self.ambiguous_bass = ambiguous_bass or {}
         self.family_for = family_for
         self.tsumugi_spans = tsumugi_spans
+        self.residual_comparison = residual_comparison or []
 
     def transcribe(
         self,
@@ -100,6 +103,8 @@ class GridTranscriber:
             spans = self.tsumugi_spans
         elif isinstance(specialist, BasicPitch):
             spans = specialist.predict(x, family=model_family)
+            if model_family == "other":
+                spans = residual_notes(spans, x, self.residual_comparison)
         else:
             spans = specialist.predict(x) if specialist else []
         grid = (

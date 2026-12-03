@@ -110,4 +110,9 @@ class BasicPitch:
                             round(score, 3),
                         )
                     )
-        return sorted(spans, key=lambda n: n.start)
+        spans.sort(key=lambda n: n.start)
+        if family == "synth" and spans:
+            from .note_release import refine_synth_releases
+
+            return refine_synth_releases(x, spans, activity, attacks, sample_step / RATE)
+        return spans

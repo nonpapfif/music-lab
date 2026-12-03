@@ -83,3 +83,23 @@ counts are a proxy for overlapping ±12, 19, or 24 semitone extras, not a physic
 oscillator identification. Mono/glide MIDI commands are not continuous bent-pitch labels.
 
 Run `make check` in Studio and the focused Tone renderer test before accepting a change.
+
+## Opt-in production route
+
+Select `--synth-pitch-combined` on the Studio run or raw stem transcription command.
+The earlier MiniFreak ranker remains an independent option; neither is the default.
+The frozen 66 coefficients use only grouped tuning evidence. A pitch change requires
+sufficient candidate confidence, both waveform and neural pitch support, and a 2.5-logit
+margin against the original pitch. Weak candidate suppression and timing adjustment
+are also enabled. The follow-up clip-level guard uses the 90th percentile of the best
+legal logit (at least 1.5), retained fraction (at least .1), and median original note
+duration (at most 1.0 s). Otherwise the original release-refined note list is returned.
+This guard was confirmed on a new 118-item split: onset 0.491→0.589, conditional paired
+register MAE 2.870→2.546. The release path, other instrument families and input audio are unchanged.
+
+Reproduce the follow-up with `research.general_synth_pitch guard "$D/tune-cache"
+"$D/routed/calibration.json" "$D/guarded"`. Use the frozen `fresh-slakh-tracks.json`
+and `research.general_synth_data "$E" "$D" fresh-slakh`. Re-render each new synth engine
+with `--seed-offset 40000` into `dexed-fresh-test` and `surge-fresh-test`, then run
+`research.general_synth_data "$E" "$D" fresh-manifest`. Collect `fresh-test.json`, then evaluate
+using `guarded/calibration.json`; do not use the preceding test metrics for selection.

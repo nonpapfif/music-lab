@@ -1,5 +1,6 @@
 {
   "name": "Five-piece live band (keyboard ranges unconfirmed)",
+  "cover_non_band": true,
   "players": [
     {
       "id": "Vocals",
@@ -23,7 +24,8 @@
         "hook",
         "melody",
         "pulse",
-        "harmony"
+        "harmony",
+        "backing"
       ],
       "level": 3,
       "range": [

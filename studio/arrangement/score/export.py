@@ -62,6 +62,43 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
             )
             words.extend(f"step {i + 1}: fermata" for i in sorted(marks.fermatas.get(bar, [])))
             lines.append(f"- Bar {bar}: " + " / ".join(words))
+    cover_rows = [r for r in decisions if r.get("cover_role")]
+    if cover_rows:
+        lines.extend(
+            [
+                "",
+                "## Non-band source coverage",
+                "",
+                "Sound types are playable suggestions, not verified original presets.",
+            ]
+        )
+        sections = sorted(source.get("sections", []), key=lambda s: s["start_bar"])
+        by_cover: dict[tuple[str, str, str, str, str], list[int]] = {}
+        for row in sorted(cover_rows, key=lambda r: r["bar"]):
+            section = next(
+                (s["name"] for s in reversed(sections) if s["start_bar"] <= row["bar"]), "Passage"
+            )
+            who = row["player"] or "Unassigned"
+            instrument = row["instrument"] or "no playable capacity"
+            sound = row.get("cover_sound", "omitted")
+            key = (
+                section,
+                who,
+                str(row["source_instrument"]),
+                row["cover_role"],
+                f"{instrument}: {sound}",
+            )
+            by_cover.setdefault(key, []).append(row["bar"])
+        for (section, who, original, role, sound), bars in by_cover.items():
+            spans: list[list[int]] = []
+            for bar in sorted(set(bars)):
+                if spans and bar == spans[-1][-1] + 1:
+                    spans[-1].append(bar)
+                else:
+                    spans.append([bar])
+            ranges = ", ".join(str(s[0]) if len(s) == 1 else f"{s[0]}–{s[-1]}" for s in spans)
+            lines.append(f"- {section}, bars {ranges}: {who} — {original} ({role}) → {sound}.")
+        lines.extend(["", "## Performance and effects", ""])
     previous: dict[str, str] = {}
     effects_in_use: dict[tuple[str, str], tuple[int, str]] = {}
     for row in decisions:
@@ -83,6 +120,13 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
         for step in sorted(local):
             lines.append(f"- Bar {bar}: {who} — step {step + 1}: fermata.")
         fx = row.get("effects")
+        if row.get("shared_cover") and not row.get("cover_performance"):
+            if fx:
+                lines.append(
+                    f"- Bar {bar}: {who} — {row['source_instrument']} shares the current tone; "
+                    "independent effects are not auditioned."
+                )
+            continue
         if isinstance(fx, dict):
             for cue in by_part.get((who, bar), []):
                 effect, value, unit, device = cue.effect, cue.value, cue.unit, cue.device

@@ -31,6 +31,14 @@ def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
         ],
         "switch_handling": "A different instrument requires the configured number of idle bars.",
     }
+    if profile.get("cover_non_band"):
+        report["allocation"]["status"] = "core optimized; additional sources reduced greedily"
+        report["allocation"]["non_band_coverage"] = {
+            "method": "reserve core band parts, then admit whole non-band note spans",
+            "priority": "required phrases, moving lines, importance, note coverage, sound fit",
+            "constraints": "one setup per player and bar; shared guitar/keyboard physical shape; "
+            "single synth sound type; original core fingering and attacks retained",
+        }
     if any("arranged_voice" in row for row in decisions):
         assigned = [r for r in decisions if r["status"] == "assigned"]
         report["allocation"]["assigned_source_phrases"] = len({r["phrase"] for r in assigned})

@@ -223,6 +223,10 @@ def score_xml(
     systems_per_page = 1 if len(tracks) >= 5 else 2 if len(tracks) > 1 else 4
     bars_per_system = 3 if clock.steps > 1 else 4
     assignments = performed_bars(decisions)
+    covers: dict[tuple[str, int], list[Record]] = {}
+    for row in decisions:
+        if row["status"] == "assigned" and row.get("cover_sound"):
+            covers.setdefault((row["player"], row["bar"]), []).append(row)
     for row in decisions:
         if part_only and row["player"] not in selected_names:
             continue
@@ -297,6 +301,7 @@ def score_xml(
         last_tempo = None
         last_source = None
         last_voicing = None
+        last_cover: tuple[str, ...] = ()
         flats = False
         for number, bar in enumerate(bars, 1):
             measure = ET.SubElement(part, "measure", number=str(number))
@@ -392,6 +397,11 @@ def score_xml(
             ):
                 annotate(measure, f"Arranged from: {source_name}")
             last_source = source_name
+            borrowed = covers.get((player["id"], number), [])
+            cover_labels = tuple(f"{r['source_instrument']} ({r['cover_sound']})" for r in borrowed)
+            if cover_labels and (cover_labels != last_cover or number in marks.sections):
+                annotate(measure, "Cover: " + ", ".join(cover_labels))
+            last_cover = cover_labels
             voicing = assignment.get("arranged_voice") if assignment else None
             if voicing and voicing != last_voicing:
                 annotate(measure, f"{voicing.title()} live voicing of one guitar source")
@@ -410,6 +420,8 @@ def score_xml(
                     fermatas.update(extra.get("fermatas", []))
                     if isinstance(extra.get("effects"), list) and extra["effects"]:
                         annotate(measure, "Source cue: " + ", ".join(map(str, extra["effects"])))
+            for covered in borrowed:
+                fermatas.update(phrases.get(covered["phrase"], {}).get("fermatas", []))
             lyrics = phrase.get("lyrics") if instrument == "vocals" else None
             active = bar[: len(times)]
             shapes = assignment["technique"] if assignment else []

@@ -5,6 +5,12 @@ from dataclasses import dataclass, field, replace
 
 from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
 from arrangement.guitar_voicing import split_guitar_voices
+from arrangement.nonband_cover import (
+    additional_source,
+    cover_sources,
+    enforce_live_frets,
+    shape_for,
+)
 from arrangement.percussion_parts import performed_bars, share_percussion
 from arrangement.playability import (
     Choice,
@@ -193,6 +199,36 @@ def arrange(source: Record, profile: Record) -> list[Record]:
         by_bar.setdefault(phrase["bar"], []).append(phrase)
     rests = {bar: source_rests(group) for bar, group in by_bar.items()}
     state = EnsembleState()
+    cover = profile.get("cover_non_band", False)
+    lead_singers = {
+        player.name
+        for player in roster
+        if any(
+            setup.instrument == "vocals" and setup.roles & {"melody", "hook"}
+            for setup in player.setups
+        )
+    }
+
+    def options_for(phrase: Record) -> list[Choice]:
+        if cover and additional_source(phrase):
+            if source_family(phrase.get("instrument")) != "vocals":
+                return []
+            return [
+                c
+                for c in state.candidates(phrase, roster, steps, rests[phrase["bar"]])
+                if c.setup.instrument == "vocals" and c.player not in lead_singers
+            ]
+        options = state.candidates(phrase, roster, steps, rests[phrase["bar"]])
+        if cover:
+            options = [
+                c
+                for c in options
+                if c.setup.instrument != "guitar"
+                or c.setup.simplify
+                or all(shape_for(cell, c.setup, {}) is not None for cell in c.cells)
+            ]
+        return options
+
     decisions = []
     one_drummer = sum(any(s.instrument == "drums" for s in p.setups) for p in roster) == 1
     shared: dict[str, list[str]] = {}
@@ -200,7 +236,7 @@ def arrange(source: Record, profile: Record) -> list[Record]:
         from arrangement.song_schedule import schedule
 
         timeline = [p for _, group in sorted(by_bar.items()) for p in group]
-        all_options = [state.candidates(p, roster, steps, rests[p["bar"]]) for p in timeline]
+        all_options = [options_for(p) for p in timeline]
         selections = schedule(timeline, all_options, roster)
         if one_drummer:
             shared = share_percussion(timeline, selections, all_options)
@@ -208,9 +244,7 @@ def arrange(source: Record, profile: Record) -> list[Record]:
             decisions.append(decision(phrase, selection, candidates))
     else:
         for _, phrases in sorted(by_bar.items()):
-            options = [
-                state.candidates(phrase, roster, steps, rests[phrase["bar"]]) for phrase in phrases
-            ]
+            options = [options_for(phrase) for phrase in phrases]
             selected = select_bar(phrases, options)
             if one_drummer:
                 shared.update(share_percussion(phrases, selected, options))
@@ -225,7 +259,11 @@ def arrange(source: Record, profile: Record) -> list[Record]:
             row["shared_percussion"] = shared[row["phrase"]]
             row["reason"] = "Combined with source percussion on one playable drum staff."
     maintain_holds(decisions)
-    return split_guitar_voices(source, roster, decisions)
+    decisions = split_guitar_voices(source, roster, decisions)
+    if cover:
+        enforce_live_frets(roster, decisions)
+        cover_sources(source, roster, decisions)
+    return decisions
 
 
 def parts(

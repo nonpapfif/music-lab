@@ -45,6 +45,7 @@ AREAS = {
     "alias-equivalence": ("studio", "alias_cases", "aliases"),
     "structure": ("studio", "structure_cases", "structure"),
     "nonband-audio": ("studio", "nonband_audio_cases", "nonband_audio"),
+    "live-release": ("studio", "live_release_cases", "live_release"),
 }
 HEAVY_AREAS = set()
 

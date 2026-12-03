@@ -481,6 +481,80 @@ class Pipeline:
             digest(model) if model.is_file() else None,
         )
 
+    def refined_sections(self, work: Path) -> tuple[Record, list[Path], Any]:
+        recording = self.data("recording")
+        timeline = recording["timeline"]
+        source = recording["source"]
+        dsp_source = Path(self.data("dsp")["manifest_path"]).parent / "source.json"
+        adoption = work / "adoption.json"
+        save(
+            adoption,
+            {
+                "sha256": recording["audio"]["sha256"],
+                "gain_db": source["gain_db"],
+                "original_sha256": recording["recording_id"]
+                if source["identity_basis"] == "original-sha256"
+                else None,
+                "source_start_seconds": source["trim_offset_seconds"],
+                "source_end_seconds": source["trim_end_seconds"],
+                "source_id": source.get("source_id"),
+                "url": source.get("url"),
+                "boundary_verified": source.get("boundary_verified", False),
+            },
+        )
+        folder = work / "section-bundle"
+        args = [
+            "-m",
+            "recording_timeline",
+            str(folder),
+            "--title",
+            recording["title"],
+            "--input",
+            recording["audio_path"],
+            "--prepared-source",
+            str(adoption),
+            "--version",
+            self.config["version"],
+            "--section-evidence",
+            str(dsp_source),
+            "--meter",
+            str(timeline["beats_per_bar"]),
+            "--steps-per-beat",
+            str(timeline["steps_per_beat"]),
+        ]
+        if timeline["tempo_source"] == "user":
+            args += ["--bpm", str(timeline["tempo"])]
+        if timeline["first_downbeat"]["method"] == "user":
+            args += ["--first-downbeat", str(timeline["first_downbeat"]["seconds"])]
+        self.command(work, "studio", args)
+        manifest = folder / "manifest.json"
+        result = read(
+            self.command(
+                work,
+                "studio",
+                ["-m", "stem_analysis", "inspect-timeline", str(manifest)],
+            )
+        )
+        if (
+            result["recording_id"] != recording["recording_id"]
+            or result["audio"]["sha256"] != recording["audio"]["sha256"]
+            or result["timeline"]["bars"] != timeline["bars"]
+        ):
+            raise ValueError("Refined section evidence changed source or bar clock")
+        return (
+            {
+                "sections": result["timeline"]["sections"],
+                "basis": result["timeline"]["section_basis"],
+                "prior_timeline_revision": recording["timeline_revision"],
+                "alternate_section_revision": result["timeline_revision"],
+                "section_evidence_sha256": result["timeline"][
+                    "section_evidence_sha256"
+                ],
+            },
+            [adoption, manifest, Path(result["audio_path"]), dsp_source],
+            None,
+        )
+
     def fx(self, work: Path, kind: str) -> tuple[Record, list[Path], Any]:
         if not (TONE / f"{kind}_fx.py").is_file():
             raise Unavailable(f"{kind.title()} FX not available on this checkout")
@@ -788,6 +862,17 @@ class Pipeline:
             self.harmony,
         )
         self.stage(
+            "refined_sections",
+            ("recording", "dsp"),
+            "recording_timeline --section-evidence",
+            [
+                "Alternative section-candidate revision based on measured phrase evidence.",
+                "Original prepared audio, bar grid and stem identities are unchanged.",
+                "No human annotation of semantic section labels.",
+            ],
+            self.refined_sections,
+        )
+        self.stage(
             "guitar_fx",
             ("separation",),
             "guitar_fx",
@@ -850,7 +935,7 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                 "audio": data["audio"],
                 "tempo_candidate": data["timeline"]["tempo"],
             }
-        elif name == "sections":
+        elif name in ("sections", "refined_sections"):
             summary = data
         elif name == "separation":
             summary = {
@@ -1000,7 +1085,7 @@ def claim_lines(step: str, data: Record) -> list[str]:
             f"- Tempo candidate (not confirmed): {data['tempo_candidate']} BPM.",
             f"- Source provenance: {compact(data['source'])}",
         ]
-    if step == "sections":
+    if step in ("sections", "refined_sections"):
         return [f"- Boundary method: {data['basis']}."] + [
             f"- {section['name']}: bars {section['start_bar']}–{section['end_bar']}, "
             f"{section['start']:.3f}–{section['end']:.3f} s (prepared clock)."

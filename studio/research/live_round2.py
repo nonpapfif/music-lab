@@ -49,13 +49,20 @@ MIN_TUNING_TRACKS = 8
 MIN_TEST_TRACKS = 24
 
 
-def load_manifest(root: Path) -> dict[str, Any]:
+def load_manifest(root: Path, *, confirmation: bool = False) -> dict[str, Any]:
     manifest = json.loads((root / "frozen-dataset.json").read_text())
     rows = manifest["tracks"]
     ids = [row["track"] for row in rows]
     if len(set(ids)) != len(ids):
         raise ValueError("Frozen tuning and test tracks overlap")
-    for split, count in (("validation", MIN_TUNING_TRACKS), ("test", MIN_TEST_TRACKS)):
+    splits = (
+        (("test", MIN_TEST_TRACKS),)
+        if confirmation
+        else (("validation", MIN_TUNING_TRACKS), ("test", MIN_TEST_TRACKS))
+    )
+    if len(rows) != sum(count for _, count in splits):
+        raise ValueError("Unexpected frozen dataset size")
+    for split, count in splits:
         records = [row for row in rows if row["split"] == split]
         if len(records) != count:
             raise ValueError(f"Expected exactly {count} frozen {split} tracks")
@@ -72,9 +79,9 @@ def load_manifest(root: Path) -> dict[str, Any]:
     return manifest
 
 
-def prepare_all(root: Path) -> None:
+def prepare_all(root: Path, *, confirmation: bool = False) -> None:
     """Render and hash the complete data set before any model evaluation."""
-    manifest = load_manifest(root)
+    manifest = load_manifest(root, confirmation=confirmation)
     hashes = {}
     for row in manifest["tracks"]:
         track = root / "tracks" / row["split"] / row["track"]
@@ -377,6 +384,57 @@ def choose_keys(summary: dict[str, Any]) -> str:
     )
 
 
+def choose_confirmation_blend(summary: dict[str, Any]) -> str:
+    """Select a fresh confirmation candidate from the original validation scores only."""
+    candidates = [
+        method
+        for method, scores in summary["guitar"].items()
+        if method.startswith(("sw-mega-", "sw-subtypes-"))
+        and scores["si_sdr_db"]["n"] == MIN_TUNING_TRACKS
+        and scores["si_sdr_db"]["mean_delta_db"] > 0
+        and scores["si_sdr_db"]["median_delta_db"] > 0
+        and scores["active_sdr_db"]["mean_delta_db"] >= -0.1
+    ]
+    if not candidates:
+        raise ValueError("No validation blend meets the confirmation criterion")
+    return max(
+        candidates, key=lambda method: summary["guitar"][method]["si_sdr_db"]["mean_delta_db"]
+    )
+
+
+def freeze_confirmation(root: Path, prior_policy: Path) -> dict[str, str]:
+    prior = json.loads(prior_policy.read_text())
+    prior_manifest = prior_policy.parent / "frozen-dataset.json"
+    manifest = load_manifest(root, confirmation=True)
+    if manifest["prior_manifest_sha256"] != file_sha256(prior_manifest):
+        raise ValueError("Confirmation must exclude the original frozen dataset")
+    original = json.loads(prior_manifest.read_text())
+    if {row["track"] for row in manifest["tracks"]} & {row["track"] for row in original["tracks"]}:
+        raise ValueError("Confirmation tracks overlap the original benchmark")
+    selected = {"guitar": choose_confirmation_blend(prior["tuning_summary"]), "keys": "sw"}
+    record = {
+        "frozen_rendered_sha256": file_sha256(root / "frozen-rendered.json"),
+        "prior_tuning_policy_sha256": file_sha256(prior_policy),
+        "tuning_tracks": prior["tuning_tracks"],
+        "selected": selected,
+        "selection_rule": (
+            "Weighted blends only; select original validation's highest mean paired SI-SDR "
+            "among complete candidates with positive mean/median SI-SDR and mean active SDR "
+            "delta >= -0.1 dB. No weight choice from first held-out scores."
+        ),
+        "acceptance_rule": (
+            "Same held-out guitar acceptance as the original benchmark: positive mean/median "
+            "SI-SDR and active SDR, SI-SDR paired bootstrap CI lower bound > 0, and "
+            "nonnegative mean standard SDR delta."
+        ),
+    }
+    path = root / "selected-policy.json"
+    if path.exists() and json.loads(path.read_text()) != record:
+        raise ValueError("Confirmation selection has already been frozen")
+    dump(path, record)
+    return selected
+
+
 def freeze_selection(root: Path, manifest: dict[str, Any]) -> dict[str, str]:
     path = root / "selected-policy.json"
     if path.exists():
@@ -629,18 +687,59 @@ def run(root: Path, minutes: float) -> None:
     recheck_real(root, models, deadline)
 
 
+def run_confirmation(root: Path, prior_policy: Path, minutes: float) -> None:
+    prepare_all(root, confirmation=True)
+    selected = freeze_confirmation(root, prior_policy)
+    manifest = load_manifest(root, confirmation=True)
+    models = {model["id"]: model for model in read_models(PACKAGED_REGISTRY)}
+    deadline = time.monotonic() + 60 * minutes
+    for row in manifest["tracks"]:
+        if (root / "runs/test" / row["track"] / "scores.json").exists():
+            continue
+        if time.monotonic() + 240 >= deadline:
+            print("BATCH TIME LIMIT; remaining confirmation items deferred", flush=True)
+            return
+        print("RENDER CONFIRMATION", row["track"], flush=True)
+        row_scores(root, row, models, selected)
+        print("SCORED CONFIRMATION", row["track"], flush=True)
+    summary = summarize(read_scores(root, manifest, "test"))
+    candidate = selected["guitar"]
+    accepted = passes_test(summary, {}, "guitar", candidate)
+    dump(root / "test-summary.json", summary)
+    dump(
+        root / "confirmed-policy.json",
+        {
+            "selected_policy_sha256": file_sha256(root / "selected-policy.json"),
+            "test_summary_sha256": file_sha256(root / "test-summary.json"),
+            "confirmed": {"guitar": candidate if accepted else "sw"},
+        },
+    )
+    print("CONFIRMATION COMPLETE", candidate, accepted, flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "run"))
+    parser.add_argument(
+        "command", choices=("prepare", "run", "prepare-confirmation", "run-confirmation")
+    )
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--minutes", type=float, default=50)
+    parser.add_argument("--prior-tuning-policy", type=Path)
     args = parser.parse_args()
     if args.command == "prepare":
         prepare_all(args.root)
-    else:
+    elif args.command == "run":
         if not os.environ.get("MCOPY_ASSETS_ROOT"):
             raise ValueError("Set MCOPY_ASSETS_ROOT to the installed model directory")
         run(args.root, args.minutes)
+    else:
+        if args.prior_tuning_policy is None:
+            raise ValueError("Supply the prior frozen validation policy")
+        if args.command == "prepare-confirmation":
+            prepare_all(args.root, confirmation=True)
+            print("FROZEN CONFIRMATION", freeze_confirmation(args.root, args.prior_tuning_policy))
+        else:
+            run_confirmation(args.root, args.prior_tuning_policy, args.minutes)
 
 
 if __name__ == "__main__":

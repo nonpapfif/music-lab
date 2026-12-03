@@ -107,21 +107,28 @@ def evaluate(
     if hash_file(calibration) != CALIBRATION_SHA:
         raise ValueError("Calibration does not match schema-3 baseline")
     rows = {}
+    truth_paths: dict[str, str] = {}
+    declared = "tune" if split == "replay-tune" else split
     for path in json.loads(truth.read_text()):
         record = json.loads(Path(path).read_text())
-        if record["split"] != split:
+        if record["split"] != declared:
             raise ValueError("Wrong split")
+        if record["id"] in rows:
+            raise ValueError("Duplicate truth ID")
         rows[record["id"]] = record
-    if split == "test":
+        truth_paths[record["id"]] = str(Path(path))
+    if split != "tune":
         if not frozen.is_file():
             raise ValueError("Test requires frozen.json")
         fixed = json.loads(frozen.read_text())
-        allowed = {r["id"]: r for r in fixed["items"] if r["split"] == "test"}
+        allowed = {r["id"]: r for r in fixed["items"] if r["split"] == declared}
         if set(rows) - set(allowed):
             raise ValueError("Unfrozen test IDs")
         if fit != fixed["mantra_fit"]:
             raise ValueError("Preset fit threshold changed after freeze")
         for name in rows:
+            if truth_paths[name] not in allowed[name]["files"]:
+                raise ValueError(f"Truth record not in freeze: {name}")
             for path, digest in allowed[name]["files"].items():
                 if hash_file(Path(path)) != digest:
                     raise ValueError(f"Frozen file changed: {path}")
@@ -134,11 +141,19 @@ def evaluate(
         pred = json.loads(line)
         if pred["id"] not in rows:
             raise ValueError("Prediction outside selected split")
-        if split == "test" and (
-            pred.get("split") != "test" or pred.get("frozen_sha256") != hash_file(frozen)
+        if split != "tune" and (
+            pred.get("split") != declared or pred.get("frozen_sha256") != hash_file(frozen)
         ):
             raise ValueError("Prediction is not associated with this freeze")
         predictions_by_id.setdefault(pred["id"], []).append(pred)
+    if split != "tune":
+        if set(predictions_by_id) != set(rows):
+            raise ValueError("Frozen preset truth/prediction item sets differ")
+        for items in predictions_by_id.values():
+            if {r["method"] for r in items} != set(fixed["selected"]) or len(items) != len(
+                fixed["selected"]
+            ):
+                raise ValueError("Frozen preset prediction method set differs")
     with (output / "metrics.jsonl").open("x") as f:
         for name, items in predictions_by_id.items():
             record = rows[name]
@@ -173,7 +188,7 @@ def evaluate(
                     continue
                 candidates = row["candidate"]
                 for threshold, candidate in candidates.items():
-                    if split == "test" and float(threshold) != fit:
+                    if split != "tune" and float(threshold) != fit:
                         continue
                     method = f"{row['method']}-{threshold}"
                     path = output / (name + "-" + method + ".xml")
@@ -200,7 +215,7 @@ def main() -> None:
     p.add_argument("predictions", type=Path)
     p.add_argument("calibration", type=Path)
     p.add_argument("output", type=Path)
-    p.add_argument("split", choices=("tune", "test"))
+    p.add_argument("split", choices=("tune", "replay-tune", "test"))
     p.add_argument("frozen", type=Path)
     p.add_argument("--fit", type=float, default=0.45)
     a = p.parse_args()

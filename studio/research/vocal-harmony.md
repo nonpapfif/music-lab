@@ -154,7 +154,8 @@ before every test pass. The scorer rejects tuning IDs in test mode and
 rejects unstaged test data without a freeze. To reproduce one item, make
 a new JSON manifest containing just its frozen truth path and use the
 same test command; `replay-tune` permits the frozen settings on a tuning
-item without reopening parameter search. All output paths must be new.
+item without reopening parameter search, including the Tone preset readback.
+All output paths must be new.
 `summary` and `preset-summary` write per-item CSVs and group-bootstrap
 comparisons by condition, voice count, mode, octave and unison class.
 

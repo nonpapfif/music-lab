@@ -29,3 +29,21 @@ The prior Mantra set has 5 section presets under `~/Music/mantra-rehearsal-6song
 ## Additional existing reviews
 
 For the 51.8–66.3 s vocal-harmony question, read the preserved audio-model response in `/Volumes/external/music/archive/music-copy-lab/runs/gpt-audio-kick-back-harmony-20261118/answer.txt` alongside its `request.json`. Whole-vocal observations are in `/Volumes/external/music/archive/music-copy-lab/runs/gpt-audio-kick-back-vocals-full-20261118/answer.txt`. They are prior model judgments, separate from the intro pitch measurement above.
+
+## Vocal FX measurement candidates (2026-12-03)
+
+- Stem: `/Volumes/external/music/archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/FLAC/vocals.flac` (SHA-256 `40cda52bbfca3331c7adb4dbdfb47edf981062150e7bae4f027011a70c17776c`).
+- Matched recording source: `/Volumes/external/music/archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/reference/input.flac`; source manifest `/Volumes/external/music/archive/music-copy-lab/runs/mvsep-universe-kick-back-2026-10-20/KICK_BACK/source.json`.
+- Analyst: Codex, local 16 kHz stereo signal measurements and frozen VocalSet-calibrated Mantra/Pedalboard estimator (SHA-256 `a8789534612c6242c4e1f973cceaf976478cb934922d53b0d10ec46afbcb5da1`).
+- These are provisional recreation settings, not identified original FX or a replacement for prior rehearsal presets.
+- Times below start at the first sample of the retained recording.
+- The measured intro and first-chorus windows follow the prior checked time ranges above.
+
+| Prepared time (s) | Signal measurements | Mantra starting candidate | Evidence |
+| --- | --- | --- | --- |
+| 9.5–19.4 | Side/mid 1.3 dB; best coherent lag 71 ms (prominence 0.009) | No positive model decision; dry comparison candidate only | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/kenshi-yonezu-kick-back/official-mv/intro-chant.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/kenshi-yonezu-kick-back/official-mv/intro-chant.xml) |
+| 51.8–66.3 | Side/mid -7.2 dB; best coherent lag 440 ms (prominence 0.043) | No positive model decision; dry comparison candidate only | [JSON](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/kenshi-yonezu-kick-back/official-mv/chorus-1.json) · [Preset](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/songs/kenshi-yonezu-kick-back/official-mv/chorus-1.xml) |
+
+- Confidence: low on original-song FX attribution. The held-out separated-render benchmark reached macro-F1 0.495; correction effects and exact harmony mode/interval remain weak. A lag is not a confirmed echo, and no positive decision is not proof of absence.
+- Existing section-specific harmony/width candidates remain valid hypotheses. Any disagreement with this blind pass is unresolved; do not replace the prior settings without a vocal A/B.
+- Reviewer: automated exact field read-back through `build_mantra`; original source and installed preset were unchanged. No real-song listening or AU playback of these candidate files was performed. Human and independent review are pending.

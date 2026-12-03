@@ -59,7 +59,9 @@ def invariant_failures(area, rows):
             elif name.endswith(("physical_violations", "/violations")):
                 target = 0.0
             if target is not None and value != target:
-                failures.append(f"{row['cohort']}/{row['id']}/{name}: {value} != {target}")
+                failures.append(
+                    f"{row['cohort']}/{row['id']}/{name}: {value} != {target}"
+                )
     return failures
 
 
@@ -117,23 +119,46 @@ def adopted_items(entry, data, area):
     return receipt_items(inventory, load(path), area)
 
 
+def receipt_metrics(entry, data, items):
+    """Derive aggregate values from the adopted receipt, not claimed summaries."""
+    inventory = load(data / entry["inventory"])
+    return {
+        mode: {
+            key: {"value": metric["actual"], "n": metric["actual_n"]}
+            for key, metric in aggregate(
+                [
+                    {**row, "expected": value, "actual": value}
+                    for row in inventory[mode]
+                    for value in (items[(row["cohort"], row["id"])],)
+                ]
+            ).items()
+        }
+        for mode in ("fast", "full")
+    }
+
+
 def baseline_changes(previous, current, data):
     """Compare full adopted case eligibility as well as fast/full aggregate values."""
     changes = {}
     for area, entry in current["areas"].items():
         prior = previous["areas"][area]
         area_changes = {}
-        for mode, summary in entry["baseline"].items():
-            old = prior["baseline"][mode]["metrics"]
+        before, after = (
+            adopted_items(prior, data, area),
+            adopted_items(entry, data, area),
+        )
+        before_aggregate = receipt_metrics(prior, data, before)
+        after_aggregate = receipt_metrics(entry, data, after)
+        for mode, current_metrics in after_aggregate.items():
+            old = before_aggregate[mode]
             changed = {}
-            for metric in sorted(old.keys() | summary["metrics"].keys()):
-                before = old.get(metric)
-                new = summary["metrics"].get(metric)
-                if before != new:
-                    changed[metric] = {"previous": before, "current": new}
+            for metric in sorted(old.keys() | current_metrics.keys()):
+                prior_value = old.get(metric)
+                new = current_metrics.get(metric)
+                if prior_value != new:
+                    changed[metric] = {"previous": prior_value, "current": new}
             if changed:
                 area_changes[mode] = changed
-        before, after = adopted_items(prior, data, area), adopted_items(entry, data, area)
         eligibility = []
         item_changes = []
         for (cohort, case_id), metrics in sorted(before.items()):
@@ -162,16 +187,72 @@ def baseline_changes(previous, current, data):
     return changes
 
 
-def adopt_refresh(previous, candidate, data, output, lock_path, previous_sha, *, accept=False):
-    """Publish the review before replacing the lock; reject unapproved eligibility swaps."""
+def value_changes(changes):
+    """Count changes in each mode independently; None transitions are eligibility changes."""
+    aggregate_drops = []
+    aggregate_increases = []
+    item_drops = 0
+    item_increases = 0
+    for area, detail in changes.items():
+        for mode in ("fast", "full"):
+            for metric, pair in detail.get(mode, {}).items():
+                before, after = pair["previous"], pair["current"]
+                if before is None or after is None:
+                    continue
+                a, b = before["value"], after["value"]
+                if a is None or b is None or a == b:
+                    continue
+                target = aggregate_drops if b < a else aggregate_increases
+                target.append(
+                    {
+                        "area": area,
+                        "mode": mode,
+                        "metric": metric,
+                        "previous": a,
+                        "current": b,
+                    }
+                )
+        for pair in detail.get("item_metric_changes", []):
+            if pair["current"] < pair["previous"]:
+                item_drops += 1
+            else:
+                item_increases += 1
+    return aggregate_drops, aggregate_increases, item_drops, item_increases
+
+
+def adopt_refresh(
+    previous,
+    candidate,
+    data,
+    output,
+    lock_path,
+    previous_sha,
+    *,
+    accept=False,
+    accept_value_decreases=False,
+):
+    """Publish review before replacing the lock; reject unapproved metric losses."""
     changes = baseline_changes(previous, candidate, data)
     count = sum(len(area.get("eligibility_changes", [])) for area in changes.values())
+    drops, increases, item_drops, item_increases = value_changes(changes)
+    for change in drops:
+        print(
+            f"Decreased aggregate {change['area']}/{change['mode']}/{change['metric']}: "
+            f"{change['previous']} -> {change['current']}",
+            flush=True,
+        )
     write(output / "baseline-candidate.json", candidate)
     write(output / "baseline-changes.json", changes)
     result = {
         "baseline_changes": str(output / "baseline-changes.json"),
         "eligibility_change_count": count,
         "eligibility_changes_accepted": bool(count and accept),
+        "aggregate_value_decrease_count": len(drops),
+        "aggregate_value_increase_count": len(increases),
+        "item_value_decrease_count": item_drops,
+        "item_value_increase_count": item_increases,
+        "accept_value_decreases": accept_value_decreases,
+        "accepted_value_decreases": [],
         "refresh_adopted": False,
     }
     if count and not accept:
@@ -180,11 +261,28 @@ def adopt_refresh(previous, candidate, data, output, lock_path, previous_sha, *,
             "rerunning with --accept-eligibility-changes"
         )
         return result
+    if drops and not accept_value_decreases:
+        result["refresh_rejected"] = (
+            "Aggregate values decreased; inspect baseline-changes.json before explicitly "
+            "rerunning with --accept-value-decreases"
+        )
+        return result
+    for area, entry in candidate["areas"].items():
+        actual = receipt_metrics(entry, data, adopted_items(entry, data, area))
+        if any(
+            entry["baseline"][mode]["metrics"] != metrics
+            for mode, metrics in actual.items()
+        ):
+            result["refresh_rejected"] = (
+                f"Candidate aggregate summary differs from receipt: {area}"
+            )
+            return result
     if digest(lock_path) != previous_sha:
         raise ValueError("Prior lock changed during refresh; candidate not adopted")
     pending = lock_path.with_suffix(".json.pending")
     write(pending, candidate)
     os.replace(pending, lock_path)
     result["refresh_adopted"] = True
+    result["accepted_value_decreases"] = drops if accept_value_decreases else []
     result["refreshed_lock_sha256"] = digest(lock_path)
     return result

@@ -48,6 +48,57 @@ on the same timeline. Lower scores indicate closer measurements. Gain difference
 for scoring. A mono recording omits the stereo component. Silent and full-scale renders
 are excluded, and presets that require external audio are listed separately.
 
+Factory retrieval defaults to the original score. For a mixed or residual-heavy reference,
+pass `--factory-ranking shared` to order the shortlist by 50% original score and 50%
+spectral similarity weighted by shared activity (the smaller of both frame levels).
+This reduces unrelated energy during quiet candidate frames. The 2026-12-03 held-out
+mixed benchmark improved, but clean and separated top-1 retrieval did not consistently
+improve, so this is an explicit option rather than a default change. The manifest records
+`ranking_score` and `factory_ranking`; fine search, original `score`, its components and
+reload validation remain unchanged.
+
+The separated-reference experimental ranker is an explicit option. The independent
+216-query test tied the baseline in top-1 retrieval (173/216); top-5 increased
+from 195 to 197 and seed parameter MAE decreased from 0.20840 to 0.19859.
+The paired top-1 interval includes zero, so the baseline remains the default. Pass the raw `synth.wav`
+as the reference and provide all nine other model outputs (the same native sample rate,
+stereo channels, sample count, timeline, and unchanged relative gains). Native Mega53
+44.1 kHz WAVs can be supplied directly; the matcher resamples all ten to the 48 kHz
+scoring rate through the same loader used in the benchmark. Input copies retain their
+original bytes and hashes. The JSON map uses paths relative
+to its own directory or absolute WAV paths:
+
+```json
+{
+  "keys": "keys.wav",
+  "digital-piano": "digital-piano.wav",
+  "piano": "piano.wav",
+  "organ": "organ.wav",
+  "bass": "bass.wav",
+  "brass": "brass.wav",
+  "strings": "strings.wav",
+  "bowed_strings": "bowed_strings.wav",
+  "bells": "bells.wav"
+}
+```
+
+```sh
+uv run python -m minifreak_lab.matcher synth.wav performance.mid \
+  /Volumes/external/minifreak-matches/separated-tone \
+  --cache /Volumes/external/minifreak-matches/cache \
+  --factory-ranking separated --stem-map stems.json
+```
+
+The frozen weights score all usable factory candidates jointly with per-query median/IQR
+scaling. The relative `ranking_score` may be negative; lower scores rank first. It uses
+candidate-specific factory category routes, compatible stem scores and bleed-robust
+spectral/envelope features. Uncataloged candidates use the synth route. None of these
+features use a target label. The manifest records the configuration hash, source stem
+hashes, category and feature components, and copies the aligned stems for review.
+The original synth reference is still used for parameter refinement, A/B reload
+validation and blind audition. The input stems are read-only; this option does not
+run or modify source separation. Do not use it with individual unrelated WAVs.
+
 - `shortlist/` contains up to three raw WAVs from the closest usable candidates. If one or two
   survive, the existing candidates and verified A/B are saved with status `partial_shortlist`.
 - `A.vstpreset` is the closest factory preset. The default `full` search renders changes to the

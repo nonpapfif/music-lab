@@ -34,6 +34,13 @@ from .match_render import (
     SilentRenderError,
     write_raw_wav,
 )
+from .match_search_features import (
+    FACTORY_RANKING_METHOD,
+    FACTORY_RANKING_WEIGHTS,
+    factory_ranking_score,
+)
+from .match_stem_features import PAIR_COLUMNS, measure_references, measure_stem, paired_components
+from .match_stem_ranker import CONFIG_SHA, candidate_label, rank_scores, stem_paths
 from .presets import LIBRARY, catalog, digest, resolve_preset
 
 CACHE_FORMAT = "minifreak-lab.match-render.v2"
@@ -59,6 +66,7 @@ FX_RADIUS = 0.24
 SCORE_MARGIN = 0.0001
 MIN_OSCILLATOR_LEVEL = 0.02
 SearchMode = Literal["full", "filter"]
+FactoryRanking = Literal["baseline", "shared", "separated"]
 
 
 @dataclass(frozen=True)
@@ -891,16 +899,27 @@ def match(
     max_trials: int = 24,
     search_mode: SearchMode = "full",
     blind_seed: int | None = None,
+    factory_ranking: FactoryRanking = "baseline",
+    stem_map: Path | None = None,
 ) -> str:
     if max_trials < 0 or (presets and factory_list is not None):
         raise ValueError("Use one factory selection and a nonnegative trial budget")
     if search_mode not in {"full", "filter"}:
         raise ValueError("Search mode must be full or filter")
+    if factory_ranking not in {"baseline", "shared", "separated"}:
+        raise ValueError("Factory ranking must be baseline, shared or separated")
+    if factory_ranking == "separated" and stem_map is None:
+        raise ValueError("Separated factory ranking requires --stem-map")
     if tail_seconds is not None and (not math.isfinite(tail_seconds) or tail_seconds < 0):
         raise ValueError("Tail duration must be nonnegative and finite")
     if target.suffix.lower() != ".wav" or midi.suffix.lower() not in {".mid", ".midi"}:
         raise ValueError("Expected a WAV reference and a Standard MIDI File")
     target, midi = target.expanduser().resolve(), midi.expanduser().resolve()
+    separated_paths = (
+        stem_paths(stem_map.expanduser().resolve(), target)
+        if factory_ranking == "separated" and stem_map is not None
+        else None
+    )
     candidates = _factory_candidates(presets, factory_list)
     output = output_directory(destination)
     started = time.monotonic()
@@ -908,6 +927,15 @@ def match(
         "format": REPORT_FORMAT,
         "status": "failed",
         "feature_weights": WEIGHTS,
+        "factory_ranking": (
+            {"method": FACTORY_RANKING_METHOD, "weights": FACTORY_RANKING_WEIGHTS}
+            if factory_ranking == "shared"
+            else (
+                {"method": "separated_ranker_v1", "config_sha256": CONFIG_SHA}
+                if factory_ranking == "separated"
+                else {"method": "baseline_v1", "weights": {"baseline": 1.0}}
+            )
+        ),
         "candidate_audio_source": "fresh_reload_of_serialized_state",
         "factory_candidates": [],
         "shortlist": [],
@@ -983,8 +1011,38 @@ def match(
             if reference.status != "ok" or original_peak >= CLIP_PEAK:
                 report["status"] = "unusable_reference"
                 raise ValueError("Reference is silent or reaches full scale")
+            stem_references = None
+            metadata = {}
+            if separated_paths is not None:
+                if original.shape[0] != 2:
+                    raise ValueError("Separated ranking requires aligned stereo WAVs")
+                copied = inputs / "stems"
+                copied.mkdir()
+                stems = {"synth": _align(audio, frames)}
+                report["stem_references"] = {"synth": report["reference"]}
+                for name, path in separated_paths.items():
+                    if name == "synth":
+                        continue
+                    dest = copied / f"{name}.wav"
+                    shutil.copyfile(path, dest)
+                    stem, rate = read_wav(dest)
+                    if rate != original_rate or stem.shape != original.shape:
+                        raise ValueError(f"Stem {name} does not match the synth WAV timeline")
+                    scoring_audio = (
+                        stem
+                        if rate == config.sample_rate
+                        else read_wav(dest, config.sample_rate)[0]
+                    )
+                    stems[name] = _align(scoring_audio, frames)
+                    report["stem_references"][name] = {
+                        "source": str(path), "file": str(dest.relative_to(output)),
+                        "sha256": sha(dest),
+                    }
+                stem_references = measure_references(stems, config.sample_rate, phrase.note_spans)
+                metadata = {Path(row["file_path"]): row for row in catalog()}
             cache = RenderCache(cache_path, renderer, config, midi_sha256)
             ranked = []
+            pair_rows: list[Audio] = []
             for source in candidates:
                 row: dict[str, Any] = {"source": str(source)}
                 report["factory_candidates"].append(row)
@@ -1006,13 +1064,43 @@ def match(
                         )
                         continue
                     row["status"] = "ranked"
-                    ranked.append((candidate.score["score"], row, candidate, source, info))
+                    ranking_score = (
+                        factory_ranking_score(
+                            reference, candidate.features, candidate.score["score"]
+                        )
+                        if factory_ranking == "shared"
+                        else candidate.score["score"]
+                    )
+                    if stem_references is not None:
+                        label = candidate_label(metadata.get(source, {}))
+                        profile = measure_stem(
+                            candidate.features, config.sample_rate, phrase.note_spans, noisy=False
+                        )
+                        pair = paired_components(
+                            stem_references, candidate.features, profile, label
+                        )
+                        row["ranking_route"] = label
+                        row["ranking_components"] = dict(
+                            zip(PAIR_COLUMNS, pair.tolist(), strict=True)
+                        )
+                        pair_rows.append(pair)
+                    row["ranking_score"] = ranking_score
+                    ranked.append((ranking_score, row, candidate, source, info))
                 except SilentRenderError:
                     row["status"] = "silence"
                 except BadZipFile as exc:
                     row.update({"status": "invalid_preset", "error": str(exc)})
                 except (OSError, RuntimeError, ValueError) as exc:
                     row.update({"status": "render_failed", "error": str(exc)})
+            if stem_references is not None and ranked:
+                scores = rank_scores(np.stack(pair_rows))
+                ranked = [
+                    (float(score), row, candidate, source, info)
+                    for score, (_, row, candidate, source, info)
+                    in zip(scores, ranked, strict=True)
+                ]
+                for score, row, _, _, _ in ranked:
+                    row["ranking_score"] = score
             ranked.sort(key=lambda item: item[0])
             shortlist_complete = len(ranked) >= SHORTLIST_COUNT
             report["shortlist_availability"] = {
@@ -1135,6 +1223,16 @@ def main() -> int:
         help="Include oscillators (full) or use the filter, envelope and FX control",
     )
     parser.add_argument("--blind-seed", type=int, help="Optional repeatable A/B shuffle")
+    parser.add_argument(
+        "--factory-ranking",
+        choices=("baseline", "shared", "separated"),
+        default="baseline",
+        help="Original, shared-activity, or frozen separated-reference ranking",
+    )
+    parser.add_argument(
+        "--stem-map", type=Path,
+        help="JSON map of nine aligned non-synth Mega53 stem WAVs for separated ranking",
+    )
     args = parser.parse_args()
     try:
         status = match(
@@ -1149,6 +1247,8 @@ def main() -> int:
             max_trials=args.max_trials,
             search_mode=args.search_mode,
             blind_seed=args.blind_seed,
+            factory_ranking=args.factory_ranking,
+            stem_map=args.stem_map,
         )
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")

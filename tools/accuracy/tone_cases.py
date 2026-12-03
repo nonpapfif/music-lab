@@ -104,6 +104,10 @@ def vocal_fx(ctx):
                 [(row["audio"], row["audio_sha256"]), (row["label"], row["label_sha256"])],
             )
 
+    from .vocal_tune_cases import vocal_tune
+
+    vocal_tune(ctx)
+
 
 def guitar_numeric_metrics(truth, pred, tolerances, numeric):
     """Match the published comparable prediction and applicable-label denominators."""

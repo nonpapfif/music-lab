@@ -3,7 +3,14 @@ from __future__ import annotations
 import numpy as np
 
 from acoustic.features import RATE
-from acoustic.general_synth_pitch import SHIFTS, VARIANTS, Hypotheses, decode, hypotheses
+from acoustic.general_synth_pitch import (
+    SHIFTS,
+    VARIANTS,
+    Hypotheses,
+    decode,
+    guard_accepts,
+    hypotheses,
+)
 from acoustic.note_model import NoteSpan
 from research.general_synth_pitch import labels
 
@@ -89,3 +96,17 @@ def test_strict_shift_needs_both_acoustic_and_neural_support() -> None:
     assert decode(batch, logits, allowed="strict", **kwargs) == [note]
     features[0, shifted, 32] = 0.8
     assert decode(batch, logits, allowed="strict", **kwargs)[0].pitch == 72
+
+
+def test_guard_abstains_from_weak_hypotheses_and_empty_candidate() -> None:
+    notes = [NoteSpan(60, 0.2, 0.8, 0.9)]
+    size = len(SHIFTS) * VARIANTS
+    batch = Hypotheses(
+        notes, np.full((1, size), 0.2), np.zeros((1, size, 66)), np.ones((1, size), bool)
+    )
+    logits = np.zeros((1, size))
+    params = {"confidence": 1.5, "retention": 0.1, "duration": 1.0}
+    assert not guard_accepts(batch, logits, notes, **params)
+    logits[0, 0] = 2.0
+    assert guard_accepts(batch, logits, notes, **params)
+    assert not guard_accepts(batch, logits, [], **params)

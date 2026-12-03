@@ -14,7 +14,15 @@ from scipy.special import expit
 
 from acoustic import note_release
 from acoustic.features import Audio
-from acoustic.general_synth_pitch import SHIFTS, VARIANTS, Hypotheses, decode, hypotheses
+from acoustic.general_synth_pitch import (
+    SHIFTS,
+    VARIANTS,
+    Hypotheses,
+    decode,
+    guard_accepts,
+    guard_features,
+    hypotheses,
+)
 from acoustic.note_model import BasicPitch, NoteSpan
 from acoustic.synth_pitch import (
     correct_onsets,
@@ -319,6 +327,88 @@ def route(
     print(best, flush=True)
 
 
+def tune_guard(
+    data: list[tuple[Record, Hypotheses, list[NoteSpan]]], source: Path, output: Path
+) -> None:
+    """Fit a clip-level abstention gate from tuning-only out-of-fold predictions."""
+    if any(i["split"] != "tune" for i, _, _ in data):
+        raise ValueError("Guard calibration requires tuning items")
+    config = json.loads(source.read_text())
+    group_fold = {g: k % 5 for k, g in enumerate(sorted({i["group"] for i, _, _ in data}))}
+    weights = [
+        fit([r for r in data if group_fold[r[0]["group"]] != k], config["best"]["l2"])
+        for k in range(5)
+    ]
+    params = {k: config["best"][k] for k in ("threshold", "shift_bias", "onset_bias", "allowed")}
+    records = []
+    for item, batch, _ in data:
+        if not batch.notes:
+            records.append((item, (-100.0, 0.0, 100.0), (0.0, 0.0, 0.0)))
+            continue
+        logits = batch.features @ weights[group_fold[item["group"]]]
+        candidate = decode(batch, logits, **params)
+        features = guard_features(batch, logits, candidate)
+        ref = spans(item["reference"])
+        base, alternative = (
+            np.array(fast_metrics(ref, batch.notes)),
+            np.array(fast_metrics(ref, candidate)),
+        )
+        delta = alternative - base
+        if np.isfinite(base[2]) and not np.isfinite(alternative[2]):
+            delta[2] = 12
+        else:
+            delta[2] = np.nan_to_num(delta[2], nan=0)
+        records.append((item, features, tuple(delta)))
+    x = np.array([r[1] for r in records])
+    delta = np.array([r[2] for r in records])
+    domain_names = sorted({domain(r[0]) for r in records})
+    subsets = domain_names + ["slakh-lead", "slakh-pad", "slakh-keys", "mf-probe", "mf-clean"]
+    groups = [
+        np.array(
+            [
+                j
+                for j, (i, _, _) in enumerate(records)
+                if domain(i) == name or i["condition"] == name
+            ]
+        )
+        for name in subsets
+    ]
+    results = []
+    for confidence in (-1.0, -0.5, 0.0, 0.5, 1.0, 1.5):
+        for retention in (0.1, 0.2, 0.3, 0.4, 0.5, 0.65):
+            for duration in (0.2, 0.3, 0.45, 0.6, 1.0, 10.0):
+                selected = (x[:, 0] >= confidence) & (x[:, 1] >= retention) & (x[:, 2] <= duration)
+                effects = np.array(
+                    [np.mean(delta[idx] * selected[idx, None], axis=0) for idx in groups]
+                )
+                if np.any(effects[:, 0] < -1e-9) or np.any(effects[:, 2] > 1e-9):
+                    continue
+                obj = (
+                    effects[: len(domain_names), 0]
+                    + 0.3 * effects[: len(domain_names), 1]
+                    - 0.02 * effects[: len(domain_names), 2]
+                )
+                results.append(
+                    {
+                        "confidence": confidence,
+                        "retention": retention,
+                        "duration": duration,
+                        "effects": effects.tolist(),
+                        "selected": int(selected.sum()),
+                        "score": float(np.mean(obj)),
+                    }
+                )
+    if not results:
+        raise ValueError("No conservative tuning guard")
+    best = max(results, key=lambda r: r["score"])
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "sweep.json").write_text(json.dumps(results, indent=2) + "\n")
+    (output / "calibration.json").write_text(
+        json.dumps({**config, "guard": best, "guard_subsets": subsets}, indent=2) + "\n"
+    )
+    print(best, flush=True)
+
+
 def diagnostics(rows: list[Record]) -> Record:
     fields = ("exact", "octave", "fifth", "semitone", "other", "layer_extra", "misses", "extras")
     groups = {"all": rows}
@@ -371,6 +461,13 @@ def evaluate(directory: Path, calibration: Path, output: Path) -> None:
         ref = spans(item["reference"])
         logit = batch.features @ coef if batch.notes else np.empty((0, 0))
         candidate = decode(batch, logit, **params)
+        if "guard" in config and not guard_accepts(
+            batch,
+            logit,
+            candidate,
+            **{k: config["guard"][k] for k in ("confidence", "retention", "duration")},
+        ):
+            candidate = batch.notes
         base = pitch_metrics(ref, batch.notes)
         row = {
             "item": item,
@@ -419,6 +516,10 @@ def main() -> None:
     router.add_argument("cache", type=Path)
     router.add_argument("source", type=Path)
     router.add_argument("output", type=Path)
+    guard = sub.add_parser("guard")
+    guard.add_argument("cache", type=Path)
+    guard.add_argument("calibration", type=Path)
+    guard.add_argument("output", type=Path)
     verify = sub.add_parser("evaluate")
     verify.add_argument("cache", type=Path)
     verify.add_argument("calibration", type=Path)
@@ -431,6 +532,8 @@ def main() -> None:
         select(load(a.cache), a.output)
     elif a.command == "route":
         route(load(a.cache), a.source, a.output)
+    elif a.command == "guard":
+        tune_guard(load(a.cache), a.calibration, a.output)
     else:
         evaluate(a.cache, a.calibration, a.output)
 

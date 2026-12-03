@@ -17,6 +17,80 @@ SHIFTS = (0, 12, -12, 1, -1, 7, -7, 19, -19, 24, -24)
 VARIANTS = 3
 
 
+# Frozen after grouped tuning only; see research/general-synth-pitch.md.
+WEIGHTS = np.array(
+    [
+        -6.036839954223179,
+        -0.058858685616875746,
+        0.9462915772292748,
+        0.6021563777119309,
+        -0.7790642850228471,
+        -0.33462154942763844,
+        0.4422856561741257,
+        -0.09519826406974193,
+        0.16692225984650774,
+        -0.29458247713504804,
+        -0.6484981068616397,
+        0.3150698251000315,
+        0.005200283723738317,
+        0.10316709805813745,
+        -0.2295488856576106,
+        -0.44921261611172797,
+        0.36285940670592054,
+        -0.11589977821116411,
+        0.07660989170090902,
+        0.0321400716727522,
+        -0.06408612346106574,
+        0.7107051729488166,
+        0.28679116873795374,
+        0.8677159701968128,
+        0.39835048012961094,
+        -0.13768734493692805,
+        -0.007278830550675146,
+        -0.12979298704415185,
+        1.151769366849361,
+        -0.019953350084898656,
+        -0.2276790697241913,
+        2.7782820447316854,
+        0.6881545973481552,
+        0.5944433828364338,
+        1.4242521313449663,
+        -0.13363381555027828,
+        0.4931036286024794,
+        1.2562769240200127,
+        0.9378128048200061,
+        -0.12609564191794062,
+        -0.24939953491408123,
+        0.005703006182785968,
+        0.05196478347623562,
+        -0.058024507459159325,
+        -0.39370454838876023,
+        0.06316810619020549,
+        -0.28627457329576617,
+        -0.16781946349999116,
+        0.6465128675045776,
+        -0.04113949223770748,
+        -0.0949421810600853,
+        0.4318295333580705,
+        -0.7861774803280832,
+        0.7323611827991687,
+        -0.5286257712279562,
+        -0.46865143764597095,
+        -0.051440037848779985,
+        0.8830701177951648,
+        -0.1984852829081557,
+        -0.3751123479804886,
+        -0.7783898650710683,
+        1.151769366849361,
+        0.0298370171783708,
+        0.23295049427091227,
+        0.0019400631412939053,
+        0.044899937540271495,
+    ],
+    dtype=np.float64,
+)
+
+
 @dataclass(frozen=True)
 class Hypotheses:
     notes: list[NoteSpan]
@@ -192,3 +266,45 @@ def decode(
             result.append(replace(note, end=end))
             following[note.pitch] = note.start
     return result[::-1]
+
+
+def refine_general_synth_pitches(
+    x: Audio, notes: list[NoteSpan], activity: Audio, attacks: Audio, step: float
+) -> list[NoteSpan]:
+    """Use the frozen combiner only when the clip-level evidence passes its guard."""
+    if not notes or not np.any(x):
+        return notes
+    batch = hypotheses(x, notes, activity, attacks, step)
+    logits = batch.features @ WEIGHTS
+    candidate = decode(
+        batch, logits, threshold=-1.1, shift_bias=2.5, onset_bias=0.0, allowed="strict"
+    )
+    if guard_accepts(batch, logits, candidate, confidence=1.5, retention=0.1, duration=1.0):
+        return candidate
+    return notes
+
+
+def guard_features(
+    batch: Hypotheses, logits: Audio, candidate: list[NoteSpan]
+) -> tuple[float, float, float]:
+    if not batch.notes:
+        return -100.0, 0.0, 100.0
+    evidence = np.max(np.where(batch.valid, logits, -np.inf), axis=1)
+    return (
+        float(np.quantile(evidence, 0.9)),
+        len(candidate) / len(batch.notes),
+        float(np.median([n.end - n.start for n in batch.notes])),
+    )
+
+
+def guard_accepts(
+    batch: Hypotheses,
+    logits: Audio,
+    candidate: list[NoteSpan],
+    *,
+    confidence: float,
+    retention: float,
+    duration: float,
+) -> bool:
+    strength, ratio, median = guard_features(batch, logits, candidate)
+    return strength >= confidence and ratio >= retention and median <= duration

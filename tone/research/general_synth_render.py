@@ -114,7 +114,14 @@ def edits(engine: str, kind: str, seed: int) -> dict[str, float]:
     return d
 
 
-def render(plugin: Path, engine: str, split: str, output: Path, human: Path | None = None) -> None:
+def render(
+    plugin: Path,
+    engine: str,
+    split: str,
+    output: Path,
+    human: Path | None = None,
+    seed_offset: int = 0,
+) -> None:
     output.mkdir(parents=True, exist_ok=False)
     instrument = load_plugin(str(plugin))
     initial = instrument.raw_state
@@ -125,7 +132,12 @@ def render(plugin: Path, engine: str, split: str, output: Path, human: Path | No
     for i in range(len(performances) if performances is not None else 18):
         kind = ("lead", "pad", "bass", "keys", "layer", "detune", "glide")[i % 7]
         seed = (10000 if split == "test" else 3000) + i + (1000 if engine == "dexed" else 0)
-        ident = f"{engine}-{split}-{i:02d}"
+        seed += seed_offset
+        ident = (
+            f"{engine}-{split}-{i:02d}"
+            if not seed_offset
+            else f"{engine}-{split}-{seed_offset}-{i:02d}"
+        )
         source_midi = None
         if performances is not None:
             kind = "bass"
@@ -202,5 +214,8 @@ if __name__ == "__main__":
     parser.add_argument("split", choices=("tune", "test"))
     parser.add_argument("output", type=Path)
     parser.add_argument("--human-reference", type=Path)
+    parser.add_argument("--seed-offset", type=int, default=0)
     args = parser.parse_args()
-    render(args.plugin, args.engine, args.split, args.output, args.human_reference)
+    render(
+        args.plugin, args.engine, args.split, args.output, args.human_reference, args.seed_offset
+    )

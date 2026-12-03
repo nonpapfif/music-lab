@@ -59,6 +59,12 @@ non-band coverage are therefore used when available rather than substituting
 the standalone DSP-only grid for the arrangement. Its model status and
 source/chord evidence are recorded separately.
 
+The initial section map is activity-derived. After DSP transcription, the
+agent also runs the timeline command with its existing section-evidence
+option against the exact prepared audio and bar clock. It records the
+alternative phrase/recurrence-based candidate revision separately, and
+does not change the original timeline revision or stem identities.
+
 When available, pass the independently fitted guitar/vocal JSON calibrations:
 
 ```sh

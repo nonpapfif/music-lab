@@ -55,8 +55,13 @@ def load_manifest(root: Path, *, confirmation: bool = False) -> dict[str, Any]:
     ids = [row["track"] for row in rows]
     if len(set(ids)) != len(ids):
         raise ValueError("Frozen tuning and test tracks overlap")
+    test_count = (
+        manifest.get("expected_test_tracks", MIN_TEST_TRACKS) if confirmation else MIN_TEST_TRACKS
+    )
+    if test_count < MIN_TEST_TRACKS or test_count % 4:
+        raise ValueError("Invalid frozen confirmation size")
     splits = (
-        (("test", MIN_TEST_TRACKS),)
+        (("test", test_count),)
         if confirmation
         else (("validation", MIN_TUNING_TRACKS), ("test", MIN_TEST_TRACKS))
     )
@@ -402,7 +407,9 @@ def choose_confirmation_blend(summary: dict[str, Any]) -> str:
     )
 
 
-def freeze_confirmation(root: Path, prior_policy: Path) -> dict[str, str]:
+def freeze_confirmation(
+    root: Path, prior_policy: Path, previous_manifest: Path | None = None
+) -> dict[str, str]:
     prior = json.loads(prior_policy.read_text())
     prior_manifest = prior_policy.parent / "frozen-dataset.json"
     manifest = load_manifest(root, confirmation=True)
@@ -428,6 +435,16 @@ def freeze_confirmation(root: Path, prior_policy: Path) -> dict[str, str]:
             "nonnegative mean standard SDR delta."
         ),
     }
+    if previous_manifest is not None:
+        previous_hash = file_sha256(previous_manifest)
+        if previous_hash not in manifest.get("prior_manifest_sha256s", []):
+            raise ValueError("Final confirmation must exclude the previous confirmation")
+        earlier = json.loads(previous_manifest.read_text())
+        if {row["track"] for row in manifest["tracks"]} & {
+            row["track"] for row in earlier["tracks"]
+        }:
+            raise ValueError("Final confirmation overlaps the earlier confirmation")
+        record["previous_confirmation_manifest_sha256"] = previous_hash
     path = root / "selected-policy.json"
     if path.exists() and json.loads(path.read_text()) != record:
         raise ValueError("Confirmation selection has already been frozen")
@@ -471,13 +488,19 @@ def freeze_selection(root: Path, manifest: dict[str, Any]) -> dict[str, str]:
     return selected
 
 
-def passes_test(summary: dict[str, Any], strata: dict[str, Any], stem: str, method: str) -> bool:
+def passes_test(
+    summary: dict[str, Any],
+    strata: dict[str, Any],
+    stem: str,
+    method: str,
+    expected_n: int = MIN_TEST_TRACKS,
+) -> bool:
     if method == "sw":
         return False
     scores = summary[stem][method]
     si, active = scores["si_sdr_db"], scores["active_sdr_db"]
     if not (
-        si["n"] == MIN_TEST_TRACKS
+        si["n"] == expected_n
         and si["bootstrap_95_ci_db"][0] > 0
         and si["mean_delta_db"] > 0
         and si["median_delta_db"] > 0
@@ -687,9 +710,11 @@ def run(root: Path, minutes: float) -> None:
     recheck_real(root, models, deadline)
 
 
-def run_confirmation(root: Path, prior_policy: Path, minutes: float) -> None:
+def run_confirmation(
+    root: Path, prior_policy: Path, minutes: float, previous_manifest: Path | None = None
+) -> None:
     prepare_all(root, confirmation=True)
-    selected = freeze_confirmation(root, prior_policy)
+    selected = freeze_confirmation(root, prior_policy, previous_manifest)
     manifest = load_manifest(root, confirmation=True)
     models = {model["id"]: model for model in read_models(PACKAGED_REGISTRY)}
     deadline = time.monotonic() + 60 * minutes
@@ -704,7 +729,7 @@ def run_confirmation(root: Path, prior_policy: Path, minutes: float) -> None:
         print("SCORED CONFIRMATION", row["track"], flush=True)
     summary = summarize(read_scores(root, manifest, "test"))
     candidate = selected["guitar"]
-    accepted = passes_test(summary, {}, "guitar", candidate)
+    accepted = passes_test(summary, {}, "guitar", candidate, expected_n=len(manifest["tracks"]))
     dump(root / "test-summary.json", summary)
     dump(
         root / "confirmed-policy.json",
@@ -725,6 +750,7 @@ def main() -> None:
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--minutes", type=float, default=50)
     parser.add_argument("--prior-tuning-policy", type=Path)
+    parser.add_argument("--previous-confirmation-manifest", type=Path)
     args = parser.parse_args()
     if args.command == "prepare":
         prepare_all(args.root)
@@ -737,9 +763,19 @@ def main() -> None:
             raise ValueError("Supply the prior frozen validation policy")
         if args.command == "prepare-confirmation":
             prepare_all(args.root, confirmation=True)
-            print("FROZEN CONFIRMATION", freeze_confirmation(args.root, args.prior_tuning_policy))
+            print(
+                "FROZEN CONFIRMATION",
+                freeze_confirmation(
+                    args.root, args.prior_tuning_policy, args.previous_confirmation_manifest
+                ),
+            )
         else:
-            run_confirmation(args.root, args.prior_tuning_policy, args.minutes)
+            run_confirmation(
+                args.root,
+                args.prior_tuning_policy,
+                args.minutes,
+                args.previous_confirmation_manifest,
+            )
 
 
 if __name__ == "__main__":

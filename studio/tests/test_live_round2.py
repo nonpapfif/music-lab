@@ -132,6 +132,26 @@ def test_acceptance_checks_keys_strata() -> None:
     assert passes_test(summary, strata, "guitar", "trial")
     assert not passes_test(summary, strata, "keys", "trial")
     assert not passes_test(summary, strata, "guitar", "sw")
+    assert not passes_test(summary, strata, "guitar", "trial", expected_n=32)
+
+
+def test_larger_frozen_confirmation_is_balanced(tmp_path: Path) -> None:
+    manifest = {
+        "expected_test_tracks": 32,
+        "tracks": [
+            {
+                "track": f"Track{i}",
+                "split": "test",
+                "codec": "aac" if i % 4 < 2 else "opus",
+                "synth_active": i % 2 == 0,
+            }
+            for i in range(32)
+        ],
+    }
+    dump(tmp_path / "frozen-dataset.json", manifest)
+    assert load_manifest(tmp_path, confirmation=True) == manifest
+    with pytest.raises(ValueError, match="Unexpected frozen dataset size"):
+        load_manifest(tmp_path)
 
 
 def test_frozen_set_rejects_duplicate_ids(tmp_path: Path) -> None:

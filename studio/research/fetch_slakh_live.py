@@ -177,17 +177,23 @@ def track_data(
     return detail
 
 
-def acquire(root: Path, prior_manifest: Path | None = None) -> None:
+def acquire(root: Path, prior_manifests: list[Path] | None = None, test_items: int = 24) -> None:
     root.mkdir(parents=True, exist_ok=True)
     if (root / "frozen-dataset.json").exists():
         raise FileExistsError("The dataset is already frozen")
     seed = "live-round2-v1"
     excluded = EXCLUDE.copy()
-    splits: tuple[tuple[str, int], ...] = (("validation", 4), ("test", 12))
-    if prior_manifest is not None:
-        seed = "live-round2b-v1"
-        excluded.update(row["track"] for row in json.loads(prior_manifest.read_text())["tracks"])
-        splits = (("test", 12),)
+    if test_items < 24 or test_items % 4:
+        raise ValueError("Require at least 24 test tracks and a multiple of four")
+    splits: tuple[tuple[str, int], ...] = (("validation", 4), ("test", test_items // 2))
+    prior_manifests = prior_manifests or []
+    if prior_manifests:
+        seed = "live-round2b-v1" if len(prior_manifests) == 1 else "live-round2c-v1"
+        for prior_manifest in prior_manifests:
+            excluded.update(
+                row["track"] for row in json.loads(prior_manifest.read_text())["tracks"]
+            )
+        splits = (("test", test_items // 2),)
     selected = []
     for split, quota in splits:
         listing = request(DATA + split)
@@ -230,7 +236,9 @@ def acquire(root: Path, prior_manifest: Path | None = None) -> None:
         "revision": REV,
         "license": "CC BY 4.0 (Slakh2100 redux)",
         "excluded_ids": sorted(excluded),
-        "prior_manifest_sha256": file_sha256(prior_manifest) if prior_manifest else None,
+        "prior_manifest_sha256": file_sha256(prior_manifests[0]) if prior_manifests else None,
+        "prior_manifest_sha256s": [file_sha256(path) for path in prior_manifests],
+        "expected_test_tracks": test_items,
         "selection": (
             "SHA256 ordering, strata by synth presence; first 15-second nonoverlap window "
             "where guitar/keys (and synth in synth stratum) RMS >= .003 and >=8 active 1s "
@@ -245,6 +253,7 @@ def acquire(root: Path, prior_manifest: Path | None = None) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--prior-manifest", type=Path)
+    parser.add_argument("--prior-manifest", type=Path, action="append")
+    parser.add_argument("--test-items", type=int, default=24)
     args = parser.parse_args()
-    acquire(args.output, args.prior_manifest)
+    acquire(args.output, args.prior_manifest, args.test_items)

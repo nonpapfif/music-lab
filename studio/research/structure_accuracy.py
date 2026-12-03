@@ -37,6 +37,47 @@ def function_name(label: str) -> str:
     return normalized if normalized in FUNCTIONS else "unknown"
 
 
+def load_functional_annotation(path: Path, raw: Path | None = None) -> tuple[np.ndarray, list[str]]:
+    """Resolve simultaneous SALAMI roles using the final human row at each timestamp.
+
+    Multiple roles on that row describe one interval. Earlier rows at the same
+    time have zero duration. Parsed single-label intervals retain their labels.
+    """
+    points: dict[float, list[str]] = {}
+    for line in path.read_text().splitlines():
+        if line.strip():
+            time, label = line.strip().split(maxsplit=1)
+            points.setdefault(float(time), []).append(label.strip())
+    human: dict[float, str] = {}
+    if raw is not None:
+        for line in raw.read_text().splitlines():
+            if line.strip():
+                time, label = line.strip().split(maxsplit=1)
+                human[float(time)] = label
+    starts = sorted(points)
+    labels = []
+    for onset in starts[:-1]:
+        if len(points[onset]) > 1 and raw is not None:
+            roles = {function_name(token) for token in human[onset].split(",")}
+            labels.append("|".join(name for name in FUNCTIONS if name in roles) or "unknown")
+        else:
+            labels.append(function_name(points[onset][-1]))
+    return np.column_stack((starts[:-1], starts[1:])), labels
+
+
+def functional_frames(row: Record, end: float) -> tuple[list[float], list[frozenset[str]]]:
+    """Sample requested human roles, counting each eligible frame once."""
+    from importlib import import_module
+
+    util = import_module("mir_eval.util")
+    path = Path(row["function"])
+    raw = path.parent.parent / "textfile1.txt" if row["dataset"] != "harmonix" else None
+    intervals, names = load_functional_annotation(path, raw)
+    intervals, names = clip(intervals, names, end)
+    times, sampled = util.intervals_to_samples(intervals, names)
+    return times, [frozenset(name.split("|")).intersection(FUNCTIONS) for name in sampled]
+
+
 def section_groups(sections: list[Record]) -> list[str]:
     """Transitive closure of the baseline's explicit similar-passage links."""
     if all("repeat_group" in section.get("evidence", {}) for section in sections):
@@ -115,28 +156,22 @@ def score(row: Record, sections: list[Record], *, fast: bool = False) -> dict[st
         pair = segment.pairwise(reference, labels, estimate, groups, frame_size=0.1)
     for name, number in zip(("p", "r", "f"), pair):
         result[f"pairwise_{name}"] = float(number)
-    function, names = load_annotation(Path(row["function"]))
-    function, names = clip(function, list(map(function_name, names)), end)
-    times, functional = util.intervals_to_samples(function, names)
+    times, functional = functional_frames(row, end)
     estimated = np.asarray([[s["start"], s["end"]] for s in sections])
     estimated, names = clip(estimated, list(map(candidate_function, sections)), end)
     predicted = util.interpolate_intervals(estimated, names, times)
-    eligible = np.isin(functional, FUNCTIONS)
-    actual_names = np.asarray(functional)
+    eligible = np.asarray([bool(roles) for roles in functional])
+    correct = np.asarray([name in roles for name, roles in zip(predicted, functional)])
     predicted_names = np.asarray(predicted)
     if eligible.any():
-        result["functional_accuracy"] = float(
-            np.mean(actual_names[eligible] == predicted_names[eligible])
-        )
+        result["functional_accuracy"] = float(np.mean(correct[eligible]))
         result["functional_coverage"] = float(
             np.mean(np.isin(predicted_names[eligible], FUNCTIONS))
         )
     result["functional_reference_frames"] = float(eligible.sum())
-    result["functional_correct_frames"] = float(
-        np.sum(eligible & (actual_names == predicted_names))
-    )
+    result["functional_correct_frames"] = float(np.sum(correct))
     for name in FUNCTIONS:
-        mask = actual_names == name
+        mask = np.asarray([name in roles for roles in functional])
         result[f"functional_{name}_reference"] = float(np.sum(mask))
         result[f"functional_{name}_correct"] = float(np.sum(mask & (predicted_names == name)))
     return result

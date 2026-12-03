@@ -23,6 +23,8 @@ from research.structure_accuracy import (
     fast_pairwise,
     function_name,
     load_annotation,
+    load_functional_annotation,
+    score,
     section_groups,
 )
 
@@ -144,6 +146,44 @@ def test_reference_parser_drops_zero_length_labels(tmp_path: Path) -> None:
     assert labels == ["A", "B"]
     assert function_name("Pre-Chorus2") == "prechorus"
     assert function_name("Interlude") == "unknown"
+
+
+def test_functional_parser_resolves_human_rows_at_coincident_times(tmp_path: Path) -> None:
+    raw = tmp_path / "textfile1.txt"
+    raw.write_text(
+        "0.0\tSilence\n0.0\tA, a, Intro\n10.0\tB, b, Chorus, Outro\n"
+        "20.0\tC, c, Verse\n20.0\tSilence\n30.0\tEnd\n"
+    )
+    parsed = tmp_path / "functions.txt"
+    parsed.write_text(
+        "0.0 Intro\n0.0 silence\n10.0 Chorus\n10.0 Outro\n20.0 Silence\n20.0 Verse\n30.0 End\n"
+    )
+    intervals, labels = load_functional_annotation(parsed, raw)
+    assert intervals.tolist() == [[0, 10], [10, 20], [20, 30]]
+    assert labels == ["intro", "chorus|outro", "unknown"]
+
+
+def test_simultaneous_roles_count_one_frame_and_credit_either_name(tmp_path: Path) -> None:
+    pytest.importorskip("mir_eval")
+    parsed = tmp_path / "parsed"
+    parsed.mkdir()
+    raw = tmp_path / "textfile1.txt"
+    raw.write_text("0.0\tA, Intro\n10.0\tB, Chorus, Outro\n20.0\tEnd\n")
+    functions = parsed / "textfile1_functions.txt"
+    functions.write_text("0.0 Intro\n0.0 silence\n10.0 Chorus\n10.0 Outro\n20.0 End\n")
+    upper = parsed / "textfile1_uppercase.txt"
+    upper.write_text("0.0 A\n10.0 B\n20.0 End\n")
+    sections = [
+        {"start": 0.0, "end": 10.0, "name": "Intro candidate"},
+        {"start": 10.0, "end": 20.0, "name": "Chorus candidate"},
+    ]
+    result = score({"dataset": "salami", "upper": str(upper), "function": str(functions)}, sections)
+    assert result["functional_accuracy"] == 1.0
+    assert result["functional_reference_frames"] == 200
+    assert result["functional_intro_correct"] == 100
+    assert result["functional_chorus_correct"] == 100
+    assert result["functional_outro_reference"] == 100
+    assert result["functional_outro_correct"] == 0
 
 
 def test_pairwise_counts_and_legacy_repeat_links() -> None:

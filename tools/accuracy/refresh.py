@@ -1,6 +1,9 @@
 """Explicit full-cohort baseline refresh; never used to forgive an acceptance failure."""
 
 import os
+import re
+from copy import deepcopy
+from shutil import copyfileobj
 
 from .core import aggregate, digest, load, write
 
@@ -220,6 +223,46 @@ def value_changes(changes):
     return aggregate_drops, aggregate_increases, item_drops, item_increases
 
 
+def persist_baseline(candidate, data):
+    """Copy accepted receipts into permanent, content-checked baseline storage."""
+    source_commit = candidate.get(
+        "baseline_source_commit", candidate.get("baseline_commit")
+    )
+    if not isinstance(source_commit, str) or not re.fullmatch(
+        r"[0-9a-f]{7,40}", source_commit
+    ):
+        raise ValueError("Baseline needs an immutable source commit")
+    destination = data / "accuracy-suite/baselines" / source_commit[:7]
+    permanent = deepcopy(candidate)
+    copies = []
+    for area, entry in permanent["areas"].items():
+        receipt = entry["current_receipt"]
+        for record, field, name in (
+            (entry, "inventory", "inventory.json"),
+            (receipt, "path", "result.json"),
+        ):
+            source = data / record[field]
+            checksum = record["sha256"]
+            target = destination / area / name
+            if digest(source) != checksum:
+                raise ValueError(f"Refresh receipt changed: {source}")
+            if target.exists() and digest(target) != checksum:
+                raise FileExistsError(f"Permanent baseline differs: {target}")
+            copies.append((source, target, checksum))
+            record[field] = str(target.relative_to(data))
+    for source, target, checksum in copies:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with target.open("xb") as stream, source.open("rb") as original:
+                copyfileobj(original, stream)
+        except FileExistsError:
+            # An identical receipt may have been published already.
+            pass
+        if digest(target) != checksum:
+            raise ValueError(f"Permanent baseline copy differs: {target}")
+    return permanent
+
+
 def adopt_refresh(
     previous,
     candidate,
@@ -241,7 +284,6 @@ def adopt_refresh(
             f"{change['previous']} -> {change['current']}",
             flush=True,
         )
-    write(output / "baseline-candidate.json", candidate)
     write(output / "baseline-changes.json", changes)
     result = {
         "baseline_changes": str(output / "baseline-changes.json"),
@@ -260,12 +302,14 @@ def adopt_refresh(
             "Scoring eligibility changed; inspect baseline-changes.json before explicitly "
             "rerunning with --accept-eligibility-changes"
         )
+        write(output / "baseline-candidate.json", candidate)
         return result
     if drops and not accept_value_decreases:
         result["refresh_rejected"] = (
             "Aggregate values decreased; inspect baseline-changes.json before explicitly "
             "rerunning with --accept-value-decreases"
         )
+        write(output / "baseline-candidate.json", candidate)
         return result
     for area, entry in candidate["areas"].items():
         actual = receipt_metrics(entry, data, adopted_items(entry, data, area))
@@ -276,9 +320,16 @@ def adopt_refresh(
             result["refresh_rejected"] = (
                 f"Candidate aggregate summary differs from receipt: {area}"
             )
+            write(output / "baseline-candidate.json", candidate)
             return result
     if digest(lock_path) != previous_sha:
         raise ValueError("Prior lock changed during refresh; candidate not adopted")
+    candidate = persist_baseline(candidate, data)
+    if digest(lock_path) != previous_sha:
+        raise ValueError(
+            "Prior lock changed while copying receipts; candidate not adopted"
+        )
+    write(output / "baseline-candidate.json", candidate)
     pending = lock_path.with_suffix(".json.pending")
     write(pending, candidate)
     os.replace(pending, lock_path)

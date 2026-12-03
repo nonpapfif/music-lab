@@ -155,6 +155,16 @@ def collect(root: Path, output: Path) -> None:
     records = []
     for batch in sorted(root.glob("batch-*")):
         entries = json.loads((batch / "catalog.json").read_text())
+        identity = json.loads((batch / "job.json").read_text())
+        receipt = json.loads((batch / "raw" / "raw-manifest.json").read_text())
+        if (
+            receipt["status"] != "complete"
+            or receipt["input_sha256"] != identity["input_sha256"]
+            or receipt["model_sha256"] != identity["model_sha256"]
+            or file_sha256(batch / "mix.wav") != identity["input_sha256"]
+            or set(receipt["prompts"]) != set(TARGETS)
+        ):
+            raise ValueError(f"Separation identity changed: {batch}")
         for entry in entries:
             ident = entry["id"]
             folder = output / ident

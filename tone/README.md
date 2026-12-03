@@ -300,6 +300,67 @@ fitted models and per-domain scored items remain in `round2/` outside Git.
 The two-domain `--no-sep` ablation is a separate comparison, not a substitute for
 the measured separated-domain benchmark.
 
+### Detailed delay, modulation and gain candidates (opt-in)
+
+Round 3 adds a targeted estimator to the established four-second v2 artifact:
+whitened autocorrelation and cepstral recurrence for delay, modulation spectra
+and harmonic/nonlinear features. The frozen first-wave model was selected only
+on the existing tuning players, including actual separated training stems and
+short-note augmentation. No defaults or device actions change.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+uv run --locked python -m guitar_fx /path/to/guitar.flac --bpm 120 \
+  --model "$experiment/selected-model.json"
+```
+
+The first wave improves delay within 30 ms on the 120 separated clips from
+9.5% to 64.3% of labelled delay examples, and the correct subdivision with
+delay presence from 6.5% to 41.9%. It improves exact four-family agreement on
+72 IDMT guitar notes (23.6% to 40.3%) and 195 independently recorded EGFxSet
+hardware-effect notes (3.1% to 5.6%). AU delay tolerance improves from 10.8%
+to 54.2%, but mean absolute error worsens because of large outliers. Real
+modulation rate and nominal gain remain unreliable; hardware class accuracy
+is still low. The reported nominal amp-gain fraction is a fitted AU control
+coordinate, not a recovered physical or QC knob. It is kept separate from the
+QC starting chain. All candidates remain pending user listening.
+
+The reusable benchmark reads the prior frozen splits and writes only to a new
+experiment directory. Obtain the IDMT outer archive from
+[Zenodo](https://zenodo.org/records/7544032) under CC BY-NC-ND 4.0 (evaluation
+only) and extract its nested `Gitarre monophon.zip`. The
+[EGFxSet](https://zenodo.org/records/7044411) helper reads a deterministic
+subset directly from official ZIP byte ranges and verifies each member's CRC.
+Keep both datasets, generated audio, model JSON, and scores outside Git.
+
+```sh
+prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+experiment=/path/to/new/experiment
+mkdir -p "$experiment"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/egfx"
+uv run --locked python -m research.guitar_fx_real_data "$experiment/idmt" \
+  --idmt-archive "/path/to/Gitarre monophon.zip"
+uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" fit
+uv run --locked python -m research.guitar_fx_round3 "$experiment" "$prior" test
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
+  "$experiment/egfx/manifest.json" egfx
+uv run --locked python -m research.guitar_fx_real_evaluate "$experiment" "$prior" \
+  "$experiment/idmt/manifest.json" idmt
+```
+
+The separate fresh AU-setting grid reuses the same disjoint player splits,
+but independently renders new readback-verified configurations. Run train,
+tune, fit, then test and score in that order. Installed AUs are used offline.
+
+```sh
+for stage in train tune fit test score; do
+  uv run --locked python -m research.guitar_fx_au_grid3 "$experiment" "$prior" "$stage"
+done
+```
+
+See the external experiment's `REPORT.md` for numeric tolerances, coverage,
+paired per-item evidence and limits. The original v1/v2 artifacts still run.
+
 ## Verify
 
 ```sh

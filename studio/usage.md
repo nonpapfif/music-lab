@@ -157,6 +157,35 @@ field, so Studio uses a fixed, uncalibrated weight of 0.5. The session manifest 
 the opt-in and the bass track identifies its transcription backend. Missing assets
 or a failed worker stop the run; there is no fallback for the opted-in bass track.
 
+For the same isolated Music Copy worker, the other explicit family options are:
+
+| Option | Eligible stem labels | Required checkpoint |
+| --- | --- | --- |
+| `--tsumugi-guitar` | guitar, lead-guitar, rhythm-guitar and recognized guitar aliases | guitar_v1_5.pth |
+| `--tsumugi-synth` | synth, synth-lead, synth-pad and recognized synthesizer aliases | other_v1_5.pth |
+| `--tsumugi-keys` | keys, piano, organ, digital-piano, harpsichord and recognized keyboard aliases | other_v1_5.pth |
+
+The synth and keys options use the existing Music Copy keyboard model and instrument filter.
+They select separate source families, so selecting synth does not change other keyboard tracks.
+All options use the stock checkpoint decoder (note bias 0.0); they require at least one aligned
+stem of each requested family. They can be combined and persist through retries and reanalysis.
+Unselected tracks still use the requested Studio backend. A missing asset or failed specialist
+stops the run rather than silently falling back. These are opt-ins, not new defaults.
+
+```sh
+uv run --locked python -m studio run reference.flac runs --backend auto \
+  --stem rhythm-guitar=guitar.flac --stem synth-pad=synth.flac --stem keys=piano.flac \
+  --tsumugi-guitar --tsumugi-synth --tsumugi-keys
+```
+
+The isolated held-out benchmark supports Tsumugi for synth and piano/organ: stock onset
+F1 0.372 and 0.824 vs product Basic Pitch 0.227 and 0.671, with offset F1 0.243 and
+0.615 vs 0.044 and 0.336. Synth absolute pitch accuracy remains limited and octave
+label uncertainty persists. For acoustic guitar accompaniment, stock Tsumugi improves
+onset/offset F1 0.805/0.361 vs Basic Pitch 0.696/0.337. Solo note duration accuracy is
+worse (offset F1 0.663 vs 0.768), so keep Basic Pitch as the default and prefer it when
+solo durations are central. See the [benchmark methodology](research/transcription_gt/README.md).
+
 ## Components and handoffs
 
 | Component | Responsibility and output |

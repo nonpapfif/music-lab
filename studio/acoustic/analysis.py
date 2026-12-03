@@ -18,6 +18,9 @@ def analyze_audio(
     first_downbeat: float | None = None,
     prepared_reference: dict[str, Any] | None = None,
     tsumugi_bass: bool = False,
+    tsumugi_guitar: bool = False,
+    tsumugi_synth: bool = False,
+    tsumugi_keys: bool = False,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(
         path,
@@ -30,4 +33,7 @@ def analyze_audio(
         first_downbeat=first_downbeat,
         prepared_reference=prepared_reference,
         tsumugi_bass=tsumugi_bass,
+        tsumugi_guitar=tsumugi_guitar,
+        tsumugi_synth=tsumugi_synth,
+        tsumugi_keys=tsumugi_keys,
     )

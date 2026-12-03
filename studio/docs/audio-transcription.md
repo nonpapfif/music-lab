@@ -58,6 +58,13 @@ expected effect of the measured note accuracy improvement, not a renderer regres
 Other instrument thresholds remain unchanged. See the
 [evaluation harness and method](../research/transcription_gt/README.md).
 
+Studio's heavier specialist opt-ins `--tsumugi-guitar`, `--tsumugi-synth`, and
+`--tsumugi-keys` use the existing isolated Music Copy worker for the requested labeled
+stems. The held-out isolated benchmark favors Tsumugi for synth and piano/organ on both
+onset+pitch and offset metrics, and for acoustic accompaniment rather than solo guitar.
+The Basic Pitch default, stem audio, layer IDs, arrangement base roles and other tracks
+remain unchanged. See [usage and model requirements](../usage.md#command-line).
+
 ## Entry points
 
 `audio_transcription.py` validates the input bundle and dispatches the selected action.

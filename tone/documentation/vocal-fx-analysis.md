@@ -17,6 +17,11 @@ never an input to the blind estimator. The plugin version for this experiment is
   singers serve as an additional phrase-domain transfer set; tracks 2 and 10 also use Mantra.
   These device recordings are isolated singing, not guaranteed anechoic or close-mic.
   Labels describe added processing. They never enter calibration.
+- Harmony refinement: vocadito tracks 4, 6, 7, 12, 24 and 33 are six other singers used
+  for joint harmony calibration. They do not enter the main effect-presence model.
+  The fresh VocalSet harmony challenge uses f9, m9, m10 and m11, never used for tuning
+  or the earlier test. Each singer has six chromatic and four Major signed AU variants
+  and six PB chromatic variants. AU tonic varies by recording.
 - The optional contamination test uses Slakh2100 virtual-instrument music as accompaniment
   at equal excerpt RMS with a single shared anti-clipping gain. Use excerpts from the
   [Slakh dataset](https://www.slakh.com/) and record their exact source and hashes.
@@ -54,6 +59,8 @@ for engine in au pb; do
 done
 "$P" -m research.evaluate_vocal_fx "$E" extract --split tune --workers 3
 "$P" -m research.evaluate_vocal_fx "$E" extract --split tune --active --workers 3
+"$P" -m research.harmony_challenge "$E/harmony-challenge" "$E" --split tune --workers 3
+"$P" -m research.evaluate_vocal_fx "$E/harmony-challenge" extract --split tune --workers 3
 "$P" -m research.evaluate_vocal_fx "$E" calibrate
 for split in test phrases; do
   "$P" -m research.evaluate_vocal_fx "$E" extract --split "$split" --workers 3
@@ -62,7 +69,20 @@ for split in test phrases; do
   "$P" -m research.evaluate_vocal_fx "$E" score --split "$split" --active
 done
 "$P" -m research.vocal_pitch_ground_truth "$E"
+# Download f9, m9, m10, m11 long_straight_a WAVs from the pinned mirror into
+# "$E/harmony-challenge/new-singers" before this test-only step.
+"$P" -m research.harmony_challenge "$E/harmony-challenge" "$E" --split test --workers 3
+"$P" -m research.evaluate_vocal_fx "$E/harmony-challenge" extract --split test --workers 3
 ```
+
+The review revision is stored in `vocal-fx/revision-2`. To reproduce the repair from
+the original experiment rather than rerender every unchanged example, use
+`research.repair_vocal_fx_eq ORIGINAL NEW`. It creates a new tree, links unchanged
+audio and labels, rerenders the 52 affected AU examples, and rejects isolated shelf
+probe responses more than 2 dB from the requested gain. The AU's EQ-band automation
+flags labeled Active are bypass flags. Its high shelf must be 0 while other bands
+are 1. The original schema-2 model and data receipts remain archived; use schema 3
+with the corrected renderer, not obsolete original calibration JSON.
 
 Use fresh render directories for a new run. Feature caches and the generated JSON calibration
 remain external. Calibration uses four singer-group folds, comparing raw measurements,
@@ -70,6 +90,11 @@ robust-scaled nearest neighbours, extra-trees, median tuning priors and echo-pea
 The tuning set includes 504 full renders and 300 fixed cropped views from the same singers
 without the appended tail (first variant per effect and all stacked chains). Both views remain
 in the same singer fold. This guards against learning a guaranteed silence as a shortcut.
+The revised harmony model compares constant-semitone and moving Major-scale hypotheses
+across the lead pitch classes and a phrase-level unknown tonic, folds octave aliases,
+and fits a joint ten-class interval/mode classifier using the 72 original harmony views
+plus 96 new phrase-tuning examples. Grouped tuning-only CV selects the direct, forest or
+hybrid rule; decisions for mode, interval and direction derive from one joint class.
 Only tuning data are used to select thresholds and parameter methods. The frozen external
 `calibration.json` contains plain JSON decision trees, the exact feature schema and decisions,
 not executable serialized Python objects. The held-out scorer rejects tuning singer IDs.
@@ -110,6 +135,17 @@ from effect-parameter error. No separation defaults or original audio are modifi
 When sharing the machine with other model workers, honor the supervisor's exclusive
 separation reservation and lock before running the heavy separator.
 
+The fresh harmony separation challenge uses `prepare_labels` from
+`research.separate_vocal_fx` for two batches: all ten AU variants of f9 plus all six PB
+variants of m9, and all ten AU variants of m10 plus all six PB variants of m11. Use
+the same labelled input rows and the saved Slakh accompaniment files, run and extract
+with the corresponding challenge root, then compare the original schema-2 model
+and current frozen estimator on identical inputs:
+
+```sh
+"$P" -m research.score_harmony_challenge ORIGINAL CORRECTED
+```
+
 ## Blinded listening comparator
 
 Only send explicitly authorized public test excerpts to an audio-capable listening model.
@@ -133,11 +169,15 @@ as abstentions, not correct answers. Numeric listening errors use only answered 
 ```sh
 uv run --locked --offline ruff check .
 uv run --locked --offline mypy --explicit-package-bases .
-uv run --locked --offline python -m unittest tests.test_vocal_fx -v
+uv run --locked --offline python -m unittest tests.test_vocal_fx tests.test_mantra_au_contract -v
 ```
 
 Tests cover known synthetic delay, exponential decay, signed harmony, schema matching,
 qualified fields, literal field compatibility, source preservation and real CLI output.
+Mantra AU integration tests exercise major/chromatic key and scale readback on legacy and
+current stored layouts, the current-version template inventory, and actual broadband shelf
+response at positive and negative gains. They use only offline AU instances and do not
+modify installed presets or access audio devices.
 The experiment report and per-item metrics are external at
 `/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md`. Results describe
 controlled inputs only. Human listening, original studio processing and broad real-world

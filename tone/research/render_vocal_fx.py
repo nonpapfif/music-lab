@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 import pedalboard as pb
 
+from mantra_presets import shelf_band_settings
 from scripts.measure_fx import BLOCK, BYPASS, RATE
 
 signal = importlib.import_module("scipy.signal")
@@ -136,13 +137,10 @@ def au_settings(
         tilt = float(rng.choice([-1, 1]) * rng.uniform(4, 12))
         settings.update({
             "EQ Active": 1, "EQ Gain Scale": 1, "EQ Output": 0.5,
-            "EQ High Shelf Active": 1, "EQ High Shelf Gain": (tilt + 24) / 48,
+            "EQ High Shelf Gain": (tilt + 24) / 48, **shelf_band_settings(),
         })
         # Existing EQ High Shelf Frequency defaults to 4420 Hz; use it explicitly.
         settings["EQ High Shelf Frequency"] = 0.7388758
-        for name in ("High Pass", "Low Shelf", "Band 1", "Band 2", "Band 3", "Band 4",
-                     "Low Pass"):
-            settings[f"EQ {name} Active"] = 0
         truth["eq_tilt_db"] = tilt
     return settings, truth
 

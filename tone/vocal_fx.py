@@ -14,9 +14,16 @@ import numpy as np
 from numpy.typing import NDArray
 
 RATE = 16000
-SCHEMA = 2
+SCHEMA = 3
 EFFECTS = ("reverb", "delay", "doubler", "chorus", "harmony", "tune", "sat", "comp", "eq")
 FloatArray = NDArray[np.float64]
+HARMONY_CLASSES = tuple((0, i) for i in (-7, -4, -3, 3, 4, 7)) + tuple(
+    (1, i) for i in (-4, -2, 2, 4)
+)
+
+
+def harmony_class_name(mode: int, interval: int) -> str:
+    return f"harmony_class_{mode}_{interval}"
 
 
 def read_audio(path: Path, start: float, duration: float) -> FloatArray:
@@ -281,7 +288,77 @@ def pitch_features(mid: FloatArray, side: FloatArray, left: FloatArray,
     result["interval_best"] = float(best)
     result["interval_score"] = result[f"interval_{best}"]
     result["interval_near_unison"] = float((abs(interval) < 0.6).mean()) if len(interval) else 0
+    result.update(harmony_evidence(lead[valid], interval))
     return result
+
+
+def harmony_evidence(lead: FloatArray, interval: FloatArray) -> dict[str, float]:
+    """Compare constant semitone and moving diatonic hypotheses framewise.
+
+    Folding octave aliases avoids mistaking a fifth for an opposite-direction fourth.
+    Unknown major tonic is profiled over all 12 roots; no song key is assumed.
+    """
+    result: dict[str, float] = {}
+    for n in (-7, -6, -4, -3, 3, 4, 6, 7):
+        delta = (interval - n + 6) % 12 - 6
+        result[f"harm_alias_{n}"] = float((abs(delta) < .48).mean()) if len(delta) else 0
+    rounded = np.rint(lead).astype(int)
+    result["harm_lead_classes"] = float(len(np.unique(rounded % 12))) if len(lead) else 0
+    # A major-scale third or fifth sometimes emits two different semitone intervals.
+    # Search a single tonic for the complete phrase, not one key per frame.
+    major = np.array([0, 2, 4, 5, 7, 9, 11])
+    for steps in (-4, -2, 2, 4):
+        fits, variations = [], []
+        for tonic in range(12):
+            notes = (np.arange(-4, 14)[:, None] * 12 + major + tonic).ravel()
+            if not len(rounded):
+                fits.append(0.0)
+                variations.append(0.0)
+                continue
+            index = np.argmin(abs(rounded[:, None] - notes[None, :]), axis=1)
+            target = notes[np.clip(index + steps, 0, len(notes) - 1)]
+            shift = target - notes[index]
+            snap_shift = target - rounded
+            score = abs((interval-shift+6) % 12 - 6) < .48
+            snap_score = abs((interval-snap_shift+6) % 12 - 6) < .48
+            if snap_score.mean() > score.mean():
+                score, shift = snap_score, snap_shift
+            fits.append(float(score.mean()))
+            counts = np.unique(shift[score], return_counts=True)[1]
+            variations.append(float((counts.sum() - counts.max()) / len(score))
+                              if len(counts) else 0.0)
+        best = max(range(12), key=lambda i: (fits[i], variations[i]))
+        result[f"harm_major_fit_{steps}"] = fits[best]
+        result[f"harm_major_change_{steps}"] = variations[best]
+    return result
+
+
+def direct_harmony(f: dict[str, float], variation: float = .12) -> tuple[int, int]:
+    """Prefer the simpler chromatic explanation unless a moving interval supports a scale."""
+    chromatic = [i for m, i in HARMONY_CLASSES if m == 0]
+    best = max(chromatic, key=lambda i: (f[f"harm_alias_{i}"], f[f"interval_{i}"]))
+    steps = [-4, -2, 2, 4]
+    scale = max(steps, key=lambda i: (f[f"harm_major_fit_{i}"],
+                                      f[f"harm_major_change_{i}"],
+                                      f[f"interval_{int(np.sign(i) * (7 if abs(i) == 4 else 4))}"]))
+    if (f[f"harm_major_change_{scale}"] >= variation
+            and f[f"harm_major_fit_{scale}"] > f[f"harm_alias_{best}"] + .04):
+        return 1, scale
+    return 0, best
+
+
+def joint_harmony_choice(
+    f: dict[str, float], scores: dict[str, float], method: str,
+    variation: float, confidence: float,
+) -> tuple[int, int]:
+    direct = direct_harmony(f, variation)
+    forest = max(HARMONY_CLASSES, key=lambda c: scores[harmony_class_name(*c)])
+    if method == "direct":
+        return direct
+    if (method == "hybrid" and direct[0] == 0
+            and f[f"harm_alias_{direct[1]}"] >= confidence):
+        return direct
+    return forest
 
 
 def features(audio: FloatArray) -> dict[str, float]:
@@ -390,7 +467,16 @@ def calibrated_estimates(f: dict[str, float], model: dict[str, Any]) -> dict[str
         result["delay_ms"] = f["echo_whiten_ms"]
     elif fusion in ("dual", "fused") and direct >= .5:
         result["delay_ms"] = f["echo_ms"]
-    if "harmony_abs" in result:
+    if model.get("harmony_joint_method"):
+        mode, interval = joint_harmony_choice(
+            f, result, model["harmony_joint_method"],
+            model["harmony_variation"], model["harmony_confidence"],
+        )
+        result["harmony_scale"] = float(mode)
+        result["harmony_above"] = float(interval > 0)
+        result["harmony_interval"] = float(interval)
+        result["harmony_abs"] = float(abs(interval))
+    elif "harmony_abs" in result:
         scale = result.get("harmony_scale", 0) >= .5
         candidates = (2, 4) if scale else (3, 4, 7)
         magnitude = min(candidates, key=lambda n: abs(result["harmony_abs"] - n))
@@ -464,10 +550,11 @@ def preset_fields(
         # chromatic candidate, not an invented song key.
         diatonic = key is not None and p.get("harmony_scale", 0) >= .5
         interval = p.get("harmony_interval", 0)
-        fields.update(scale="1" if diatonic else "0", midiMode="false",
-                      harmonizerWidth="1", harmonizerLevel=".65", diLevel="0")
+        fields.update({"parameters.scale": "1" if diatonic else "0", "midiMode": "false",
+                       "harmonizerWidth": "1", "harmonizerLevel": ".65", "diLevel": "0"})
         if diatonic:
-            fields["key"] = str(key)
+            assert key is not None
+            fields["parameters.key"] = str((key + 3) % 12)
         for pair in range(1, 5):
             for voice in (1, 2):
                 flag(f"voicePair{pair}.voice{voice}Active", pair == 1 and voice == 1)
@@ -483,9 +570,9 @@ def preset_fields(
     if active("tune"):
         fields.update(tuneRetune="true", tuneTolerance="0", tuneHumanize="0")
         if not active("harmony"):
-            fields["scale"] = "1" if key is not None else "0"
+            fields["parameters.scale"] = "1" if key is not None else "0"
             if key is not None:
-                fields["key"] = str(key)
+                fields["parameters.key"] = str((key + 3) % 12)
         put("tuneSpeed", p.get("tune_strength", .4), 0, 1)
     if active("sat"):
         fields.update(colourFlavour="1", colourMix="1", colourOutput="0")
@@ -514,10 +601,14 @@ def analyze(
     thresholds = {} if model is None else model.get("thresholds", {})
     decisions = {effect: predictions.get(effect, 0) >= thresholds.get(effect, .5)
                  for effect in EFFECTS}
+    methods = dict(model.get("target_methods", {})) if model else {}
+    if model and model.get("harmony_joint_method"):
+        for target in ("harmony_scale", "harmony_above", "harmony_interval", "harmony_abs"):
+            methods[target] = f"joint-{model['harmony_joint_method']}"
     return {
         "schema": SCHEMA, "method": "signal-only" if model is None else "calibrated",
         "measurements": measured, "estimates": predictions, "presence": decisions,
-        "parameter_methods": model.get("target_methods", {}) if model else {},
+        "parameter_methods": methods,
         "delay_note": note_value(predictions.get("delay_ms", 0), bpm)
         if decisions["delay"] else None,
         "mantra_fields": preset_fields(predictions, key, thresholds),

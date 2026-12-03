@@ -17,8 +17,10 @@ from vocal_fx import (
     analyze,
     calibrated_estimates,
     decay_features,
+    direct_harmony,
     echo_features,
     features,
+    harmony_evidence,
     note_value,
     pitch_features,
     preset_fields,
@@ -108,7 +110,7 @@ class VocalFXTests(unittest.TestCase):
         edits = preset_fields(p, key=1)
         self.assertEqual(edits["voicePair1.voice1Interval"], "-2")
         self.assertEqual(edits["voicePair2.voice1Active"], "false")
-        self.assertEqual(edits["key"], "1")
+        self.assertEqual(edits["parameters.key"], "4")
         nodes: dict[str, Node] = {"mantra": Node("mantra", {"reverbSize": b"\x051\0"}, [])}
         for field in edits:
             tag, separator, name = field.rpartition(".")
@@ -133,6 +135,24 @@ class VocalFXTests(unittest.TestCase):
         node.set("eq.gain", "3")
         self.assertEqual(node.field("eq.gain")[1], "3")
         self.assertEqual(node.field("gain")[1], "1")
+
+    def test_key_wrap_for_harmony_and_tune(self) -> None:
+        for root, stored in ((0, 3), (2, 5), (8, 11), (9, 0), (11, 2)):
+            for effect in ("harmony", "tune"):
+                edits = preset_fields({effect: 1., "harmony_scale": 1.,
+                                       "harmony_interval": -2.}, key=root)
+                self.assertEqual(edits["parameters.key"], str(stored))
+                self.assertEqual(edits["parameters.scale"], "1")
+        self.assertEqual(preset_fields({"tune": 1.})["parameters.scale"], "0")
+
+    def test_harmony_mode_and_octave_alias(self) -> None:
+        lead = np.array([60, 62, 64, 65, 67, 69, 71] * 8, dtype=float)
+        major_third = np.array([4, 3, 3, 4, 4, 3, 3] * 8, dtype=float)
+        for delta, expected in ((major_third, (1, 2)),
+                                (np.array([7, -5] * 28, float), (0, 7))):
+            f = harmony_evidence(lead, delta)
+            f.update({f"interval_{n}": float(np.mean(delta == n)) for n in range(-12, 13)})
+            self.assertEqual(direct_harmony(f), expected)
 
     def test_cli_does_not_replace_existing_output(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -6,9 +6,9 @@ from typing import Any, ClassVar
 
 import mido
 
-from .instruments import source_family
 from .midi_events import append_pitched_notes
 from .note_model import NoteSpan
+from .transcription_instruments import source_family
 
 
 class SourceMidiWriter:

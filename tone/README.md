@@ -118,6 +118,21 @@ mode-plus-interval accuracy rose from 0.469 to 0.844. Direction accuracy remaine
 These results
 do not establish exact studio settings; see the benchmark recipe and external report.
 
+The second calibration uses versioned schema 4. It embeds the frozen schema-3 model
+and overlays only the tuning-selected measurements. The clean vocal phrase candidate is
+`/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-clean-only-guarded.json`.
+Supply that path explicitly as `--calibration`. On 544 new held-out phrase renders,
+Tune F1 increased from 0.171 to 0.359 and Tune attack MAE fell from 0.265 to 0.146.
+EQ presence and original sustained-vowel transfer regressed. Use schema 3 for its
+previously validated domains. The [second-round recipe](documentation/vocal-fx-analysis.md#second-round)
+records the singer splits and the commands for the clean and separated-domain evaluations.
+
+With a confirmed Natural Minor key, use `--key 9 --key-mode minor` for A minor.
+The known tonic and scale are used for the degree histogram and preset fields.
+Without a known key the analyzer can compare diatonic and chromatic interval evidence,
+but a relative major/minor pair has the same pitch classes. The `harmony_scale`
+estimate continues to indicate chromatic (0) or diatonic (1).
+
 ## Mantra measurements
 
 Use macOS, Apple's command-line tools, the installed Mantra Audio Unit, and the optional

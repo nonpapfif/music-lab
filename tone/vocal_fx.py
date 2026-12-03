@@ -499,6 +499,7 @@ def note_value(delay_ms: float, bpm: float | None) -> dict[str, Any] | None:
 
 def preset_fields(
     p: dict[str, float], key: int | None = None, thresholds: dict[str, float] | None = None,
+    key_mode: str = "major",
 ) -> dict[str, str]:
     """Translate detected effects to unique or tag-qualified binary-preset fields."""
     def active(name: str) -> bool:
@@ -511,6 +512,7 @@ def preset_fields(
         fields[name] = str(value).lower()
 
     fields: dict[str, str] = {}
+    known_scale = "2" if key_mode == "minor" else "1"
     for name, field in (
         ("reverb", "reverbActive"), ("delay", "delayActive"), ("doubler", "doublerActive"),
         ("chorus", "modulationActive"), ("tune", "tuneActive"), ("sat", "colourActive"),
@@ -550,7 +552,7 @@ def preset_fields(
         # chromatic candidate, not an invented song key.
         diatonic = key is not None and p.get("harmony_scale", 0) >= .5
         interval = p.get("harmony_interval", 0)
-        fields.update({"parameters.scale": "1" if diatonic else "0", "midiMode": "false",
+        fields.update({"parameters.scale": known_scale if diatonic else "0", "midiMode": "false",
                        "harmonizerWidth": "1", "harmonizerLevel": ".65", "diLevel": "0"})
         if diatonic:
             assert key is not None
@@ -570,7 +572,7 @@ def preset_fields(
     if active("tune"):
         fields.update(tuneRetune="true", tuneTolerance="0", tuneHumanize="0")
         if not active("harmony"):
-            fields["parameters.scale"] = "1" if key is not None else "0"
+            fields["parameters.scale"] = known_scale if key is not None else "0"
             if key is not None:
                 fields["parameters.key"] = str((key + 3) % 12)
         put("tuneSpeed", p.get("tune_strength", .4), 0, 1)
@@ -585,33 +587,51 @@ def preset_fields(
         for band in ("HighPass", "LowPass", "LowShelf", "1", "2", "3", "4"):
             flag(f"EQBand{band}.bandBypassed", True)
         fields["EQBandHighShelf.bandBypassed"] = "false"
-        fields["EQBandHighShelf.EQFrequency"] = "4420"
+        put("EQBandHighShelf.EQFrequency", p.get("eq_shelf_hz", 4420), 20, 20000)
         put("EQBandHighShelf.EQGain", p.get("eq_tilt_db", 0), -24, 24)
     return fields
 
 
 def analyze(
     audio: FloatArray, model: dict[str, Any] | None = None, bpm: float | None = None,
-    key: int | None = None,
+    key: int | None = None, key_mode: str = "major",
 ) -> dict[str, Any]:
     measured = features(audio)
-    predictions = (
-        signal_estimates(measured) if model is None else calibrated_estimates(measured, model)
-    )
+    refined = model is not None and model.get("schema") == 4
+    base_model = model["base"] if refined and model is not None else model
+    predictions = (signal_estimates(measured) if base_model is None
+                   else calibrated_estimates(measured, base_model))
+    if refined and model is not None:
+        from vocal_fx_refinement import measurements, refine
+
+        extra, histogram = measurements(audio)
+        predictions, evidence = refine(
+            measured, extra, histogram, predictions, model, key, key_mode
+        )
+        measured.update(evidence)
     thresholds = {} if model is None else model.get("thresholds", {})
     decisions = {effect: predictions.get(effect, 0) >= thresholds.get(effect, .5)
                  for effect in EFFECTS}
-    methods = dict(model.get("target_methods", {})) if model else {}
-    if model and model.get("harmony_joint_method"):
+    methods = dict(base_model.get("target_methods", {})) if base_model else {}
+    if base_model and base_model.get("harmony_joint_method"):
         for target in ("harmony_scale", "harmony_above", "harmony_interval", "harmony_abs"):
-            methods[target] = f"joint-{model['harmony_joint_method']}"
+            methods[target] = f"joint-{base_model['harmony_joint_method']}"
+    if refined and model is not None:
+        methods.setdefault("eq_shelf_hz", "fixed-prior")
+        for target, head in model["heads"].items():
+            methods[target] = f"measured-calibrated-{head['method']}"
+        policy = model["harmony_known"] if key is not None else model["harmony_unknown"]
+        if policy["enabled"]:
+            for target in ("harmony_scale", "harmony_above", "harmony_interval", "harmony_abs"):
+                methods[target] = "joint-scale-degree-histogram"
     return {
-        "schema": SCHEMA, "method": "signal-only" if model is None else "calibrated",
+        "schema": 4 if refined else SCHEMA,
+        "method": "signal-only" if model is None else "calibrated",
         "measurements": measured, "estimates": predictions, "presence": decisions,
         "parameter_methods": methods,
         "delay_note": note_value(predictions.get("delay_ms", 0), bpm)
         if decisions["delay"] else None,
-        "mantra_fields": preset_fields(predictions, key, thresholds),
+        "mantra_fields": preset_fields(predictions, key, thresholds, key_mode),
         "human_listening": "pending",
         "limitations": [
             "Blind effect settings are not uniquely identifiable from a processed vocal.",
@@ -630,11 +650,15 @@ def main() -> None:
     parser.add_argument("--duration", type=float, default=30)
     parser.add_argument("--calibration", type=Path)
     parser.add_argument("--bpm", type=float)
-    parser.add_argument("--key", type=int, choices=range(12), help="Known Major root, C=0")
+    parser.add_argument("--key", type=int, choices=range(12), help="Known song root, C=0")
+    parser.add_argument("--key-mode", choices=("major", "minor"), default="major",
+                        help="Known Major or Natural Minor scale")
     args = parser.parse_args()
     model = json.loads(args.calibration.read_text()) if args.calibration else None
     audio = read_audio(args.stem, args.start, args.duration)
-    result = analyze(audio, model, args.bpm, args.key)
+    if args.key is None and args.key_mode == "minor":
+        parser.error("--key-mode minor requires --key")
+    result = analyze(audio, model, args.bpm, args.key, args.key_mode)
     with args.stem.open("rb") as stream:
         source_hash = hashlib.file_digest(stream, "sha256").hexdigest()
     calibration_hash = None
@@ -645,6 +669,8 @@ def main() -> None:
                   duration=audio.shape[1] / RATE, bpm=args.bpm, key=args.key,
                   calibration_sha256=calibration_hash,
                   calibration=str(args.calibration.resolve()) if args.calibration else None)
+    if result["schema"] == 4 or args.key_mode == "minor":
+        result["key_mode"] = args.key_mode if args.key is not None else None
     with args.output.open("x") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write("\n")

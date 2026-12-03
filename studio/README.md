@@ -65,6 +65,12 @@ It improved held-out clean float-pitch note F1 and interval estimates, but separ
 rounded-MIDI/offset accuracy and single-stem Mantra recovery regressed.
 It remains separate from the default transcription route.
 
+`python -m acoustic.mantra_harmony LEAD BACKING OUT.json --key ROOT [--key-mode minor]` is an
+opt-in Mantra harmony-candidate report for separate lead and backing vocal stems. It uses the
+frozen A1 decoder and emits Mantra fields only when its confidence passes a threshold fixed on
+tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/vocal-harmony-2.md)
+for the held-out precision and abstention rates. No default output changes.
+
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
 harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and
 release estimator remain the default: the selector improved the independent MiniFreak

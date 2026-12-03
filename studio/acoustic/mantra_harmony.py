@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -140,9 +140,7 @@ def refine(notes: list[NoteSpan], strengths: Audio, duration: float) -> list[Not
 def backing_notes(model: BasicPitch, lead: Audio, backing: Audio) -> list[Note]:
     clean = subtract_leakage(backing, lead)
     activity, attacks, step = model._activations(clean)
-    spans = BasicPitch._decode(
-        activity, attacks, len(clean), step, FRAME, ONSET, MINIMUM_FRAMES
-    )
+    spans = BasicPitch._decode(activity, attacks, len(clean), step, FRAME, ONSET, MINIMUM_FRAMES)
     return refine(spans, salience(spectrum(clean)), len(backing) / RATE)
 
 
@@ -170,7 +168,10 @@ def harmony_candidate(
         if 0 <= p < 128:
             active[round(n.start / DT) : round(n.end / DT), p] = True
     voiced = np.flatnonzero(np.isfinite(lp) & active.any(axis=1))
-    evidence = {"paired_frames": int(len(voiced)), "lead_frames": int(np.isfinite(lp).sum())}
+    evidence: dict[str, Any] = {
+        "paired_frames": len(voiced),
+        "lead_frames": int(np.isfinite(lp).sum()),
+    }
     if not len(voiced):
         return {"mode": "chromatic", "key": key, "voices": [], "evidence": evidence}
     base = lp[voiced].astype(int)
@@ -228,3 +229,110 @@ def confidence(candidate: dict[str, Any]) -> float:
         return 0.0
     evidence = candidate["evidence"]
     return max(0.0, float(evidence["mode_margin"])) * float(evidence["minimum_fit"])
+
+
+def mantra_fields(candidate: dict[str, Any]) -> dict[str, str]:
+    """Map effective shifts to Mantra stored interval and centered octave fields."""
+    diatonic = candidate["mode"] == "diatonic"
+    scale = 2 if candidate["key"]["mode"] == "minor" else 1
+    values = {
+        "parameters.scale": str(scale if diatonic else 0),
+        "midiMode": "false",
+        "harmonizerWidth": "1",
+        "harmonizerLevel": ".65",
+        "diLevel": "0",
+    }
+    voices = candidate["voices"]
+    if len(voices) > 4:
+        raise ValueError("Mantra supports up to four voice pairs")
+    values["harmonizerParameters.sectionActive"] = str(bool(voices)).lower()
+    if diatonic:
+        values["parameters.key"] = str((candidate["key"]["root"] + 3) % 12)
+    for i in range(1, 5):
+        prefix = f"voicePair{i}."
+        values[prefix + "voice1Active"] = str(i <= len(voices)).lower()
+        values[prefix + "voice2Active"] = "false"
+        values[prefix + "voicePairLinked"] = "false"
+        if i > len(voices):
+            continue
+        shift = int(voices[i - 1]["shift"])
+        period = 7 if diatonic else 12
+        octave = (abs(shift) - 1) // period * (1 if shift > 0 else -1) if shift else 0
+        residual = shift - octave * period
+        if not -1 <= octave <= 1:
+            raise ValueError("Effective shift outside supported octave range")
+        values.update(
+            {
+                prefix + "voice1Octave": str(octave + 1),
+                prefix + "voice1Interval": str(residual if diatonic else 0),
+                prefix + "voice1ChromaticInterval": str(0 if diatonic else residual),
+                prefix + "voice1Level": "-9",
+                prefix + "voice1Pan": "-0.5",
+            }
+        )
+    return values
+
+
+def gated_report(
+    lead: list[Note],
+    backing: list[Note],
+    key: dict[str, Any],
+    backing_latency: float = 0.0,
+    threshold: float = CONFIDENCE_THRESHOLD,
+) -> dict[str, Any]:
+    """Return an emitted candidate with Mantra fields, or an abstention."""
+    aligned = [
+        Note(max(0.0, n.start - backing_latency), n.end - backing_latency, n.pitch, n.score)
+        for n in backing
+        if n.end > backing_latency
+    ]
+    candidate = harmony_candidate(lead, aligned, key)
+    score = confidence(candidate)
+    emitted = bool(candidate["voices"]) and score >= threshold
+    return {
+        "schema": SCHEMA,
+        "status": "emitted" if emitted else "abstained",
+        "confidence": score,
+        "threshold": threshold,
+        "key": key,
+        "backing_latency": backing_latency,
+        "candidate": candidate,
+        "mantra_fields": mantra_fields(candidate) if emitted else None,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("lead", type=Path, help="Isolated or separated lead vocal stem")
+    parser.add_argument("backing", type=Path, help="Isolated or separated backing vocal stem")
+    parser.add_argument("output", type=Path, help="New JSON report")
+    parser.add_argument("--key", type=int, choices=range(12), required=True, help="Root, C=0")
+    parser.add_argument("--key-mode", choices=("major", "minor"), default="major")
+    parser.add_argument(
+        "--backing-latency", type=float, default=0.0, help="Seconds the backing trails the lead"
+    )
+    args = parser.parse_args()
+    from .media import decode
+
+    lead_audio, backing_audio = decode(args.lead), decode(args.backing)
+    model = BasicPitch()
+    key = {"root": args.key, "mode": args.key_mode}
+    report = gated_report(
+        lead_notes(lead_audio),
+        backing_notes(model, lead_audio, backing_audio),
+        key,
+        args.backing_latency,
+    )
+    sources = {}
+    for name, path in (("lead", args.lead), ("backing", args.backing)):
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        sources[name] = {"path": str(path.resolve()), "sha256": digest}
+    report["sources"] = sources
+    with args.output.open("x") as stream:
+        json.dump(report, stream, indent=2, allow_nan=False)
+        stream.write("\n")
+
+
+if __name__ == "__main__":
+    main()

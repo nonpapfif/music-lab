@@ -92,8 +92,9 @@ GuitarSet is human-performed acoustic guitar with hexaphonic-pickup-derived anno
 not a commercial electric guitar stem. Slakh is synthesized from MIDI and certain bass
 patches sound an octave below the original MIDI. These public corpora may overlap model
 training data; the tuning/test split is held out from **threshold selection**, not guaranteed
-held out from model training. No listening review, separated mixtures, notation-grid
-postprocessing, or playing feasibility is assessed by the raw note metrics.
+held out from model training. The controlled separated condition below retains the original
+Slakh note labels. No listening review, notation-grid postprocessing, or playing feasibility
+is assessed by the raw note metrics.
 
 Verify the harness with `make check` (with the evaluator dependency on PYTHONPATH for metric
 unit tests).
@@ -156,3 +157,35 @@ PYTHONPATH="$E/muscriptor-src:$PYTHONPATH" HF_HUB_OFFLINE=1 \
 MuScriptor's original held-out sweep can be resumed with `--minutes 45 --parts guitar keyboard`
 and then `--parts bass`. This bounds each invocation without changing the frozen model
 configuration or item order. Its cache verifies both the model hash and the input hash.
+
+## Completed specialist comparison
+
+All frozen isolated and controlled-separated items were evaluated. The full results,
+paired item/group statistics, device-equivalence receipts, and source hashes reside
+in the external experiment REPORT.md and followup-comparison.json. The supported
+product opt-ins use stock Tsumugi (bias 0.0); the research tuning selections remain
+recorded separately.
+
+- GuitarSet: Tsumugi has the strongest overall onset F1 (0.865 tuned); Basic Pitch
+  has the strongest offset F1 (0.553). Acoustic accompaniment improves on both
+  metrics with stock Tsumugi, while solo duration F1 declines. On isolated Slakh
+  guitar, MuScriptor leads onset F1 (0.789) and Tsumugi leads offset (0.484).
+- Slakh synth and piano/organ: Tsumugi leads both pooled metrics (0.372/0.245 and
+  0.825/0.616). MuScriptor is worse on isolated synth.
+- Controlled separated guitar (three clips): MuScriptor leads onset (0.567),
+  Basic Pitch leads offset (0.228), and Tsumugi loses to Basic Pitch on every clip.
+  The six separated synth clips favor MuScriptor descriptively (0.298/0.243);
+  stock Tsumugi (0.270/0.193) still improves both metrics vs Basic Pitch (0.188/0.081).
+  Four separated piano/organ clips are inconclusive. Do not generalize these small
+  synthetic conditions to live recordings or switch the default.
+- Slakh bass label-register sensitivity: on 49 isolated stems, metadata-corrected
+  onset/offset F1 favors stock Tsumugi (0.873/0.829), not the raw octave-shifted MIDI
+  score (0.000). On the two separated bass clips the corrected results are mixed.
+  The existing `--tsumugi-bass` remains opt-in.
+
+The new `--tsumugi-guitar`, `--tsumugi-synth`, and `--tsumugi-keys` product choices
+use the established Music Copy worker, not a new model or checkpoint. Full Studio
+real-worker smoke tests exactly reproduce the stock benchmark candidate lists.
+MuScriptor remains research-only because its broader isolated results and duration
+tradeoffs do not support replacing the product choices. No default stem or note
+decoder is changed by the follow-up.

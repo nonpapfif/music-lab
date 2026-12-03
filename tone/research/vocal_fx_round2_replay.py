@@ -33,15 +33,15 @@ def replay(job: tuple[Path, str]) -> dict[str, Any]:
     if hash_file(audio) != row["audio_sha256"]:
         raise ValueError(f"Old holdout identity mismatch: {audio}")
     extra, hist = measurements(read_audio(audio, 0, 30))
-    # Old challenge 'harmony_key' and AU automation use A-based storage.
+    # Old challenge 'harmony_key' and direct AU automation use C-based roots.
     # Chromatic/Pedalboard rows have no supplied key.
     key = None
     if "harmony_key" in row["truth"]:
-        key = (int(row["truth"]["harmony_key"]) - 3) % 12
+        key = int(row["truth"]["harmony_key"])
     elif "harmony_key" in row.get("settings", {}):
-        key = (int(row["settings"]["harmony_key"]) - 3) % 12
+        key = int(row["settings"]["harmony_key"])
     elif "Key Root Note" in row.get("settings", {}):
-        key = (int(row["settings"]["Key Root Note"]) - 3) % 12
+        key = int(row["settings"]["Key Root Note"])
     # PB chromatic counterparts in the same challenge have the same song root,
     # so use the matching AU source setting when available.
     if key is None and "harmony-challenge" in str(path):
@@ -49,7 +49,7 @@ def replay(job: tuple[Path, str]) -> dict[str, Any]:
         for candidate in sorted(au.glob("*.json")):
             actual = json.loads(candidate.read_text())
             if "harmony_key" in actual["truth"]:
-                key = (int(actual["truth"]["harmony_key"]) - 3) % 12
+                key = int(actual["truth"]["harmony_key"])
                 break
     return {**row, "domain": domain, "key": key, "extra": extra, "hist": hist.tolist(),
             "baseline": calibrated_estimates(row["features"], BASE)}

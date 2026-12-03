@@ -602,14 +602,17 @@ def analyze(
     predictions = (signal_estimates(measured) if base_model is None
                    else calibrated_estimates(measured, base_model))
     if refined and model is not None:
-        from vocal_fx_refinement import measurements, refine
+        from vocal_fx_refinement import head_predict, quantisation
 
-        extra, histogram = measurements(audio)
-        predictions, evidence = refine(
-            measured, extra, histogram, predictions, model, key, key_mode
-        )
-        measured.update(evidence)
-    thresholds = {} if model is None else model.get("thresholds", {})
+        extra = quantisation(audio)
+        evidence = {**measured, **extra, **{f"base_{k}": v for k, v in predictions.items()}}
+        for target in ("tune", "tune_strength"):
+            if target in model["heads"]:
+                predictions[target] = head_predict(evidence, model["heads"][target])
+        measured.update(extra)
+    thresholds = {} if base_model is None else dict(base_model.get("thresholds", {}))
+    if refined and model is not None and "tune" in model["heads"]:
+        thresholds["tune"] = model["thresholds"].get("tune", .5)
     decisions = {effect: predictions.get(effect, 0) >= thresholds.get(effect, .5)
                  for effect in EFFECTS}
     methods = dict(base_model.get("target_methods", {})) if base_model else {}
@@ -617,13 +620,9 @@ def analyze(
         for target in ("harmony_scale", "harmony_above", "harmony_interval", "harmony_abs"):
             methods[target] = f"joint-{base_model['harmony_joint_method']}"
     if refined and model is not None:
-        methods.setdefault("eq_shelf_hz", "fixed-prior")
-        for target, head in model["heads"].items():
-            methods[target] = f"measured-calibrated-{head['method']}"
-        policy = model["harmony_known"] if key is not None else model["harmony_unknown"]
-        if policy["enabled"]:
-            for target in ("harmony_scale", "harmony_above", "harmony_interval", "harmony_abs"):
-                methods[target] = "joint-scale-degree-histogram"
+        for target in ("tune", "tune_strength"):
+            if target in model["heads"]:
+                methods[target] = f"measured-calibrated-{model['heads'][target]['method']}"
     return {
         "schema": 4 if refined else SCHEMA,
         "method": "signal-only" if model is None else "calibrated",

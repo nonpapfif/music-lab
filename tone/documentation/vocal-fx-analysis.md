@@ -205,6 +205,9 @@ for the isolated shelf gains and additional cutoff frequencies. The existing PR 
 chooses the simulated major-scale tonic from the dry recording (relative major for a minor
 candidate, C if the ranker abstains). The Natural Minor settings use the relative minor tonic.
 These are controlled rendering settings, not annotated keys of the original songs.
+Direct AU Key Root Note controls use C=0; serialized Mantra preset-key fields use A=0.
+The corrected-key revision regenerates the affected diatonic renders and evaluates
+separation with the original accompaniment offsets and a separate diatonic-only batch.
 
 The long-term spectral ratio compares band power against a dry-voice prior fitted on
 the tuning singers. Low and mid frequency band ratios predict the expected upper
@@ -222,9 +225,9 @@ unselected scores. New heads compete against it using three singer-disjoint tuni
 Numeric heads are selected only if mean absolute error improves by at least two percent
 in tuning. Effect-presence heads need at least 1.5 percentage points of tuning F1
 improvement. Candidate families include regularized linear heads, shallow forests, raw
-ratio/grid evidence and fusion with the original estimates. The selected tuning-only
-schema-4 artifact is plain JSON with the full base model embedded; no executable model
-objects or raw audio are needed for inference.
+ratio/grid evidence and fusion with the original estimates. The selected tuning-only schema-4 research artifact is plain JSON with the full base
+model embedded. The product evaluator overlays only the Tune presence and attack heads,
+with the original schema-3 thresholds and decisions for all other effects.
 
 To reproduce in the Tone checkout, using the prior public-data and plugin runtime:
 
@@ -284,12 +287,34 @@ done
 "$P" -m research.vocal_fx_round2_replay "$E" "$OLD" "$E/calibration-v4.json"
 ```
 
+For an existing round-two experiment made before the AU root correction, preserve the
+original audio, labels and scores. Regenerate only the 136 affected diatonic renders
+and construct two corrected mixture batches containing 18 tuning and 16 test clips:
+
+```sh
+C="$E/corrected-keys"
+"$P" -m research.repair_vocal_fx_round2_keys "$E" "$C" "$BASE"
+```
+
+Run the same registered separator with the shared queue/lock on each
+`$C/separation/{tune,test}/corrected-diatonic` batch. The backing offsets and
+seven-second windows are retained, with separate batch context. Extract the paired
+and separated rows, then fit, score and replay at `$C` using the commands above.
+Unaffected rows link to their original feature files. The corrected full calibration
+is research-only. The shipped Tune candidate is exported from the independently
+frozen original calibration whose 72 separated results supported Tune:
+
+```sh
+"$P" -m research.vocal_fx_round2_fit "$E" "$E/calibration-v4.json" export-tune
+```
+
 The separate clean-only ablation uses the same fit and score with `--clean-only`;
 its expanded calibration is named `calibration-clean-only-guarded.json`. Its held-out
 and legacy transfer results are recorded in the experiment's `REPORT-clean-only.md`.
 Use the earlier schema-3 asset for its validated sustained-vowel domain. Per-example predictions, paired singer
 bootstrap intervals, input/checkpoint receipts, and the frozen calibration are kept in
-the external experiment directory. The product entry point accepts the schema-4
-asset through the original `--calibration` option. Supply `--key-mode minor` only
+the external experiment directory. The product entry point accepts the separate `calibration-tune-separated-v4.json`
+asset through the original `--calibration` option. It is derived byte-for-byte in
+its Tune heads from the original frozen calibration; the full model is research-only. Supply `--key-mode minor` only
 with a confirmed Natural Minor tonic. The estimator and JSON remain dry-reference-free
 at inference, and presets still require audition on a real lead voice.

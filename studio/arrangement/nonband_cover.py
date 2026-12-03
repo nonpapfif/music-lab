@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
-from arrangement.playability import fret_assignment, hand_split, source_family
+from arrangement.playability import fret_assignment, fretting_fingers, hand_split, source_family
 from arrangement.score.clock import ScoreClock
 
 CORE = {"vocals", "drums", "bass", "guitar", "keys", "synth"}
@@ -115,20 +115,30 @@ def shape_for(notes: list[int], setup: InstrumentSetup, fixed: dict[int, int]) -
     if len(notes) > setup.polyphony or any(not setup.low <= n <= setup.high for n in notes):
         return None
     if setup.instrument == "guitar":
-        fingers = fret_assignment(notes, GUITAR_TUNING, 3 if setup.level < 3 else 5, fixed)
-        if fingers is None or any(fret > 21 for _, fret in fingers):
+        fingers = fret_assignment(
+            notes,
+            GUITAR_TUNING,
+            3 if setup.level < 3 else 5,
+            fixed,
+            max_fret=21,
+            max_fingers=4,
+        )
+        if fingers is None:
             return None
         return {"string_fret": fingers}
     hands = hand_split(notes, setup.level, fixed)
     return {"hands": hands} if hands is not None else None
 
 
+def invalid_live_guitar(shape: Record) -> bool:
+    fingers = shape["string_fret"]
+    return any(f > 21 for _, f in fingers) or fretting_fingers(fingers) > 4
+
+
 def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
-    """Repair preexisting core shapes that exceed the Telecaster's physical fret limit."""
+    """Repair core shapes outside the 21-fret, four-finger live constraint."""
     guitars = [row for row in rows if row["status"] == "assigned" and row["instrument"] == "guitar"]
-    if not any(
-        f > 21 for row in guitars for shape in row["technique"] for _, f in shape["string_fret"]
-    ):
+    if not any(invalid_live_guitar(shape) for row in guitars for shape in row["technique"]):
         return
     setups = {
         (p.name, setup.equipment): setup
@@ -151,7 +161,7 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
             zip(row["cells"], row["continuations"], row["technique"])
         ):
             fixed = {n: last[n] for n in held if n in last}
-            if any(f > 21 for _, f in shape["string_fret"]):
+            if invalid_live_guitar(shape):
                 notes = list(cell)
                 new_shape = shape_for(notes, setup, fixed) or shape_for(notes, setup, {})
                 if new_shape is None:
@@ -178,7 +188,11 @@ def enforce_live_frets(roster: list[Performer], rows: list[Record]) -> None:
                                 break
                         if new_shape is not None:
                             break
-                    change = "chord reduced to fit the 21-fret guitar"
+                    change = (
+                        "chord reduced to fit the 21-fret guitar"
+                        if any(f > 21 for _, f in shape["string_fret"])
+                        else "chord reduced to fit four fretting fingers"
+                    )
                     if change not in row["changes"]:
                         row["changes"].append(change)
                 assert new_shape is not None
@@ -307,6 +321,15 @@ def fit(role: str, instrument: str, sound: str) -> int:
     return 3 if role == "harmony" else 1
 
 
+def supports_cover(phrase: Record, setup: InstrumentSetup) -> bool:
+    roles = {phrase["role"], phrase.get("base_role", phrase["role"])}
+    return (
+        setup.instrument in COVER
+        and bool(roles & setup.roles)
+        and (phrase["level"] <= setup.level or setup.simplify)
+    )
+
+
 def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -> None:
     """Allocate unresolved non-band parts on spare or compatible occupied setups."""
     phrases = {p["id"]: p for p in source["phrases"]}
@@ -346,13 +369,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
             for player in roster:
                 occupied = bookings.get((player.name, bar))
                 for setup in player.setups:
-                    if setup.instrument not in COVER or not setup.roles & {
-                        "hook",
-                        "melody",
-                        "harmony",
-                        "pulse",
-                        "backing",
-                    }:
+                    if not supports_cover(phrase, setup):
                         continue
                     if occupied:
                         if (

@@ -25,17 +25,22 @@ individual decisions, allocation method and guide paths.
   rhythmic stab, sustain or harmony. It admits complete note spans (octave reductions
   allowed), prioritizing the upper line, musical importance and source note coverage.
   It can add a line to a busy piano or guitar without removing or moving existing notes.
-  The combined physical shape must fit two hands or the guitar's six strings and 21 frets.
-  A grandfathered core guitar chord beyond 21 frets is revoiced, or reduced when no legal
-  fingering exists; the source ledger and explicit change mark remain.
-  The
-  keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
+  The combined physical shape must fit two hands or the guitar's six strings, 21 frets
+  and four fretting fingers. A barre cannot cross a played string at a lower fret.
+  A grandfathered core guitar chord outside these limits is revoiced, or reduced only when
+  simplification is declared and no legal fingering exists; the source ledger and explicit
+  change mark remain. The keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
   limits still apply. A synth carries one suggested sound type, not an assumed split/layer.
   This is a two-stage heuristic, not a proof of globally optimal non-band coverage.
   Individual source ledgers remain intact; `shared_cover` links participating phrase IDs and
   the anchor's `cover_performance` holds the single combined physical part.
   Bass, drums and the lead singer do not become extra melodic accompaniment players.
-  An explicitly profiled backing singer can still sing a separate backing line.
+  A performer with a lead vocal setup is excluded from backing candidates, even when
+  that backing phrase is required or the singer is otherwise idle. A separately declared
+  backing-only singer can still sing a backing line. Borrowed instrumental material must
+  match a declared setup role (role or base role) and a non-simplifying setup rejects
+  phrases above its skill level. The live guitar profile explicitly includes the backing
+  role for instrumental vocal harmonies.
 - For fixed instruments the dynamic program optimizes each independent bar. It uses the previous
   owner as a continuity preference. For multi-instrument performers `arrangement.song_schedule`
   uses HiGHS binary optimization across the entire passage. Each solve fixes the preceding optimum before
@@ -157,6 +162,8 @@ python -m research.arrangement_cover.evaluate_audio /path/to/source.json \
 ```
 
 The audio evaluator separately reports analysis-source fidelity and pooled MIDI matches.
+The metric records use distinct `families` and `sources` namespaces; aggregate `core` and
+`nonband` counts remain separate, even if a real stem ID equals its family label.
 The real residual stem does not identify independent ground-truth tracks, so its pooled
 score is not proof that each source melody was recovered. Neither metric establishes
 musical fidelity by ear.

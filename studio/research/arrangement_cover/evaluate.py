@@ -226,6 +226,17 @@ def playability_violations(source: Record, profile: Record, rows: list[Record]) 
                 )
                 frets = [f for _, f in fingers if f]
                 fail |= bool(frets and max(frets) - min(frets) > (3 if setup.level < 3 else 5))
+                if setup.instrument == "guitar":
+                    # Independently count separate fretting positions. A barre cannot
+                    # cross a played string at a lower fret (including an open string).
+                    positions = 0
+                    for fret in set(frets):
+                        strings = sorted(s for s, f in fingers if f == fret)
+                        positions += 1 + sum(
+                            any(left < s < right and f < fret for s, f in fingers)
+                            for left, right in itertools.pairwise(strings)
+                        )
+                    fail |= positions > 4
             elif setup.instrument == "drums":
                 fail |= not drum_limbs_fit(set(cell))
             elif setup.instrument == "vocals":
@@ -271,21 +282,27 @@ def metrics(source: Record, rows: list[Record], profile: Record) -> Record:
                 key_pitch = pitch if core else pitch % 12
                 estimated[line, key_pitch].append(source["timeline"][bar - 1]["cell_starts"][i])
                 est_grid[line, (bar - 1) * 16 + i, key_pitch] += 1
-    results: dict[str, Counter[str]] = defaultdict(Counter)
+    groups: dict[str, Counter[str]] = defaultdict(Counter)
+    family_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    source_counts: dict[str, Counter[str]] = defaultdict(Counter)
+
+    def counters(line: str) -> tuple[Counter[str], Counter[str], Counter[str]]:
+        family = families[line]
+        group = "core" if family in CORE else "nonband"
+        return groups[group], family_counts[family], source_counts[line]
+
     grid_matches = quantized & est_grid
     for (line, pitch), times in refs.items():
-        group = "core" if families[line] in CORE else "nonband"
         exact = match_count(times, estimated[line, pitch], 0.05)
-        for key in (group, families[line], line):
-            results[key]["reference"] += len(times)
-            results[key]["50ms_matches"] += exact
+        for counter in counters(line):
+            counter["reference"] += len(times)
+            counter["50ms_matches"] += exact
     for (line, pitch), times in estimated.items():
-        group = "core" if families[line] in CORE else "nonband"
-        for key in (group, families[line], line):
-            results[key]["estimated"] += len(times)
+        for counter in counters(line):
+            counter["estimated"] += len(times)
     for (line, _, _), count in grid_matches.items():
-        for key in ("core" if families[line] in CORE else "nonband", families[line], line):
-            results[key]["grid_matches"] += count
+        for counter in counters(line):
+            counter["grid_matches"] += count
     # Per-line contour recall: both adjacent original melody attacks survived in the same line.
     attacks_by_line: dict[str, dict[int, int]] = defaultdict(dict)
     for note in reference:
@@ -295,13 +312,17 @@ def metrics(source: Record, rows: list[Record], profile: Record) -> Record:
     for line, top_line in attacks_by_line.items():
         positions = sorted(top_line)
         for a, b in itertools.pairwise(positions):
-            for key in ("nonband", families[line], line):
-                results[key]["transitions"] += 1
-                results[key]["matched_transitions"] += bool(
+            for counter in counters(line):
+                counter["transitions"] += 1
+                counter["matched_transitions"] += bool(
                     grid_matches[line, a, top_line[a] % 12]
                     and grid_matches[line, b, top_line[b] % 12]
                 )
-    return {key: dict(counts) for key, counts in results.items()}
+    return {
+        **{key: dict(counts) for key, counts in groups.items()},
+        "families": {key: dict(counts) for key, counts in family_counts.items()},
+        "sources": {key: dict(counts) for key, counts in source_counts.items()},
+    }
 
 
 def run(root: Path, profile: Record, split: str, count: int, output: Path) -> None:

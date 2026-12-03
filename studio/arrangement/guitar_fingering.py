@@ -132,10 +132,18 @@ def optimize(
     """Exact Viterbi over legal chord shapes; protect existing ties and the baseline."""
     if not cells:
         return []
+    has_audio = any(max(p) >= 0.05 for cell in cells for p in cell.evidence.values())
     if weights is None:
         weights = Weights()
-        if not any(max(p) >= 0.05 for cell in cells for p in cell.evidence.values()):
+        if not has_audio:
             weights = replace(weights, motion=1.5, audio=0.0)
+    if (
+        not (has_audio and weights.audio)
+        and sum(n not in cell.held for cell in cells for n in cell.notes) == 1
+    ):
+        # With one isolated attack there is no transition evidence. Retain the
+        # admitted low-position fingering rather than inventing a fretted substitute.
+        return [c.baseline for c in cells]
     candidates = [
         (c.baseline,)
         if c.pinned

@@ -140,6 +140,9 @@ class Pipeline:
         if not Path(executable).is_file():
             raise Unavailable(f"{component} interpreter not installed: {executable}")
         argv = [executable, *args]
+        component_commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=cwd, text=True
+        ).strip()
         index = len(self.commands) + 1
         stdout = attempt / f"{index:03d}.stdout"
         stderr = attempt / f"{index:03d}.stderr"
@@ -161,6 +164,7 @@ class Pipeline:
             {
                 "argv": argv,
                 "cwd": str(cwd),
+                "git_commit": component_commit,
                 "exit_code": completed.returncode,
                 "stdout": str(stdout),
                 "stderr": str(stderr),
@@ -284,6 +288,7 @@ class Pipeline:
     def recording(self, work: Path) -> tuple[Record, list[Path], Any]:
         configured = self.config.get("recording_bundle")
         if configured:
+            verify_files([configured])
             manifest = Path(configured["path"])
         else:
             folder = work / "bundle"
@@ -312,6 +317,8 @@ class Pipeline:
                 ["-m", "stem_analysis", "inspect-timeline", str(manifest)],
             )
         )
+        if configured:
+            verify_files([configured])
         if result["recording_id"] != self.config["audio"]["sha256"]:
             raise ValueError("Recording bundle does not identify the input audio")
         if result["source"]["version"] != self.config["version"]:
@@ -351,6 +358,7 @@ class Pipeline:
         model = self.config["separation_model"]
         configured = self.config.get("stem_bundle")
         if configured:
+            verify_files([configured])
             manifest = Path(configured["path"])
         else:
             if (
@@ -392,6 +400,8 @@ class Pipeline:
                 ],
             )
         )
+        if configured:
+            verify_files([configured])
         result["manifest_path"] = str(manifest)
         result["reused_bundle"] = bool(configured)
         layer_path = manifest.parent / result["layer_map"]["path"]
@@ -426,9 +436,19 @@ class Pipeline:
         for stem in selected:
             args += ["--stem", stem]
         if method == "basic-pitch":
+            verify_files([self.config["checkpoint"]])
             args += ["--checkpoint", self.config["checkpoint"]["path"]]
         self.command(work, "studio", args)
         result = read(folder / "manifest.json")
+        if method == "basic-pitch":
+            verify_files([self.config["checkpoint"]])
+            if (
+                result["transcription"]["checkpoint_sha256"]
+                != self.config["checkpoint"]["sha256"]
+            ):
+                raise ValueError(
+                    "Transcription checkpoint does not match the frozen model"
+                )
         result["manifest_path"] = str(folder / "manifest.json")
         for layer in result["layers"]:
             layer["notes"]["absolute_path"] = str(folder / layer["notes"]["path"])
@@ -470,6 +490,8 @@ class Pipeline:
             raise Unavailable(f"No separated {stem} stem")
         path = data["stem_paths"][stem]
         calibration = self.config[f"{kind}_calibration"]
+        if calibration:
+            verify_files([calibration])
         # Keep the estimator's native window size and explicit tail coverage.
         window = 12.0 if kind == "guitar" else 30.0
         if kind == "guitar" and calibration:
@@ -530,6 +552,8 @@ class Pipeline:
             raise Unavailable(
                 "No window yielded a usable estimate; inspect command logs"
             )
+        if calibration:
+            verify_files([calibration])
         return (
             {
                 "stem": stem,
@@ -561,13 +585,15 @@ class Pipeline:
         if length < 1:
             raise Unavailable("No complete second for an aligned synth audition")
         notes = layer["notes"]["data"]
+        trailing = 0.1
         # Select the fixed window with the greatest total candidate note duration.
         starts = range(0, int(self.duration()) - length + 1, length)
         start = max(
             starts,
             key=lambda s: sum(
-                max(0.0, min(s + length, n["end_seconds"]) - max(s, n["start_seconds"]))
+                n["end_seconds"] - n["start_seconds"]
                 for n in notes
+                if s <= n["start_seconds"] < n["end_seconds"] <= s + length - trailing
             ),
         )
         inputs = work / "aligned"
@@ -584,6 +610,8 @@ class Pipeline:
                 str(start),
                 "--length",
                 str(length),
+                "--trailing-seconds",
+                str(trailing),
             ],
         )
         reference = inputs / "reference.wav"
@@ -599,6 +627,7 @@ class Pipeline:
             str(work / "cache"),
         ]
         if self.config["synth_factory_list"]:
+            verify_files([self.config["synth_factory_list"]])
             args += ["--factory-list", self.config["synth_factory_list"]["path"]]
         manifest = folder / "manifest.json"
         try:
@@ -607,8 +636,10 @@ class Pipeline:
             if not manifest.is_file():
                 raise
         result = read(manifest)
+        if self.config["synth_factory_list"]:
+            verify_files([self.config["synth_factory_list"]])
         result["excerpt"] = read(receipt) | {
-            "selection": "greatest summed candidate note duration"
+            "selection": "greatest summed fully contained candidate note duration"
         }
         # The plugin's binary identity and each preset hash remain in the manifest.
         identity = result.get("plugin_identity")
@@ -728,6 +759,7 @@ class Pipeline:
             [
                 "Candidate rendered against estimated performance MIDI; patch not identified.",
                 "One representative window only; other synth passages remain unconfirmed.",
+                "Boundary-crossing candidates are excluded, not assigned invented note releases.",
                 "Human listening and hardware reproduction pending.",
             ],
             self.synth,
@@ -880,6 +912,125 @@ def validate_order(selection: Record, evidence: Record) -> list[str]:
     return order
 
 
+def compact(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
+def claim_lines(step: str, data: Record) -> list[str]:
+    """Render user-facing findings without giving an LLM a free-text fact field."""
+    if "unconfirmed" in data:
+        return [f"- Unconfirmed: {data['unconfirmed']}"]
+    if step == "recording":
+        return [
+            f"- Recording identity: `{data['recording_id']}`.",
+            f"- Prepared audio duration: {data['audio']['duration_seconds']:.3f} seconds.",
+            f"- Tempo candidate (not confirmed): {data['tempo_candidate']} BPM.",
+            f"- Source provenance: {compact(data['source'])}",
+        ]
+    if step == "sections":
+        return [f"- Boundary method: {data['basis']}."] + [
+            f"- {section['name']}: bars {section['start_bar']}–{section['end_bar']}, "
+            f"{section['start']:.3f}–{section['end']:.3f} s (prepared clock)."
+            for section in data["sections"]
+        ]
+    if step == "key":
+        return [f"- Global key candidate: {data['key_candidate'] or 'unconfirmed'}."]
+    if step == "separation":
+        return [
+            f"- Model: {data['model']['id']}; reused bundle: {data['reused_bundle']}.",
+            *[
+                f"- {name}: {data['layer_presence'].get(name) or 'unconfirmed'}."
+                for name in data["stem_candidates"]
+            ],
+            f"- Aligned bundle: `{data['manifest']}`.",
+        ]
+    if step in ("notes", "dsp"):
+        lines = []
+        for layer in data["layers"]:
+            lines += [
+                f"- {layer['layer_id']}: {layer['note_count']} {layer['note_kind']}.",
+                f"  - Note data: `{layer['notes']}`.",
+                f"  - MIDI: `{layer['midi']}`.",
+            ]
+        return lines
+    if step == "harmony":
+        lines = [
+            f"- Global key in DSP source: {data['key_candidate'] or 'unconfirmed'}.",
+            "- Local key candidates:",
+        ]
+        for row in data["local_key_candidates"]:
+            lines.append(
+                f"  - Bars {row['start_bar']}–{row['end_bar']}: {row['name']}."
+            )
+        if not data["local_key_candidates"]:
+            lines.append("  - Unconfirmed.")
+        lines.append("- Ensemble chord candidates (bar.step uses the saved grid):")
+        chords = [
+            f"{row['bar']}.{row['step']}: {row['symbol']}"
+            for row in data["ensemble_chord_candidates"]
+        ]
+        lines += [
+            "  - " + " | ".join(chords[i : i + 8]) for i in range(0, len(chords), 8)
+        ]
+        if not chords:
+            lines.append("  - Unconfirmed.")
+        return lines + [f"- Full per-track chord evidence: `{data['source_path']}`."]
+    if step in ("guitar_fx", "vocal_fx"):
+        lines = [
+            f"- Estimated from the {data['stem']} stem; times use the prepared clock."
+        ]
+        for window in data["windows"]:
+            start = window["start"]
+            end = start + window["duration"]
+            lines.append(f"- {start:.3f}–{end:.3f} s: {window['status']}.")
+            if "unconfirmed" in window:
+                lines.append(f"  - {window['unconfirmed']}.")
+            else:
+                fields = (
+                    ("estimates", "quad_cortex")
+                    if step == "guitar_fx"
+                    else (
+                        "presence",
+                        "mantra_fields",
+                    )
+                )
+                for key in fields:
+                    lines.append(f"  - {key}: `{compact(window[key])}`.")
+        return lines
+    if step == "synth_tone":
+        selected = data.get("selected_source") or {}
+        interval = data["excerpt"]
+        return [
+            f"- Matcher status: {data['status']}.",
+            f"- Representative window: {interval['start']}–{interval['end']} s.",
+            f"- Factory source candidate: {selected.get('source', 'unconfirmed')}.",
+            f"- A/B comparison: `{compact(data['comparison'])}`.",
+        ]
+    if step == "arrangement":
+        lines = [
+            f"- Non-band coverage: {data['non_band_coverage']}.",
+            f"- Allocation status: {data['allocation']['status']}.",
+        ]
+        for name, entry in data["source_decisions"].items():
+            players = [
+                f"{r['player']} ({r['instrument']})" for r in entry["assignments"]
+            ]
+            lines += [
+                (
+                    f"- {name}: {compact(entry['decisions'])}; "
+                    f"performer/setup candidates: {', '.join(players) or 'unconfirmed'}."
+                ),
+            ]
+        return lines + [
+            f"- Full phrase decisions and practice artifacts: `{data['review_path']}`."
+        ]
+    return [
+        "```json",
+        json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False),
+        "```",
+    ]
+
+
 def note(config: Record, evidence: Record, order: list[str]) -> str:
     validate_order({"evidence_order": order}, evidence)
     lines = [
@@ -903,9 +1054,7 @@ def note(config: Record, evidence: Record, order: list[str]) -> str:
             "",
             f"Evidence: `../../{identifier}/evidence.json`",
             "",
-            "```json",
-            json.dumps(item["values"], indent=2, ensure_ascii=False, allow_nan=False),
-            "```",
+            *claim_lines(identifier.split("/")[0], item["values"]),
             "",
             f"Method: {provenance['tool']}; commit: {provenance['git_commit']}",
             f"Status: {provenance['status']}; model hash: {provenance['model_hash'] or 'unconfirmed'}.",

@@ -107,3 +107,27 @@ improve, 3 decline, 1 tie). Conditional exact string/fret 39.45% to 54.52% cover
 correctly matched pitch/onset reference notes; full TAB F1 is 0.181 to 0.241. The six-piece
 t-interval crosses zero and chord-span errors rise 0.38 to 1.30. EGSet12 song 10 informed the guard;
 the other 11 songs score 51.39% to 72.56%. Basic Pitch likely trained on most GuitarSet items too.
+
+## Comfort audit and noninferiority experiment
+
+The opt-in research runner audits the saved rehearsal decision ledgers and their printed
+guitar TABs, then compares a tie-aware comfort refinement with current default allocation
+on the same frozen Guitar-TECHS and EGSet12 source analysis. It writes candidate MusicXML,
+per-player/per-bar CSVs, matched-note scores, and bootstrap summaries to a new experiment
+directory. It does not re-transcribe audio, alter prior packages, or load a model.
+
+```sh
+E=/Volumes/external/music/experiments/accuracy-20261203/guitar-grips
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+"$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.guitar_grips \
+  --frozen "$E/frozen-inputs.json" --split test --output "$E/replay-test"
+```
+
+Run from Studio with an unused output directory. The frozen gate, selection and report live
+in `$E/FROZEN.md` and `$E/REPORT.md`. In the six real-song test packages, wide sounding
+cells decreased from 828 to 634 (23.4%; required 25%). EGSet12 six-piece mean full TAB F1
+decreased from 0.537 to 0.522, and multiple conditional string/fret noninferiority gates
+failed. The candidate is **research only**; the default allocator has not changed.
+The source analyzer does not label distortion, and the rhythm/voicing proxy is not an
+actual tone classification. No tested recording triggered the guarded octave-note omission.
+The candidate scores and geometry are not a guitarist's listening or comfort validation.

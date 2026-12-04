@@ -216,8 +216,11 @@ All four isolated synth patches improved on both metrics; one church-organ patch
 in onset F1 (0.344 to 0.181). The new sequences reduce composition overlap risk but two
 SoundFonts are not played instruments or microphone recordings. The separated panel reuses
 the new isolated performances; it was designed after isolated inference without score-based
-exclusions. Keep Basic Pitch as the default; the synth/keys/guitar specialists remain opt-ins
-and MuScriptor stays research-only. See the external experiment review/REVIEW.md and REPORT.md
+exclusions. At the time of this small panel, Basic Pitch remained the default and
+all specialists were opt-ins. The later [prospective multi-engine synth panel](../synth-panel.md)
+supports automatic Tsumugi on recognized model-assisted Studio synth stems; keys
+and guitar remain explicit specialists and MuScriptor stays research-only.
+See the external experiment review/REVIEW.md and REPORT.md
 for item identities, provenance disclosures, model rankings and limitations.
 
 ## Historical specialist comparison
@@ -263,6 +266,11 @@ real-worker smoke tests exactly reproduce the stock benchmark candidate lists.
 MuScriptor remains research-only because its broader isolated results and duration
 tradeoffs do not support replacing the product choices. No default stem or note
 decoder is changed by the follow-up.
+
+The subsequent [prospective multi-engine synth panel](../synth-panel.md) expands
+the new-performance comparison to lead, pad, pluck, synth bass and synth keys,
+using four rendering engines and both clean and native Mega-53 separated inputs.
+It freezes an explicit default-selection rule before model inference.
 
 **Correction (2026-12-04; [#40](../../../docs/accuracy-claims-corrections.md#pr-40),
 [#66](../../../docs/accuracy-claims-corrections.md#pr-66)).** GuitarSet local test items likely

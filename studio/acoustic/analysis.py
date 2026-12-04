@@ -25,7 +25,7 @@ def analyze_audio(
     guitar_pull_off: bool = False,
     synth_pitch_combined: bool = False,
     tsumugi_guitar: bool = False,
-    tsumugi_synth: bool = False,
+    tsumugi_synth: bool | None = None,
     tsumugi_keys: bool = False,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(

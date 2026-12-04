@@ -247,8 +247,8 @@ For the same isolated Music Copy worker, the other explicit family options are:
 
 The synth and keys options use the existing Music Copy keyboard model and instrument filter.
 They select separate source families, so selecting synth does not change other keyboard tracks.
-All options use the stock checkpoint decoder (note bias 0.0); they require at least one aligned
-stem of each requested family. Different Tsumugi families can be combined and persist through
+All options use the stock checkpoint decoder (note bias 0.0); explicit requests require at
+least one aligned stem of each requested family. Different Tsumugi families can be combined and persist through
 retries and reanalysis. `--tsumugi-synth`, `--synth-pitch-ranker` and `--synth-pitch-combined`
 are mutually exclusive; the latter two remain compatible with `--tsumugi-keys`.
 `--tsumugi-guitar` allows optional TabCNN string evidence from its own guitar stem, independent
@@ -260,8 +260,17 @@ Basic Pitch route; it is absent when the Tsumugi guitar decoder is selected.
 For explicitly supplied stems, a missing requested family is rejected before importing audio.
 When reanalyzing through `AnalysisOptions`, explicitly disable an incompatible saved option
 before switching; an omitted setting inherits the saved choice.
-Unselected tracks still use the requested Studio backend. A missing asset or failed specialist
-stops the run rather than silently falling back. These are opt-ins, not new defaults.
+Other tracks still use the requested Studio backend. An explicit specialist request with
+missing assets or a failed worker stops the run.
+
+For newly imported recognized synth stems, model-assisted Studio analysis selects Tsumugi
+automatically when its assets are installed. Use `--no-tsumugi-synth` for Basic Pitch or
+select either of its experimental pitch decoders explicitly. Automatic selection preserves
+the available Basic Pitch/DSP route if the optional Tsumugi assets are absent; the source
+records `synth_transcription_status`. DSP-only and custom transcriber analysis retain
+their explicit routes. New synth sessions record automatic selection as `tsumugi_synth: null`;
+an explicit true/false selection persists. Legacy sessions without the field retain
+their previous decoder on reanalysis. An omitted reanalysis option preserves the session choice.
 
 ```sh
 uv run --locked python -m studio run reference.flac runs --backend auto \
@@ -269,8 +278,13 @@ uv run --locked python -m studio run reference.flac runs --backend auto \
   --tsumugi-guitar --tsumugi-synth --tsumugi-keys
 ```
 
-**Measured recommendation:** prefer the Tsumugi synth opt-in for reviewed tonal lead/pad
-stems. The independent new-performance panel (generated and frozen after model publication)
+**Measured default:** the [prospective four-engine synth panel](research/synth-panel.md)
+passed all four overall and 20 class noninferiority gates. Macro onset+pitch / onset+offset
+F1 improved from 0.618/0.270 to 0.772/0.570 on 80 clean performances and from
+0.350/0.133 to 0.452/0.299 on 40 separated versions. This is a MIDI-generated
+test-only panel, with no human-performance or guide-score validation.
+
+The earlier independent new-performance panel (generated and frozen after model publication)
 historically improved raw onset+pitch / onset+offset F1 from 0.794/0.360 to 0.982/0.946 on eight isolated
 synth clips, and from 0.476/0.185 to 0.633/0.507 on four separated synth clips. All four
 isolated synth patches improved both metrics. On eight isolated piano/organ clips the pooled
@@ -297,7 +311,7 @@ public-corpus scores are held out from local threshold selection, not verified t
 accuracy. Basic Pitch trained on approximately 90% of GuitarSet; Slakh test overlap is unresolved.
 The 38 isolated Slakh piano/organ stems improve from 0.671/0.336 to 0.824/0.615.
 GuitarSet accompaniment improves from 0.696/0.337 to 0.805/0.361, but solo offset F1 declines
-from 0.768 to 0.663. Keep Basic Pitch as the default for guitar, synth and keys, and for separated
+from 0.768 to 0.663. Keep Basic Pitch as the default for guitar and keys, including separated
 guitar: on the three retrospective verified SW clips, current Basic Pitch scores 0.503/0.346
 versus stock Tsumugi 0.197/0.178. MuScriptor remains research-only. The small independent
 synthetic guitar panel cannot validate live guitar or microphone recordings. See the

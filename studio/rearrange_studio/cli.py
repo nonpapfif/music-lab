@@ -80,8 +80,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     pitch_decoder.add_argument(
         "--tsumugi-synth",
-        action="store_true",
-        help="Use Music Copy's local keyboard model for synth",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Select or disable Tsumugi synth (automatic for recognized model-assisted stems)",
     )
     pipeline.add_argument(
         "--tsumugi-keys", action="store_true", help="Use Music Copy's local keyboard transcription"

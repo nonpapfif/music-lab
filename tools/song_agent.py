@@ -1064,14 +1064,27 @@ class Pipeline:
             "band-live",
         ]
         args += ["--stem-bundle", separation["manifest_path"]]
-        args += self.synth_pitch_args(list(separation["stem_paths"]))
+        pitch_args = self.synth_pitch_args(list(separation["stem_paths"]))
+        args += pitch_args
+        recognized_synth = any(
+            stem_label(name) in SYNTH_LABELS for name in separation["stem_paths"]
+        )
+        synth_checkpoint = self.config.get("tsumugi_synth_checkpoint")
+        automatic_synth = recognized_synth and not pitch_args and bool(synth_checkpoint)
+        if recognized_synth and not pitch_args and not synth_checkpoint:
+            # Preserve the frozen model choice of older runs or absent checkpoints.
+            args.append("--no-tsumugi-synth")
+        if automatic_synth:
+            verify_files([synth_checkpoint])
         if not self.config.get("checkpoint"):
             raise Unavailable(
                 "Basic Pitch checkpoint not installed for model-assisted arrangement"
             )
         verify_files([self.config["checkpoint"]])
-        receipt = self.command(work, "studio", args)
+        receipt = self.command(work, "studio", args, heavy=automatic_synth)
         verify_files([self.config["checkpoint"]])
+        if automatic_synth:
+            verify_files([synth_checkpoint])
         session = read(receipt)
         source = Path(session["source"])
         variant = Path(session["arrangement"])
@@ -1086,6 +1099,17 @@ class Pipeline:
         review_path = variant / "review.json"
         result = read(review_path)
         note_model_status = analysis.get("note_model_status")
+        synth_models = {}
+        for track in analysis.get("tracks", []):
+            name = track["name"]
+            if (
+                stem_label(name) in SYNTH_LABELS
+                and track.get("transcription_backend") == "tsumugi_and_spectrum"
+            ):
+                worker = (source.parent / track["path"]).resolve().parent / f"{name}-tsumugi.json"
+                synth_models[name] = read(worker)["identity"]["model_sha256"]
+                if not synth_checkpoint or synth_models[name] != synth_checkpoint["sha256"]:
+                    raise ValueError("Arrangement Tsumugi checkpoint does not match the frozen model")
         return (
             {
                 "allocation": result["allocation"],
@@ -1102,6 +1126,12 @@ class Pipeline:
                 "synth_pitch_ranker": analysis.get("synth_pitch_ranker", False),
                 "synth_pitch_combined": analysis.get("synth_pitch_combined", False),
                 "requested_synth_pitch": self.config.get("synth_pitch"),
+                **({"tsumugi_synth_models": synth_models} if synth_models else {}),
+                **(
+                    {"synth_transcription_status": analysis["synth_transcription_status"]}
+                    if "synth_transcription_status" in analysis
+                    else {}
+                ),
                 "separated_guitar_decoder_parts": [
                     track["name"]
                     for track in analysis.get("tracks", [])
@@ -1123,7 +1153,7 @@ class Pipeline:
             [receipt, *[p for p in folder.rglob("*") if p.is_file()]],
             self.config["checkpoint"]["sha256"]
             if note_model_status == "ready"
-            else None,
+            else next(iter(synth_models.values()), None),
         )
 
     def run(self) -> dict[str, Record]:
@@ -1418,6 +1448,8 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                         "synth_pitch_ranker",
                         "synth_pitch_combined",
                         "requested_synth_pitch",
+                        "tsumugi_synth_models",
+                        "synth_transcription_status",
                         "separated_guitar_decoder_parts",
                         "guitar_technique_candidates",
                     )
@@ -1657,6 +1689,10 @@ def claim_lines(step: str, data: Record) -> list[str]:
             parts = data["separated_guitar_decoder_parts"]
             lines.append(
                 f"- Verified separated-guitar decoder parts: {', '.join(parts) or 'unconfirmed'}."
+            )
+        if data.get("tsumugi_synth_models"):
+            lines.append(
+                f"- Arrangement Tsumugi synth checkpoints: `{compact(data['tsumugi_synth_models'])}`."
             )
         if data.get("requested_synth_pitch"):
             option = data["requested_synth_pitch"]
@@ -1948,6 +1984,11 @@ def main() -> int:
         output = args.output.absolute()
         assets = args.assets_root.resolve()
         checkpoint = assets / "models/basic-pitch/nmp.onnx"
+        synth_checkpoint = assets / "models/transcription/other_v1_5.pth"
+        targets = args.targets or (LIVE_TARGETS if args.kind == "live" else DEFAULT_TARGETS)
+        automatic_synth = not args.synth_pitch and (
+            args.stem_bundle is not None or any(stem_label(name) in SYNTH_LABELS for name in targets)
+        )
         configuration: Record = {
             "schema_version": 1,
             "audio": file_record(args.audio),
@@ -1968,9 +2009,13 @@ def main() -> int:
             ),
             "separation_model": args.separation_model
             or (LIVE_MODEL if args.kind == "live" else DEFAULT_MODEL),
-            "targets": args.targets
-            or (LIVE_TARGETS if args.kind == "live" else DEFAULT_TARGETS),
+            "targets": targets,
             "checkpoint": file_record(checkpoint) if checkpoint.is_file() else None,
+            "tsumugi_synth_checkpoint": (
+                file_record(synth_checkpoint)
+                if automatic_synth and synth_checkpoint.is_file()
+                else None
+            ),
             "guitar_tone_enabled": args.guitar_tone,
             "synth_pitch": args.synth_pitch,
         }
@@ -2003,13 +2048,16 @@ def main() -> int:
             probe_files(Path(library["path"])) if library else []
         )
         if args.resume:
+            saved = read(output / "run.json")
+            if "tsumugi_synth_checkpoint" not in saved:
+                configuration.pop("tsumugi_synth_checkpoint")
             previous: Record = {
                 "guitar_tone_enabled": args.guitar_tone,
                 "synth_pitch": None,
                 "vocal_tune_calibration": None,
                 "guitar_probe_library": None,
                 "guitar_probe_files": [],
-            } | read(output / "run.json")
+            } | saved
             if previous != configuration:
                 raise ValueError("Resume requires the identical input and run options")
         else:

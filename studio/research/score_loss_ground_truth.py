@@ -141,7 +141,11 @@ def evaluate(item: Record, output: Path, steps: int, source_root: Path | None) -
         if part == "keyboard":
             part = "synth" if 80 <= item["program"] <= 95 else "keys"
         source = AudioAnalyzer().analyze(
-            path, output / "analysis", steps_per_beat=steps, stems={part: path}
+            path,
+            output / "analysis",
+            steps_per_beat=steps,
+            stems={part: path},
+            tsumugi_synth=False,
         )
     reference = [NoteSpan(n["pitch"], n["start"], n["end"], 1.0) for n in item["reference"]]
     if not reference:

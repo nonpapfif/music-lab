@@ -2,7 +2,10 @@
 
 ## Scope and measured decision
 
-Keep #40 Basic Pitch synth admission (0.20/0.70/10) and #47 release refinement as default.
+This historical comparison retains #40 Basic Pitch synth admission (0.20/0.70/10) and
+#47 release refinement within the Basic Pitch route. New model-assisted Studio synth
+sessions select Tsumugi after the [prospective multi-engine panel](synth-panel.md);
+`--no-tsumugi-synth` selects the historical comparator.
 The ranker retains the same original admission thresholds. Use an
 explicit `--synth-pitch-ranker` for identified MiniFreak synth candidate work only.
 The selector considers the original pitch and ±12/±1 alternatives using independent harmonic

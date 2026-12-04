@@ -306,8 +306,12 @@ class EvidenceTest(unittest.TestCase):
                 "guitar_probe_files",
                 "synth_pitch",
                 "vocal_tune_calibration",
+                "tsumugi_synth_checkpoint",
             ):
                 legacy.pop(key)
+            synth_checkpoint = self.root / "models/transcription/other_v1_5.pth"
+            synth_checkpoint.parent.mkdir(parents=True)
+            synth_checkpoint.write_bytes(b"new synth model")
             path.write_text(json.dumps(legacy))
             snapshot = path.read_bytes()
             for options in ([], ["--no-guitar-tone"]):
@@ -1036,6 +1040,35 @@ class EvidenceTest(unittest.TestCase):
         self.assertTrue(any("bass: " in line for line in projected))
         self.assertTrue(any("palm_mute" in line for line in projected))
         self.assertTrue(any("decoder parts: guitar" in line for line in projected))
+        runner.results["separation"]["data"]["stem_paths"]["synth-pad"] = "/stem/synth.flac"
+        synth_checkpoint = self.root / "other_v1_5.pth"
+        synth_checkpoint.write_bytes(b"tsumugi")
+        runner.config["tsumugi_synth_checkpoint"] = agent.file_record(synth_checkpoint)
+        synth = {
+            "name": "synth-pad",
+            "path": "audio/stem-synth-pad.flac",
+            "transcription_backend": "tsumugi_and_spectrum",
+        }
+        source_data["tracks"].append(synth)
+        source.write_text(json.dumps(source_data))
+        (variant / "audio").mkdir()
+        agent.save(
+            variant / "audio/synth-pad-tsumugi.json",
+            {"identity": {"model_sha256": agent.digest(synth_checkpoint)}},
+        )
+        with patch.object(runner, "command", return_value=receipt) as command:
+            data, _, model_hash = runner.arrangement(work)
+        self.assertTrue(command.call_args.kwargs["heavy"])
+        self.assertEqual(data["tsumugi_synth_models"], {"synth-pad": agent.digest(synth_checkpoint)})
+        self.assertEqual(model_hash, agent.digest(checkpoint))
+        runner.config.pop("tsumugi_synth_checkpoint")
+        synth["transcription_backend"] = "basic_pitch_onnx_and_spectrum"
+        source.write_text(json.dumps(source_data))
+        with patch.object(runner, "command", return_value=receipt) as command:
+            data, _, _ = runner.arrangement(work)
+        self.assertIn("--no-tsumugi-synth", command.call_args.args[2])
+        self.assertFalse(command.call_args.kwargs["heavy"])
+        self.assertNotIn("tsumugi_synth_models", data)
         source_data["timeline_revision"] = "wrong-revision"
         source.write_text(json.dumps(source_data))
         with (

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from typing import Any
 
 import numpy as np
 
@@ -65,11 +66,12 @@ class AuQcParityTest(unittest.TestCase):
         metrics = dict(
             null_depth_db=25, lag_at_search_edge=False,
             spectral_band_mae_db=.2, dynamics_envelope_mae_db=.5,
-            harmonics=[dict(input_peak_dbfs=-20, strong_harmonic_mae_db=.1,
+            harmonics=[dict(input_peak_dbfs=level, strong_harmonic_mae_db=.1,
                             qc={"thd_db": -30}, candidate={"thd_db": -30},
-                            delta={"thd_db": 0}, null_depth_db=25)],
+                            delta={"thd_db": 0}, null_depth_db=25)
+                       for level in (-50, -40, -30, -20)],
         )
-        rows = [dict(point=point, input=key, split="test", nominal=metrics.copy(),
+        rows: list[dict[str, Any]] = [dict(point=point, input=key, split="test", nominal=metrics.copy(),
                      qc_neighbours={"mid": {"spectral_band_mae_db": .3}})
                 for point in TEST for key in INPUTS]
         self.assertTrue(screen(rows, "nominal")["waveform_pass"])

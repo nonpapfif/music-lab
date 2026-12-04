@@ -294,6 +294,8 @@ def screen(rows: list[dict[str, Any]], mode: str) -> dict[str, Any]:
         if score["null_depth_db"] < 20 or score["lag_at_search_edge"]:
             waveform_failures.append(f"{label}: null depth or boundary lag")
         if row["input"] == INPUTS[-1]:
+            if [w["input_peak_dbfs"] for w in score["harmonics"]] != [-50, -40, -30, -20]:
+                raise ValueError("Expected all four probe levels")
             for window in score["harmonics"]:
                 level = window["input_peak_dbfs"]
                 mae = window["strong_harmonic_mae_db"]

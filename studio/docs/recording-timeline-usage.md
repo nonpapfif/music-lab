@@ -21,6 +21,58 @@ exact beat timestamps or swing, see [the meter map](../README.md#declared-meter-
 and pass `--meter-map` with a JSON file. Preparation retains the original -4 dB gain,
 44.1 kHz stereo FLAC, and whole-file validity checks.
 
+### Live recording clock
+
+For a live mix, pass `--live-grid auto` (the song agent does this for new
+`--kind live` runs). The normal recording-timeline command and Studio's studio
+recording route keep their earlier estimator. Explicit BPM or first-downbeat
+overrides always retain the earlier manual-clock behavior.
+
+```sh
+python -m recording_timeline outputs/live --title "Live recording" \
+  --input /absolute/path/to/live.flac --steps-per-beat 4 --live-grid auto
+python -S -m stem_analysis inspect-timeline outputs/live/manifest.json
+```
+
+The optional Beat This 1.1.0 runtime uses the pinned local
+`models/transcription/beat_this-final0.ckpt` on CPU. Install it separately
+from Studio, Music Copy and MSST, or point `MCOPY_BEAT_PYTHON` at an already
+installed compatible interpreter. Do not sync or install into those protected
+environments. For a new standalone runtime, choose an unused path (the normal
+auto-discovery location is `$MCOPY_ASSETS_ROOT/environments/beat-tracking`):
+
+```sh
+uv venv --python 3.12 /path/to/beat-runtime
+uv pip install --python /path/to/beat-runtime/bin/python 'beat-this==1.1.0' scipy soundfile
+export MCOPY_BEAT_PYTHON=/path/to/beat-runtime/bin/python
+```
+
+Auto uses the model when its runtime and checkpoint are installed; otherwise,
+or when the estimated beat/downbeat sequence does not support the requested
+meter, it attempts the robust multiband onset tracker. Model candidates
+also abstain if any individual beat interval exceeds 15 seconds (4 BPM),
+preventing a missed phrase break from overflowing the MIDI tempo field. Both are candidates.
+If the robust tracker abstains, the predecessor estimator remains available,
+including the explicitly labeled 120 BPM fallback display grid. The model
+only runs with an existing local checkpoint of the validated SHA-256; an
+explicit runtime configuration or a worker error is not silently ignored.
+Use `--live-grid onset` to select the model-free tracker, or
+`--live-grid beat-this` to require coherent model beat evidence instead of
+falling back. The requested meter is retained; this is not automatic meter
+inference.
+
+The live clock stores `tempo_source: "beat-this"` or `"live-onset"` for
+an admitted estimate. It retains individual observed beat intervals for
+quantization and uses the median interval to report a candidate nominal BPM.
+The model's meter agreement, when present, is not a calibrated confidence.
+Downbeat and pickup placement remain unverified candidates. Long lead-ins
+are split into consumable bars; uncovered trailing time is extrapolated from
+the final local beat interval. Synthetic boundary and extrapolated beats are
+not additional observed beat evidence.
+A legacy `"fallback"` source remains an unconfirmed musical tempo.
+The source, prepared audio samples, FLAC hash and trim offsets are unchanged.
+See [live grid evaluation](../research/live-grid.md) for the measured scope.
+
 For a selected YouTube video, add `--extra youtube` to both uv commands in the subshell and
 replace `--input` with `--url`. The saved download is kept as `download.wav`.
 Attach a provenance URL to a local file with `--source-url`.
@@ -88,4 +140,5 @@ The source is nonpapfif/rearrange commit
 `musiccopy/workflow.py`, the legacy measurements from `musiccopy/transcription/audio_worker.py`,
 and the timing and section algorithms from `acoustic/rhythm.py`, `acoustic/features.py`,
 `acoustic/structure.py`, and `acoustic/section_features.py`. No code was removed from that
-checkout. The independent bundle command does not load the separation or transcription models.
+checkout. The independent bundle command does not load the separation or note-transcription models;
+only the explicit live clock option can invoke the optional CPU beat tracker.

@@ -57,10 +57,26 @@ intervals use a 4000-sample item bootstrap with seed 20261204.
 | Studio from audio, conditional exact | 0.577 | 0.716 | +0.140 [+0.005, +0.281] | 7/2/2 |
 | Studio from audio, TAB F1 | 0.290 | 0.365 | +0.075 [+0.006, +0.147] | 7/2/2 |
 
+With the bass Basic Pitch decoder below, Studio TAB F1 from audio rises from 0.290 to 0.579
+(+0.289 [+0.195, +0.384], 11/0/0), and conditional exact from 0.576 to 0.858.
+
+## Transcription results (held-out, sounding register, onset F1)
+
+Master Basic Pitch bass uses 0.29/0.52/7. The branch uses 0.47/0.70/10 with octave collapse,
+selected on 54 tune items only.
+
+| Test cohort | Items | Master | Branch | Paired delta [95 % CI] | Tsumugi (opt-in) |
+|---|---:|---:|---:|---:|---:|
+| Fresh Slakh | 52 | 0.649 | 0.912 | +0.262 [+0.231, +0.293] | 0.949 |
+| IDMT human | 11 | 0.404 | 0.742 | +0.338 [+0.245, +0.420] | 0.941 |
+| FiloBass human jazz | 48 | 0.587 | 0.757 | +0.170 [+0.137, +0.203] | not run |
+
+Tsumugi bass was not a frozen candidate and remains opt-in.
+
 Band-live and six-piece give identical results because the bass setup is the same. No string
 collisions or held-note violations occurred. Audio TAB F1 is limited by note transcription
-(pitch F1 0.507 on this path). Transcription results and the full report are in the
-experiment folder (`REPORT.md`).
+(pitch F1 0.507 with master Basic Pitch). The full report is `REPORT.md` in the experiment
+folder.
 
 ## Limits
 

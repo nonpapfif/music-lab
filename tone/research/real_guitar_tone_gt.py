@@ -16,6 +16,7 @@ from guitar_tone_features import distance, profile
 from guitar_tone_match import AMPS, read
 from quad_cortex.qc_catalog import CHAINS
 from research.guitar_tone_evaluate import EVAL_WEIGHTS
+from research.guitar_tone_evaluate import paired as cluster_paired
 from research.guitar_tone_metrics import logmel
 
 Record = dict[str, Any]
@@ -290,7 +291,8 @@ def summary(root: Path) -> None:
         "The two matchers are opt-ins introduced after cb6621b; neither exists at the base commit.",
         "The comparison here is PR 55 vs PR 68, not a fabricated base score.",
         "",
-        "| Scope | Metric | n | v1 mean ± SD | v2 mean ± SD | v2-v1 | v2 wins |",
+        "Slot-cluster paired intervals: 5,000 bootstrap draws; descriptive only.",
+        "| Scope | Metric | n | v1 mean ± SD | v2 mean ± SD | v2-v1 [95% interval] | v2 wins |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     for name, pool in (
@@ -303,9 +305,11 @@ def summary(root: Path) -> None:
                 continue
             a = np.array([r["v1"][metric] for r in pool])
             b = np.array([r["v2"][metric] for r in pool])
+            lo, hi = cluster_paired((b - a).tolist(), [r["scene"][:2] for r in pool])["ci95"]
             lines.append(
                 f"| {name} | {metric} | {len(a)} | {a.mean():.3f} ± {a.std():.3f} | "
-                f"{b.mean():.3f} ± {b.std():.3f} | {(b - a).mean():+.3f} | {sum(b < a)} |"
+                f"{b.mean():.3f} ± {b.std():.3f} | {(b - a).mean():+.3f} "
+                f"[{lo:+.3f}, {hi:+.3f}] | {sum(b < a)} |"
             )
     lines.extend(
         [
@@ -333,8 +337,9 @@ def summary(root: Path) -> None:
                     r["scene"] for r in prior if r["truth"] and isinstance(r["truth"]["mic"], str)
                 }
                 pool = [r for r in pool if r["scene"] in single]
+            label = "single mic proxy exact" if key == "mic_exact" else key + " (native proxy)"
             lines.append(
-                f"| {key} (native proxy; single mic only) | {len(pool)} | "
+                f"| {label} | {len(pool)} | "
                 f"{sum(r['v1']['parameter_score'][key] for r in pool)} | "
                 f"{sum(r['v2']['parameter_score'][key] for r in pool)} |"
             )

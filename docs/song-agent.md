@@ -28,7 +28,12 @@ without syncing or reinstalling dependencies. Supply a known BPM with `--bpm`
 only when independently confirmed. The generated grid is otherwise a candidate.
 
 The studio separation default is the installed six-source BS Roformer SW model.
-For a live source, `--kind live` selects the merged local
+For a new live source, `--kind live` selects the
+[live timeline clock](../studio/docs/recording-timeline-usage.md#live-recording-clock)
+before separation. It leaves the normal studio clock and explicit known BPM
+unchanged. Existing recording bundles retain their saved bar clocks; refined
+sections repeat the selected live method only when that original clock used it.
+The live option also selects the merged local
 `live-video-ensemble` profile (SW vocals/guitar/bass/drums; named Mega piano
 and synth). No automatic fallback to the studio separator is made. Explicitly
 choose another local model and compatible targets when the sound inventory

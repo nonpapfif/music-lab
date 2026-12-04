@@ -69,3 +69,22 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
 - Window-level effect estimates, measurements and QC starting values: `/Volumes/external/music/experiments/accuracy-20261203/guitar-fx/songs/thornapple-lion-on-the-shore.json`
 - Confidence: low for exact original effects or settings. Transfer to Archetype AUs was weaker than fixed rules, and separation reduced controlled-render accuracy. The archived separation review is not listening-verified.
 - Reviewer: pending the user's ear; no human listening or QC hardware validation was performed. No preset was applied.
+
+## Guitar tone transfer evidence — 2026-12-04
+
+
+- Original recording: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/thornapple-lion-on-the-shore/source/input.flac` (SHA-256 `8597aa33c5bbab01ee5930b8ad5143345d771a19a4d8730e4afd078e83c63199`, same identity as above).
+- Retained estimated guitar stem: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/thornapple-lion-on-the-shore/local/bs-roformer-sw-fixed-installed/guitar.flac` (SHA-256 `8190192e9f6eb798cd3e88acb53f4b1600b554f10a124684ea7db1f0e4961685`).
+- Analyst: Codex, read-only archived stem reuse, local AU renders and withheld spectral power transport.
+  Excerpts were chosen by RMS, not listening-confirmed sections. The source performance and true rig
+  are unknown; P3 is the search probe and P1 is the same exercise captured by the archived scene.
+
+| Retained time | Scene prior | P3 transport v1 / v2 / default | Same-P1 transport v2 / QC prior / default |
+|---|---|---:|---:|
+| 148–152 s | 7B-F | 1.116 / 0.435 / 1.977 | 0.163 / 1.633 / 0.870 |
+| 236–240 s | 7B-G | 1.076 / 1.080 / 2.152 | 0.413 / 1.325 / 1.023 |
+
+- Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md`; per-excerpt receipts and audio under `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/song/`.
+- Confidence: measured machine distances in octaves (lower is closer), not physical chain
+  identification, subjective listening or verified scene-to-section mapping. Reviewer pending;
+  no human listening, hardware operation, preset replacement or QC-sheet change.

@@ -69,3 +69,22 @@ The prior Mantra set has 5 section presets under `~/Music/mantra-rehearsal-6song
 - Window-level effect estimates, measurements and QC starting values: `/Volumes/external/music/experiments/accuracy-20261203/guitar-fx/songs/samurai-heart.json`
 - Confidence: low for exact original effects or settings. Transfer to Archetype AUs was weaker than fixed rules, and separation reduced controlled-render accuracy. The archived separation review is not listening-verified.
 - Reviewer: pending the user's ear; no human listening or QC hardware validation was performed. No preset was applied.
+
+## Guitar tone transfer evidence — 2026-12-04
+
+
+- Original recording: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/source/input.flac` (SHA-256 `0c36c2c0ff1d20dc0c1dae26ca0df6e5d445be4fa112d4f72b9f0b70dd1ae92f`, same identity as above).
+- Retained estimated guitar stem: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/samurai-heart/local/bs-roformer-sw-fixed-installed/guitar.flac` (SHA-256 `8602fe4462d3ee582f23bf07e4ce35c1daffd89676b595378b9c6b2e4dc596c6`).
+- Analyst: Codex, read-only archived stem reuse, local AU renders and withheld spectral power transport.
+  Excerpts were chosen by RMS, not listening-confirmed sections. The source performance and true rig
+  are unknown; P3 is the search probe and P1 is the same exercise captured by the archived scene.
+
+| Retained time | Scene prior | P3 transport v1 / v2 / default | Same-P1 transport v2 / QC prior / default |
+|---|---|---:|---:|
+| 20–24 s | 7E-F | 0.830 / 0.410 / 1.958 | 0.265 / 0.648 / 1.010 |
+| 132–136 s | 7E-G | 0.673 / 0.334 / 1.728 | 0.435 / 0.294 / 0.692 |
+
+- Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md`; per-excerpt receipts and audio under `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/song/`.
+- Confidence: measured machine distances in octaves (lower is closer), not physical chain
+  identification, subjective listening or verified scene-to-section mapping. Reviewer pending;
+  no human listening, hardware operation, preset replacement or QC-sheet change.

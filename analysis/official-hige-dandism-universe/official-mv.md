@@ -70,3 +70,21 @@ Source: `/Volumes/external/T7/music/music-copy-lab/runs/universe-blind-score-202
 - Confidence: low on original-song FX attribution; [corrected controlled-render report](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md) documents separated-domain misses, exact harmony ambiguity and weak correction controls. A lag is not a confirmed echo; no positive decision is not evidence of absence.
 - Existing section-specific harmony/width candidates remain valid hypotheses. Any disagreement with this blind pass is unresolved; preserve them until a vocal A/B.
 - Reviewer: automated exact field read-back through `build_mantra` on the legacy template and all 21 candidate dictionaries on a current 1.2.1 template. Real-song AU playback and human listening remain pending.
+
+## Guitar tone transfer evidence — 2026-12-04
+
+
+- Original recording: `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/input.flac` (SHA-256 `bc51cd5c727e611801f87d31bbb7692983c3b5d3bc04299e2e197a0d2f46301f`, same identity as above).
+- Retained estimated guitar stem: `/Volumes/external/music/archive/music-copy-lab/runs/universe-reanalysis-20261020/local/Universe/bs-roformer-sw-fixed-installed/guitar.flac` (SHA-256 `46c6b5b0ae454d31cda1ff853ceec53288ac7bbc471a32997856aff95f91004e`).
+- Analyst: Codex, read-only archived stem reuse, local AU renders and withheld spectral power transport.
+  Excerpts were chosen by RMS, not listening-confirmed sections. The source performance and true rig
+  are unknown; P3 is the search probe and P1 is the same exercise captured by the archived scene.
+
+| Retained time | Scene prior | P3 transport v1 / v2 / default | Same-P1 transport v2 / QC prior / default |
+|---|---|---:|---:|
+| 132–136 s | 7D-E | 0.404 / 0.254 / 0.977 | 0.425 / 0.353 / 0.959 |
+
+- Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md`; per-excerpt receipts and audio under `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/song/`.
+- Confidence: measured machine distances in octaves (lower is closer), not physical chain
+  identification, subjective listening or verified scene-to-section mapping. Reviewer pending;
+  no human listening, hardware operation, preset replacement or QC-sheet change.

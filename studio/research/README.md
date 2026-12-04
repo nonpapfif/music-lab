@@ -219,3 +219,12 @@ contains note spans, paired metrics, and routing evidence. No separator, hardwar
 or paid API is used. The render gain classes are nominal proxies, not calibrated QC
 dial equivalents. The final test has one real exercise and one reamped performance;
 published prior scores are known, so it is not an untouched blind test.
+
+The first frozen result (2026-12-04) **failed the final gate**. On the even-piece
+public renders, onset/offset F1 improved from .342/.121 to .502/.205. On the 28
+real final-balance QC scenes, onset F1 fell from .526 to .515 while offset F1 rose
+from .185 to .220. DI onset F1 fell from .821 to .710 (four of five DI takes were
+incorrectly routed). The 11 high-gain captures improved offset F1 from .132 to
+.175, but onset change was only .476 to .479. No candidate or weights are
+adopted into production. See the external `qc-heavy-guitar/REPORT.md` and paired
+receipts; do not tune further on these now-observed reamps.

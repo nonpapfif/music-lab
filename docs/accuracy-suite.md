@@ -4,7 +4,7 @@
 
 The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage extends through PR #66, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures on master after #74. It measures current production code with the same
+revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master after #77 and retains every prior metric value and eligibility slot. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -347,3 +347,5 @@ For the original PR numbers see `accuracy-suite/REPORT.md`; for the measured
 trade-offs and first review corrections see `accuracy-suite/revision2/REPORT.md`.
 The final master refresh and adoption regression evidence is in
 `accuracy-suite/revision3/REPORT.md`.
+The extended suite and post-PR #77 refresh are documented in
+`accuracy-suite/revision4/REPORT.md` and `accuracy-suite/revision5/REPORT.md`.

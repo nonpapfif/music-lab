@@ -163,10 +163,15 @@ class PerceptualMetric:
         total = self._spectral(candidate)
         if self.modulation is None:
             return total
-        profile = getattr(candidate, "modulation", None)
-        if profile is None:
-            raise ValueError("Candidate has no modulation profile")
-        return total + self.modulation_weight * modulation_distance(self.modulation, profile)
+        if not isinstance(candidate, ModulatedPhrase):
+            raise ValueError("Candidate has no modulation measurement")
+        # A candidate without a measurable held note cannot reproduce the reference motion.
+        distance_value = (
+            1.0
+            if candidate.modulation is None
+            else modulation_distance(self.modulation, candidate.modulation)
+        )
+        return total + self.modulation_weight * distance_value
 
     def _spectral(self, candidate: PhraseFeatures) -> float:
         baseline = float(distance(self.reference, candidate)["score"])

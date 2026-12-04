@@ -132,3 +132,41 @@ synthetic Slakh live-like tracks show +0.59 dB chunk-median SDR (simplified per-
 chunks skipped), median SI-SDR +1.56 dB. The +6.61 dB mean SI-SDR is dominated by nine near-silent
 default estimates. The remaining 15 yield +0.38/+0.68 dB. No real concert reference or checkpoint
 training independence was established.
+
+## Dense known-answer band-context attribution
+
+`research.dense_mix` builds additive studio and paired real/synthetic audience mixtures from
+aligned 44.1 kHz source files. The two live-like conditions use the same deterministic synthetic
+hall and 12 dB music-to-noise ratio; a real audience clip does not make the room simulation a real
+concert. The manifest keeps the full source paths, note labels and generated waveform hashes.
+
+Prepare a new external result directory with a JSON spec containing `conditions` (any of
+`studio`, `live-real`, `live-synthetic`) and `items`. Each item contains a unique `id`, a
+`sources` mapping (aligned guitar, keys, synth, bass, drums and vocals audio),
+optional `aligned_sha256` hashes, an aligned `audience` path, and a `notes` mapping
+with guitar/keys/synth lists of pitch, start and end in local seconds. Add string/fret to
+guitar labels. Preserve the original performance labels and supplied audio independently.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+"$P" -m research.dense_mix prepare /path/to/spec.json /path/to/new-mixes
+# Prepare a recording-timeline bundle and run native separation under the shared lock.
+# Use studio run with --stem-bundle (or explicit oracle --stem inputs) and --profile band-live.
+"$P" -m research.dense_mix score /path/to/new-mixes/manifest.json item-studio \
+  /path/to/actual/arrangement /path/to/metrics.json
+```
+
+The score command reads the actual Studio review, guide MIDI, full MusicXML and published TAB,
+using the saved playback clock and source-instrument assignment identities. Add `--individual`
+only when the two keyboard sources are separate in the run. Report the joint keyboard reference
+for a grouped estimate; do not attribute grouped notes to an individual piano or synth.
+Scores include raw 50 ms exact-pitch onset, raw offset, grid, phrase, arrangement, published
+score and guitar TAB (both pitch/onset and exact string/fret). Native guitar assignment is
+separate from guitar-origin notes assigned to another performer. Unresolved shared-staff
+attributions are retained in the ambiguous ledger, not credited twice.
+
+Use the same-condition oracle stem run to bound transcription loss independently of the
+separator, and an explicit-stem replay of the same delivered SW files to isolate the verified
+SW guitar decoder route. These are controlled mixture-recovery metrics, not evidence of
+commercial-song note accuracy. Reproduce the model-free checks with `make check`.

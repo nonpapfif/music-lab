@@ -5,10 +5,12 @@ import json
 import math
 import subprocess
 import sys
+import tempfile
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from fractions import Fraction
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import SubElement
 
 from acoustic.file_identity import file_sha256 as file_digest
@@ -27,6 +29,25 @@ def write(path: Path, data: dict) -> None:
 
 def features(source: Path, target: Path) -> None:
     write(target, measure(source))
+
+
+def load_worker_audio(source: Path, sample_rate: int, load_audio: Callable[..., Any]) -> Any:
+    import soundfile as sf
+
+    try:
+        if sf.info(source).channels <= 2:
+            return load_audio(source, target_sample_rate=sample_rate)
+    except sf.LibsndfileError:
+        pass
+
+    # Studio's decoder supports FFmpeg-only formats and averages all channels.
+    # Keep the original path and hash in the worker's evidence.
+    from acoustic.media import RATE, decode
+
+    with tempfile.TemporaryDirectory() as directory:
+        decoded = Path(directory) / "decoded.wav"
+        sf.write(decoded, decode(source), RATE, subtype="FLOAT")
+        return load_audio(decoded, target_sample_rate=sample_rate)
 
 
 def transcribe(source: Path, target: Path, part: str) -> None:
@@ -92,7 +113,7 @@ def transcribe(source: Path, target: Path, part: str) -> None:
         disable_tqdm=True,
         allowed_instrument_ids=tuple(get_instrument_class_id_by_name(name) for name in instruments),
     )
-    waveform = load_audio(source, target_sample_rate=int(cfg.sample_rate))
+    waveform = load_worker_audio(source, int(cfg.sample_rate), load_audio)
     notes, stats = decode_notes(
         model,
         cfg,

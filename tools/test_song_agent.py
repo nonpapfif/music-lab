@@ -270,6 +270,72 @@ class EvidenceTest(unittest.TestCase):
                 expected,
             )
 
+    def test_bundle_resume_freezes_only_used_synth_checkpoint(self):
+        recording = self.root / "recording.json"
+        recording.write_text("{}")
+        bundle = self.root / "stems.json"
+        bundle.write_text(json.dumps({"stems": {"bass": {}, "piano": {}, "other": {}}}))
+        weight = self.root / "models/transcription/other_v1_5.pth"
+        weight.parent.mkdir(parents=True)
+        run = self.root / "run"
+        cli = [
+            "song_agent.py", "run", str(self.audio), str(run),
+            "--artist-song", "test-song", "--title", "Test", "--kind", "live",
+            "--version", "test", "--assets-root", str(self.root),
+            "--recording-bundle", str(recording), "--stem-bundle", str(bundle),
+        ]
+        with (
+            patch.object(agent.Pipeline, "run", return_value={"sample": {"status": "complete"}}),
+            patch.object(agent, "claims", return_value={}),
+            patch.object(agent, "draft", return_value=run / "draft.md"),
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
+        ):
+            with patch.object(sys, "argv", cli):
+                self.assertEqual(agent.main(), 0)
+            path = run / "run.json"
+            self.assertIsNone(agent.read(path)["tsumugi_synth_checkpoint"])
+            snapshot = path.read_bytes()
+            weight.write_bytes(b"installed")
+            with patch.object(sys, "argv", cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            self.assertEqual(path.read_bytes(), snapshot)
+
+            # An earlier release pinned a checkpoint even for a non-synth bundle.
+            old = agent.read(path)
+            old["tsumugi_synth_checkpoint"] = agent.file_record(weight)
+            path.write_text(json.dumps(old))
+            snapshot = path.read_bytes()
+            weight.write_bytes(b"changed")
+            with patch.object(sys, "argv", cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            weight.unlink()
+            with patch.object(sys, "argv", cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            self.assertEqual(path.read_bytes(), snapshot)
+
+            # The actual bundle, rather than configured targets, selects the model.
+            bundle.write_text(json.dumps({"stems": {"synth-pad-2": {}}}))
+            weight.write_bytes(b"installed")
+            synth_run = self.root / "synth-run"
+            synth_cli = [*cli[:3], str(synth_run), *cli[4:]]
+            synth_cli.extend(["--targets", "piano"])
+            with patch.object(sys, "argv", synth_cli):
+                self.assertEqual(agent.main(), 0)
+            self.assertEqual(
+                agent.read(synth_run / "run.json")["tsumugi_synth_checkpoint"],
+                agent.file_record(weight),
+            )
+            with patch.object(sys, "argv", synth_cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            weight.write_bytes(b"changed")
+            with (
+                patch.object(sys, "argv", synth_cli + ["--resume"]),
+                self.assertRaises(SystemExit) as failure,
+            ):
+                agent.main()
+            self.assertEqual(failure.exception.code, 1)
+
     def test_old_run_can_resume_with_explicit_guitar_tone_opt_out(self):
         run = self.root / "run"
         cli = [

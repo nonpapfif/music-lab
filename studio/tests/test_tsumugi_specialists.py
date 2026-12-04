@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -14,7 +16,9 @@ import soundfile as sf
 
 from acoustic.analyzer import AudioAnalyzer
 from acoustic.features import RATE
+from acoustic.media import decode
 from acoustic.note_model import BasicPitch, NoteSpan
+from musiccopy.transcription.audio_worker import load_worker_audio
 from rearrange_studio.service import AnalysisOptions, Recording, StudioService
 from studio import main
 
@@ -71,6 +75,52 @@ def run_args(recording: Path, library: Path, *stems: str) -> list[str]:
         "0",
         *(value for stem in stems for value in ("--stem", f"{stem}={recording}")),
     ]
+
+
+@pytest.mark.parametrize("kind", ["mono", "stereo", "surround", "m4a"])
+def test_worker_audio_preserves_supported_formats_and_all_channels(
+    tmp_path: Path, recording: Path, kind: str
+) -> None:
+    mono, rate = sf.read(recording, dtype="float32")
+    source = recording
+    if kind == "stereo":
+        source = tmp_path / "stereo.wav"
+        sf.write(source, np.column_stack((mono, -mono)), rate)
+    elif kind == "surround":
+        source = tmp_path / "surround.wav"
+        sf.write(
+            source, np.column_stack((np.zeros_like(mono), np.zeros_like(mono), mono, mono)), rate
+        )
+    elif kind == "m4a":
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            pytest.skip("FFmpeg is required for the AAC fixture")
+        source = tmp_path / "synth.m4a"
+        subprocess.run(
+            [ffmpeg, "-v", "error", "-i", str(recording), "-c:a", "aac", str(source)],
+            check=True,
+        )
+    original = source.read_bytes()
+    paths = []
+
+    def stock_loader(path: Path, *, target_sample_rate: int) -> np.ndarray:
+        assert target_sample_rate == RATE
+        paths.append(path)
+        signal, _ = sf.read(path, dtype="float32", always_2d=True)
+        return signal[:, :2]
+
+    signal = load_worker_audio(source, RATE, stock_loader)
+    assert source.read_bytes() == original
+    assert len(paths) == 1
+    if kind in ("mono", "stereo"):
+        assert paths == [source]
+        expected, _ = sf.read(source, dtype="float32", always_2d=True)
+        np.testing.assert_array_equal(signal, expected)
+    else:
+        assert paths[0] != source and not paths[0].exists()
+        assert signal.shape[1] == 1
+        np.testing.assert_allclose(signal[:, 0], decode(source), atol=1e-7)
+        assert np.max(np.abs(signal)) > 0.05
 
 
 @pytest.mark.parametrize(

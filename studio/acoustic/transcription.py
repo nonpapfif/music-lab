@@ -10,6 +10,7 @@ from .difficulty import assess_difficulty
 from .features import RATE, Audio, _chord, _db, _effects, _rms, _tones
 from .harmonics import harmonic_voices, spatial_harmonies, vocal_grid
 from .instruments import source_family, source_name
+from .meter_map import bar_meter
 from .nonband import NONBAND_CORE_RATIOS, residual_notes
 from .note_grid import NearestNoteGrid
 from .note_model import BasicPitch, NoteModel, NoteSpan
@@ -292,7 +293,9 @@ class GridTranscriber:
                     missing += 1
                 secondary.append(additional[:1] if vocal and not backing_stem else [])
                 cells.append(notes)
-            cells.extend([[] for _ in range(steps_per_beat * beats_per_bar - len(cells))])
+            cells.extend(
+                [[] for _ in range(steps_per_beat * bar_meter(bar, beats_per_bar) - len(cells))]
+            )
             holds.extend([[] for _ in range(len(cells) - len(holds))])
             states.extend(["padding"] * (len(cells) - len(states)))
             if attribution:

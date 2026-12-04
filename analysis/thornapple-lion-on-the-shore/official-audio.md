@@ -79,3 +79,46 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
 - Read-only visual inspection of the user’s 16-page guitar TAB PDF (SHA-256 `40fec1e96e1f06e7a864d87a6971e55dc48d254edb479ba9489a8f7d6e6a850f`), pages 1, 7, 8, confirms a swing marking, printed m.81–87 7/4, m.88 8/4 and return to common time. The generated uniform 4/4 grid cannot reproduce this. Printed bars have not been mapped to recording timestamps; correct the meter and swing before performance.
 - Files: `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/thornapple-lion-on-the-shore/package/README.md`, `comparison.json`, `section-map.md`, `chord-chart.md`, `listen-check.ko.pdf`, `arrangement/`, and `tone/`; original sealed evidence index `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/thornapple-lion-on-the-shore/package/evidence-index.json`. Shared comparison report: `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/REPORT.md`.
 - Confidence: high in file identity and counts, uncalibrated and provisional for musical labels, note events, fingering and tone. Reviewer: independent reviewer and user pending; no human listening, QC/MIDI hardware control, or device/preset changes.
+
+## Declared rhythm-clock validation — 2026-12-05 (repeat-aware review correction)
+
+- Analyst: Codex, local Studio DSP replay and score-artifact verification; independent review
+  reproduced the timing evidence. Reused the previous read-only reference TAB evidence
+  (swing, printed m.81–87 = 7/4, m.88 = 8/4, return to 4/4), and verified the same source
+  and all four staged stems against the rehearsal manifest by SHA-256.
+- The reference PDF SHA-256 is `40fec1e96e1f06e7a864d87a6971e55dc48d254edb479ba9489a8f7d6e6a850f`.
+  Independent review and subsequent read-only reinspection of pages 1, 4 and 5 confirm a
+  forward repeat at m.9, first ending from m.41 through the backward repeat after m.60,
+  and second ending beginning at m.61. Thus printed m.9–40 play twice, adding 32 performed
+  measures (128 quarter beats, 61.935 s at 124 BPM) before the odd-meter passage.
+  The first declared draft mistakenly used the printed measure numbers directly and
+  placed the odd-meter passage about 62 s early; it is superseded and retained only as
+  historical evidence.
+- The corrected declaration retains quarter-note tempo 124 BPM and 2:1 swing, with the
+  previous provisional 0.756 s anchor. The new 171-bar grid includes one pickup.
+  Printed m.81–87 unfold to performed m.113–119, timeline bars 114–120
+  (start candidate 217.530 s); printed m.88 becomes performed m.120 / timeline bar 121
+  (241.240 s); printed m.89 becomes performed m.121 / timeline bar 122 (245.111 s).
+- Replayed the independent review's separated-stem measurements byte-for-byte: joint
+  bass/guitar four-bar template peak 217.470 s (normalized fit 0.814 vs 0.423 at the
+  incorrect early window); interior first-beat guitar attacks within 20 ms 14/20 vs 7/20
+  (median 8.19 vs 61.95 ms). Seven-beat bass pitch-class agreement 85.7% at the corrected
+  window vs 19.2% early. The measured drum attacks at 217.496, 241.200 and 245.066 s are
+  within 45 ms of the predicted changes; the return also has a nearby attack at 245.153 s.
+  The opening drum attack at 0.746 s supports but does not prove the 0.756 s anchor.
+  The return-figure guitar-only pitch template was inconclusive, so the return relies on
+  the printed intervening bars and nearby transient evidence.
+- A fresh Studio session re-exported the MusicXML, staff PDFs and guitar/bass TAB with
+  the corrected changes. Nonimplicit measure/voice durations were checked, the actual
+  MIDI signature changes are within 0.015 ms of the candidate clock, and MIDI/WAV
+  durations agree within 0.021 ms. Meter changes are visible on full score PDF pages 39
+  and 46, and on TAB pages 15 and 16. The sealed original rehearsal package is unchanged.
+- Corrected evidence: `/Volumes/external/music/experiments/accuracy-20261203/meter-swing/revision2/`
+  (`lion-map.json`, `lion-verification.json`, `lion-onsets-replay.json`,
+  `lion-template-replay.json`); main `meter-swing/REPORT.md`. Corrected validation
+  session: `revision2/lion-library/a07c32071a8a439cba1c91f558a8d8ff/480ac97372c6404faa81ed0283cd3ea1/`.
+- Confidence: high in repeat count and declared-meter transfer; strong local signal
+  support for the odd-meter passage location, not a human-verified downbeat label.
+  Exact timings, actual pitches, fingering, and swing ratio of the performance still
+  require review. Reviewer: independent review correction pending acceptance and
+  user listening; no human listening or hardware validation.

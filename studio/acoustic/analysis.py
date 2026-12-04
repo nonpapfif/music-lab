@@ -27,6 +27,7 @@ def analyze_audio(
     tsumugi_guitar: bool = False,
     tsumugi_synth: bool | None = None,
     tsumugi_keys: bool = False,
+    meter_map: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return AudioAnalyzer().analyze(
         path,
@@ -48,4 +49,5 @@ def analyze_audio(
         tsumugi_guitar=tsumugi_guitar,
         tsumugi_synth=tsumugi_synth,
         tsumugi_keys=tsumugi_keys,
+        meter_map=meter_map,
     )

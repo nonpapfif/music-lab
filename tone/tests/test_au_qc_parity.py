@@ -44,6 +44,18 @@ class AuQcParityTest(unittest.TestCase):
         np.testing.assert_allclose(apply_eq(test, gains), test * 2, atol=1e-12)
         self.assertTrue(set(TRAIN).isdisjoint(TEST))
 
+    def test_frequency_correction_transfers_to_new_waveform(self) -> None:
+        rng = np.random.default_rng(23)
+        x = rng.normal(size=48000) * .01
+        y = rng.normal(size=48000) * .01
+        planted = np.linspace(-6, 6, 24).tolist()
+        target = apply_eq(y, planted)
+        fitted = fit_eq([(apply_eq(x, planted), x)])
+        before = pair_metrics(target, y, 0, probe=False)["spectral_band_mae_db"]
+        corrected = pair_metrics(target, apply_eq(y, fitted), 0, probe=False)
+        self.assertGreater(before, 2)
+        self.assertLess(corrected["spectral_band_mae_db"], .3)
+
     def test_equal_rms_does_not_hide_waveform_error(self) -> None:
         rng = np.random.default_rng(10)
         x = rng.normal(size=48000) * .01

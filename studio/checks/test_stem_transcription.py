@@ -7,7 +7,11 @@ from typing import Any
 
 import mido
 import numpy as np
+import pytest
 import soundfile as sf
+
+from acoustic.clock_features import RATE
+from acoustic.rhythm import source_timeline
 
 
 def write_json(path: Path, data: dict[str, Any], *, canonical: bool = False) -> str:
@@ -18,13 +22,16 @@ def write_json(path: Path, data: dict[str, Any], *, canonical: bool = False) -> 
     return hashlib.sha256(encoded).hexdigest()
 
 
-def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mapped", [False, True])
+def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path, mapped: bool) -> None:
     stem = tmp_path / "keyboard.flac"
     rate = 44100
-    tone = 0.2 * np.sin(2 * np.pi * 440 * np.arange(rate) / rate)
+    seconds = 3.5 if mapped else 1.0
+    frames = round(rate * seconds)
+    tone = 0.2 * np.sin(2 * np.pi * 440 * np.arange(frames) / rate)
     sf.write(stem, np.column_stack((tone, tone)), rate)
     sha256 = hashlib.sha256(stem.read_bytes()).hexdigest()
-    clock = {"sample_rate": rate, "channels": 2, "frames": rate}
+    clock = {"sample_rate": rate, "channels": 2, "frames": frames}
     timeline = {
         "coordinate_system": "prepared-audio-seconds",
         "tempo": 120,
@@ -42,6 +49,21 @@ def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path) -> Non
             }
         ],
     }
+    if mapped:
+        mapping = {
+            "changes": [{"measure": 2, "beats": 3}, {"measure": 3, "beats": 2}],
+            "swing": 2 / 3,
+        }
+        timeline["meter_map"] = mapping
+        timeline["bars"] = source_timeline(
+            np.zeros(round(seconds * RATE)),
+            [i * 0.5 for i in range(7)],
+            120,
+            2,
+            {"first_activity_seconds": 0},
+            2,
+            mapping,
+        )
     revision = write_json(tmp_path / "timeline.json", timeline, canonical=True)
     identity = {
         "recording_id": "a" * 64,
@@ -113,10 +135,12 @@ def test_dsp_exports_source_midi_and_arrangement_evidence(tmp_path: Path) -> Non
     assert source_json["mix_sha256"] == sha256
     assert source_json["key_candidate"] is None
     assert source_json["tracks"][0]["name"] == "keyboard"
-    assert source_json["phrases"][0]["cells"] == [[69], [69], [69], [69]]
+    assert [p["cells"] for p in source_json["phrases"]] == (
+        [[[69]] * 4, [[69]] * 6, [[69]] * 4] if mapped else [[[69]] * 4]
+    )
     predicted = json.loads(notes.read_bytes())["notes"]
     assert [(note["pitch"], note["start_seconds"], note["end_seconds"]) for note in predicted] == [
-        (69, 0.0, 1.0)
+        (69, 0.0, seconds)
     ]
     messages = mido.MidiFile(midi).tracks[0]
     assert [(message.type, message.note) for message in messages if hasattr(message, "note")] == [

@@ -4,6 +4,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from acoustic.meter_map import bar_meter
+
 PROGRAM = {"guitar": 27, "keys": 0, "synth": 80, "bass": 33, "drums": 0, "vocals": 52}
 
 
@@ -13,6 +15,14 @@ Cells = list[list[int]]
 
 def grid(source: Record) -> tuple[int, int]:
     return source.get("beats_per_bar", 4), source.get("steps_per_beat", 1)
+
+
+def bar_size(source: Record, number: int) -> int:
+    beats, steps = grid(source)
+    timeline = source.get("timeline")
+    if timeline and 1 <= number <= len(timeline):
+        beats = bar_meter(timeline[number - 1], beats)
+    return beats * steps
 
 
 def valid_tempo(value: Any) -> bool:
@@ -94,7 +104,7 @@ def validate(source: Record, profile: Record) -> None:
         cells = phrase["cells"]
         if cells is None:
             continue
-        if not isinstance(cells, list) or len(cells) != beats * steps:
+        if not isinstance(cells, list) or len(cells) != bar_size(source, phrase["bar"]):
             raise ValueError(f"{phrase_id}: incorrect number of grid cells")
         for cell in cells:
             if (

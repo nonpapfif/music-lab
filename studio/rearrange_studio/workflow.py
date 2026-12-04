@@ -96,7 +96,8 @@ def reviewed_source(folder: Path, state: Data, edits: list[Data]) -> Data:
 
     source = read(folder / state["source"])
     phrases = {(p["bar"], p["id"]): p for p in source["phrases"]}
-    size = source.get("beats_per_bar", 4) * source.get("steps_per_beat", 1)
+    from arrangement.domain import bar_size
+
     clock = (
         ScoreClock.from_source(
             source, max(len(source.get("timeline", [])), max(p["bar"] for p in source["phrases"]))
@@ -114,6 +115,7 @@ def reviewed_source(folder: Path, state: Data, edits: list[Data]) -> Data:
         phrase = phrases.get((edit["bar"], edit["id"]))
         if phrase is None or "cells" not in edit or "required" not in edit:
             raise ValueError("Unknown or incomplete phrase edit.")
+        size = bar_size(source, phrase["bar"])
         cells = edit["cells"]
         if cells is not None and (
             not isinstance(cells, list)
@@ -203,6 +205,7 @@ def analyze(folder: Path, state: Data) -> Data:
                 # Sessions predating automatic synth selection retain their old decoder.
                 tsumugi_synth=state.get("tsumugi_synth", False),
                 tsumugi_keys=state.get("tsumugi_keys", False),
+                meter_map=None if state.get("prepared_reference") else state.get("meter_map"),
             )
             source["title"] = state["title"]
             save(path / "source.json", source)

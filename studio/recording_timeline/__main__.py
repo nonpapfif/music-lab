@@ -1,6 +1,7 @@
 """Command line entry point for preparing a recording bundle."""
 
 import argparse
+import json
 from pathlib import Path
 from subprocess import CalledProcessError
 
@@ -23,6 +24,7 @@ def main() -> None:
     parser.add_argument("--end", type=float, help="Trim end in original recording seconds")
     parser.add_argument("--bpm", type=float)
     parser.add_argument("--meter", type=int, default=4, help="Beats per bar")
+    parser.add_argument("--meter-map", type=Path, help="JSON meter changes, beat times or swing")
     parser.add_argument("--first-downbeat", type=float, help="Downbeat in prepared audio seconds")
     parser.add_argument("--steps-per-beat", type=int, choices=(1, 2, 4), default=2)
     parser.add_argument("--section-evidence", type=Path, help="Studio source.json for this clock")
@@ -49,6 +51,7 @@ def main() -> None:
             steps=args.steps_per_beat,
             section_evidence=args.section_evidence,
             legacy_measurements=args.legacy_measurements,
+            meter_map=json.loads(args.meter_map.read_text()) if args.meter_map else None,
         )
     except (
         OSError,

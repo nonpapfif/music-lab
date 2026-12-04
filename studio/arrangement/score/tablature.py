@@ -12,6 +12,16 @@ from arrangement.score.markings import ScoreMarkings
 from arrangement.score.notation import element
 
 
+def empty_tab_warning(root: ET.Element, instrument: str) -> str | None:
+    """Check the actual written pitches that can appear in a TAB projection."""
+    if any(
+        note.find("pitch") is not None and note.find("notations/technical/string") is not None
+        for note in root.findall("part/measure/note")
+    ):
+        return None
+    return f"WARNING: No {instrument} notes in this TAB."
+
+
 def tab_xml(score: bytes, instrument: str) -> bytes:
     root = ET.fromstring(score)
     name = root.find("part-list/score-part/part-name")
@@ -49,6 +59,13 @@ def tab_xml(score: bytes, instrument: str) -> bytes:
                         if not len(child):
                             note.remove(child)
                 note.insert(0, ET.Element("rest"))
+    warning = empty_tab_warning(root, instrument)
+    if warning:
+        first_measure = root.find("part/measure")
+        assert first_measure is not None
+        direction = ET.Element("direction", placement="above")
+        element(ET.SubElement(direction, "direction-type"), "words", warning)
+        first_measure.insert(list(first_measure).index(attrs) + 1, direction)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -72,7 +89,9 @@ def tab_pdf(
     cv: Any = Canvas(str(destination), pagesize=A4)
     cv.setTitle(f"{source['title']} - {player['id']} TAB")
     marks = ScoreMarkings(source, clock)
-    measures = ET.fromstring(staff_xml).findall("part/measure")
+    root = ET.fromstring(staff_xml)
+    measures = root.findall("part/measure")
+    warning = empty_tab_warning(root, player["instrument"])
     mixed = any(clock.meter(i) != clock.meter(0) for i in range(len(measures)))
     mapped = any("beats_per_bar" in b for b in source.get("timeline", []))
     meter_heading = "Mixed meter" if mixed else f"{clock.meter(0)}/4"
@@ -128,7 +147,7 @@ def tab_pdf(
         cv.drawString(
             36,
             height - 68,
-            "Grid columns show timing. Dash = rest; parentheses = held fret.",
+            warning or "Grid columns show timing. Dash = rest; parentheses = held fret.",
         )
         for index, cue_lines, title_y in page:
             row = rows.get(index + 1)

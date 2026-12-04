@@ -114,10 +114,11 @@ def hand_split(
 def max_keyboard_notes(notes: list[int], level: int, max_key_span: int | None = None) -> int:
     """Largest subset that can fit two ordered hands under the existing shape constraints."""
     ordered = sorted(notes)
-    if max_key_span is not None and ordered and ordered[-1] - ordered[0] > max_key_span:
+    if max_key_span is not None and ordered:
+        # MiniFreak octave buttons shift the C-to-C keybed in whole octaves.
         return max(
             max_keyboard_notes([p for p in ordered if low <= p <= low + max_key_span], level)
-            for low in ordered
+            for low in {p // 12 * 12 for p in ordered}
         )
     span = hand_span(level)
 
@@ -136,10 +137,20 @@ def max_keyboard_notes(notes: list[int], level: int, max_key_span: int | None = 
     return max(a + b for a, b in zip(left, right))
 
 
+def keybed_fits(notes: list[int], setup: InstrumentSetup) -> bool:
+    if any(not setup.low <= n <= setup.high for n in notes):
+        return False
+    return (
+        not notes
+        or setup.max_key_span is None
+        or max(notes) <= min(notes) // 12 * 12 + setup.max_key_span
+    )
+
+
 def keyboard_shape(
     notes: list[int], setup: InstrumentSetup, fixed: dict[int, int] | None = None
 ) -> list[list[int]] | None:
-    if notes and setup.max_key_span is not None and max(notes) - min(notes) > setup.max_key_span:
+    if not keybed_fits(notes, setup):
         return None
     return hand_split(notes, setup.level, fixed)
 

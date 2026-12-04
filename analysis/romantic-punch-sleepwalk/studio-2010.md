@@ -128,3 +128,9 @@ Times and instrument labels are Gemini's estimates from the stereo mix. The temp
   identities; low/unconfirmed for synth presence, exact pitch and preset.
   Reviewer: pending independent review and user listening. No hardware or
   preset application.
+
+## Selected QA rehearsal delivery (2026-12-05)
+
+- Same recorded source as above. The main practice arrangement retains the same allocation. The separate unverified synth supplement now has the empty-guitar-TAB warning on all 19 pages and in XML, cues and review; its stock-keybed violations fall from 17 to zero. This further reduces some overlapping pad attacks and is not evidence of original synth presence.
+- Analyst: Codex software/file evidence review of the saved QA and PR 80 evidence using the normal arrangement renderer. Confidence: verified file geometry and delivery consistency only; independent reviewer and human listening/hardware review pending.
+- [Current delivery](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/packages/romantic-punch-sleepwalk/README.md); [canonical catalog](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md); [QA report](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/REPORT.md). Earlier delivery links are historical.

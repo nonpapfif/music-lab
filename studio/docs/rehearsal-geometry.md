@@ -49,3 +49,25 @@ with the historical package root, new package root, saved previous Group B
 script, and a fresh output directory to verify both installed entry points
 against the known reproductions and the no-override control. Repeat
 `--variant-fixture /path/to/variant` to include saved compatibility reproductions.
+
+The third QA publication uses a single new index instead of combining links from
+historical catalogs. The selected delivery list is
+[`package-qa-fixes-3/PACKAGES.md`](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md).
+From `studio/`:
+
+```sh
+.venv/bin/python -m research.package_qa_round3 \
+  /Volumes/external/music/experiments/accuracy-20261203 \
+  /Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3
+```
+
+Use a fresh output folder when replaying this command. It selects the newest complete
+song delivery, republishes affected variants and writes `PACKAGES.md` and per-package
+receipts. Earlier catalogs and producer runs remain historical and read-only.
+The Lion delivery selects the saved matched PR 80 repeat-unfolded clock; the
+publication check rejects a uniform source, mismatched individual score parts, or
+MIDI timing from a different clock. The old Sleepwalk synth supplement is also
+re-exported if its empty TAB lacks warnings, even with identical allocation.
+KICK BACK's undecided preceding chorus-like sections have neutral rehearsal labels;
+the documented first chorus entry remains at bar 46. The correction retains
+the earlier raw label and timing evidence.

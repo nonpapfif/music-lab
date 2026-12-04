@@ -122,3 +122,9 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
   Exact timings, actual pitches, fingering, and swing ratio of the performance still
   require review. Reviewer: independent review correction pending acceptance and
   user listening; no human listening or hardware validation.
+
+## Selected QA rehearsal delivery (2026-12-05)
+
+- Same recorded source as above. The selected band package uses the PR 80 repeat-unfolded 124 BPM clock and 2:1 swing, with generated bars 114–120 in 7/4, 121 in 8/4 and return to 4/4 at 122. The mix and four stem SHA-256 values match the earlier delivery; all five staff PDFs, both TAB PDFs, their MusicXML and guide timing were checked.
+- Analyst: Codex software/file evidence review of the saved QA and PR 80 evidence using the normal arrangement renderer. Confidence: verified file geometry and delivery consistency only; independent reviewer and human listening/hardware review pending.
+- [Current delivery](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/packages/thornapple-lion-on-the-shore/README.md); [canonical catalog](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md); [QA report](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/REPORT.md). Earlier delivery links are historical.

@@ -315,3 +315,29 @@ was used for tuning. Slakh-only comparisons to the best factory were inconclusiv
 the stronger Surge gains do not establish exact real-song synthesis or user
 perceptual preferences. The detailed external REPORT.md retains paired intervals,
 per-item evidence, note metrics, raw source/target/license hashes and limits.
+
+## Real authored-part QC audition comparison
+
+After Studio has frozen the corresponding five DI takes and three Out 3 sets, run this
+report-only comparison from `tone/` in the existing Tone environment. Use the same external
+root as the Studio experiment.
+
+```sh
+P="$HOME/Music/music-lab/tone/.venv/bin/python"
+E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
+"$P" -m research.real_guitar_tone_gt "$E" --freeze
+"$P" -m research.real_guitar_tone_gt "$E" --version 1
+"$P" -m research.real_guitar_tone_gt "$E" --version 2
+"$P" -m research.real_guitar_tone_gt "$E" --summary
+```
+
+The test uses the final balance captures, one fixed four-second window starting at 8 seconds
+and distinct same-part P3 DI (middle pickup), excluding the known original P1 hash.
+It uses the frozen v1 36-evaluation budget and v2 strong/three-start/200-evaluation policy,
+with the existing selected FX model and measured cab library specified by the matcher
+documentation. No reference is sent to an external service and no hardware is accessed.
+The 28 non-reference scenes have design labels from the final Bank 7 document, not verified
+per-capture hardware readbacks. The eight 7A reference scenes have acoustic scores only.
+Switch-class, native-proxy name, single-mic and conditional nominal dial comparisons are
+not proof of device, effect algorithm or dial equivalence. Per-item results are in
+`tone-items.csv` and `tone-comparison.json`; `TONE-RESULTS.md` aggregates complete pairs.

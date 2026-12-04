@@ -126,3 +126,53 @@ as well as positive metrics; do not select a weight from held-out scores.
 Run `make check` for offline tests. Check `metrics-*.json` and
 `priority-metrics-*.json` for the measured scores, and the worker jobs and logs for
 input/model identity. No listening or instrument-role verification is implied.
+
+## Authored DI / hardware-reamp ground-truth checks
+
+The report-only `real_guitar_gt` harness evaluates the user's eight-bar 90 BPM guitar exercise.
+No production default is changed. It preserves the original TAB, creates separate audio-inferred
+pitch labels for two disputed passages, and excludes those passages from the supported string/fret
+score. The five DI takes and all three 36-scene Out 3 capture sets are read only. The hardware
+captures reuse the same P1 performance, so they are paired conditions, not independent players.
+The four muted downstrokes in bar 6 are not pitched note labels.
+
+Run from `studio/` with the installed Studio interpreter. Set `TAB`, `DI`, and `QC` to the
+original authored text, five-take directory, and dated Bank 7 directory. Use a new external root.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
+mkdir -p "$E"/{base,cache,tmp,logs}
+export NUMBA_CACHE_DIR="$E/cache/numba" TMPDIR="$E/tmp"
+"$P" -m research.real_guitar_gt freeze "$TAB" "$DI" "$QC" "$E"
+"$P" -m research.real_guitar_gt_verify "$E"
+"$P" -m research.real_guitar_gt evaluate "$E"
+SCRIPT="$PWD/research/real_guitar_gt.py"
+(cd .. && git archive cb6621b studio | tar -x -C "$E/base")
+(cd "$E/base/studio" && PYTHONPATH="$PWD" "$P" "$SCRIPT" evaluate "$E" --base)
+```
+
+For each generated `mixes/<scene>.wav`, prepare `prepared/<scene>` using
+`python -m recording_timeline --input ... --title <scene> --bpm 90 --first-downbeat 0 --steps-per-beat 4`.
+Under the shared separation queue/lock, run `python -m stem_analysis separate` with the prepared
+manifest, `separated/<scene>`, `--model bs-roformer-sw-fixed-installed --targets guitar`.
+Rerun both evaluate commands with `--condition mix`. Incomplete manifests are not scored.
+The product master path obtains its native verified SW guitar route from the manifest;
+the base path consumes the same verified stem as an ordinary supplied guitar.
+The paired branch/commit, input/model hashes, and exact execution commands belong to the external
+report.
+
+```sh
+"$P" -m research.real_guitar_gt rescore "$E"
+"$P" -m research.real_guitar_gt rescore "$E" --base
+"$P" -m research.real_guitar_gt_report "$E"
+```
+
+`note-items.csv` and `NOTE-RESULTS.md` use only completed pairs. The onset tolerance is 50 ms,
+pitch tolerance 50 cents, and offset tolerance max(50 ms, 20% of the reference duration).
+The full offset label is the written gate, with a separate waveform-confirmed abrupt-cut
+sensitivity. The actual TAB MusicXML is parsed for exact position and technique cues.
+The optional `real_guitar_motion_replay.py` file can replay the failed round-three candidate
+policy from its historical source commit (502cf698) with the frozen model and this new DI only.
+It does not select thresholds or open the archived detector holdouts.

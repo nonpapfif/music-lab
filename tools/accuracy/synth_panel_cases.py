@@ -4,7 +4,7 @@ from dataclasses import asdict
 from functools import cache
 from pathlib import Path
 
-from .alias_cases import normalized_source
+from .alias_cases import midi_semantics, normalized_source
 from .core import digest, load
 from .paired_cases import paired_metrics
 from .studio_cases import basic_model, note_inputs, raw_metrics
@@ -36,15 +36,20 @@ def analyze(item, output, checkpoint_sha256, alias="synth", inject=False):
     track = result["tracks"][0]
     worker = output / "audio" / f"{alias}-tsumugi.json"
     identity = load(worker)["identity"] if worker.is_file() else {}
+    midi_kind = "raw_model_spans" if track["model_notes"] else "quantized_source_candidates"
     route = (
         result.get("synth_transcription_status") == "tsumugi_selected"
         and track["name"] == alias
         and track["transcription_backend"] == "tsumugi_and_spectrum"
-        and track["midi_kind"] == "raw_model_spans"
+        and track["midi_kind"] == midi_kind
         and track["sha256"] == item["source_sha256"]
         and identity.get("part") == "keyboard"
         and identity.get("source_sha256") == item["source_sha256"]
         and identity.get("model_sha256") == checkpoint_sha256
+        and identity.get("worker_sha256")
+        == digest(
+            Path(__file__).resolve().parents[2] / "studio/musiccopy/transcription/audio_worker.py"
+        )
     )
     return result, route
 
@@ -133,8 +138,10 @@ def synth_panel(ctx):
 
     @cache
     def projection(alias):
-        doc, route = analyze(fixture, ctx.output / "aliases" / alias, checkpoint, alias, ctx.inject)
-        return normalized_source(doc, alias, "synth"), route
+        output = ctx.output / "aliases" / alias
+        doc, route = analyze(fixture, output, checkpoint, alias, ctx.inject)
+        midi = midi_semantics(output / doc["tracks"][0]["midi_path"], alias, "synth")
+        return (normalized_source(doc, alias, "synth"), midi), route
 
     for alias in sorted(
         {

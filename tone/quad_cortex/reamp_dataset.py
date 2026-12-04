@@ -14,6 +14,8 @@ from numpy.typing import NDArray
 from pedalboard.io import AudioFile
 
 SAMPLE_RATE = 48_000
+ANALOG_ROUTE = "In 1 -> Out 3"
+DIGITAL_ROUTE = "USB 5 -> USB 3/4"
 
 
 def sha256(path: Path) -> str:
@@ -106,6 +108,9 @@ class ReampDataset:
         data = json.loads(manifest.read_text())
         if data["schema_version"] != 1:
             raise ValueError("Unsupported reamp dataset schema")
+        self.measurement_route = data.get("measurement_route", ANALOG_ROUTE)
+        if self.measurement_route not in (ANALOG_ROUTE, DIGITAL_ROUTE):
+            raise ValueError("Unsupported measurement route")
         self.inputs = {
             _text(key): AudioAsset.parse(root, value) for key, value in data["inputs"].items()
         }
@@ -127,7 +132,7 @@ class ReampDataset:
                     _text(capture[key])
                 if type(capture["latency_frames"]) is not int:
                     raise ValueError("Calibration latency is required")
-                if capture["master"] != 50 or capture["route"] != "In 1 -> Out 3":
+                if capture["master"] != 50 or capture["route"] != self.measurement_route:
                     raise ValueError("Unexpected QC measurement route or master level")
                 receipt = inside(root, capture["readback_receipt"])
                 if sha256(receipt) != capture["readback_receipt_sha256"]:
@@ -139,6 +144,23 @@ class ReampDataset:
                     ))
                     or tuple(Block.parse(block) for block in observed["blocks"]) != blocks):
                     raise ValueError("Readback receipt does not match capture")
+                if self.measurement_route == DIGITAL_ROUTE:
+                    for key in ("raw_stereo", "raw_stereo_sha256", "channel_reduction"):
+                        _text(capture[key])
+                    inside(root, capture["raw_stereo"])
+                    if (not re.fullmatch(r"[0-9a-f]{64}", capture["raw_stereo_sha256"])
+                        or type(capture["crop_start_frame"]) is not int
+                        or capture["crop_start_frame"] < 0
+                        or capture["channel_reduction"] not in ("identical_left", "mean")
+                        or any(observed[key] != capture[key] for key in (
+                            "raw_stereo", "raw_stereo_sha256", "crop_start_frame",
+                            "channel_reduction", "latency_frames"
+                        ))):
+                        raise ValueError("Digital capture provenance mismatch")
+                    if observed.get("catalog_plugin") != capture.get("catalog_plugin"):
+                        raise ValueError("Catalog plugin identity mismatch")
+                    if "catalog_plugin" in capture:
+                        _text(capture["catalog_plugin"])
             elif blocks or capture.get("readback_verified") is not False:
                 raise ValueError("Historical scenes cannot claim verified block parameters")
             row = Render(_text(item["id"]), kind, _text(item["input_id"]),
@@ -174,4 +196,25 @@ class ReampDataset:
             raise ValueError("Historical scene is test-only and requires explicit access")
         # Verify the actual played waveform as well as its recorded result.
         self.inputs[row.input_id].read()
-        return row.audio.read()
+        audio = row.audio.read()
+        if row.kind == "verified_reamp" and row.capture["route"] == DIGITAL_ROUTE:
+            capture = row.capture
+            raw = inside(self.root, capture["raw_stereo"])
+            if sha256(raw) != capture["raw_stereo_sha256"]:
+                raise ValueError("Raw stereo capture hash mismatch")
+            with AudioFile(str(raw)) as stream:
+                start = capture["crop_start_frame"]
+                if (stream.samplerate != SAMPLE_RATE or stream.num_channels != 2
+                    or start + row.audio.frames > stream.frames):
+                    raise ValueError("Raw stereo capture metadata mismatch")
+                stream.seek(start)
+                stereo = np.asarray(stream.read(row.audio.frames), dtype=np.float32)
+            if capture["channel_reduction"] == "identical_left":
+                if not np.array_equal(stereo[0], stereo[1]):
+                    raise ValueError("Stereo channels are not identical")
+                expected = stereo[:1]
+            else:
+                expected = np.mean(stereo, axis=0, keepdims=True, dtype=np.float32)
+            if not np.array_equal(audio, expected):
+                raise ValueError("Digital mono waveform does not match raw capture")
+        return audio

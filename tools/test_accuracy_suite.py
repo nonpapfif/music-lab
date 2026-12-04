@@ -5,6 +5,9 @@ import sys
 import tempfile
 import types
 import unittest
+import subprocess
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -19,9 +22,51 @@ from accuracy.refresh import (
 )
 from accuracy.studio_cases import chords, invalid_string_shape
 from accuracy.tone_cases import guitar_numeric_metrics
+import accuracy_suite as suite
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_parent_injection_exit_distinguishes_misses_and_worker_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, assets = root / "data", root / "assets"
+            data.mkdir()
+            assets.mkdir()
+            lock = root / "lock.json"
+            write(lock, {
+                "data": str(data), "assets": str(assets), "baseline_commit": "base"
+            })
+            args = types.SimpleNamespace(
+                data=data, assets=assets, inventory=False, full=False,
+                refresh_baseline=False, inject=True, area=["chords", "score-loss"]
+            )
+            for second_exit, second_failures, expected in (
+                (1, ["regression"], 1),
+                (2, [], 2),
+                (1, None, 2),
+                (1, [], 2),
+            ):
+                with self.subTest(second_exit=second_exit, second_failures=second_failures):
+                    def run(command, **kwargs):
+                        area = command[command.index("--worker") + 1]
+                        dest = Path(command[command.index("--output") + 1])
+                        code, failures = (
+                            (1, ["regression"]) if area == "chords"
+                            else (second_exit, second_failures)
+                        )
+                        if failures is not None:
+                            write(dest / "result.json", {"injected": True, "failures": failures})
+                        return subprocess.CompletedProcess(command, code)
+
+                    with (
+                        patch.object(suite, "LOCK", lock),
+                        patch.object(suite, "MODEL_FILES", ()),
+                        patch.object(suite.subprocess, "run", side_effect=run),
+                        patch.object(suite.subprocess, "check_output", return_value="head"),
+                        redirect_stdout(StringIO()),
+                    ):
+                        self.assertEqual(suite.run(args), expected)
+
     def test_full_and_fast_chord_cases_use_the_same_current_raw_analyzer(self):
         item = {
             "id": "raw-probe",

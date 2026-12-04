@@ -260,11 +260,13 @@ standalone song-agent key evidence, historical non-band accuracy, and 99th-fret
 bass shapes with unchanged MIDI pitches). Only new run artifacts can be written.
 The alias mutation drops one formerly matching raw track projection.
 
-The integration re-audit found that the parent command exits 1 even when an injection
-is missed. Inspect each area's `exit_code` in `summary.json` instead; exit 1 alone does
-not prove that all injected regressions were caught.
+At audited revision `009d491`, the parent returned 1 even if an injection was missed.
+The current parent distinguishes a caught regression from a missed injection or failed
+worker. Inspect each area's `exit_code` and metric-failure receipt in `summary.json`.
 Each area must publish a metric failure (exit 1); a successful mutation,
 input error, or missing receipt is not proof of sensitivity.
+The parent exits 1 only if every requested injection produces a metric failure receipt,
+and exits 2 if any injection is missed or lacks that evidence.
 
 For the original PR numbers see `accuracy-suite/REPORT.md`; for the measured
 trade-offs and first review corrections see `accuracy-suite/revision2/REPORT.md`.

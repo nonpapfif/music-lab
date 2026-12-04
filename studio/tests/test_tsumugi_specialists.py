@@ -167,6 +167,7 @@ def test_reanalysis_preserves_and_can_disable_opt_in(
             state = service.detail(key)
             assert state["status"] == "ready", state["error"]
             assert state[field] is selected
+            assert state["steps_per_beat"] == state["document"]["steps_per_beat"] == 4
             expected = "tsumugi_and_spectrum" if selected else "dsp"
             assert state["document"]["tracks"][0]["transcription_backend"] == expected
     finally:
@@ -197,6 +198,31 @@ def test_missing_requested_family_does_not_run_other_specialist(
             tsumugi_synth=True,
         )
     assert not worker.exists()
+    assert not (tmp_path / "out").exists()
+
+
+def test_missing_explicit_stem_rejected_before_session_import(
+    tmp_path: Path, recording: Path, worker: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "runs"
+    args = run_args(recording, library, "guitar")
+    assert main([*args, "--tsumugi-synth"]) == 1
+    assert "requires a synth stem" in capsys.readouterr().err
+    assert not list(library.glob("*/session.json"))
+    assert not worker.exists()
+    service = StudioService(library)
+    try:
+        with recording.open("rb") as mix, recording.open("rb") as stem:
+            with pytest.raises(ValueError, match="requires a synth stem"):
+                service.import_audio(
+                    Recording(recording.name, mix),
+                    [("guitar", Recording(recording.name, stem))],
+                    AnalysisOptions(tsumugi_synth=True),
+                )
+            assert mix.tell() == stem.tell() == 0
+        assert service.library() == []
+    finally:
+        service.jobs.close()
 
 
 def test_combined_opt_ins_keep_basic_pitch_for_unselected_bass(
@@ -436,8 +462,11 @@ def test_tsumugi_guitar_rejects_unsupported_technique_opt_in(
     library = tmp_path / "runs"
     names = ("rhythm-guitar", "digital-piano") if with_keys else ("rhythm-guitar",)
     args = run_args(recording, library, *names)
-    assert main([*args, "--tsumugi-guitar", f"--guitar-{cue}"]) != 0
+    with pytest.raises(SystemExit) as error:
+        main([*args, "--tsumugi-guitar", f"--guitar-{cue}"])
+    assert error.value.code == 2
     assert "these cues require Basic Pitch guitar notes" in capsys.readouterr().err
+    assert not list(library.glob("*/session.json"))
     assert not worker.exists()
     assert main([*args, "--tsumugi-guitar"]) == 0
     key = json.loads(capsys.readouterr().out)["session"]

@@ -1,8 +1,11 @@
 import argparse
 import hashlib
 import json
+import shutil
+import struct
 import subprocess
 import sys
+import wave
 from io import BytesIO
 from pathlib import Path
 from threading import Event
@@ -295,6 +298,7 @@ def test_cli_timeline_title_survives_reanalysis(tmp_path: Path, recording_flac: 
         assert revised["status"] == "ready", revised["error"]
         assert revised["prepared_reference"] is None
         assert revised["document"]["tempo"] == 135
+        assert revised["steps_per_beat"] == revised["document"]["steps_per_beat"] == 2
         assert revised["title"] == revised["document"]["title"] == title
         assert read(Path(result["source"])) == source
         request = ArrangementRequest(revised["revision"], presets()["two-keys"], [])
@@ -305,6 +309,58 @@ def test_cli_timeline_title_survives_reanalysis(tmp_path: Path, recording_flac: 
             key, "score.musicxml", rendered["arrangements"][-1]["id"]
         )
         assert ET.parse(later_score).findtext("work/work-title") == title
+    finally:
+        service.jobs.close()
+
+
+@pytest.mark.parametrize(
+    ("bpm", "requested_grid", "result_grid", "retain_clock"),
+    [(130, None, 4, False), (120, 2, 2, False), (120, 4, 4, True), (120, None, 4, True)],
+)
+def test_preupgrade_prepared_session_uses_effective_grid(
+    tmp_path: Path, bpm: int, requested_grid: int | None, result_grid: int, retain_clock: bool
+) -> None:
+    fixture = Path(__file__).parent / "fixtures" / "legacy_prepared_session"
+    legacy = read(fixture / "session.json")
+    key = legacy["id"]
+    library = tmp_path / "library"
+    folder = library / key
+    old_source = folder / legacy["source"]
+    old_source.parent.mkdir(parents=True)
+    shutil.copyfile(fixture / "session.json", folder / "session.json")
+    shutil.copyfile(fixture / "source.json", old_source)
+    reference = folder / legacy["inputs"]["mix"]
+    with wave.open(str(reference), "wb") as stream:
+        stream.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
+        stream.writeframes(b"".join(struct.pack("<h", (i % 200 - 100) * 40) for i in range(88200)))
+    assert (
+        hashlib.sha256(reference.read_bytes()).hexdigest()
+        == (legacy["prepared_reference"]["audio"]["sha256"])
+    )
+    mix = old_source.parent / read(old_source)["mix_path"]
+    mix.parent.mkdir()
+    shutil.copyfile(reference, mix)
+    original = old_source.read_bytes()
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        assert state["steps_per_beat"] == 2
+        assert state["document"]["steps_per_beat"] == 4
+        assert state["prepared_reference"]["timeline"]["steps_per_beat"] == 4
+        service.reanalyze(
+            key,
+            state["revision"],
+            AnalysisOptions("dsp", bpm=bpm, first_downbeat=0, steps_per_beat=requested_grid),
+        ).future.result(timeout=30)
+        revised = service.detail(key)
+        assert revised["status"] == "ready", revised["error"]
+        assert revised["revision"] == 2
+        assert revised["steps_per_beat"] == revised["document"]["steps_per_beat"] == result_grid
+        assert revised["document"]["tempo"] == bpm
+        assert bool(revised["prepared_reference"]) is retain_clock
+        if retain_clock:
+            assert revised["document"]["timeline"] == state["document"]["timeline"]
+        assert old_source.read_bytes() == original
     finally:
         service.jobs.close()
 
@@ -416,6 +472,7 @@ def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> No
         job.future.result(timeout=30)
         state = service.detail(job.key)
         assert state["status"] == "ready", state["error"]
+        assert state["steps_per_beat"] == state["document"]["steps_per_beat"] == 4
         assert state["document"]["first_downbeat"]["seconds"] == pytest.approx(0.125)
         service.render(job.key, ArrangementRequest(1, presets()["two-keys"], [])).future.result(
             timeout=60
@@ -447,6 +504,43 @@ def test_uploaded_audio_reanalysis_keeps_published_variant(tmp_path: Path) -> No
         with pytest.raises(KeyError):
             service.repo.analysis_file(job.key, first["analysis_id"], "../session.json")
         assert (old_source.parent / read(old_source)["tracks"][0]["midi_path"]).resolve().is_file()
+    finally:
+        service.jobs.close()
+
+
+@pytest.mark.parametrize("initial_grid", [None, 1, 2, 4])
+def test_reanalysis_inherits_saved_grid_and_accepts_explicit_change(
+    tmp_path: Path, recording_flac: Path, initial_grid: int | None
+) -> None:
+    service = StudioService(tmp_path / "library")
+    try:
+        with recording_flac.open("rb") as audio:
+            job = service.import_audio(
+                Recording(recording_flac.name, audio),
+                [],
+                AnalysisOptions("dsp", bpm=120, first_downbeat=0, steps_per_beat=initial_grid or 2),
+            )
+        job.future.result(timeout=30)
+        original = service.detail(job.key)
+        original_file = service.repo.folder(job.key) / original["source"]
+        expected = original_file.read_bytes()
+        if initial_grid is None:
+            # A legacy session may not save the grid field at all.
+            manifest = service.repo.folder(job.key) / "session.json"
+            state = read(manifest)
+            state.pop("steps_per_beat")
+            manifest.write_text(json.dumps(state))
+        for selected, grid in [(None, initial_grid or 2), (4, 4), (2, 2)]:
+            state = service.detail(job.key)
+            service.reanalyze(
+                job.key,
+                state["revision"],
+                AnalysisOptions("dsp", bpm=120, first_downbeat=0, steps_per_beat=selected),
+            ).future.result(timeout=30)
+            state = service.detail(job.key)
+            assert state["status"] == "ready", state["error"]
+            assert state["steps_per_beat"] == state["document"]["steps_per_beat"] == grid
+        assert original_file.read_bytes() == expected
     finally:
         service.jobs.close()
 

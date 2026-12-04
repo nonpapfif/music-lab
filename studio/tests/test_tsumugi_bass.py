@@ -319,6 +319,7 @@ def test_retry_inherits_saved_bass_source(tmp_path: Path, recording: Path, worke
         state = service.detail(key)
         assert state["status"] == "ready", state["error"]
         assert state["tsumugi_bass"] is True
+        assert state["steps_per_beat"] == state["document"]["steps_per_beat"] == 4
         assert state["document"]["tracks"][0]["transcription_backend"] == "tsumugi_and_spectrum"
     finally:
         service.jobs.close()

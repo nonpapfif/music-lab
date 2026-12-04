@@ -85,8 +85,8 @@ matching the executing component schema. Vocal schema 3 remains the normal
 calibration; a schema-2 calibration is not compatible. An explicit
 `--vocal-tune-calibration PATH` selects the schema-4 Tune opt-in in place of
 `--vocal-calibration`; the report retains its singer-dependent limitations.
-Use schema 3 for `--vocal-calibration` by convention: the current flag does not
-enforce the schema, and passing schema 4 through it also enables Tune.
+New runs require the corresponding calibration schema for each flag. Existing immutable
+schema-4 runs admitted under the old flag can resume with the identical saved options.
 
 ```sh
   --guitar-calibration /path/to/guitar_fx_model.json \
@@ -302,6 +302,9 @@ These runs reuse earlier separations; they are not fresh live-profile validation
 [#64](accuracy-claims-corrections.md#pr-64), [#66](accuracy-claims-corrections.md#pr-66)).** Parity
 means equality to standalone CLIs, not accuracy; their benchmark and provenance caveats carry over.
 The later audit did not rerun fresh full-song separation or verify canonical notes in synthesis
-context. A Tsumugi guitar run on a verified SW bundle can still carry guitar_from_mix=true; the
-agent currently does not pass the Tsumugi flags. The evaluation CLI creates its destination before
-validating --replay-run, so a corrected command needs a fresh destination.
+context. At audited revision `009d491`, a Tsumugi guitar run on a verified SW bundle could
+carry an incorrect `guitar_from_mix: true` marker. New Studio analyses mark only the actual
+verified Basic Pitch route; the song agent still does not pass the Tsumugi flags.
+The evaluation CLI now rejects an omitted `--replay-run` before creating the destination.
+A supplied nonexistent run path can still fail after output creation, so verify that the run
+contains its `run.json` manifest and use a fresh destination after such a failed attempt.

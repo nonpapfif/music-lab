@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, TypedDict
 
-from acoustic.transcription_instruments import validate_transcription_choices
+from acoustic.transcription_instruments import source_family, validate_transcription_choices
 from rearrange_studio.audit import AuditLog, safe_message
 from rearrange_studio.store import MAX_BYTES, Data, JobExecutor, RunRepository, SessionSummary, read
 from rearrange_studio.workflow import analyze, arrange, reviewed_source, staff_map
@@ -27,6 +27,7 @@ AUDIO = {
     ".mp4",
     ".webm",
 }
+DEFAULT_STEPS_PER_BEAT = 4
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,8 @@ class AnalysisOptions:
     bpm: float | None = None
 
     first_downbeat: float | None = None
-    steps_per_beat: int = 2
+    # Omission selects the new-session default, or retains a saved session's grid.
+    steps_per_beat: int | None = None
     prepared_reference: Data | None = None
     tsumugi_bass: bool | None = None
     synth_pitch_ranker: bool | None = None
@@ -65,7 +67,7 @@ class AnalysisOptions:
         )
         if self.backend not in {"dsp", "auto", "demucs", "demucs-6s"} or not 1 <= self.meter <= 16:
             raise ValueError("Invalid backend or meter.")
-        if self.steps_per_beat not in (1, 2, 4):
+        if self.steps_per_beat is not None and self.steps_per_beat not in (1, 2, 4):
             raise ValueError("Choose 1, 2 or 4 steps per beat.")
         if self.bpm is not None and not 4 <= self.bpm <= 300:
             raise ValueError("Tempo must be between 4 and 300.")
@@ -131,6 +133,16 @@ class StudioService:
     def import_reserved(
         self, key: str, mix: Recording, stems: list[tuple[str, Recording]], options: AnalysisOptions
     ) -> Job:
+        try:
+            options.validate()
+            if stems:
+                families = {source_family(name) for name, _ in stems}
+                for family in ("bass", "guitar", "synth", "keys"):
+                    if getattr(options, f"tsumugi_{family}") and family not in families:
+                        raise ValueError(f"Tsumugi {family} transcription requires a {family} stem")
+        except ValueError as exc:
+            self.audit.record(key, "import", "failed", backend=options.backend, error=exc)
+            raise
         title = (
             options.prepared_reference["title"]
             if options.prepared_reference
@@ -154,7 +166,6 @@ class StudioService:
             return path.name
 
         try:
-            options.validate()
             if len(stems) > 8:
                 raise ValueError("Supply at most eight aligned stems.")
             reference = copy_recording(mix, "reference")
@@ -170,7 +181,11 @@ class StudioService:
                 bpm=options.bpm,
                 meter=options.meter,
                 first_downbeat=options.first_downbeat,
-                steps_per_beat=options.steps_per_beat,
+                steps_per_beat=(
+                    options.prepared_reference["timeline"]["steps_per_beat"]
+                    if options.prepared_reference
+                    else options.steps_per_beat or DEFAULT_STEPS_PER_BEAT
+                ),
                 **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
                 **({"guitar_pull_off": True} if options.guitar_pull_off is True else {}),
@@ -219,16 +234,30 @@ class StudioService:
         state = self.jobs.state(key)
         if not state.get("inputs") or revision != state["revision"]:
             raise RuntimeError("Select an uploaded reference at its current revision.")
+        prepared = state.get("prepared_reference")
+        # Older API imports could save the requested grid instead of the active clock's grid.
+        previous = {
+            **state,
+            "steps_per_beat": (
+                prepared["timeline"]["steps_per_beat"]
+                if prepared
+                else state.get("steps_per_beat", 2)
+            ),
+        }
         settings = {
             "backend": options.backend,
             "meter": options.meter,
             "bpm": options.bpm,
             "first_downbeat": options.first_downbeat,
-            "steps_per_beat": options.steps_per_beat,
+            "steps_per_beat": (
+                options.steps_per_beat
+                if options.steps_per_beat is not None
+                else previous["steps_per_beat"]
+            ),
         }
 
-        if state.get("prepared_reference") and any(
-            state.get(name) != settings[name] for name in settings if name != "backend"
+        if prepared and any(
+            previous.get(name) != settings[name] for name in settings if name != "backend"
         ):
             # Keep the key: a null prepared clock still identifies prepared input.
             settings["prepared_reference"] = None

@@ -1,0 +1,89 @@
+{
+  "id": "a98e3904449f4f66bcb555eaf9bb1b44",
+  "title": "Clock",
+  "status": "ready",
+  "revision": 1,
+  "media": {
+    "Reference": "a3eeb6295d0b4a22a8c9016f8af0ee9a/audio/mix.wav"
+  },
+  "arrangements": [],
+  "error": null,
+  "inputs": {
+    "mix": "reference.wav",
+    "stems": {}
+  },
+  "backend": "dsp",
+  "bpm": 120,
+  "meter": 4,
+  "first_downbeat": 0,
+  "steps_per_beat": 2,
+  "prepared_reference": {
+    "recording_id": "68ee2934e53d66a01fc71cd00511d3f3b43d846f26151999dc976dc844384e11",
+    "timeline_revision": "b15612ffd76d58374b017958b9337a5e1e1075351f04058539c4d34d571ee70f",
+    "title": "Clock",
+    "audio": {
+      "duration_seconds": 2,
+      "sha256": "68ee2934e53d66a01fc71cd00511d3f3b43d846f26151999dc976dc844384e11"
+    },
+    "timeline": {
+      "tempo": 120,
+      "beats_per_bar": 4,
+      "steps_per_beat": 4,
+      "tempo_candidates": [],
+      "tempo_source": "user",
+      "first_downbeat": {
+        "method": "user",
+        "seconds": 0
+      },
+      "sections": [],
+      "section_basis": "fixture",
+      "bars": [
+        {
+          "bar": 1,
+          "kind": "measure",
+          "start": 0.0,
+          "end": 2.0,
+          "beats": [
+            0,
+            0.5,
+            1.0,
+            1.5
+          ],
+          "cell_starts": [
+            0.0,
+            0.125,
+            0.25,
+            0.375,
+            0.5,
+            0.625,
+            0.75,
+            0.875,
+            1.0,
+            1.125,
+            1.25,
+            1.375,
+            1.5,
+            1.625,
+            1.75,
+            1.875
+          ]
+        }
+      ]
+    }
+  },
+  "source": "a3eeb6295d0b4a22a8c9016f8af0ee9a/source.json",
+  "analysis_id": "a3eeb6295d0b4a22a8c9016f8af0ee9a",
+  "analyses": [
+    {
+      "id": "a3eeb6295d0b4a22a8c9016f8af0ee9a",
+      "revision": 1,
+      "midi": {
+        "mix": {
+          "path": "audio/mix-source.mid",
+          "kind": "quantized_source_candidates"
+        }
+      }
+    }
+  ],
+  "original_source": "a3eeb6295d0b4a22a8c9016f8af0ee9a/source.json"
+}

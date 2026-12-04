@@ -94,10 +94,13 @@ intended for keyboard mixtures, not a universal replacement for piano.
 
 The larger follow-up used 24 frozen, full-source Slakh test tracks with active
 guitar and keyboard references, balanced synth presence and AAC/Opus live-like
-conditions. The unchanged grouped keys route improved mean paired SDR by
-0.59 dB, SI-SDR by 6.61 dB (95% track-bootstrap CI +2.31 to +11.82 dB;
-19/24 wins), and active-reference SDR by 0.65 dB. On all 80 distinct held-out
-tracks from that test and two subsequent guitar-confirmation cohorts, the
+conditions. The unchanged grouped keys route improved mean paired per-second
+median SNR (reported as SDR, not museval BSS-eval) by 0.59 dB and median paired SI-SDR
+by 1.56 dB. Mean SI-SDR rose 6.61 dB (95% track-bootstrap CI +2.31 to +11.82 dB;
+19/24 wins), driven by nine near-silent default SW estimates; the other 15 tracks
+gain 0.38 dB SDR and 0.68 dB SI-SDR. Active-reference SDR improved 0.65 dB.
+See the [audit correction](../../docs/accuracy-claims-corrections.md#pr-59). On all 80 held-out renders (79 upstream songs)
+from that test and two subsequent guitar-confirmation cohorts, the
 descriptive mean gains were +0.70, +6.84 and +0.74 dB respectively (median
 paired SI-SDR +1.13 dB). These are virtual-instrument multitracks rendered
 with synthetic room, spill and crowd, not real isolated concert stems.

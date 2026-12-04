@@ -163,8 +163,8 @@ attack estimate over schema 3. All other effect estimates, thresholds, and harmo
 decisions retain schema-3 behavior. The original signal-only and schema-3 paths
 remain available.
 
-On 72 held-out separated clips, Tune F1 increased from 0 to 0.476 (5/16 positives,
-0/56 false positives). Tune attack MAE decreased from 0.290 to 0.132.
+On 72 held-out separated clips from eight singers, Tune F1 increased from 0 to 0.476
+(5/16 positives, 31% recall; 0/56 false positives on this test only). Tune attack MAE decreased from 0.290 to 0.132.
 Paired singer-bootstrap 95% improvement intervals were [0.222, 0.667] and
 [0.125, 0.189]. The detector missed all eight weak/medium attacks and eleven
 positives overall. Its evidence supports auditioning strong correction on
@@ -491,6 +491,11 @@ performer identities, and EGFxSet uses one physical guitar; we cannot
 claim player-disjoint performance or split EGFxSet by pickup as if
 pickups were independent instruments.
 
+**Correction (2026-12-04; [#51](../docs/accuracy-claims-corrections.md#pr-51)).**
+The re-audit verified disjoint audio identities, not performers or unseen settings:
+five IDMT settings recur across train/tune and 45 EGFxSet string/fret positions recur across
+test cohorts on different pickups. The headline scores were not rerun.
+
 The local experiment contains frozen source data manifests, official
 archive CRC receipts and audio/model hashes. Reuse the original
 round-3 data and rate-model artifact, including its fresh AU setting
@@ -756,6 +761,14 @@ With `--qc-sheet`, emitted names are checked against the licensed plugin-name an
 stock device-name columns; duplicated block names are disambiguated by plugin.
 Cabinet ordinal mapping, exact knob parity and hardware acoustic equivalence remain
 unverified. Do not infer the original pickup or exact rig from a level-invariant match.
+
+**Correction (2026-12-04; [#68](../docs/accuracy-claims-corrections.md#pr-68)).**
+`--qc-sheet` validation occurs after search and the four WAV writes: invalid paths or missing
+blocks can leave no `match.json` and require a fresh output folder. Explicit 10/6 position/distance
+grid steps are required for the measured validation; defaults 5/3 failed the 1 dB check (1.35 dB).
+Other invalid inputs may traceback and nonpositive grid steps are unchecked. Profile distances
+are proxies, not dial recovery or hardware parity; the validity re-audit did not rerun the
+headline numbers.
 
 The reusable evaluation is `research.guitar_tone2_evaluate`. The frozen measured asset
 is `cabs-refined-3.npz` in the external `guitar-tone-match-2` experiment directory. Its

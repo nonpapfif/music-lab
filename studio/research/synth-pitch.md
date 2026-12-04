@@ -2,7 +2,8 @@
 
 ## Scope and measured decision
 
-Keep the existing Basic Pitch synth thresholds and release refinement as default. Use an
+Keep the restored pre-#40 Basic Pitch synth admission and #47 release refinement as default.
+The ranker retains its original #40 admission thresholds (0.20/0.70/10). Use an
 explicit `--synth-pitch-ranker` for identified MiniFreak synth candidate work only.
 The selector considers the original pitch and ±12/±1 alternatives using independent harmonic
 and attack evidence plus local register/model context; it does not uniquely identify oscillator
@@ -83,3 +84,10 @@ the original frozen Slakh tempo/downbeat/grid and unchanged profile are replayed
 Use `make check` for Studio verification. The regular default does not enable these hypotheses.
 The evidence is synthetic audio rendered from known MIDI, not human-performed synth audio
 or a listening/rehearsal review.
+
+**Correction (2026-12-04; [#52](../../docs/accuracy-claims-corrections.md#pr-52),
+[#40](../../docs/accuracy-claims-corrections.md#pr-40)).** The 42 new patches replay the same
+five-note tuning phrase. Correct notes increase only 77 to 80 of 210 while total predictions fall
+456 to 300; register MAE is conditional and excludes three clips. Historical baseline figures used
+#40 admission, not the restored default. Reproduce frozen comparisons at the recorded revision;
+rebuilding caches at current HEAD measures a different baseline.

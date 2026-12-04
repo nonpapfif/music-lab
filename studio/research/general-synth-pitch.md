@@ -8,7 +8,7 @@ benchmark](synth-pitch.md), plus separate rows for the new synth engine and soun
 ## Data
 
 - Reuse the frozen Slakh2100 Redux validation/test keyboard and synth manifests from the
-  transcription ground-truth benchmark. Song identities remain disjoint. GM 38/39 entries
+  transcription ground-truth benchmark. The official Redux partitions are reused; one validation/test pair shares an underlying MSD song (see PR #40 audit). GM 38/39 entries
   in the cached song metadata are marked unrendered; do not substitute electric-bass
   stems and call them original synth bass sounds.
 - Reuse the prior MiniFreak tuning/test, controlled stress, and independent Round 3 actual
@@ -26,8 +26,8 @@ benchmark](synth-pitch.md), plus separate rows for the new synth engine and soun
 
 The benchmark data and receipts are external:
 `/Volumes/external/music/experiments/accuracy-20261203/synth-pitch-2/`.
-The report there records exact source, model, and manifest hashes. No training or
-selection sees the held-out metrics.
+The report there records exact source, model, and manifest hashes. Calibration uses designated
+tuning rows; the repeated generator and phrases limit content-independent validation.
 
 ## Reproduction
 
@@ -94,8 +94,11 @@ margin against the original pitch. Weak candidate suppression and timing adjustm
 are also enabled. The follow-up clip-level guard uses the 90th percentile of the best
 legal logit (at least 1.5), retained fraction (at least .1), and median original note
 duration (at most 1.0 s). Otherwise the original release-refined note list is returned.
-This guard was confirmed on a new 118-item split: onset 0.491→0.589, conditional paired
-register MAE 2.870→2.546. The release path, other instrument families and input audio are unchanged.
+The historical 118-item confirmation (shared generator and tuning phrase) measured onset
+0.491→0.589 and conditional paired register MAE 2.870→2.546. The corresponding
+common-reference register interval crosses zero. The opt-in keeps its original #40 admission
+and release path even when the guard abstains; the ordinary default admission was restored
+separately. Other instrument families and input audio are unchanged.
 
 Reproduce the follow-up with `research.general_synth_pitch guard "$D/tune-cache"
 "$D/routed/calibration.json" "$D/guarded"`. Use the frozen `fresh-slakh-tracks.json`
@@ -104,11 +107,17 @@ with `--seed-offset 40000` into `dexed-fresh-test` and `surge-fresh-test`, then 
 `research.general_synth_data "$E" "$D" fresh-manifest`. Collect `fresh-test.json`, then evaluate
 using `guarded/calibration.json`; do not use the preceding test metrics for selection.
 
-The independent new-engine mixture was actually separated with the pinned Mega53 model in the
+The previously tested new-engine mixture was actually separated with the pinned Mega53 model in the
 shared exclusive window. On 14 aligned separated slices, the guarded decoder increased onset F1
 from 0.391 to 0.854 (paired cluster interval +0.328 to +0.586) and reduced paired conditional
-register MAE from 2.995 to 0.857 semitones (interval -3.343 to -1.010). No adverse subset
-interval was established in the fresh confirmation or the separated engine test.
+register MAE from 2.995 to 0.857 semitones (interval -3.343 to -1.010). The separated slices reuse earlier test items; this is not new-content confirmation.
 The clean Slakh scores and re-rendered human MIDI bass tests remain distinct from actual separated
 plugin renders; the cached GM38/39 Slakh entries were unrendered. Human listening, real keyboard
 performances and broader arrangement confirmation are still pending.
+
+**Correction (2026-12-04; [#60](../../docs/accuracy-claims-corrections.md#pr-60),
+[#40](../../docs/accuracy-claims-corrections.md#pr-40)).** Thirty-six Surge/Dexed renders from the
+tuning generator account for 59% of the gain. Forty MiniFreak clips reuse the tuning phrase (correct
+notes 93 to 92); Slakh loses 103 correct notes and lead/pad F1 is flat. The shared-reference
+register interval is −0.492 to +0.025. Human-MIDI bass is sequenced MIDI rendered with plugins, not
+human playing. Reproduce historical caches at the original recorded revision.

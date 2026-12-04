@@ -85,6 +85,8 @@ matching the executing component schema. Vocal schema 3 remains the normal
 calibration; a schema-2 calibration is not compatible. An explicit
 `--vocal-tune-calibration PATH` selects the schema-4 Tune opt-in in place of
 `--vocal-calibration`; the report retains its singer-dependent limitations.
+Use schema 3 for `--vocal-calibration` by convention: the current flag does not
+enforce the schema, and passing schema 4 through it also enables Tune.
 
 ```sh
   --guitar-calibration /path/to/guitar_fx_model.json \
@@ -295,3 +297,11 @@ stages exact copies of prior local stems. It validates input identity, each
 model job and raw-manifest identity, delivered FLAC SHA-256 and sample clock,
 then measures the delivered-layer map and validates the new v1 bundle.
 These runs reuse earlier separations; they are not fresh live-profile validation.
+
+**Correction (2026-12-04; [#45](accuracy-claims-corrections.md#pr-45),
+[#64](accuracy-claims-corrections.md#pr-64), [#66](accuracy-claims-corrections.md#pr-66)).** Parity
+means equality to standalone CLIs, not accuracy; their benchmark and provenance caveats carry over.
+The later audit did not rerun fresh full-song separation or verify canonical notes in synthesis
+context. A Tsumugi guitar run on a verified SW bundle can still carry guitar_from_mix=true; the
+agent currently does not pass the Tsumugi flags. The evaluation CLI creates its destination before
+validating --replay-run, so a corrected command needs a fresh destination.

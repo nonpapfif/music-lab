@@ -133,3 +133,9 @@ group-bootstrap percentile interval (5,000 replicates, seed 20261203).
 
 The round report and provenance receipts live in the external experiment folder.
 No audio, annotations, environments, or experiment outputs are committed.
+
+**Correction (2026-12-04; [#49](../../docs/accuracy-claims-corrections.md#pr-49)).** The three
+retrospective progression refits gain +1.0, +10.7 and +18.8 pp on majmin; they do not test shipped
+weights on unseen songs. On the player-split rows oracle majority-chord majmin is 36.20%, candidate
+43.40%; constant tonic root is 38.89% vs master 28.53%. The DSP multi-stem result uses 24 Slakh
+tracks with MIDI-derived labels.

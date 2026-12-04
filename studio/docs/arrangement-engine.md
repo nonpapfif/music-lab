@@ -197,3 +197,20 @@ The metric records use distinct `families` and `sources` namespaces; aggregate `
 The real residual stem does not identify independent ground-truth tracks, so its pooled
 score is not proof that each source melody was recovered. Neither metric establishes
 musical fidelity by ear.
+
+**Correction (2026-12-04; [#38](../../docs/accuracy-claims-corrections.md#pr-38),
+[#41](../../docs/accuracy-claims-corrections.md#pr-41),
+[#46](../../docs/accuracy-claims-corrections.md#pr-46),
+[#47](../../docs/accuracy-claims-corrections.md#pr-47),
+[#48](../../docs/accuracy-claims-corrections.md#pr-48),
+[#67](../../docs/accuracy-claims-corrections.md#pr-67)).** The 24-track non-band recall gain 37.67%
+to 85.27% is near the metric ceiling of 87.22%.
+The 1,188 unchanged core decisions compare with the core-only candidate (176 differ from
+cb6621b). Of the GuitarSet +0.160 rhythm onset F1 gain, +0.111 comes from grid4;
++0.049 is the rhythm fix. Real development excerpt ratios are recall-only, and ZERO
+attack support fell 0.89 to 0.59. The reused 70-stem Slakh study shows keys gains mainly
+in recall; chord Jaccard is conditional on matched groups and synth gains concentrate in a few
+items. The reused 32 synth release study supports small final-part offset gains, not established
+raw-stage or duration gains. TAB exact string/fret is conditional; see the benchmark.
+Synth-pad/digital-piano cover behavior is retained; synth-lead also lacks native synth fit.
+Named strings/brass are not harmonic inputs.

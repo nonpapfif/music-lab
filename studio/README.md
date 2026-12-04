@@ -72,9 +72,9 @@ tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/
 for the held-out precision and abstention rates. No default output changes.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
-harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and
-release estimator remain the default: the selector improved the independent MiniFreak
-render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
+harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder (restored pre-#40 admission with #47 release
+tracking) remains the default. The selector improved onset F1 on new MiniFreak patches
+playing the tuning phrase, mostly by removing false notes, but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
 for the split, commands, measured limitations and review status.
 The [guitar mixture benchmark](research/guitar-mix-notes.md) measures those
 raw notes after default guitar separation on controlled, independently annotated
@@ -84,9 +84,12 @@ The [live-condition benchmark](research/live-transcription.md) adds paired room,
 spill and codec ablations, and replays aligned cached separator outputs.
 
 For other synth material, `--synth-pitch-combined` selects a separate calibrated
-waveform/neural timing and register combiner with clip-level abstention. The independent
-118-item guard confirmation improved onset F1 (0.491 to 0.589) and conditional register
-MAE (2.870 to 2.546 semitones). It remains opt-in pending broader real-song verification. See [general synth pitch accuracy](research/general-synth-pitch.md).
+waveform/neural timing and register combiner with clip-level abstention. The historical
+118-item confirmation (reused phrases/generator) improved onset F1 (0.491 to 0.589), mostly
+through deleting notes; the shared-reference register interval crosses zero. Both opt-ins
+retain their original calibrated admission seed. See
+[general synth pitch accuracy](research/general-synth-pitch.md) and the
+[December 4 claim corrections](../docs/accuracy-claims-corrections.md).
 
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local

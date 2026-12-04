@@ -11,10 +11,17 @@ import mido
 import soundfile as sf
 
 from arrangement.allocation import arrange
-from arrangement.domain import Record, performing_parts
+from arrangement.domain import (
+    InstrumentSetup,
+    Performer,
+    Record,
+    keyboard_setup_candidates,
+    performing_parts,
+)
 from arrangement.engine import render_arrangement
 from arrangement.percussion_parts import performed_bars
 from arrangement.score.export import MACHINE_GUIDE_NOTICE
+from arrangement.score.markings import publish_score_chart
 from research.rehearsal_package import (
     copy_arrangement,
     proposed_cues_with_guide_notice,
@@ -32,28 +39,45 @@ def physical(rows: list[Record]) -> dict[tuple[str, int], tuple]:
     }
 
 
-def minifreak_bars(rows: list[Record]) -> dict[str, set[int]]:
-    bars: dict[str, set[int]] = {}
+def named_keyboard_setups(
+    profile: Record, rows: list[Record]
+) -> dict[tuple[str, int], InstrumentSetup]:
+    """Recover the performed physical setup from the saved profile and decision ledger."""
+    roster = {
+        player["id"]: Performer.from_record(player).setups for player in performing_parts(profile)
+    }
+    bars = {}
     for (player, bar), row in performed_bars(rows).items():
-        if row.get("equipment") == "MiniFreak" and row["instrument"] == "synth":
-            bars.setdefault(player, set()).add(bar)
+        if row["instrument"] not in {"keys", "synth"}:
+            continue
+        candidates = keyboard_setup_candidates(roster[player], row)
+        if not candidates:
+            raise ValueError(f"Missing performed setup in saved profile: {player}, bar {bar}")
+        if not any(setup.max_key_span is not None for setup in candidates):
+            continue
+        limits = {(s.low, s.high, s.polyphony, s.max_key_span) for s in candidates}
+        if len(limits) != 1:
+            raise ValueError(f"Ambiguous performed keyboard setup: {player}, bar {bar}")
+        bars[player, bar] = candidates[0]
     return bars
 
 
 def span_stats(variant: Path, review: Record) -> Record:
     """Count written sounding slices and realized grid cells, including holds."""
-    assigned = minifreak_bars(review["decisions"])
+    assigned = named_keyboard_setups(review["profile"], review["decisions"])
     spans: list[int] = []
     violations = []
     outside = 0
     for index, player in enumerate(performing_parts(review["profile"]), 1):
-        if player["id"] not in assigned:
+        if not any(name == player["id"] for name, _ in assigned):
             continue
         xml = ET.parse(variant / f"parts/P{index}.musicxml")
         for measure in xml.findall("./part/measure"):
             bar = int(measure.attrib["number"])
-            if bar not in assigned[player["id"]]:
+            setup = assigned.get((player["id"], bar))
+            if setup is None:
                 continue
+            assert setup.max_key_span is not None
             position = previous = 0
             attacks: dict[int, list[tuple[int, int]]] = {}
             for item in measure:
@@ -80,23 +104,30 @@ def span_stats(variant: Path, review: Record) -> Record:
                 pitches = sorted({pitch for _, pitch in active})
                 span = pitches[-1] - pitches[0]
                 spans.append(span)
-                if span > 36:
+                if span > setup.max_key_span:
                     violations.append([player["id"], bar, tick, pitches])
-                outside += int(any(not 36 <= pitch <= 84 for pitch in pitches))
-    grid_spans = [
-        max(cell) - min(cell)
+                outside += int(any(not setup.low <= pitch <= setup.high for pitch in pitches))
+    grid = [
+        (cell, assigned[player, bar])
         for (player, bar), row in performed_bars(review["decisions"]).items()
-        if bar in assigned.get(player, set())
+        if (player, bar) in assigned
         for cell in row["cells"]
         if cell
     ]
+    grid_spans = [max(cell) - min(cell) for cell, _ in grid]
     return {
         "xml_slices": len(spans),
         "xml_over_span": len(violations),
         "xml_max_span": max(spans, default=0),
-        "xml_outside_band_live_range": outside,
+        "xml_outside_declared_range": outside,
         "xml_violations": violations,
-        "grid_over_span": sum(span > 36 for span in grid_spans),
+        "grid_over_span": sum(
+            setup.max_key_span is not None and span > setup.max_key_span
+            for span, (_, setup) in zip(grid_spans, grid, strict=True)
+        ),
+        "grid_outside_declared_range": sum(
+            any(not setup.low <= pitch <= setup.high for pitch in cell) for cell, setup in grid
+        ),
         "grid_max_span": max(grid_spans, default=0),
     }
 
@@ -143,7 +174,15 @@ def replay_variant(variant: Path, output: Path) -> Record:
         if MACHINE_GUIDE_NOTICE not in cues.read_text():
             cues.write_text(proposed_cues_with_guide_notice(cues.read_text()))
     spans = span_stats(output, report)
-    if spans["xml_over_span"] or spans["grid_over_span"] or spans["xml_outside_band_live_range"]:
+    if any(
+        spans[key]
+        for key in (
+            "xml_over_span",
+            "grid_over_span",
+            "xml_outside_declared_range",
+            "grid_outside_declared_range",
+        )
+    ):
         raise ValueError(f"MiniFreak is still outside the playable limits: {output}")
     receipt = score_receipt(output)
     chart_rows = verify_chart(output)
@@ -179,7 +218,7 @@ def publish_song(qa_receipt: Path, original_packages: Path, output: Path) -> Rec
     output.mkdir(parents=True)
     arrangement = output / "arrangement"
     result = replay_variant(variant, arrangement)
-    shutil.copyfile(arrangement / "chord-chart.md", output / "chord-chart.md")
+    publish_score_chart(arrangement, output / "chord-chart.md")
     (output / "minifreak-cover.md").write_text(
         synth_cover_sheet(read(arrangement / "review.json")["decisions"])
     )

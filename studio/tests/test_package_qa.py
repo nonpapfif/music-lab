@@ -13,10 +13,10 @@ from arrangement.engine import render_arrangement
 from arrangement.nonband_cover import note_events, reduce_into
 from arrangement.score.clock import ScoreClock
 from arrangement.score.export import cue_sheet, score_xml
-from arrangement.score.markings import chord_chart
+from arrangement.score.markings import chord_chart, publish_score_chart
 from arrangement.score.performance import sounding_events
 from rearrange_studio.workflow import arrange as arrange_variant
-from research.package_qa_replay import verify_chart
+from research.package_qa_replay import replay_variant, span_stats, verify_chart
 from research.rehearsal_package import copy_arrangement, proposed_cues_with_guide_notice
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,3 +218,84 @@ def test_sleepwalk_intro_machine_guide_notice(tmp_path: Path) -> None:
     assert labeled.index("machine allocation") < labeled.index("Rest first")
     assert "Rest first" in labeled
     assert "represent the machine allocation" in (tmp_path / "cues.md").read_text()
+
+
+@pytest.mark.parametrize("instrument", ["keys", "synth"])
+@pytest.mark.parametrize("field", ["model", "equipment"])
+@pytest.mark.parametrize("alias", ["MiniFreak", "Arturia MiniFreak"])
+def test_declared_minifreak_aliases_are_enforced_and_audited(
+    tmp_path: Path, instrument: str, field: str, alias: str
+) -> None:
+    profile = keys_profile(synth=False)
+    player = profile["players"][0]
+    player.update(instrument=instrument, range=[36, 84], polyphony=6)
+    player[field] = alias
+    cells = [[42, 80]] * 16
+    part = phrase(cells, [[]] + cells[1:])
+    part["instrument"] = instrument
+    source = source_for(part)
+    report = render_arrangement(source, profile, tmp_path)
+    stats = span_stats(tmp_path, report)
+    assert stats["xml_slices"] > 0
+    assert stats["xml_over_span"] == stats["grid_over_span"] == 0
+    assert stats["xml_max_span"] <= 36
+    track = next(t for t in mido.MidiFile(tmp_path / "guide.mid").tracks if t.name == "Keys")
+    assert len([m for m in track if m.type == "note_on" and m.velocity]) == 1
+
+
+def test_anonymous_synth_keeps_wider_register(tmp_path: Path) -> None:
+    profile = keys_profile(synth=False)
+    profile["players"][0].update(instrument="synth", range=[36, 84], polyphony=6)
+    cells = [[42, 80]] * 16
+    source = source_for(phrase(cells, [[]] + cells[1:]))
+    report = render_arrangement(source, profile, tmp_path)
+    assert report["decisions"][0]["cells"] == cells
+    assert span_stats(tmp_path, report)["xml_slices"] == 0
+
+
+@pytest.mark.parametrize("alternate", [False, True])
+def test_replay_accepts_shifted_register_and_recovers_selected_setup(
+    tmp_path: Path, alternate: bool
+) -> None:
+    profile = keys_profile(synth=False, simplify=False)
+    player = profile["players"][0]
+    player.update(instrument="synth", model="MiniFreak", range=[48, 96], polyphony=6)
+    if alternate:
+        # Same visible descriptors, two different registers; only the second can play 88.
+        player.update(range=[36, 84], alternates=[{"instrument": "synth", "range": [48, 96]}])
+    cells = [[88]] * 16
+    source = source_for(phrase(cells, [[]] + cells[1:]))
+    variant = tmp_path / "variant"
+    report = render_arrangement(source, profile, variant)
+    if alternate:
+        assert report["decisions"][0]["setup_index"] == 1
+    assert report["decisions"][0]["cells"] == cells
+    for name, record in (("source", source), ("profile", profile)):
+        (variant / f"{name}.json").write_text(json.dumps(record))
+    result = replay_variant(variant, tmp_path / "delivery")
+    assert result["after"]["xml_slices"] > 0
+    assert result["after"]["xml_outside_declared_range"] == 0
+    assert result["after"]["grid_outside_declared_range"] == 0
+    assert result["after"]["xml_max_span"] == 0
+
+
+def test_group_publishers_use_the_canonical_score_chart(tmp_path: Path) -> None:
+    # Group A Kanden and Group B The Moment have score events absent in the ensemble list.
+    variant = tmp_path / "producer"
+    variant.mkdir()
+    source = source_for(phrase([[60]] * 16, [[]] * 16))
+    source["chords"] = [{"bar": 1, "step": 12, "symbol": "Abm"}]
+    source["ensemble_chord_candidates"] = []
+    (variant / "source.json").write_text(json.dumps(source))
+    chart = chord_chart(source)
+    canonical = variant / "chord-chart.md"
+    canonical.write_text(chart)
+    # Both external delivery paths use this API; a canonical file takes precedence.
+    for group in ("a", "b"):
+        destination = tmp_path / f"group-{group}.md"
+        publish_score_chart(variant, destination)
+        assert destination.read_bytes() == canonical.read_bytes()
+        assert "| 1 | 12 | Abm |" in destination.read_text()
+    canonical.unlink()
+    publish_score_chart(variant, tmp_path / "legacy.md")
+    assert (tmp_path / "legacy.md").read_text() == chart

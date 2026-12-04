@@ -346,3 +346,14 @@ per-capture hardware readbacks. The eight 7A reference scenes have acoustic scor
 Switch-class, native-proxy name, single-mic and conditional nominal dial comparisons are
 not proof of device, effect algorithm or dial equivalence. Per-item results are in
 `tone-items.csv` and `tone-comparison.json`; `TONE-RESULTS.md` aggregates complete pairs.
+
+## Independent DI renders for guitar note transcription
+
+`research.qc_heavy_render` reads the prior frozen Guitar-TECHS official P3
+direct-input/MIDI pairs and verifies hashes. It renders matched nominal clean,
+crunch/drive and high-gain classes with the installed Archetype Nolly X AU, and
+additional clean/high-gain delay/reverb renditions with Pedalboard. The original
+DI and all labels stay unchanged. Run from Tone with a new external output folder;
+see the [Studio experiment instructions](../../studio/research/README.md#effects-heavy-isolated-guitar-decoder).
+Actual AU parameter readbacks, binary hash, effect settings and render hashes
+are saved in the manifest. The renderer does not control QC hardware.

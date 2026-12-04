@@ -1,12 +1,15 @@
 """Tests for the held-out scoring contract, without a plugin or hardware."""
 
 import unittest
+from unittest.mock import Mock
 
 import numpy as np
 
 from guitar_tone_features import RATE
+from guitar_tone_match2 import Rig
 from research.tone_real_targets import score
 from research.tone_real_targets_compare import level_match
+from research.tone_real_targets_fuzz import render_candidate
 from research.tone_real_targets_summary import aggregate
 
 
@@ -61,3 +64,19 @@ class ToneRealTargetTests(unittest.TestCase):
         self.assertEqual(result["delta"]["n"], 2)
         self.assertEqual(result["delta"]["clusters"], 1)
         self.assertEqual(result["wins"], 1)
+
+    def test_fuzz_candidate_preserves_baseline_and_cabinet(self) -> None:
+        original = Rig(family="cory:Snob+drive", cab="nolly:Crunch", drive=40.)
+        di = self.low.astype(np.float32) * .1
+        renderer = Mock()
+        renderer.fixed.return_value = (original, di)
+        render_candidate(renderer, original, di, 0)
+        self.assertIs(renderer.fixed.call_args.args[0], di)
+        self.assertEqual(renderer.fixed.call_args.args[1], original)
+        render_candidate(renderer, original, di, 25)
+        clipped, rig = renderer.fixed.call_args.args
+        self.assertEqual(rig.family, "nolly:Clean")
+        self.assertEqual(rig.cab, original.cab)
+        self.assertEqual(rig.drive, 0)
+        self.assertAlmostEqual(float(np.mean(clipped**2)), float(np.mean(di**2)), delta=1e-8)
+        self.assertFalse(np.allclose(clipped, di))

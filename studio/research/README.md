@@ -216,3 +216,13 @@ check the diagnostic split, then evaluate the test split once:
 The scorer refuses to overwrite an existing split receipt. Retain the per-item
 results and failed gates as well as improvements. Synthetic source mixing and
 MIDI command labels cannot establish actual live concert or instrument accuracy.
+
+The December 4 confirmation on 18 new mixtures (six held-out independent
+backing/keyboard song contexts, each under three conditions) failed the joint
+release gate. Individual Mega targets improved mean grouped waveform SDR by
+3.28 dB (95% paired context-bootstrap CI +1.62 to +4.97 dB), but raw note F1
+changed from 44.79% to 44.95% (+0.16 pp, CI -15.62 to +16.59 pp). All 18 core
+route pairs were identical in model identity, delivered audio hashes, raw notes,
+events and decoder provenance. These mixes use public source-MIDI Slakh
+key/synth stems, MUSDB backing and GuitarSet guitar; no actual MiniFreak or
+concert transfer was verified. No route or default was added or changed.

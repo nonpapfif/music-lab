@@ -320,3 +320,43 @@ was used for tuning. Slakh-only comparisons to the best factory were inconclusiv
 the stronger Surge gains do not establish exact real-song synthesis or user
 perceptual preferences. The detailed external REPORT.md retains paired intervals,
 per-item evidence, note metrics, raw source/target/license hashes and limits.
+
+## Real-target tone transfer (read-only)
+
+The December 4 real-target experiment uses the frozen paths, file hashes, factory
+bank and prior 8–12 s receipt settings in
+`/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/frozen.json`.
+Run from `tone/` using the locked runtime including the measurements group. Keep
+all outputs and temporary files on external storage. No new hardware capture,
+separation, or paid inference is needed.
+
+```sh
+work=/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets
+previous="$(dirname "$work")"
+python -m research.tone_real_targets "$work" guitar --kind qc
+python -m research.tone_real_targets "$work" earlier-transfer
+python -m research.tone_real_targets "$work" transfer
+python -m research.tone_real_targets "$work" guitar --kind song
+python -m research.tone_real_targets_compare "$work" blind
+python -m research.tone_real_targets "$work" synth
+python -m research.tone_real_targets "$work" synth --manifest frozen-wasure.json
+python -m research.tone_real_targets_compare "$work" wasure-prior
+python -m research.tone_real_targets_compare "$work" prior-qc --previous "$previous"
+python -m research.tone_real_targets_compare "$work" historical-freeze --previous "$previous"
+python -m research.tone_real_targets_compare "$work" historical-score
+python -m research.tone_real_targets_summary "$work"
+```
+
+Use a new root with the frozen inputs and manifests for a full repeat; never
+overwrite previous search outputs or the historical freeze. The guitar and
+MiniFreak commands use the product CLI and record the exact invocation per item.
+The transfer arm reopens fixed settings on a different window of the user's DI
+and comparison QC recording, without optimizing against that window. Two-window
+selection uses only the original profile objective on its two fit windows.
+The blinded real-song comparison replays v2 and factory default using the same
+P1 exercise as the archived scene capture; the reference remains an estimated
+guitar stem, not the same performance. See the external FROZEN.md, REPORT.md,
+TABLES.md and metrics.json for data, denominators, score settings and limitations.
+The spectral transport metric is withheld from search but shares broad spectral
+information with the search objective. A dominant peak agreement is not note F1
+and a level-matched audition package is not a listening result.

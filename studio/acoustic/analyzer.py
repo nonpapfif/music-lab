@@ -90,6 +90,13 @@ class AudioAnalyzer:
             )
             if enabled
         }
+        if stems:
+            families = {transcription_family(name) for name in stems}
+            for required_family in requested:
+                if required_family not in families:
+                    raise ValueError(
+                        f"Tsumugi {required_family} transcription requires a {required_family} stem"
+                    )
         if tsumugi_bass:
             validate_bass_assets()
         if synth_pitch_combined and (backend == "dsp" or self.transcriber is not None):
@@ -275,7 +282,7 @@ class AudioAnalyzer:
                 tsumugi_spans=specialist_spans.get(name),
                 residual_comparison=residual_comparison,
                 model_spans=prefetched.get(name),
-                guitar_from_mix=name in mixed_guitars,
+                guitar_from_mix=name in mixed_guitars and name not in specialist_spans,
                 # A supplied stem alone is not proof of isolation: the song agent
                 # supplies separator outputs through the same interface.
                 dedicated_guitar=(
@@ -333,7 +340,11 @@ class AudioAnalyzer:
                     **track_evidence(result),
                     **(
                         {"guitar_from_mix": True}
-                        if model is not None and name in mixed_guitars
+                        if (
+                            model is not None
+                            and name in mixed_guitars
+                            and result["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
+                        )
                         else {}
                     ),
                     "mix_relative_rms_db": round(_db(x[:n]) - mix_db, 2),

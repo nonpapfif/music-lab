@@ -196,9 +196,10 @@ isolated and separated tonal lead/pad clips; piano/organ results vary by patch. 
 GuitarSet/Slakh comparisons are threshold-held-out, not verified training-independent.
 Selecting Tsumugi does not itself change the Basic Pitch default, stem audio, layer IDs,
 arrangement base roles or other tracks. The historical synth comparator used the PR #40
-admission; see the corrected baseline above. Verified SW Tsumugi guitar can still carry
-`guitar_from_mix: true` despite not using the specialized Basic Pitch decoder; the marker
-alone does not prove which decoder ran. Keep Basic Pitch for separated guitar: on three
+admission; see the corrected baseline above. At audited revision `009d491`, verified SW Tsumugi
+guitar could incorrectly carry `guitar_from_mix: true`. New analyses mark only the actual
+specialized Basic Pitch route; check the backend in historical receipts.
+Keep Basic Pitch for separated guitar: on three
 retrospective verified SW outputs master `8dc32be` scores 0.503/0.346 versus stock Tsumugi 0.197/0.178.
 MuScriptor remains research-only. Select one synth decoder; Tsumugi guitar can use
 optional guitar-string evidence but not the Basic Pitch-validated technique cues.

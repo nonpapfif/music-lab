@@ -7,6 +7,7 @@ import csv
 import json
 import os
 import re
+import zipfile
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields, replace
@@ -548,15 +549,40 @@ CAB_NAMES = {f"nolly:{amp}": f"Nolly Cab {i+1} (M) & (ST)"
 PRE_NAMES = {"nolly": ("Nolly Compressor", "Nolly Overdrive-1"),
              "cory": ("Cory Wong The 4th Position Compressor", "Cory Wong The Tuber"),
              "tim": ("Compressor", "Overdrive")}
+LICENSED = {"nolly": "Archetype: Nolly X", "cory": "Archetype: Cory Wong X",
+            "tim": "Archetype: Tim Henson X"}
 
 
-def qc_candidates2(rig: Rig, sheet: Path) -> dict[str, Any]:
+def load_qc_sheet(sheet: Path) -> frozenset[tuple[str, str]]:
+    """Validate every block the search can emit; retain a snapshot for reporting."""
     with (sheet/"QC_4.1.1_Plugins.csv").open(encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
-    by_name = {(r["QC Block"], r["Required Plugin"]) for r in rows}
-    licensed = {"nolly": "Archetype: Nolly X", "cory": "Archetype: Cory Wong X",
-                "tim": "Archetype: Tim Henson X"}
-    plugin = licensed[FAMILIES[rig.family].plugin]
+        reader = csv.DictReader(f)
+        if not {"QC Block", "Required Plugin"}.issubset(reader.fieldnames or []):
+            raise ValueError("Missing QC Block or Required Plugin column in QC plugin sheet")
+        by_name = {(r["QC Block"], r["Required Plugin"]) for r in reader}
+    with (sheet/"Devices.csv").open(encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if "Name" not in (reader.fieldnames or []):
+            raise ValueError("Missing Name column in QC device sheet")
+        by_name.update((r["Name"], "") for r in reader)
+    required = (
+        {(name, LICENSED[FAMILIES[family].plugin]) for family, name in AMP_NAMES.items()}
+        | {(name, LICENSED[cab.split(":")[0]]) for cab, name in CAB_NAMES.items()}
+        | {(name, LICENSED[key]) for key, names in PRE_NAMES.items() for name in names}
+        | {(name, LICENSED["nolly"])
+           for name in ("Nolly Graphic-9", "Nolly Delay-2", "Nolly Reverb")}
+        | {("Vintage Chorus", "")}
+    )
+    missing = required - by_name
+    if missing:
+        name, plugin = min(missing)
+        raise ValueError(f"Missing QC block: {name} ({plugin})")
+    return frozenset(by_name)
+
+
+def qc_candidates2(rig: Rig, sheet: Path | frozenset[tuple[str, str]]) -> dict[str, Any]:
+    by_name = load_qc_sheet(sheet) if isinstance(sheet, Path) else sheet
+    plugin = LICENSED[FAMILIES[rig.family].plugin]
     names: list[tuple[str, str, dict[str, Any]]] = []
     comp, drive = PRE_NAMES[FAMILIES[rig.family].plugin]
     if rig.comp:
@@ -566,28 +592,23 @@ def qc_candidates2(rig: Rig, sheet: Path) -> dict[str, Any]:
     names.append((AMP_NAMES[rig.family], plugin, {"gain": rig.gain, "bass": rig.bass,
                                          "treble": rig.treble, "family": rig.family}))
     if rig.cab != "none":
-        names.append((CAB_NAMES[rig.cab], licensed[rig.cab.split(":")[0]],
+        names.append((CAB_NAMES[rig.cab], LICENSED[rig.cab.split(":")[0]],
                       {"mic": rig.mic, "mic_raw_au_member": rig.mic_raw,
                        "position": rig.position, "distance": rig.distance}))
     if any(rig.eq) or rig.hpf != HPFS[0] or rig.lpf != LPFS[0]:
-        names.append(("Nolly Graphic-9", licensed["nolly"], {"gains_db": rig.eq, "hpf_hz": rig.hpf,
+        names.append(("Nolly Graphic-9", LICENSED["nolly"], {"gains_db": rig.eq, "hpf_hz": rig.hpf,
                                          "lpf_hz": rig.lpf}))
     if rig.delay_mix:
-        names.append(("Nolly Delay-2", licensed["nolly"], {"mix": rig.delay_mix, "ms": rig.delay_ms,
+        names.append(("Nolly Delay-2", LICENSED["nolly"], {"mix": rig.delay_mix, "ms": rig.delay_ms,
                                         "feedback": rig.delay_feedback}))
     if rig.reverb_mix:
-        names.append(("Nolly Reverb", licensed["nolly"],
+        names.append(("Nolly Reverb", LICENSED["nolly"],
                       {"mix": rig.reverb_mix, "decay": rig.reverb_decay}))
     if rig.chorus_mix:
         names.append(("Vintage Chorus", "", {"mix": rig.chorus_mix, "rate_hz": rig.chorus_rate}))
     blocks = []
     for name, required_plugin, settings in names:
-        if required_plugin:
-            present = (name, required_plugin) in by_name
-        else:
-            with (sheet/"Devices.csv").open(encoding="utf-8-sig") as f:
-                present = any(r["Name"] == name for r in csv.DictReader(f))
-        if not present:
+        if (name, required_plugin) not in by_name:
             raise ValueError(f"Missing QC block: {name} ({required_plugin})")
         blocks.append({"name": name, "settings": settings,
                        "required_plugin": required_plugin})
@@ -629,6 +650,17 @@ def main() -> None:
         p.error("--preserve-di-level requires your own DI")
     if not 1 <= a.duration <= 20 or min(a.start, a.di_start) < 0 or a.budget < MIN_BUDGET:
         p.error(f"Use 1–20 seconds, nonnegative starts and budget >= {MIN_BUDGET}")
+    try:
+        match(p, a)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, csv.Error,
+            zipfile.BadZipFile) as exc:
+        p.exit(1, f"{p.prog}: {exc}\n")
+
+
+def match(p: argparse.ArgumentParser, a: argparse.Namespace) -> None:
+    qc_sheet = load_qc_sheet(a.qc_sheet) if a.qc_sheet else None
+    if a.output.exists():
+        raise FileExistsError(f"Output already exists: {a.output}")
     ref = read(a.reference, a.start, a.duration)
     if ref.shape[1] < RATE:
         p.error("Reference window must contain at least one second of audio")
@@ -646,9 +678,19 @@ def main() -> None:
         p.error("Common reference/DI window must contain at least one second of audio")
     duration = frames/RATE
     ref = ref[:, :frames]
+    ref_profile = profile(ref)
+    ref_audio = normalize(ref, .1)
     di = prepare_di(dry[:, :frames], level=None if a.preserve_di_level else .12)
-    library = CabLibrary.load(a.cab_irs)
+    try:
+        library = CabLibrary.load(a.cab_irs)
+    except (ValueError, KeyError, TypeError, EOFError, zipfile.BadZipFile) as exc:
+        detail = (
+            "expected a measured NPZ archive" if "pickled data" in str(exc) else str(exc)
+        )
+        raise ValueError(f"Invalid cabinet asset {a.cab_irs}: {detail}") from exc
+    cab_hash = sha(a.cab_irs)
     model = json.loads(a.model.read_text()) if a.model else None
+    model_hash = sha(a.model) if a.model else None
     prediction = estimate(a.reference, a.start, duration, model)
     initial = from_v1(from_estimates(prediction))
     a.output.mkdir(parents=True, exist_ok=False)
@@ -657,10 +699,8 @@ def main() -> None:
     baseline = renderer.audition(orig.render(di, to_v1(initial)))
     default = renderer.audition(orig.factory_audio(di))
     best, matched, trace = search2(ref, di, initial, renderer, RIDGES[a.ridge], a.starts, a.budget)
-    audios = {"reference": normalize(ref, .1), "initial": baseline, "matched": matched,
+    audios = {"reference": ref_audio, "initial": baseline, "matched": matched,
               "default": default}
-    for name, audio in audios.items():
-        write(a.output/f"{name}.wav", audio)
     receipt = {
         "source": str(a.reference), "source_sha256": reference_hash,
         "di": str(di_path), "di_sha256": di_hash, "di_start_s": di_start,
@@ -674,17 +714,19 @@ def main() -> None:
         "audition_rms_dbfs": {name: float(20*np.log10(np.sqrt(np.mean(x*x))))
                              for name, x in audios.items()},
         "model": str(a.model) if a.model else None,
-        "model_sha256": sha(a.model) if a.model else None,
-        "cab_irs": str(a.cab_irs), "cab_irs_sha256": sha(a.cab_irs),
+        "model_sha256": model_hash,
+        "cab_irs": str(a.cab_irs), "cab_irs_sha256": cab_hash,
         "renderer_binary_sha256": library.metadata["plugin_hashes"],
         "weights": WEIGHTS, "budget": a.budget, "ridge": a.ridge, "starts": a.starts,
         "estimates": prediction, "initial": asdict(initial), "matched": asdict(best),
         "readback": {"amp": renderer.amp.readback, "post": renderer.post.readback},
-        "trace": trace, "initial_loss": distance(profile(ref), profile(baseline), WEIGHTS),
+        "trace": trace, "initial_loss": distance(ref_profile, profile(baseline), WEIGHTS),
         "matched_reload_loss": trace[-1]["loss"], "status": "pending_user_listening",
-        "qc": qc_candidates2(best, a.qc_sheet) if a.qc_sheet else None,
+        "qc": qc_candidates2(best, qc_sheet) if qc_sheet is not None else None,
     }
     (a.output/"match.json").write_text(json.dumps(receipt, indent=2))
+    for name, audio in audios.items():
+        write(a.output/f"{name}.wav", audio)
 
 
 if __name__ == "__main__":

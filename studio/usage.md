@@ -52,9 +52,15 @@ aligned stems.
 
 Choose one, two or four steps per beat. For a new audio file, `studio run` defaults to four
 to retain sixteenth-note attacks; use `--steps-per-beat 2` for the previous eighth-note grid.
-Prepared timeline manifests retain their existing grid. The programmatic AnalysisOptions default
-remains two steps per beat; default-option API reanalysis can reset an existing grid4 session to
-grid2 while other saved opt-ins inherit their settings. Set a first downbeat in source seconds, tempo or meter using the command options.
+New imports through `StudioService` likewise default to four when `AnalysisOptions.steps_per_beat`
+is omitted. Reanalysis with that option omitted retains the effective saved grid: an active
+prepared timeline takes precedence over a conflicting legacy session field, and raw sessions
+without a grid field retain their two-step fallback. Pass 1, 2 or 4 explicitly to change it.
+Prepared timeline imports use their recorded grid. A changed grid invalidates the prepared
+clock for the new analysis revision only.
+The lower-level `analyze_audio` and
+`AudioAnalyzer` defaults remain two for direct callers and reproducible experiments.
+Set a first downbeat in source seconds, tempo or meter using the command options.
 Opening an existing session leaves its saved files unchanged. Re-rendering uses the improved
 arrangement rules, including profiles that do not opt into non-band coverage.
 The source JSON records the timeline, track measures,
@@ -98,6 +104,13 @@ Audio-derived notes, downbeats, instrumentation, chord/key labels and effect can
 listening review. Relative energy is a level measurement and can include bleed. Model source
 labels can group several instruments. Confident allocation to a performer does not confirm how
 parts were played on the recording.
+Named strings, brass and woodwind stems contribute to both note-based harmony and the
+existing spectral harmony route where that route is enabled. Percussion and vocal stems
+remain excluded from those harmonic-stem inputs. Digitally silent or empty layers do not
+count as additional harmonic sources or disable the active guitar's spectral harmony route.
+Adjacent estimated keys with the same tonic pitch class and mode use one printed
+signature. The first regional estimate's legal printed spelling takes precedence within
+that run; supplied keys and the original source evidence are unchanged.
 [Audio methods, model provenance and limitations](docs/audio.md).
 
 ## Command line
@@ -242,6 +255,9 @@ are mutually exclusive; the latter two remain compatible with `--tsumugi-keys`.
 of other tracks' decoders. The strict palm-mute default and experimental technique cues were
 validated for Basic Pitch guitar notes, not Tsumugi. No automatic technique cues are inferred for
 Tsumugi guitar, and combining it with `--guitar-palm-mute` or `--guitar-pull-off` is rejected.
+The `guitar_from_mix` track marker identifies actual use of the verified separated-guitar
+Basic Pitch route; it is absent when the Tsumugi guitar decoder is selected.
+For explicitly supplied stems, a missing requested family is rejected before importing audio.
 When reanalyzing through `AnalysisOptions`, explicitly disable an incompatible saved option
 before switching; an omitted setting inherits the saved choice.
 Unselected tracks still use the requested Studio backend. A missing asset or failed specialist
@@ -267,8 +283,9 @@ regressed the raw eight-clip macro onset score. The research alternative using p
 admission with #47 release scored 0.841/0.311, but lost pooled onset and full Slakh guide
 accuracy. The retained Basic Pitch comparator is 0.794/0.360. Tsumugi figures are historical and
 the SoundFont domain is close to its training render style. Real separated audio remains
-unverified. A verified SW bundle with Tsumugi guitar may still carry `guitar_from_mix: true`
-even though it did not use the specialized Basic Pitch decoder.
+unverified. At audited revision `009d491`, a verified SW bundle with Tsumugi guitar could
+incorrectly carry `guitar_from_mix: true`. Newly analyzed tracks mark only the actual
+verified Basic Pitch guitar route. Check the decoder in historical saved evidence.
 
 The retrospective public-corpus comparison uses historical Basic Pitch at master `8dc32be`
 (including PR 47 release refinement and PR 63 verified SW-guitar decoding). The 32 isolated

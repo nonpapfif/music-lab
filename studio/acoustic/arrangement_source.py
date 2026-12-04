@@ -12,7 +12,7 @@ from .harmony_map import apply_harmony_map
 from .key_estimation import estimate_key
 from .source_evidence import SourceEvidence, track_evidence
 from .structure import rank_phrases
-from .transcription_instruments import source_family
+from .transcription_instruments import HARMONY_SOURCE_FAMILIES, source_family
 from .transcription_media import decode
 
 Record = dict[str, Any]
@@ -35,7 +35,7 @@ def build_source(
         name = layer["layer_id"]
         evidence = json.loads((output / layer["notes"]["path"]).read_bytes())
         family = source_family(name)
-        if family in {"bass", "keys", "piano", "synth", "guitar", "other"}:
+        if family in HARMONY_SOURCE_FAMILIES:
             harmony_audio.add(family, decode(Path(bundle["stem_paths"][name])))
         source_evidence.add_track(evidence)
         mix_support(mix, evidence["events"])

@@ -114,6 +114,76 @@ def test_separate_bass_evidence_excludes_drums() -> None:
     assert np.mean(chroma[:, 9]) < 0.05
 
 
+@pytest.mark.parametrize("family", ["strings", "brass", "woodwind"])
+def test_named_orchestral_stems_contribute_to_harmony_like_keys(family: str) -> None:
+    harmonic = tone([60, 64, 67, 71])
+    bass = tone([36])
+    drums = tone([45, 48, 51])
+    mix = harmonic + bass + drums
+    expected = HarmonyAudio(mix)
+    actual = HarmonyAudio(mix)
+    for evidence, name in ((expected, "keys"), (actual, family)):
+        evidence.add(name, harmonic)
+        evidence.add("bass", bass)
+        evidence.add("drums", drums)
+    assert actual.pitched_stems == 2
+    np.testing.assert_array_equal(actual.harmonic, expected.harmonic)
+    for old, new in zip(
+        expected.features(np.arange(9) / 4), actual.features(np.arange(9) / 4), strict=True
+    ):
+        np.testing.assert_array_equal(old, new)
+
+
+@pytest.mark.parametrize("family", ["bass", "guitar", "strings", "brass", "woodwind", "keys"])
+@pytest.mark.parametrize("empty", [False, True])
+def test_inactive_stems_do_not_change_harmonic_route(family: str, empty: bool) -> None:
+    guitar = tone([60, 64, 67, 71])
+    expected = HarmonyAudio(guitar)
+    actual = HarmonyAudio(guitar)
+    expected.add("guitar", guitar)
+    actual.add("guitar", guitar)
+    actual.add(family, np.zeros(0 if empty else len(guitar)))
+    assert actual.pitched_stems == expected.pitched_stems == 1
+    assert actual.has_harmonic and not actual.has_bass
+    for old, new in zip(
+        expected.features(np.arange(9) / 4), actual.features(np.arange(9) / 4), strict=True
+    ):
+        np.testing.assert_array_equal(old, new)
+
+
+@pytest.mark.parametrize("family", ["strings", "brass"])
+def test_auto_silent_orchestral_stem_retains_guitar_chords(tmp_path: Path, family: str) -> None:
+    guitar = tmp_path / "guitar.wav"
+    silent = tmp_path / "silent.wav"
+    sf.write(guitar, tone([60, 64, 67, 71]), RATE, subtype="FLOAT")
+    sf.write(silent, np.zeros(RATE * 2), RATE, subtype="FLOAT")
+    sources = [
+        AudioAnalyzer(transcriber=GridTranscriber()).analyze(
+            guitar,
+            tmp_path / suffix,
+            backend="auto",
+            bpm=120,
+            first_downbeat=0,
+            steps_per_beat=4,
+            stems=stems,
+        )
+        for suffix, stems in (
+            ("control", {"guitar": guitar}),
+            ("inactive", {"guitar": guitar, family: silent}),
+        )
+    ]
+    control, inactive = sources
+    assert control["ensemble_chord_candidates"][0]["symbol"] == "Cmaj7"
+    assert inactive["ensemble_chord_candidates"] == control["ensemble_chord_candidates"]
+    assert inactive["tracks"][0]["sha256"] == control["tracks"][0]["sha256"]
+    assert not inactive["tracks"][1]["events"]
+    marks = [
+        ScoreMarkings(source, ScoreClock.from_source(source, len(source["timeline"]))).chords
+        for source in sources
+    ]
+    assert marks[0] == marks[1]
+
+
 def test_unsupported_bars_keep_legacy_candidates() -> None:
     old = {"bar": 2, "step": 0, "through_bar": 2, "symbol": "Cm"}
     source: dict[str, Any] = {
@@ -247,11 +317,17 @@ def test_default_auto_analyzer_preserves_multi_stem_map(tmp_path: Path) -> None:
     assert source["ensemble_chord_candidates"] == old
 
 
-def test_audio_and_bundled_source_paths_emit_same_chords(tmp_path: Path) -> None:
-    guitar = tone([60, 64, 67])
-    bass = 0.5 * tone([36])
-    paths = {name: tmp_path / f"{name}.wav" for name in ("guitar", "bass", "mix")}
-    for name, audio in (("guitar", guitar), ("bass", bass), ("mix", guitar + bass)):
+@pytest.mark.parametrize("family", ["guitar", "strings", "brass", "woodwind"])
+def test_audio_and_bundled_source_paths_emit_same_chords(tmp_path: Path, family: str) -> None:
+    stems = {
+        "guitar": tone([60, 64, 67] if family == "guitar" else [60, 67]),
+        "bass": 0.5 * tone([36]),
+    }
+    if family != "guitar":
+        stems[family] = tone([64])
+    mix = np.sum(list(stems.values()), axis=0)
+    paths = {name: tmp_path / f"{name}.wav" for name in (*stems, "mix")}
+    for name, audio in {**stems, "mix": mix}.items():
         sf.write(paths[name], audio, RATE, subtype="FLOAT")
     source = AudioAnalyzer().analyze(
         paths["mix"],
@@ -259,14 +335,14 @@ def test_audio_and_bundled_source_paths_emit_same_chords(tmp_path: Path) -> None
         backend="dsp",
         bpm=120,
         first_downbeat=0.0,
-        stems={name: paths[name] for name in ("guitar", "bass")},
+        stems={name: paths[name] for name in stems},
     )
     marks = source["ensemble_chord_candidates"]
     assert marks[0]["symbol"] == "C"
     assert "spectral" in marks[0]["basis"]
 
     layers = []
-    for name, audio in (("guitar", guitar), ("bass", bass)):
+    for name, audio in stems.items():
         evidence = GridTranscriber().transcribe(
             name, "aligned_stem", audio, source["timeline"], 4, 2
         )
@@ -292,8 +368,8 @@ def test_audio_and_bundled_source_paths_emit_same_chords(tmp_path: Path) -> None
         },
     }
     bundle = {
-        "stem_paths": {name: str(paths[name]) for name in ("guitar", "bass")},
-        "frames": len(guitar),
+        "stem_paths": {name: str(paths[name]) for name in stems},
+        "frames": len(mix),
         "sample_rate": RATE,
         "recording_id": "b" * 64,
         "source_audio_sha256": source["mix_sha256"],

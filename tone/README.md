@@ -332,8 +332,17 @@ setup first. They do not recall or save presets. `qc_reamp_logic.py` records one
 guarded take; `qc_reamp_run_nolly.py` and `qc_reamp_run_pcom.py` run explicit
 amp-only comparison grids. `qc_reamp_run_stock.py` records an inspected amp and
 cab with full ordered before/after readbacks and fixed microphone/filter settings.
-They stop on unexpected UI state, clipping, silence, or readback mismatch.
-Evidence and failures remain in the experiment directory.
+They require the front Logic window's AXDocument to resolve to the supplied
+project path, not just match its title. If the document readback is unavailable,
+recording is refused. They stop on unexpected UI state, clipping, silence, or
+readback mismatch. An uncertain Record action triggers a fresh document and
+transport check before attempting Stop. PCOM calls require the exact family,
+editor name, catalog plugin and AU amp/channel mapping. Digital dataset rows
+bind the selected input hash, composite source hash, crop and duration to their
+hashed receipts. Comparisons validate AU input, output hash and native mono
+frame count before publishing. Lookup and comparison context retain run-wide
+timing calibration and the latency reference rather than claiming per-take
+delay measurements. Evidence and failures remain in the experiment directory.
 
 ```python
 from pathlib import Path

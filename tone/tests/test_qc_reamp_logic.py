@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
+from research import qc_reamp_logic as logic
+from research import qc_reamp_run_pcom as pcom
 from research.qc_reamp_logic import check_layout, peek_pcm24, recording
 from research.qc_reamp_logic_dataset import same_parameters
 from research.qc_reamp_run_stock import points
@@ -16,6 +20,7 @@ from research.qc_reamp_run_stock import points
 class QcReampLogicTest(unittest.TestCase):
     def fixture(self) -> dict[str, Any]:
         return {
+            "documentPath": str(Path("Sweep.logicx").resolve()),
             "window": {"title": "Sweep - Tracks", "width": 1024, "height": 893},
             "truncation": {"truncated": False},
             "treeText": (
@@ -44,6 +49,71 @@ class QcReampLogicTest(unittest.TestCase):
         state["truncation"]["truncated"] = True
         with self.assertRaisesRegex(RuntimeError, "Unexpected Logic"):
             check_layout(state, Path("Sweep.logicx"))
+
+    def test_same_title_other_document_is_rejected(self) -> None:
+        state = self.fixture()
+        with self.assertRaisesRegex(RuntimeError, "document path"):
+            check_layout(state, Path("other/Sweep.logicx"))
+
+    def test_unknown_record_click_outcome_checks_and_stops(self) -> None:
+        active = self.fixture()
+        stopped = self.fixture()
+        stopped["treeText"] = stopped["treeText"].replace(
+            "Value: 1", "Value: 0", 2
+        ) + "bar, Value: 1,\nbeat, Value: 1,\n"
+        error = subprocess.TimeoutExpired("Record delivered; reply lost", 15)
+        with (tempfile.TemporaryDirectory() as temp,
+              patch.object(logic, "sha256", return_value="test"),
+              patch.object(subprocess, "run"),
+              patch.object(logic, "snapshot", side_effect=[stopped, active, stopped]),
+              patch.object(logic, "click", side_effect=[error, None]) as click):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                logic.record(Path("Sweep.logicx"), Path(temp) / "take", "test", 100)
+            self.assertEqual([c.args[0] for c in click.call_args_list],
+                             [logic.RECORD_POINT, logic.STOP_POINT])
+
+    def test_pcom_mismatched_family_rejected_before_hardware(self) -> None:
+        with (tempfile.TemporaryDirectory() as temp,
+              patch.object(pcom, "grid_call", side_effect=AssertionError("Reached QC")) as grid,
+              patch.object(pcom, "load_plugin") as plugin):
+            resume = Path(temp) / "resume-20261205"
+            resume.mkdir()
+            (resume / "logic-sweep-stimulus.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                pcom.run(Path(temp), "tim-cherubs-i", "Tim Henson Crunch Ch2", set(), False)
+            grid.assert_not_called()
+            plugin.assert_not_called()
+
+    def test_pcom_requires_live_editor_and_au_channel_agreement(self) -> None:
+        for editor, catalog, channel in (
+            ("Tim Henson Crunch Ch1", "Crunch Amp Ch2", "Channel II"),
+            ("Tim Henson Crunch Ch2", "Crunch Amp Ch1", "Channel II"),
+            ("Tim Henson Crunch Ch2", "Crunch Amp Ch2", "Channel I"),
+        ):
+            with self.subTest(editor=editor, catalog=catalog, channel=channel):
+                with self.assertRaisesRegex(ValueError, "mismatch"):
+                    pcom.validate_identity("tim-cherubs-ii", editor, catalog,
+                                           {"amp_type": "Cherubs",
+                                            "cherubs_amp_channel": channel})
+        pcom.validate_identity("tim-cherubs-ii", "Tim Henson Crunch Ch2", "Crunch Amp Ch2",
+                               {"amp_type": "Cherubs", "cherubs_amp_channel": "Channel II"})
+
+    def test_unknown_record_click_does_not_stop_a_different_document(self) -> None:
+        active = self.fixture()
+        active["documentPath"] = str(Path("other/Sweep.logicx").resolve())
+        stopped = self.fixture()
+        stopped["treeText"] = stopped["treeText"].replace(
+            "Value: 1", "Value: 0", 2
+        ) + "bar, Value: 1,\nbeat, Value: 1,\n"
+        error = subprocess.TimeoutExpired("Record delivered; reply lost", 15)
+        with (tempfile.TemporaryDirectory() as temp,
+              patch.object(logic, "sha256", return_value="test"),
+              patch.object(subprocess, "run"),
+              patch.object(logic, "snapshot", side_effect=[stopped, active]),
+              patch.object(logic, "click", side_effect=error) as click):
+            with self.assertRaisesRegex(RuntimeError, "document path"):
+                logic.record(Path("Sweep.logicx"), Path(temp) / "take", "test", 100)
+            self.assertEqual([c.args[0] for c in click.call_args_list], [logic.RECORD_POINT])
 
     def test_rf64_partial_frame_and_pcm_validation(self) -> None:
         fmt = struct.pack("<4sIHHIIHH", b"fmt ", 16, 1, 2, 48000, 288000, 6, 24)

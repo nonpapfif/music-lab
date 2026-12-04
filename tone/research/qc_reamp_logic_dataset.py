@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 from pedalboard.io import AudioFile
 
-from quad_cortex.reamp_dataset import DIGITAL_ROUTE, ReampDataset, sha256
+from quad_cortex.reamp_dataset import DIGITAL_ROUTE, AudioAsset, ReampDataset, sha256
 from research.qc_reamp_metrics import compare, harmonics
 
 LATENCY = 296
@@ -121,13 +121,31 @@ def register(
     return [str(row["id"]) for row in rows]
 
 
-def score(root: Path, setting: str, au_dir: Path, au_latency: int) -> dict[str, Any]:
+def score(root: Path, setting: str, au_dir: Path, au_latency: int, *,
+          destination: Path | None = None) -> dict[str, Any]:
     dataset = ReampDataset(root / "manifest.json")
     result: dict[str, Any] = {}
-    for key in dataset.inputs:
-        qc = dataset.read(f"{setting}-{key}").flatten().astype(np.float64)
-        with AudioFile(str(au_dir / f"{key}-au.wav")) as stream:
-            au = stream.read(stream.frames).flatten().astype(np.float64)
+    qc_latencies = {}
+    latency_sources = {}
+    for key, asset in dataset.inputs.items():
+        row_id = f"{setting}-{key}"
+        row = dataset.renders[row_id]
+        if row.input_id != key:
+            raise ValueError("QC input identity mismatch")
+        qc = dataset.read(row_id).flatten().astype(np.float64)
+        qc_latency = row.capture["latency_frames"]
+        qc_latencies[key] = qc_latency
+        latency_sources[key] = row.capture["latency_source"]
+        path = au_dir / f"{key}-au.wav"
+        receipt = json.loads(path.with_suffix(".json").read_text())
+        if (receipt["request"]["input_id"] != key
+            or receipt["request"]["input_sha256"] != asset.sha256
+            or type(receipt["audio_frames"]) is not int
+            or receipt["audio_frames"] != asset.frames):
+            raise ValueError("AU render receipt input or frame count mismatch")
+        au = AudioAsset(path, receipt["audio_sha256"], asset.frames).read().flatten().astype(
+            np.float64
+        )
         if not np.isfinite(au).all() or np.max(np.abs(au)) >= .999 or np.max(np.abs(au)) < 1e-6:
             raise ValueError("Invalid, clipped, or silent AU capture")
         if key.startswith("harmonic"):
@@ -135,12 +153,17 @@ def score(root: Path, setting: str, au_dir: Path, au_latency: int) -> dict[str, 
             for index, level in enumerate((-50, -40, -30, -20)):
                 start = round((.25 + 1.25 * index + .1) * 48000)
                 end = start + 38400
-                q = harmonics(qc[start + LATENCY:end + LATENCY])
+                q = harmonics(qc[start + qc_latency:end + qc_latency])
                 a = harmonics(au[start + au_latency:end + au_latency])
                 probe.append(dict(input_peak_dbfs=level, qc=q, au=a,
                                   difference={k: q[k]-a[k] for k in q}))
             result[key] = probe
         else:
-            result[key] = compare(qc, au, LATENCY - au_latency)
-    (au_dir / "comparison.json").write_text(json.dumps(result, indent=2) + "\n")
+            result[key] = compare(qc, au, qc_latency - au_latency)
+    result["timing_calibration"] = dataset.timing_calibration
+    result["latency"] = dict(qc_frames_by_input=qc_latencies,
+                             qc_source_by_input=latency_sources,
+                             au_frames=au_latency, au_source="supplied_au_bypass_calibration")
+    output = destination if destination is not None else au_dir / "comparison.json"
+    output.write_text(json.dumps(result, indent=2) + "\n")
     return result

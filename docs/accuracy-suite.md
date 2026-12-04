@@ -249,6 +249,8 @@ bass shapes with unchanged MIDI pitches). Only new run artifacts can be written.
 The alias mutation drops one formerly matching raw track projection.
 Each area must publish a metric failure (exit 1); a successful mutation,
 input error, or missing receipt is not proof of sensitivity.
+The parent exits 1 only if every requested injection produces a metric failure receipt,
+and exits 2 if any injection is missed or lacks that evidence.
 
 For the original PR numbers see `accuracy-suite/REPORT.md`; for the measured
 trade-offs and first review corrections see `accuracy-suite/revision2/REPORT.md`.

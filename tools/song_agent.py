@@ -1990,6 +1990,14 @@ def main() -> int:
             and read(args.vocal_tune_calibration).get("schema") != 4
         ):
             raise ValueError("The Tune opt-in requires a schema-4 vocal calibration")
+        if (
+            args.vocal_calibration
+            and not args.resume
+            and read(args.vocal_calibration).get("schema") != 3
+        ):
+            raise ValueError(
+                "--vocal-calibration requires schema 3; use --vocal-tune-calibration for schema 4"
+            )
         library = configuration["guitar_probe_library"]
         configuration["guitar_probe_files"] = (
             probe_files(Path(library["path"])) if library else []

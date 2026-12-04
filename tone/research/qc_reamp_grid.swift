@@ -499,20 +499,44 @@ struct ReampGrid {
             }
             _ = try await editorName(cortex, model, rows)
             try await selectPage(cortex, model: model, rows: rows, page: 1)
-            let sliders = try cortex.sliders(in: rows)
+            var requested: [(String, Double)] = []
             for field in fields {
                 let pair = field.split(separator: "=", maxSplits: 1)
-                guard pair.count == 2, let value = Double(pair[1]),
-                      let slider = sliders[normalized(String(pair[0]))] else {
+                guard pair.count == 2, let value = Double(pair[1]), value.isFinite else {
                     throw DriverError("Unknown numeric knob: \(field).")
                 }
-                _ = try await safe(cortex)
-                try cortex.assertFrontmost("setting the identified knob")
-                try slider.set(kAXValueAttribute, knobWireValue(value) as CFString)
-                _ = try await cortex.wait("Knob readback mismatch: \(field)") {
-                    guard let actual = numericValue(slider.valueText), abs(actual - value) < 0.049
-                    else { return nil as Double? }
-                    return actual
+                requested.append((normalized(String(pair[0])), value))
+            }
+            let pages = max(1, try pageButtons(cortex, rows: rows).count)
+            var locations: [String: Int] = [:]
+            for page in 1...pages {
+                try await selectPage(cortex, model: model, rows: rows, page: page)
+                let sliders = try cortex.sliders(in: rows)
+                for (name, _) in requested where sliders[name] != nil {
+                    guard locations[name] == nil else {
+                        throw DriverError("Ambiguous numeric knob across pages: \(name).")
+                    }
+                    locations[name] = page
+                }
+            }
+            guard locations.count == requested.count else {
+                throw DriverError("Unknown or repeated numeric knobs: \(fields).")
+            }
+            for page in 1...pages where locations.values.contains(page) {
+                try await selectPage(cortex, model: model, rows: rows, page: page)
+                let sliders = try cortex.sliders(in: rows)
+                for (name, value) in requested where locations[name] == page {
+                    guard let slider = sliders[name] else {
+                        throw DriverError("The numeric knob disappeared: \(name).")
+                    }
+                    _ = try await safe(cortex)
+                    try cortex.assertFrontmost("setting the identified knob")
+                    try slider.set(kAXValueAttribute, knobWireValue(value) as CFString)
+                    _ = try await cortex.wait("Knob readback mismatch: \(name)=\(value)") {
+                        guard let actual = numericValue(slider.valueText), abs(actual - value) < 0.049
+                        else { return nil as Double? }
+                        return actual
+                    }
                 }
             }
         } else if action != "read" {

@@ -19,6 +19,8 @@ def label_id(label: str) -> str:
 def points(amp: str, parameters: dict[str, str]) -> list[tuple[str, tuple[str, ...]]]:
     # Gain takes priority where the separate master/volume controls power-stage level.
     axis = "gain" if "gain" in parameters else "volume" if "volume" in parameters else None
+    if amp == "Dumbbell ODS" and parameters.get("channel") == "OD" and "odcontent" in parameters:
+        axis = "odcontent"
     if axis is None:
         for channel in ("normal", "bright"):
             name = f"volume{channel}"

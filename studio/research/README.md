@@ -261,7 +261,8 @@ score-facing chord chart, source paths resolved against the producer, and explic
 machine guides. A changed sounding allocation is re-rendered; an unchanged one retains
 the original notation and audio. Original tone evidence and agent receipts remain read-only.
 The replay checks MiniFreak spans in the written MusicXML (including held notes) and every
-realized cell, chord events against the score cues, PDF parsing, and guide/individual track
+realized cell using the performed setup and its declared register, chord events against the
+score cues, PDF parsing, and guide/individual track
 sample clocks. These checks do not establish musical correctness by ear.
 
 Run from `studio/`, using a new external output directory:
@@ -272,5 +273,8 @@ python -m research.package_qa_replay /path/to/frozen-qa-receipts \
 ```
 
 Each receipt must identify the original arrangement review under `inputs.review.json`.
+Group A and B delivery callers must copy the canonical variant chart (or invoke
+`arrangement.score.markings.publish_score_chart` for a legacy variant), not rebuild
+a chart from ensemble candidates. The helper copies an existing canonical file verbatim.
 The optional Sleepwalk synth supplement is kept separate and unverified. See the new
 `summary.json` and each package's `qa-receipt.json`, `README.md`, and checksum catalog.

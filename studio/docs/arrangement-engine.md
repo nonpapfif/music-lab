@@ -35,7 +35,8 @@ individual decisions, allocation method and guide paths.
   A core guitar chord outside the applicable limits is revoiced, or reduced only when
   simplification is declared and no legal fingering exists; the source ledger and explicit
   change mark remain. The keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
-  limits still apply. A declared MiniFreak (model or equipment) allows at most 36 semitones
+  limits still apply. A declared MiniFreak (either `MiniFreak` or `Arturia MiniFreak` in model or equipment,
+  case-insensitive) allows at most 36 semitones
   between the lowest and highest sounding pitches, including holds and shared layers. Its
   declared register still permits octave selection; the span is not a fixed MIDI window.
   Other keyboard setups retain their existing limits. A synth carries one suggested sound type,

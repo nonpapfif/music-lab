@@ -1,9 +1,11 @@
 """Ground rehearsal markings in supplied score data or labeled acoustic estimates."""
 
+import json
 import re
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 
 from arrangement.domain import Record, label
 from arrangement.score.clock import ScoreClock
@@ -265,3 +267,12 @@ def chord_chart(source: Record) -> str:
         for chord in marks.chords[bar]:
             lines.append(f"| {bar} | {chord.step} | {chord.symbol} | {chord.provenance} |")
     return "\n".join(lines) + "\n"
+
+
+def publish_score_chart(variant: Path, target: Path) -> None:
+    """Publish the producer's score-facing chart; reconstruct only for legacy variants."""
+    canonical = variant / "chord-chart.md"
+    if canonical.is_file():
+        target.write_bytes(canonical.read_bytes())
+    else:
+        target.write_text(chord_chart(json.loads((variant / "source.json").read_text())))

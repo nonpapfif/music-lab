@@ -14,8 +14,9 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from arrangement.domain import performing_parts
 from arrangement.score.export import MACHINE_GUIDE_NOTICE
-from arrangement.score.markings import chord_chart
+from arrangement.score.markings import publish_score_chart
 from rearrange_studio.store import save
 
 from .song_agent_legacy_bundle import digest, read, write
@@ -120,7 +121,7 @@ def copy_arrangement(variant: Path, output: Path) -> Record:
     save(output / "source.json", source)
     save(output / "review.json", review)
     if not (output / "chord-chart.md").is_file():
-        (output / "chord-chart.md").write_text(chord_chart(source))
+        publish_score_chart(variant, output / "chord-chart.md")
     return source
 
 
@@ -137,19 +138,17 @@ def score_receipt(folder: Path) -> Record:
     required = [
         "score.pdf",
         "score.musicxml",
-        "parts/P2.tab.pdf",
-        "parts/P2.tab.musicxml",
-        "parts/P2.pdf",
-        "parts/P2.musicxml",
-        "parts/P3.pdf",
-        "parts/P3.musicxml",
         "guide.wav",
         "guide.mid",
         "cues.md",
     ]
+    for index, player in enumerate(performing_parts(read(folder / "profile.json")), 1):
+        required.extend([f"parts/P{index}.pdf", f"parts/P{index}.musicxml"])
+        if player["instrument"] in {"guitar", "bass"}:
+            required.extend([f"parts/P{index}.tab.pdf", f"parts/P{index}.tab.musicxml"])
     missing = [name for name in required if not (folder / name).is_file()]
     if missing:
-        raise ValueError(f"Band-live export lacks required rehearsal files: {missing}")
+        raise ValueError(f"Export lacks required rehearsal files: {missing}")
     for path in sorted(folder.rglob("*.pdf")):
         pages = len(PdfReader(path).pages)
         if pages < 1:

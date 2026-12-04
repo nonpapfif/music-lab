@@ -74,3 +74,5 @@ class QcReampLogicTest(unittest.TestCase):
             self.assertEqual(grid[0][1][0], f"{axis}=2.0")
         with self.assertRaisesRegex(ValueError, "Drive or output control unavailable"):
             points("Unknown amp", params)
+        ods = dict(volume="4", odcontent="6", channel="OD", bass="5", treble="5", output="0")
+        self.assertEqual(points("Dumbbell ODS", ods)[0][1][0], "odcontent=2.0")

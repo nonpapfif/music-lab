@@ -161,3 +161,157 @@ top-1 173/216 for both baseline and ranker (paired 95% interval -5.09 to +5.09
 percentage points); top-5 195/216 to 197/216 and edited-axis seed MAE 0.20840 to
 0.19859. The plain category route regressed to 159/216 top-1. The ranker therefore
 remains an explicit opt-in, not a changed default.
+
+## Render-in-loop parameter recovery
+
+Create a new output root under external storage. The benchmark excludes all earlier
+synth-tone sources, states and archived cache states, and stratifies independent
+factory source identities by the requested edit group (15 tuning, 30 test).
+Each source contributes a fresh unchanged candidate and an independently reopened
+edited target. The six controlled edit families are oscillator engine/shape, filter,
+ADSR/filter-envelope amount, LFO rate/wave/fixed-matrix destination, unison voice
+mode/count/spread, and effect enable/controls. Unusable or duplicate states retain
+failure receipts without substitution.
+
+```sh
+python -m research.synth_search_data DATA_ROOT PRIOR_EXPERIMENT_ROOT --stage select
+python -m research.synth_search_data DATA_ROOT PRIOR_EXPERIMENT_ROOT --stage render
+python -m research.synth_search_data DATA_ROOT PRIOR_EXPERIMENT_ROOT --stage prepare
+```
+
+Mixtures use different existing Slakh backing performances for tuning and test, with
+guitar, bass and drums only, fixed SNR choices of -6, 0 and +6 dB, and one second of
+silence between excerpts. Run each generated job through the default installed
+Mega53 worker in Studio under the shared queue and exclusive heavy-model lock.
+The resulting raw synth output is the only reference available to the search.
+The clean target and exact edited readback are evaluation evidence only.
+
+```sh
+# Optional: populate first-probe cache from tuning factory presets without reference audio.
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage precache-tune
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage tune-objective
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage tune-budget
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage freeze
+# Do not run this stage before the tuning-derived freeze receipt exists.
+python -m research.synth_search_eval DATA_ROOT EVAL_ROOT --stage test
+```
+
+The independent factories in each split are ranked by the existing default score.
+The original coarse ranking and reload gate are not modified by this evaluation.
+The search screens legal axes around the retrieved state, combines promising
+single-axis edits and performs sensitivity-guided coordinate descent. The score
+floor comes from two independent seed reopens and the original seed render.
+Each shortlisted finalist must improve on two additional fresh reopens, with
+exact control readback and usable audio. Every trial uses the existing fresh
+serialized-state render cache; no persistent-host approximation participates.
+
+The preregistered objective ablation compares the baseline spectral/envelope
+score, balanced hybrid and masked-spectrum-heavy hybrid at 36 trials. Both
+hybrids include the existing multi-resolution spectral and envelope distance,
+noise-floor-adjusted masked distances and a compact local cepstral embedding
+(not a learned audio model). The best hybrid on tuning clean balanced distance
+is compared at 36 versus 72 trials; the lower tuning delta wins. Edited-axis
+MAE and smaller budget break ties. The held-out test uses only that frozen
+configuration. The primary success criterion is a negative paired difference
+in clean balanced distance with a 95% paired bootstrap interval entirely below
+zero, non-increasing mean clean baseline and separated balanced distances, and
+no failed fresh finalist readbacks. Parameter MAE (continuous normalized error,
+categorical mismatch), all covered group errors, and clean-distance ratios are
+reported separately. The ratio is a level-insensitive blind-comparison proxy,
+not a human listening result.
+
+The frozen test additionally runs the existing full 24-trial search as a fixed,
+untuned secondary control on identical separated references and factory seeds.
+This is not another tuning candidate. The per-item independent A takes are
+shared, and an additional paired comparison reports legacy B versus adaptive B
+with the same metrics and intervals. The primary acceptance gate remains the
+retrieval-only comparison specified above.
+
+## Cross-synth inverse tone matching
+
+The cross-synth test extends parameter recovery to references that demonstrably
+do not originate in MiniFreak. Freeze eight independent Slakh2100 Redux official
+test songs (four synth lead and four synth pad, known aligned MIDI labels) and
+eight fixed Surge XT 1.3.4 live-render recipes. Slakh is CC BY 4.0
+([release](https://zenodo.org/records/4599666)); the
+[Surge XT release](https://github.com/surge-synthesizer/releases-xt/releases/tag/1.3.4)
+is GPL-3.0-or-later. The output-audio usage terms are described in the
+[Surge FAQ](https://surge-synthesizer.github.io/faq/). Store the official downloaded
+installer, extracted VST3/resources and license on external storage. Do not install
+into the system or change the regular Tone or Studio environments.
+
+```sh
+python -m research.synth_cross_data CROSS_ROOT --stage select \
+  --prior PRIOR_EXPERIMENT_ROOT --midi DATA_ROOT/performance.mid
+python -m research.synth_cross_data CROSS_ROOT --stage slakh
+# The paths below are the extracted installer payloads, not system installations.
+env SURGE_DATA_HOME=EXTRACTED_RESOURCES HOME=EXTERNAL_PLUGIN_HOME \
+  CFFIXED_USER_HOME=EXTERNAL_PLUGIN_HOME \
+  python -m research.synth_cross_data CROSS_ROOT --stage surge \
+    --plugin 'EXTRACTED_VST3/Surge XT.vst3' --license EXTRACTED_LICENSE
+python -m research.synth_cross_data CROSS_ROOT --stage prepare --prior PRIOR_EXPERIMENT_ROOT
+python -m research.synth_cross_eval CROSS_ROOT --stage bank-config \
+  --prior-factory PRIOR_EXPERIMENT_ROOT/synth-tone/data-5.1.2
+python -m research.synth_cross_eval CROSS_ROOT --stage precache-known
+```
+
+Source selection uses complete gates with at least a short following release
+window and actual MIDI note-on velocities for the Slakh excerpts. Source note
+controllers other than note gates and velocity are not recreated. The Surge
+recipes record the live plugin settings and actual target WAV, not a guarantee
+that a different host can reopen the Surge preset bytes identically. The
+separated mixtures use different reused backing songs and the same unchanged
+local default synth model, with all heavy jobs under the queue and exclusive
+lock. Run every cross-synth mixture job through the existing Studio worker; then:
+
+```sh
+python -m research.synth_cross_data CROSS_ROOT --stage extract
+# Run using the existing Studio environment and source, not Tone's interpreter.
+MCOPY_ASSETS_ROOT=/path/to/installed/studio \
+  PYTHONPATH=/path/to/checkout/studio STUDIO_PYTHON \
+  /path/to/checkout/tone/research/synth_cross_transcribe.py \
+  CROSS_ROOT/references.json CROSS_ROOT/predicted-notes.json --stage infer
+python -m research.synth_cross_data CROSS_ROOT --stage estimated-midi \
+  --note-receipts CROSS_ROOT/predicted-notes.json
+# Optional reference-free factory renders for these fixed estimated performances.
+python -m research.synth_cross_eval CROSS_ROOT --stage precache-estimated
+# The existing metric environment supplies mir_eval, not NumPy/SciPy.
+PYTHONPATH=METRIC_SITE_PACKAGES:/path/to/checkout/studio STUDIO_PYTHON \
+  /path/to/checkout/tone/research/synth_cross_transcribe.py \
+  CROSS_ROOT/estimated.json CROSS_ROOT/note-metrics.json --stage score
+# Only after the original MiniFreak tuning freeze; no cross-synth fitting.
+python -m research.synth_cross_eval CROSS_ROOT --stage test \
+  --frozen EVAL_ROOT/frozen.json
+```
+
+The estimated MIDI condition uses the existing Basic Pitch ONNX synth-family
+decoder (frame .20, onset .70, minimum ten frames), separating note estimation
+from exact known performance. Predicted notes use a fixed velocity; a missing
+usable transcription is recorded rather than replaced by the known MIDI.
+The oracle best factory preset is the minimum clean balanced distance among
+rankable renders of the unchanged default 48-candidate selection. It is an
+evaluation-only privileged control, not used to seed adaptive search. The
+normal retrieval control uses separated audio and the current default distance.
+All three candidates are independently rendered twice after selection. Evaluation
+for both MIDI conditions uses the same known-note clock, while the actual search
+uses only its provided known or estimated MIDI and separated audio. Report
+paired clean/separated distances, blind-proxy distance ratios, and transcription
+note metrics (onset tolerance 50 ms, pitch tolerance 50 cents, offset tolerance
+20% or 50 ms). Resample complete source patch clusters for the 95% paired
+intervals (2,000 draws) so repeated Slakh patch labels do not inflate evidence.
+The external `slakh-metadata-audit.json` records actual source patch identities
+and verifies the original Slakh metadata hashes. No parameter ground truth
+relative to MiniFreak exists for these non-MiniFreak sources. A distance gain
+is evidence of acoustic approximation, not exact physical/control recovery.
+
+The completed 2026-12-03/04 experiment passed the edited-MiniFreak held-out
+gate (30 cases: clean balanced .23147 to .20770 vs retrieval and .23452 to
+.20770 vs legacy full-24; edited-axis MAE .37726 to .32246). The fixed
+balanced-72 policy also reduced aggregate cross-synth clean balanced distance
+vs both retrieval and clean best factory, with known MIDI (.29967/.28910 to
+.24618) and estimated MIDI (.31087/.29303 to .26290). All 32 cross conditions
+completed with fresh independent evaluation reopens. No acoustic test score
+was used for tuning. Slakh-only comparisons to the best factory were inconclusive;
+the stronger Surge gains do not establish exact real-song synthesis or user
+perceptual preferences. The detailed external REPORT.md retains paired intervals,
+per-item evidence, note metrics, raw source/target/license hashes and limits.

@@ -30,6 +30,43 @@ a fresh output directory on every run. For a repeatability check, rerun an archi
 the recorded WAV, MIDI, factory list, and search settings. Compare preset bytes and fresh reload
 measurements before listening.
 
+### Adaptive parameter refinement
+
+For inverse tone matching, opt in to the tuning-selected, render-in-loop parameter search
+after the existing factory retrieval stage:
+
+```sh
+uv run --locked python -m minifreak_lab.matcher reference.wav performance.mid \
+  /Volumes/external/minifreak-matches/adaptive-preview \
+  --cache /Volumes/external/minifreak-matches/cache --search-mode adaptive
+```
+
+Adaptive mode defaults to 72 candidate trials; the original full/filter default remains 24.
+It screens legal oscillator, filter, ADSR, LFO, unison and active FX controls, combines
+promising edits and revisits sensitive coordinates. It uses the balanced spectral/envelope
+and cepstral metric, a repeat-render score floor, and independently reopened finalists.
+Every scored candidate still uses the existing serialized-state render cache. The original
+factory ranking and full PR42 reload validation of A/B remain unchanged. It never writes
+back to the source preset.
+
+On 30 new separated target stems from edited MiniFreak presets, mean distance to the
+isolated ground-truth target improved from .23147 (retrieval only) and .23452 (legacy
+full-24 refinement) to .20770 (adaptive-72). Both paired 95% delta intervals excluded zero.
+Edited-axis error declined .37726 to .32246; LFO edited-axis error did not improve.
+Mean per-case blind-proxy ratio was 1.031 with an inconclusive interval, despite lower
+mean clean distance. This is not evidence of subjective preference for every patch.
+The method is opt-in; the held-out comparison used baseline factory ranking, not the
+other ranking options.
+
+The same frozen policy also improved inverse matching on 16 independent non-MiniFreak
+targets (eight Slakh synth stems and eight Surge XT recipes). Known-MIDI mean clean distance
+was .29967 for retrieval, .28910 for the clean best among 44 usable default-bank factories,
+and .24618 for refinement. With estimated MIDI, it was .31087, .29303 and .26290.
+All four paired comparison intervals excluded zero; the Slakh-only comparison to the best
+factory separately remained inconclusive. These are acoustic approximations, not recovered
+parameters of the source synth. See the [render-in-loop benchmark](research/README.md) for
+data and limits. Human preference, real-song validation and hardware transfer remain unverified.
+
 ### Offline matcher reload experiment
 
 Use a disposable output directory on external storage for repeated plugin measurements.

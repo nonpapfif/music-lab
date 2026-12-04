@@ -24,6 +24,7 @@ from .__main__ import output_directory, write_json
 from ._file_hash import sha
 from .match_features import CLIP_PEAK, WEIGHTS, Audio, PhraseFeatures, distance, measure, read_wav
 from .match_midi import read_midi
+from .match_refine import refine
 from .match_render import (
     MiniFreakRenderer,
     OscillatorEngine,
@@ -47,6 +48,7 @@ CACHE_FORMAT = "minifreak-lab.match-render.v2"
 REPORT_FORMAT = "minifreak-lab.match.v2"
 FACTORY_COUNT = 48
 SHORTLIST_COUNT = 3
+ADAPTIVE_TRIAL_COUNT = 72
 PRE_SAVE_REPEAT_COUNT = 4
 RELOAD_COUNT = 5
 RELOAD_DISTANCE_GAP_FLOOR = 0.005
@@ -65,7 +67,7 @@ TUNING_RADII = {
 FX_RADIUS = 0.24
 SCORE_MARGIN = 0.0001
 MIN_OSCILLATOR_LEVEL = 0.02
-SearchMode = Literal["full", "filter"]
+SearchMode = Literal["full", "filter", "adaptive"]
 FactoryRanking = Literal["baseline", "shared", "separated"]
 
 
@@ -904,16 +906,18 @@ def match(
     factory_list: Path | None = None,
     plugin_path: Path | None = None,
     tail_seconds: float | None = None,
-    max_trials: int = 24,
+    max_trials: int | None = None,
     search_mode: SearchMode = "full",
     blind_seed: int | None = None,
     factory_ranking: FactoryRanking = "baseline",
     stem_map: Path | None = None,
 ) -> str:
+    if max_trials is None:
+        max_trials = ADAPTIVE_TRIAL_COUNT if search_mode == "adaptive" else 24
     if max_trials < 0 or (presets and factory_list is not None):
         raise ValueError("Use one factory selection and a nonnegative trial budget")
-    if search_mode not in {"full", "filter"}:
-        raise ValueError("Search mode must be full or filter")
+    if search_mode not in {"full", "filter", "adaptive"}:
+        raise ValueError("Search mode must be full, filter or adaptive")
     if factory_ranking not in {"baseline", "shared", "separated"}:
         raise ValueError("Factory ranking must be baseline, shared or separated")
     if factory_ranking == "separated" and stem_map is None:
@@ -1142,15 +1146,24 @@ def match(
             source_copy = inputs / f"source{source.suffix or '.native'}"
             shutil.copyfile(source, source_copy)
             report["selected_source"] = {**source_row, "copy": str(source_copy.relative_to(output))}
-            revised, edits, tuning = _search(
-                cache,
-                baseline,
-                renderer.inspect(baseline.artifacts.preset),
-                reference,
-                max_trials,
-                search_mode,
-                [info for _, _, _, _, info in ranked],
-            )
+            inspection = renderer.inspect(baseline.artifacts.preset)
+            factory = [info for _, _, _, _, info in ranked]
+            if search_mode == "adaptive":
+                render_cache = cache
+                revised, edits, tuning = refine(
+                    baseline, renderer, inspection, reference, max_trials, factory,
+                    lambda changes: _evaluate(
+                        render_cache, baseline.artifacts.preset, changes, reference
+                    ),
+                    objective="balanced",
+                )
+                tuning["method"] = "sensitivity-guided coordinate search"
+                tuning["attempted_trials"] = len(tuning["trials"])
+                tuning.setdefault("selected_score", tuning["baseline_score"])
+            else:
+                revised, edits, tuning = _search(
+                    cache, baseline, inspection, reference, max_trials, search_mode, factory,
+                )
             report["tuning"] = tuning
             (output / "reloads").mkdir()
             for label, candidate, changes in (("A", baseline, {}), ("B", revised, edits)):
@@ -1225,12 +1238,15 @@ def main() -> int:
     parser.add_argument(
         "--tail-seconds", type=float, help="Tail after MIDI ends (default: WAV end)"
     )
-    parser.add_argument("--max-trials", type=int, default=24, help="Maximum B probes and trials")
+    parser.add_argument(
+        "--max-trials", type=int,
+        help="Maximum B probes and trials (default: 24, or 72 for adaptive)",
+    )
     parser.add_argument(
         "--search-mode",
-        choices=("full", "filter"),
+        choices=("full", "filter", "adaptive"),
         default="full",
-        help="Include oscillators (full) or use the filter, envelope and FX control",
+        help="Original full/filter search or opt-in sensitivity-guided adaptive refinement",
     )
     parser.add_argument("--blind-seed", type=int, help="Optional repeatable A/B shuffle")
     parser.add_argument(

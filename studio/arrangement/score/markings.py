@@ -44,6 +44,16 @@ def _key_accidentals(fifths: int) -> dict[str, str]:
     return dict.fromkeys(SHARP_ORDER[::-1][:-fifths], "b")
 
 
+def _printed_key(name: str) -> str:
+    signature = key_signature(name)
+    if signature is None:
+        return name
+    fifths, mode = signature
+    start = SHARP_ORDER.index("C" if mode == "major" else "A")
+    tonic = SHARP_ORDER[(start + fifths) % len(SHARP_ORDER)]
+    return f"{tonic}{_key_accidentals(fifths).get(tonic, '')} {mode}"
+
+
 def _key_spellings(key: str | None) -> dict[int, str]:
     if not key:
         return {}
@@ -85,19 +95,31 @@ class ScoreMarkings:
             raise ValueError("Expected a key name such as Bb minor or F# major")
         self.key_changes: dict[int, str | None] = {1: self.key} if self.key else {}
         regions = source.get("local_key_candidates", [])
-        if self.key_estimated and regions:
+        if self.key_estimated:
             local = {
                 bar: region["name"]
                 for region in regions
                 for bar in range(region["start_bar"], region["end_bar"] + 1)
             }
             self.key_changes = {}
-            previous_key: str | None = None
+            previous_key: tuple[int, str] | str | None = None
+            start_bar = 1
+            regional_spelling = False
             for bar in range(1, count + 1):
                 effective = local.get(bar, self.key)
-                if effective != previous_key:
-                    self.key_changes[bar] = effective
-                previous_key = effective
+                signature = key_signature(effective) if effective else None
+                identity = (signature[0] % 12, signature[1]) if signature else effective
+                printed = _printed_key(effective) if effective else None
+                if identity != previous_key:
+                    start_bar = bar
+                    regional_spelling = bar in local
+                    self.key_changes[bar] = printed
+                elif identity is not None and bar in local and not regional_spelling:
+                    # One tonal region uses one spelling. Prefer the first regional
+                    # estimate over a global enharmonic spelling without a new signature.
+                    self.key_changes[start_bar] = printed
+                    regional_spelling = True
+                previous_key = identity
         self.sections: dict[int, list[str]] = defaultdict(list)
         for index, section in enumerate(source.get("sections", []), 1):
             bar = section["start_bar"]
@@ -220,11 +242,4 @@ class ScoreMarkings:
             return "Local key uncertain"
         if not self.key_estimated:
             return "Key: " + key
-        signature = key_signature(key)
-        if signature is not None:
-            fifths, mode = signature
-            # C major and A minor are the zero-accidental starts of their circles of fifths.
-            start = SHARP_ORDER.index("C" if mode == "major" else "A")
-            tonic = SHARP_ORDER[(start + fifths) % len(SHARP_ORDER)]
-            key = f"{tonic}{_key_accidentals(fifths).get(tonic, '')} {mode}"
         return "Estimated key: " + key

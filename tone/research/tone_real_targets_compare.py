@@ -159,6 +159,8 @@ def blind_song(root: Path, item: str | None = None) -> None:
         capture = captures[row["prior_scene"]]
         check_row(capture)
         dest = root / "song" / row["id"]
+        if (dest / "same-di-scores.json").exists():
+            continue
         ref = read(Path(row["source"]), row["start"], DURATION).mean(axis=0, keepdims=True)
         qc = read(Path(row["prior_capture"]), FIT_START + capture["latency"], DURATION)
         default = normalize(output_channels(Renderer().factory_audio(di), ref), .1)[:, RATE:]
@@ -206,11 +208,56 @@ def wasure_prior(root: Path) -> None:
         })
 
 
+def synth_repeats(root: Path) -> None:
+    """Withheld-metric sensitivity to the plugin's independent reload takes."""
+    rows = []
+    for manifest in ("frozen.json", "frozen-wasure.json"):
+        if not (root / manifest).is_file():
+            continue
+        config = load(root / manifest)
+        check_row(config)
+        for row in config["rows"]:
+            if row["kind"] != "synth":
+                continue
+            check_row(row)
+            dest = root / "synth" / row["id"]
+            ref = audio(row["source"])
+            report: dict[str, Any] = {
+                "id": row["id"], "domain": row["domain"], "cluster": row["cluster"],
+                "scores": {}, "takes": {}, "status": {}, "factory": {},
+            }
+            for mode in ("full", "adaptive"):
+                file = dest / mode / "manifest.json"
+                if not file.is_file():
+                    report["status"][mode] = "missing"
+                    continue
+                match = load(file)
+                report["status"][mode] = match["status"]
+                if match["status"] != "complete":
+                    continue
+                report["factory"][mode] = match["selected_source"]["source_sha256"]
+                for label in ("A", "B"):
+                    variant = ("retrieval" if mode == "full" else "retrieval-adaptive") \
+                        if label == "A" else ("legacy" if mode == "full" else "adaptive")
+                    takes = []
+                    for take in match[label]["fresh_reloads"]:
+                        file = dest / mode / take["file"]
+                        if sha(file) != take["sha256"]:
+                            raise ValueError(f"Reload audio changed: {file}")
+                        takes.append(score(ref, audio(str(file)), aligned=True))
+                    report["takes"][variant] = takes
+                    report["scores"][variant] = {
+                        key: float(np.mean([x[key] for x in takes])) for key in takes[0]
+                    }
+            rows.append(report)
+    save(root / "synth-repeat-scores.json", rows)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("action", choices=("historical-freeze", "historical-score", "prior-qc",
-                                     "blind", "wasure-prior"))
+                                     "blind", "wasure-prior", "synth-repeats"))
     p.add_argument("--previous", type=Path)
     p.add_argument("--item")
     a = p.parse_args()
@@ -225,6 +272,8 @@ def main() -> None:
         historical_score(a.root)
     elif a.action == "wasure-prior":
         wasure_prior(a.root)
+    elif a.action == "synth-repeats":
+        synth_repeats(a.root)
     else:
         blind_song(a.root, a.item)
 

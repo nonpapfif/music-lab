@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -14,15 +15,20 @@ from acoustic.rhythm import recording_grid
 from arrangement.domain import Record
 from arrangement.engine import render_arrangement
 from arrangement.score.export import cue_sheet
+from research import package_qa_round3
 from research.package_qa_replay import replay_variant
 from research.package_qa_round3 import (
+    CHAMBER,
     DANCE,
     KICK,
+    LION,
     LION_CHANGES,
+    SLEEPWALK,
     SLEEPWALK_ZIP,
     canonical_index,
     latest_packages,
     ordered_kick_sections,
+    publish_package,
     sleepwalk_zip,
     verify_meter_delivery,
 )
@@ -38,12 +44,15 @@ def save_variant(source: Record, profile: Record, folder: Path) -> Record:
     return result
 
 
-def test_lion_publisher_rejects_uniform_or_mixed_delivery(tmp_path: Path) -> None:
+def test_lion_publisher_rejects_uniform_or_mixed_delivery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # The actual repeat-unfolded schedule is 114, 121, 122. Shorten the uniform
     # prefix for a model-free full score, parts, MIDI and guide fixture.
     assert LION_CHANGES == [(1, 4), (114, 7), (121, 8), (122, 4)]
     expected = [(1, 4), (2, 7), (3, 8), (4, 4)]
     profile = json.loads(PROFILE.read_text())
+    production_title = "THORNAPPLE - Lion on the Shore"
     for name, mapping in (
         ("straight", {}),
         (
@@ -53,11 +62,14 @@ def test_lion_publisher_rejects_uniform_or_mixed_delivery(tmp_path: Path) -> Non
     ):
         _, _, _, _, bars = recording_grid(np.zeros(round(11.5 * RATE)), 120, 4, 0, 2, mapping)
         source: Record = {
-            "title": "Lion matched-clock fixture",
+            "title": production_title if name == "straight" else "audio",
+            "mix_sha256": "same-mix",
+            "recording_id": "same-recording",
             "tempo": 120,
             "beats_per_bar": 4,
             "steps_per_beat": 2,
             "timeline": bars,
+            "sections": [],
             "phrases": [
                 {
                     "id": f"guitar-{b['bar']}",
@@ -71,17 +83,33 @@ def test_lion_publisher_rejects_uniform_or_mixed_delivery(tmp_path: Path) -> Non
                 for b in bars
             ],
         }
-        save_variant(source, profile, tmp_path / name)
+        folder = tmp_path / "straight/arrangement" if name == "straight" else tmp_path / name
+        save_variant(source, profile, folder)
     with pytest.raises(ValueError, match="declared meter and swing"):
-        verify_meter_delivery(tmp_path / "straight", expected)
-    delivery = tmp_path / "delivery"
-    replay_variant(tmp_path / "declared", delivery)
+        verify_meter_delivery(tmp_path / "straight/arrangement", expected)
+    monkeypatch.setattr(package_qa_round3, "LION_CHANGES", expected)
+    approved = tmp_path / "declared"
+    package = tmp_path / "delivery"
+    publish_package(tmp_path, LION, tmp_path / "straight", package, approved)
+    delivery = package / "arrangement"
     result = verify_meter_delivery(delivery, expected)
     assert result["xml_files"] == 8
     assert result["meter_changes"] == expected
     assert result["swing"] == 2 / 3
+    assert json.loads((delivery / "source.json").read_text())["title"] == production_title
+    scores = [delivery / "score.musicxml", *sorted((delivery / "parts").glob("*.musicxml"))]
+    assert len(scores) == 8
+    for score in scores:
+        assert ET.parse(score).findtext("work/work-title") == production_title
+        assert production_title in PdfReader(score.with_suffix(".pdf")).pages[0].extract_text()
+    for file in [
+        approved / "guide.mid",
+        approved / "guide.wav",
+        *(approved / "practice").glob("*.flac"),
+    ]:
+        assert digest(file) == digest(delivery / file.relative_to(approved))
     # A guitarist opening the correct TAB can still be misled by the old guide.
-    shutil.copyfile(tmp_path / "straight/guide.mid", delivery / "guide.mid")
+    shutil.copyfile(tmp_path / "straight/arrangement/guide.mid", delivery / "guide.mid")
     with pytest.raises(ValueError, match="MIDI and declared meter"):
         verify_meter_delivery(delivery, expected)
 
@@ -120,6 +148,84 @@ def test_sleepwalk_archive_contains_only_the_selected_delivery(tmp_path: Path) -
     assert (
         f"[Sleepwalk corrected ZIP]({SLEEPWALK_ZIP}.zip)" in (tmp_path / "PACKAGES.md").read_text()
     )
+
+
+def saved_package(folder: Path) -> None:
+    source: Record = {
+        "title": "Rehearsal handoff fixture",
+        "tempo": 120,
+        "steps_per_beat": 4,
+        "sections": [
+            {"start_bar": 1, "end_bar": 1, "start": 0, "end": 2, "name": "Intro candidate"}
+        ],
+        "phrases": [
+            {
+                "id": "guitar-1",
+                "bar": 1,
+                "instrument": "guitar",
+                "role": "pulse",
+                "cells": [[64]] + [[] for _ in range(15)],
+                "required": True,
+                "level": 1,
+            }
+        ],
+    }
+    save_variant(source, json.loads(PROFILE.read_text()), folder / "arrangement")
+
+
+def test_chamber_publisher_links_current_group_b_handoff(tmp_path: Path) -> None:
+    old = tmp_path / "old"
+    saved_package(old)
+    original = tmp_path / "rehearsal-packages"
+    original.mkdir()
+    # Exercise the actual subprocess contract without depending on a local agent receipt.
+    publisher = original / "package_group_b.py"
+    publisher.write_text(
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"assert sys.argv[1] == {CHAMBER!r}\n"
+        "assert sys.argv[2] == '--output' and sys.argv[4] == '--variant'\n"
+        "out, variant = Path(sys.argv[3]), Path(sys.argv[5])\n"
+        "assert variant == out.parent / 'arrangement'\n"
+        "out.mkdir()\n"
+        "sections = json.loads((variant / 'source.json').read_text())['sections']\n"
+        "(out / 'section-map.json').write_text(json.dumps({'sections': sections}))\n"
+        "(out / 'LISTEN-KO.md').write_text('Listening checklist')\n"
+        "(out / 'tone.json').write_text('{}')\n"
+        "(out / 'README.md').write_text('[review](../arrangement/review.json)\\n'"
+        " '[Korean listening checklist](LISTEN-KO.md)\\n[Tone report](tone.json)')\n"
+    )
+    package = tmp_path / CHAMBER
+    publish_package(tmp_path, CHAMBER, old, package, tmp_path / "unused")
+    assert (
+        "[Musician-facing projection](rehearsal/README.md)" in (package / "README.md").read_text()
+    )
+    handoff = package / "rehearsal"
+    for target in ("../arrangement/review.json", "LISTEN-KO.md", "tone.json"):
+        assert f"]({target})" in (handoff / "README.md").read_text()
+        assert (handoff / target).is_file()
+
+
+def test_sleepwalk_zip_preserves_comparison_and_score_facing_map(tmp_path: Path) -> None:
+    old = tmp_path / "old"
+    saved_package(old)
+    comparison = (
+        "# Section map — comparison, not ground truth\n\n"
+        "| Gemini start | Label | Initial nearest start (delta) | Refined nearest start (delta) |\n"
+        "| 3:19.000 | Final chorus/outro | 3:09.267 (-9.73s) | 3:09.267 (-9.73s) |\n"
+    )
+    (old / "section-map.md").write_text(comparison)
+    (old / "rehearsal-cues.md").write_text("Separate proposed cues")
+    selected = tmp_path / "packages" / SLEEPWALK
+    publish_package(tmp_path, SLEEPWALK, old, selected, tmp_path / "unused")
+    sleepwalk_zip(tmp_path, selected)
+    with zipfile.ZipFile(tmp_path / f"{SLEEPWALK_ZIP}.zip") as archive:
+        prefix = SLEEPWALK + "/"
+        assert archive.read(prefix + "section-map.md") == comparison.encode()
+        assert b"Intro candidate" in archive.read(prefix + "score-section-map.md")
+        assert b"](section-map.md)" in archive.read(prefix + "README.md")
+        assert b"](score-section-map.md)" in archive.read(prefix + "README.md")
+        assert archive.read(prefix + "rehearsal-cues.md") == b"Separate proposed cues"
 
 
 def test_kick_prior_chorus_candidates_become_neutral_without_changing_clock() -> None:

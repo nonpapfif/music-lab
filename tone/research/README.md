@@ -346,3 +346,27 @@ per-capture hardware readbacks. The eight 7A reference scenes have acoustic scor
 Switch-class, native-proxy name, single-mic and conditional nominal dial comparisons are
 not proof of device, effect algorithm or dial equivalence. Per-item results are in
 `tone-items.csv` and `tone-comparison.json`; `TONE-RESULTS.md` aggregates complete pairs.
+
+## Section tone audition experiment
+
+The offline research harness reuses the retained rehearsal package section clocks and
+hash-checked guitar/vocal stems. It ranks the independently captured QC audio using
+the current matcher profile, reports only read-back amp/cab settings for a real
+capture, and keeps guitar FX and Mantra estimates separate from confirmed values.
+Use the external experiment root and the pinned, read-only reamp loader from the
+capture branch; the branch is not merged into this checkout.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+PYTHONPATH=. python -m research.song_tone_settings "$experiment" \
+  "$experiment/song-tone-settings/reamp_dataset.py" --evaluate
+PYTHONPATH=. python -m research.song_tone_bank_diagnostics "$experiment"
+```
+
+Run these commands from `tone/` in the installed Tone runtime. The protocol freezes
+model, capture and section-index checksums. The historical Bank 7 recordings are
+test-only and never enter retrieval. The independent scene document provides design
+labels, not verified per-capture parameter readback. Section JSON, comparison sheets,
+and evaluation receipts remain outside Git. Do not infer source amp identity or
+alter existing QC presets from these scores.

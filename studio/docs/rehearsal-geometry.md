@@ -2,7 +2,8 @@
 
 An exported guitar or bass TAB without any pitched string assignments now includes a
 warning in MusicXML, the PDF page headers, the rehearsal cues, and the arrangement review.
-The staff of a dual-role musician can still contain keyboard notes. An empty projected
+The staff of a dual-role musician can still contain keyboard or alternate-string notes.
+The primary TAB retains only bars performed on that primary instrument. An empty projected
 TAB is not evidence of an absent guitar recording.
 
 Review the saved source and roster before changing allocation. A dedicated guitar
@@ -18,6 +19,10 @@ For a Group A-style rehearsal folder with musician-named parts:
 cd studio
 uv run --no-sync python -m research.rehearsal_geometry /path/to/rehearsal
 ```
+
+The existing external Group A checker delegates to this command. Its
+`MCOPY_PACKAGE_REPO` override selects a development checkout before integration;
+otherwise it uses the installed Music Lab source (or an explicit Python path).
 
 The string geometry fields retain the previous onset-based screen. The keyboard
 `groups_over_6_pitched_notes` count now includes notes held from earlier attacks in
@@ -35,3 +40,10 @@ It retains the model evidence and the original label in the correction record.
 Pass the edited section list to the usual arrangement renderer so that score,
 TAB and rehearsal cues are consistent. Labels remain candidates if listening
 and exact boundaries are unverified.
+
+The external Group B publisher selects the sections from an explicitly supplied
+`--variant` source manifest. Without an override it continues to use the agent's
+refined-section receipt. Use `python -m research.rehearsal_operational_checks`
+with the historical package root, new package root, saved previous Group B
+script, and a fresh output directory to verify both installed entry points
+against the known reproductions and the no-override control.

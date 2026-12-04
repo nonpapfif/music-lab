@@ -1,8 +1,12 @@
 """Regress the empty TAB, held-key screen, and documented section-name corrections."""
 
+import json
+import subprocess
+import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import mido
 import pytest
 from pypdf import PdfReader
 
@@ -11,6 +15,96 @@ from arrangement.engine import render_arrangement
 from arrangement.score.export import cue_sheet
 from research.rehearsal_edits import corrected_sections, dedicated_guitar_profile
 from research.rehearsal_geometry import keyboard_geometry
+
+STUDIO = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("primary,alternate", [("guitar", "bass"), ("bass", "guitar")])
+@pytest.mark.parametrize("include_primary", [False, True])
+def test_string_switch_projects_only_primary_tab_through_cli(
+    tmp_path: Path, primary: str, alternate: str, include_primary: bool
+) -> None:
+    """Alternate string notes keep their own pitch and fingering on staff and in MIDI."""
+    setups: dict[str, Record] = {
+        "guitar": {"instrument": "guitar", "roles": ["pulse"], "range": [40, 85], "polyphony": 5},
+        "bass": {"instrument": "bass", "roles": ["bass"], "range": [28, 60], "polyphony": 1},
+    }
+    pitches = {"guitar": 64, "bass": 28}
+    profile: Record = {
+        "name": "Guitar and bass switch",
+        "players": [
+            {
+                "id": "Strings",
+                "level": 3,
+                "simplify": True,
+                **setups[primary],
+                "alternates": [setups[alternate]],
+            }
+        ],
+    }
+    source: Record = {"title": "Alternate string part", "tempo": 120, "phrases": []}
+    performed = [(1, alternate)]
+    if include_primary:
+        performed.append((3, primary))
+    for bar, instrument in performed:
+        source["phrases"].append(
+            {
+                "id": instrument,
+                "bar": bar,
+                "instrument": instrument,
+                "role": setups[instrument]["roles"][0],
+                "cells": [[pitches[instrument]], [], [], []],
+                "required": True,
+                "level": 1,
+            }
+        )
+    source_path, profile_path = tmp_path / "source.json", tmp_path / "profile.json"
+    source_path.write_text(json.dumps(source))
+    profile_path.write_text(json.dumps(profile))
+    output = tmp_path / "rendered"
+    subprocess.run(
+        [
+            sys.executable,
+            str(STUDIO / "rearrange.py"),
+            str(source_path),
+            str(profile_path),
+            str(output),
+        ],
+        cwd=STUDIO,
+        check=True,
+    )
+    staff = ET.parse(output / "parts/P1.musicxml")
+    tab = ET.parse(output / "parts/P1.tab.musicxml")
+    assert len(staff.findall(".//note/pitch")) == (2 if include_primary else 1)
+    first = staff.find("./part/measure[@number='1']/note[pitch]")
+    assert first is not None
+    assert first.findtext("pitch/step") == "E"
+    assert first.findtext("pitch/octave") == ("1" if alternate == "bass" else "4")
+    assert first.findtext("notations/technical/string") == ("4" if alternate == "bass" else "1")
+    assert first.findtext("notations/technical/fret") == "0"
+    assert not tab.findall("./part/measure[@number='1']/note/pitch")
+    assert len(tab.findall(".//note/pitch")) == int(include_primary)
+    if include_primary:
+        note = tab.find("./part/measure[@number='3']/note[pitch]")
+        assert note is not None
+        assert note.findtext("notations/technical/string") == ("1" if primary == "guitar" else "4")
+        assert note.findtext("notations/technical/fret") == "0"
+    midi = mido.MidiFile(output / "guide.mid")
+    assert [m.note for m in midi if m.type == "note_on" and m.velocity] == [
+        pitches[alternate],
+        *([pitches[primary]] if include_primary else []),
+    ]
+    report = json.loads((output / "review.json").read_text())
+    assert report["decisions"][0]["instrument"] == alternate
+    warning = f"WARNING: No {primary} notes in this TAB."
+    pdf = PdfReader(output / "parts/P1.tab.pdf").pages[0].extract_text()
+    assert f"Play {alternate} - see staff part" in pdf
+    assert (warning in pdf) is not include_primary
+    assert (warning in (output / "cues.md").read_text()) is not include_primary
+    assert (
+        warning in [e.text for e in tab.findall(".//direction-type/words")]
+    ) is not include_primary
+    assert bool(report.get("warnings")) is not include_primary
 
 
 def test_keys_only_allocation_warns_in_tab_and_cues_and_has_guitar_alternative(

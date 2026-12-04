@@ -410,6 +410,8 @@ class Pipeline:
                 "--steps-per-beat",
                 "4",
             ]
+            if self.config.get("kind") == "live":
+                args += ["--live-grid", "auto"]
             for key in ("start", "end", "source_url", "bpm"):
                 if self.config[key] is not None:
                     args += ["--" + key.replace("_", "-"), str(self.config[key])]
@@ -783,6 +785,9 @@ class Pipeline:
             "--steps-per-beat",
             str(timeline["steps_per_beat"]),
         ]
+        if timeline.get("tempo_source") in ("beat-this", "live-onset"):
+            method = "beat-this" if timeline["tempo_source"] == "beat-this" else "onset"
+            args += ["--live-grid", method]
         if timeline.get("tempo_source") == "user":
             args += ["--bpm", str(timeline["tempo"])]
         if timeline["first_downbeat"]["method"] == "user":
@@ -1312,7 +1317,9 @@ def claims(results: dict[str, Record]) -> dict[str, Record]:
                 "recording_id": data["recording_id"],
                 "audio": data["audio"],
                 "tempo_candidate": (
-                    timeline["tempo"] if tempo_source in ("user", "onset") else None
+                    timeline["tempo"]
+                    if tempo_source in ("user", "onset", "live-onset", "beat-this")
+                    else None
                 ),
                 "tempo_source": tempo_source,
                 "grid_tempo": timeline["tempo"],

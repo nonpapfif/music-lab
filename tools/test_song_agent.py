@@ -495,6 +495,89 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("Musical tempo: unconfirmed; fallback grid only: 120.0 BPM", note)
         self.assertNotIn("Tempo candidate", note)
 
+    def test_live_clock_routes_new_recordings_but_preserves_saved_refinement(self):
+        self.config.update(bpm=None, source_url=None, start=None, end=None)
+        receipt = self.root / "inspect.json"
+        data = {
+            "recording_id": self.config["audio"]["sha256"],
+            "source": {"version": self.config["version"], "url": None},
+            "audio_path": str(self.audio),
+        }
+        agent.save(receipt, data)
+        # Fresh recording commands are the only place where the recording kind
+        # selects the new automatic route.
+        for kind in ("studio", "live"):
+            self.config["kind"] = kind
+            runner = self.runner()
+            work = self.root / kind
+            work.mkdir()
+            with patch.object(runner, "command", return_value=receipt) as cmd:
+                runner.recording(work)
+                args = cmd.call_args_list[0].args[2]
+            if kind == "live":
+                self.assertEqual(args[-2:], ["--live-grid", "auto"])
+            else:
+                self.assertNotIn("--live-grid", args)
+
+        # Existing v1 live bundles can have the predecessor onset or fallback
+        # clocks. The refined section stage must NOT auto-select a new tracker.
+        for source, route in (
+            ("onset", None),
+            ("fallback", None),
+            ("live-onset", "onset"),
+            ("beat-this", "beat-this"),
+        ):
+            timeline = {
+                "tempo_source": source, "tempo": 79.0,
+                "beats_per_bar": 4, "steps_per_beat": 4,
+                "first_downbeat": {"method": "candidate", "seconds": 0.0},
+                "bars": [], "sections": [], "section_basis": "test",
+                "section_evidence_sha256": "a" * 64,
+            }
+            recording = data | {
+                "title": "Test", "timeline": timeline, "timeline_revision": "b" * 64,
+                "audio": {"sha256": "a" * 64}, "source": {
+                    "gain_db": -4, "identity_basis": "original-sha256",
+                    "trim_offset_seconds": 0, "trim_end_seconds": 5,
+                },
+            }
+            receipt = self.root / (source + "-inspect.json")
+            agent.save(receipt, recording)
+            runner = self.runner()
+            runner.results["recording"] = {"data": recording}
+            runner.results["dsp"] = {"data": {"manifest_path": str(self.root / "dsp.json")}}
+            work = self.root / ("refine-" + source)
+            work.mkdir()
+            with patch.object(runner, "command", return_value=receipt) as cmd:
+                runner.refined_sections(work)
+                args = cmd.call_args_list[0].args[2]
+            if route is None:
+                self.assertNotIn("--live-grid", args)
+            else:
+                self.assertEqual(args[-2:], ["--live-grid", route])
+
+    def test_new_live_grid_is_a_tempo_candidate(self):
+        for source in ("live-onset", "beat-this"):
+            output = self.root / source
+            output.mkdir()
+            runner = agent.Pipeline(output, self.config, None)
+            runner.stage(
+                "recording", (), "timeline", [],
+                lambda work: (
+                    {
+                        "recording_id": self.config["audio"]["sha256"],
+                        "source": {"trim_offset_seconds": 0, "trim_end_seconds": 2.0},
+                        "audio": {"duration_seconds": 2.0},
+                        "timeline": {"tempo": 79.0, "tempo_source": source},
+                    },
+                    [],
+                    None,
+                ),
+            )
+            values = next(iter(agent.claims(runner.results).values()))["values"]
+            self.assertEqual(values["tempo_candidate"], 79.0)
+            self.assertEqual(values["tempo_source"], source)
+
     def test_v1_grid_without_tempo_provenance_is_unconfirmed_on_resume(self):
         def action(work):
             return (

@@ -113,17 +113,20 @@ def score_geometry(guitar: Path, bass: Path, keys: Path) -> Record:
     return result
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("package", type=Path, help="Group A rehearsal directory")
-    args = parser.parse_args()
-    parts = args.package / "parts"
-    result = score_geometry(
+def review(package: Path) -> Record:
+    parts = package / "parts"
+    return score_geometry(
         parts / "guitar-keys.tab.musicxml",
         parts / "bass.tab.musicxml",
         parts / "keys.musicxml",
     )
-    print(json.dumps(result, indent=2))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path, help="Group A rehearsal directory")
+    args = parser.parse_args()
+    print(json.dumps(review(args.package), indent=2))
 
 
 if __name__ == "__main__":

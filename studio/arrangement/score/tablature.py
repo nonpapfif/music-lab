@@ -12,17 +12,21 @@ from arrangement.score.markings import ScoreMarkings
 from arrangement.score.notation import element
 
 
-def empty_tab_warning(root: ET.Element, instrument: str) -> str | None:
+def empty_tab_warning(
+    root: ET.Element, instrument: str, instrument_bars: set[int] | None = None
+) -> str | None:
     """Check the actual written pitches that can appear in a TAB projection."""
     if any(
         note.find("pitch") is not None and note.find("notations/technical/string") is not None
-        for note in root.findall("part/measure/note")
+        for measure in root.findall("part/measure")
+        if instrument_bars is None or int(measure.attrib["number"]) in instrument_bars
+        for note in measure.findall("note")
     ):
         return None
     return f"WARNING: No {instrument} notes in this TAB."
 
 
-def tab_xml(score: bytes, instrument: str) -> bytes:
+def tab_xml(score: bytes, instrument: str, *, instrument_bars: set[int] | None = None) -> bytes:
     root = ET.fromstring(score)
     name = root.find("part-list/score-part/part-name")
     assert name is not None
@@ -44,8 +48,11 @@ def tab_xml(score: bytes, instrument: str) -> bytes:
         element(string, "tuning-step", step)
         element(string, "tuning-octave", octave)
     for measure in root.findall("part/measure"):
+        selected = instrument_bars is None or int(measure.attrib["number"]) in instrument_bars
         for note in measure.findall("note"):
-            if note.find("pitch") is not None and note.find("notations/technical/string") is None:
+            if note.find("pitch") is not None and (
+                not selected or note.find("notations/technical/string") is None
+            ):
                 if note.find("chord") is not None:
                     measure.remove(note)
                     continue
@@ -91,7 +98,10 @@ def tab_pdf(
     marks = ScoreMarkings(source, clock)
     root = ET.fromstring(staff_xml)
     measures = root.findall("part/measure")
-    warning = empty_tab_warning(root, player["instrument"])
+    instrument_bars = {
+        bar for bar, row in rows.items() if row["instrument"] == player["instrument"]
+    }
+    warning = empty_tab_warning(root, player["instrument"], instrument_bars)
     mixed = any(clock.meter(i) != clock.meter(0) for i in range(len(measures)))
     mapped = any("beats_per_bar" in b for b in source.get("timeline", []))
     meter_heading = "Mixed meter" if mixed else f"{clock.meter(0)}/4"

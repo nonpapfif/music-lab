@@ -22,12 +22,14 @@ WINDOW = 2048
 ATTACK_SKIP = 0.30
 RELEASE_SKIP = 0.05
 MIN_SEGMENT = 0.8
-LOW_HZ, HIGH_HZ = 0.8, 20.0
+LOW_HZ, HIGH_HZ = 1.5, 20.0
 BANDS = 20
 # Depth floors (noise) and audibility scales: cents, dB, cents.
 FLOORS = {"pitch": 3.0, "level": 0.3, "centroid": 15.0}
 SCALES = {"pitch": 20.0, "level": 2.0, "centroid": 120.0}
 MIN_F0, MAX_F0 = 40.0, 1600.0
+# A periodic LFO concentrates its trace energy near one modulation frequency.
+MIN_PEAK_RATIO = 0.35
 SILENT_DB = -60.0
 
 
@@ -56,7 +58,9 @@ class ModulationProfile:
     def salience(self) -> dict[str, float]:
         """Periodic depth above the noise floor, in audibility-scale units."""
         return {
-            name: max(0.0, trace.depth - FLOORS[name]) / SCALES[name] * trace.peak_ratio
+            name: max(0.0, trace.depth * np.sqrt(trace.peak_ratio) - FLOORS[name]) / SCALES[name]
+            if trace.peak_ratio >= MIN_PEAK_RATIO
+            else 0.0
             for name, trace in self.traces.items()
         }
 
@@ -165,6 +169,17 @@ def _traces(audio: Audio, rate: int, start: float, stop: float) -> dict[str, Aud
     return {"pitch": pitch, "level": level, "centroid": centroid}
 
 
+def _high_pass(values: Audio) -> Audio:
+    """Remove envelope and filter sweeps with a moving average one lowest-rate cycle long."""
+    width = max(3, round(1 / LOW_HZ / HOP_SECONDS) | 1)
+    if len(values) <= width:
+        index = np.arange(len(values))
+        return values - np.polyval(np.polyfit(index, values, 2), index)
+    padded = np.pad(values, width // 2, mode="reflect")
+    smooth = np.convolve(padded, np.ones(width) / width, mode="valid")
+    return values - smooth
+
+
 def _trace_modulation(segments: list[Audio]) -> TraceModulation:
     size = 4096
     frequencies = np.fft.rfftfreq(size, HOP_SECONDS)
@@ -172,9 +187,7 @@ def _trace_modulation(segments: list[Audio]) -> TraceModulation:
     variance = 0.0
     total = 0
     for values in segments:
-        index = np.arange(len(values))
-        # A quadratic removes envelope and filter sweeps slower than one held note.
-        detrended = values - np.polyval(np.polyfit(index, values, 2), index)
+        detrended = _high_pass(values)
         variance += float(np.sum(detrended**2))
         total += len(values)
         taper = np.hanning(len(values))
@@ -183,30 +196,24 @@ def _trace_modulation(segments: list[Audio]) -> TraceModulation:
         )
     depth = float(np.sqrt(variance / max(total, 1)) * 2 * np.sqrt(2))
     inside = (frequencies >= LOW_HZ) & (frequencies <= HIGH_HZ)
-    band = spectrum[inside]
-    grid = frequencies[inside]
-    peak = int(np.argmax(band))
-    if 0 < peak < len(band) - 1:
-        a, b, c = np.log(np.maximum(band[peak - 1 : peak + 2], 1e-30))
-        denominator = a - 2 * b + c
-        offset = 0.5 * (a - c) / denominator if abs(denominator) > 1e-12 else 0.0
-    else:
-        offset = 0.0
-    step = float(grid[1] - grid[0])
-    rate = float(grid[peak] + np.clip(offset, -0.5, 0.5) * step)
-    energy = max(float(band.sum()), 1e-30)
+    energy = max(float(spectrum[inside].sum()), 1e-30)
+    cumulative = np.concatenate([[0.0], np.cumsum(spectrum)])
+    step = float(frequencies[1])
 
-    def around(frequency: float) -> float:
-        width = max(0.25, 0.08 * frequency)
-        mask = np.abs(frequencies - frequency) <= width
-        return float(spectrum[mask].sum())
+    def around(frequency: Audio) -> Audio:
+        width = np.maximum(0.25, 0.08 * frequency)
+        lo = np.clip(np.ceil((frequency - width) / step), 0, len(spectrum)).astype(int)
+        hi = np.clip(np.floor((frequency + width) / step) + 1, 0, len(spectrum)).astype(int)
+        return np.asarray(cumulative[hi] - cumulative[lo])
 
-    # A peak on the lowest analysed frequency is residual drift, not a measurable cycle.
-    fundamental = around(rate) if peak > 0 else 0.0
-    harmonics = (
-        around(2 * rate) / max(fundamental, 1e-30),
-        around(3 * rate) / max(fundamental, 1e-30),
-    )
+    # Harmonic sum: the fundamental collects its own and weighted overtone energy,
+    # which favors the true LFO cycle over its overtones and over half its rate.
+    grid = np.arange(LOW_HZ, HIGH_HZ, step / 2)
+    salience = around(grid) + 0.5 * sum(around(k * grid) for k in (2, 3, 4))
+    rate = float(grid[int(np.argmax(salience))])
+    fundamental, second, third = (float(around(np.asarray([k * rate]))[0]) for k in (1, 2, 3))
+    periodic = fundamental + second + third + float(around(np.asarray([4 * rate]))[0])
+    harmonics = (second / max(fundamental, 1e-30), third / max(fundamental, 1e-30))
     edges = _band_edges(BANDS)
     bands = np.asarray(
         [
@@ -217,7 +224,7 @@ def _trace_modulation(segments: list[Audio]) -> TraceModulation:
     return TraceModulation(
         depth,
         rate,
-        min(1.0, fundamental / energy),
+        min(1.0, periodic / energy),
         (min(harmonics[0], 4.0), min(harmonics[1], 4.0)),
         np.sqrt(bands / max(float(bands.sum()), 1e-30)),
     )
@@ -284,15 +291,15 @@ def lfo_route_keys(slot: int) -> tuple[str, ...]:
 
 
 # Free-running LFO rate (normalized) against measured cycles per second, MiniFreak V 5.1.2.
-# 0.4-0.8 measured on LFO1 to pitch (synth-lfo probe); the ends extend the log-linear fit.
+# 0.45-0.65 measured on LFO1/LFO2 to pitch in three presets (synth-lfo probe/calib3);
+# the ends extend the log-linear fit.
 RATE_CALIBRATION: tuple[tuple[float, float], ...] = (
-    (0.0, 0.104),
-    (0.4, 1.224),
-    (0.5, 2.296),
-    (0.6, 4.267),
-    (0.7, 7.840),
-    (0.8, 14.38),
-    (1.0, 49.0),
+    (0.0, 0.218),
+    (0.45, 3.51),
+    (0.5, 4.80),
+    (0.6, 8.89),
+    (0.65, 12.07),
+    (1.0, 104.0),
 )
 
 

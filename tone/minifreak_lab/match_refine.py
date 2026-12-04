@@ -316,7 +316,7 @@ LFO_STAGE_TRIALS = 24
 LFO_COLUMNS = {"pitch": 0, "wave": 1, "timbre": 2, "cutoff": 3}
 LFO_WAVES = {"Sin": 0.0, "Tri": 1 / 8, "Saw": 2 / 8, "Sqr": 3 / 8}
 # Measured peak-to-peak pitch cents per unit of bipolar route depth (see synth-lfo REPORT.md).
-PITCH_CENTS_PER_DEPTH = 4500.0
+PITCH_CENTS_PER_DEPTH = 11000.0
 DEFAULT_TIMBRE_DEPTH = 0.25
 
 
@@ -382,12 +382,13 @@ def lfo_stage(
     )
     prefix = f"LFO{slot}_"
     trace = estimate["trace"]
+    # Osc1 wave and timbre routes also move the tracked pitch, so every column is tried.
     if estimate["destination"] == "pitch":
-        columns = ["pitch"]
+        columns = ["pitch", "timbre", "wave", "cutoff"]
     elif estimate["destination"] == "cutoff_or_level":
-        columns = ["cutoff", "timbre", "wave"]
+        columns = ["cutoff", "timbre", "wave", "pitch"]
     else:
-        columns = ["timbre", "wave", "cutoff"]
+        columns = ["timbre", "wave", "cutoff", "pitch"]
     target_depth = float(estimate["depth"])
     plan: dict[str, Any] = {
         "rate": rate_value(float(estimate["rate_hz"])),
@@ -424,9 +425,10 @@ def lfo_stage(
         if point is not None and point.score < chosen_score:
             chosen, chosen_score = dict(values), point.score
 
-    for column in columns:
-        for clear in (False, True):
-            run({**plan, "column": column, "clear": clear}, "lfo_route")
+    for clear in (False, True):
+        run({**plan, "clear": clear}, "lfo_route")
+    for column in columns[1:]:
+        run({**plan, "column": column, "clear": chosen["clear"]}, "lfo_route")
 
     def measured(values: Mapping[str, Any]) -> ModulationProfile | None:
         for point in reversed(points):

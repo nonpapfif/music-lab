@@ -297,6 +297,9 @@ may explicitly use USB 5 -> USB 3/4; its raw stereo recording and exact mono cro
 must also match the receipt. Missing or ambiguous parameter combinations are not
 interpolated. Historical complete-preset recordings are excluded from candidate
 and exact lookup and require explicit test-only access.
+An optional manifest timing-calibration receipt carries run-wide repeat status
+into lookup results. A baseline delay does not establish sample-exact alignment
+for every take when a later repeat shifts.
 
 Prepare a new external experiment directory with the original DI exports and the
 read-only Bank 7 evidence:

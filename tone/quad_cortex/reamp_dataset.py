@@ -111,6 +111,9 @@ class ReampDataset:
         self.measurement_route = data.get("measurement_route", ANALOG_ROUTE)
         if self.measurement_route not in (ANALOG_ROUTE, DIGITAL_ROUTE):
             raise ValueError("Unsupported measurement route")
+        self.timing_calibration: dict[str, Any] | None = data.get("timing_calibration")
+        if self.timing_calibration is not None and not isinstance(self.timing_calibration, dict):
+            raise ValueError("Invalid timing calibration metadata")
         self.inputs = {
             _text(key): AudioAsset.parse(root, value) for key, value in data["inputs"].items()
         }

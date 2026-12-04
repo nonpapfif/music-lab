@@ -100,6 +100,9 @@ parts were played on the recording.
 Named strings, brass and woodwind stems contribute to both note-based harmony and the
 existing spectral harmony route where that route is enabled. Percussion and vocal stems
 remain excluded from those harmonic-stem inputs.
+Adjacent estimated keys with the same tonic pitch class and mode use one printed
+signature. The first regional estimate's legal printed spelling takes precedence within
+that run; supplied keys and the original source evidence are unchanged.
 [Audio methods, model provenance and limitations](docs/audio.md).
 
 ## Command line

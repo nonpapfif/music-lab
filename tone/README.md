@@ -727,7 +727,8 @@ linearity, and
 saves current AU binary hashes and the measured EQ model. A loader rejects incompatible
 AU binaries or missing linearity/raw microphone evidence. Nolly exposes duplicate display
 labels for acoustically distinct raw mic states; the asset and matched receipt keep those
-raw identities separate, not as verified QC controls. The refined 11×7 grid is based on a sampled
+raw identities separate, not as verified QC controls. The default refined 11×7 grid
+(10 position steps and 6 distance steps) is based on a sampled
 Nolly cabinet measurement, not a hardware-equivalent mic model.
 
 ```sh
@@ -752,8 +753,9 @@ reference, v1 estimate, fresh Nolly default, and the actual final v2 audition.
 All renders stay local. The EQ model guides search; the final audio uses actual AU EQ
 where active and the measured cabinet IR.
 
-With `--qc-sheet`, emitted names are checked against the licensed plugin-name and
-stock device-name columns; duplicated block names are disambiguated by plugin.
+With `--qc-sheet`, both CSV files and every possible emitted name are validated before search
+or output creation. Duplicated block names are disambiguated by plugin. The receipt uses
+the validated catalog snapshot, and `match.json` is written before the audition WAV files.
 Cabinet ordinal mapping, exact knob parity and hardware acoustic equivalence remain
 unverified. Do not infer the original pickup or exact rig from a level-invariant match.
 

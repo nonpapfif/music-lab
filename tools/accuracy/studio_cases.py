@@ -24,6 +24,40 @@ def raw_metrics(row):
     }
 
 
+def folded_raw_metrics(reference, prediction):
+    from research.transcription_gt.metrics import score
+
+    from .tsumugi_cases import octave_fold
+
+    return {
+        f"folded_{key}": value
+        for key, value in raw_metrics(
+            score(octave_fold(reference), octave_fold(prediction))
+        ).items()
+    }
+
+
+def bass_folded_receipts(ctx):
+    root = ctx.root / "transcription-gt"
+    pr71 = ctx.root / "bass-tab"
+    receipt = ctx.read(ctx.root / "accuracy-suite/revision4/master71/bass-pr71-folded.json")
+    if receipt["selected"] != "basic-collapse/frame=0.47,onset=0.7,min=10":
+        raise ValueError("Incorrect frozen PR 71 bass decoder")
+    ctx.file(root / "slakh-manifest.json", receipt["manifest_sha256"])
+    ctx.file(root / "runs/slakh/basic/per-item.json", receipt["prior_sha256"])
+    ctx.file(pr71 / "transcription-test-basic.json", receipt["pr71_scores_sha256"])
+    ctx.file(pr71 / "datasets/slakh-bass/manifest.json", receipt["pr71_manifest_sha256"])
+    rows = indexed(receipt["rows"])
+    expected_ids = {
+        i["id"]
+        for i in ctx.read(root / "slakh-manifest.json")
+        if i["split"] == "test" and i["part"] == "bass"
+    }
+    if rows.keys() != expected_ids or len(rows) != 49:
+        raise ValueError("Folded bass receipt does not cover the frozen held-out cohort")
+    return rows
+
+
 @lru_cache(maxsize=1)
 def basic_model():
     from acoustic.note_model import BasicPitch
@@ -37,6 +71,7 @@ def transcription(ctx):
 
     root = ctx.root / "transcription-gt"
     model = ctx.assets / "models/basic-pitch/nmp.onnx"
+    folded = bass_folded_receipts(ctx)
     for ds in ("guitarset", "slakh", "slakh-keys", "slakh-synth"):
         items = ctx.read(root / f"{ds}-manifest.json")
         guitar = indexed(
@@ -70,6 +105,22 @@ def transcription(ctx):
                 # PR #47 superseded the synth decoder; the duration adapter covers those clips.
                 continue
             prior = {"guitar": guitar, "keyboard": keys, "bass": bass}[family][item["id"]]
+            expected = raw_metrics(prior)
+            inputs = [*note_inputs(item), (model, None)]
+            if family == "bass":
+                row = folded[item["id"]]
+                if (
+                    row["raw_before"] != expected
+                    or row["source_sha256"] != item["source_sha256"]
+                    or row["label_sha256"] != item["label_sha256"]
+                ):
+                    raise ValueError("Folded bass receipt does not match historical truth")
+                expected.update({f"folded_{k}": v for k, v in row["folded_after"].items()})
+                inputs.extend(
+                    (e["path"], e["sha256"])
+                    for e in (row["old_activations"], row["pr71_activations"])
+                    if e is not None
+                )
 
             def evaluate(i=item, f=family):
                 # Legacy threshold regression: force the instrument-agnostic decoder.
@@ -81,15 +132,12 @@ def transcription(ctx):
                     for n in notes
                     if 0 <= n.start < min(n.end, i["duration"])
                 ]
-                return raw_metrics(score(i["reference"], pred))
+                result = raw_metrics(score(i["reference"], pred))
+                if f == "bass":
+                    result.update(folded_raw_metrics(i["reference"], pred))
+                return result
 
-            ctx.add(
-                f"{ds}/{family}",
-                item["id"],
-                raw_metrics(prior),
-                evaluate,
-                [*note_inputs(item), (model, None)],
-            )
+            ctx.add(f"{ds}/{family}", item["id"], expected, evaluate, inputs)
 
 
 def arrangement(ctx):

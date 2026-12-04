@@ -1,6 +1,9 @@
 """Explicit full-cohort baseline refresh; never used to forgive an acceptance failure."""
 
 import os
+import re
+from copy import deepcopy
+from shutil import copyfileobj
 
 from .core import aggregate, digest, load, write
 
@@ -20,6 +23,9 @@ def validate_inventory(previous, current):
     for path, checksum in previous["files"].items():
         if current["files"].get(path) != checksum:
             raise ValueError(f"Existing frozen input removed or changed: {path}")
+    for path, receipt in previous.get("receipt_successors", {}).items():
+        if current.get("receipt_successors", {}).get(path) != receipt:
+            raise ValueError(f"Existing reviewed receipt successor changed: {path}")
     for mode in ("full", "fast"):
         before, after = case_map(previous[mode]), case_map(current[mode])
         for key, metrics in before.items():
@@ -48,13 +54,42 @@ def receipt_items(inventory, recorded, area):
     return current
 
 
+def new_coverage_failures(previous, rows):
+    """New gates must reproduce predecessor receipts exactly before adoption."""
+    known = case_map(previous["full"]) if previous else {}
+    failures = []
+    for row in rows:
+        prior = known.get((row["cohort"], row["id"]), {})
+        for name, expected in row["expected"].items():
+            if name not in prior and row["actual"].get(name) != expected:
+                failures.append(
+                    f"New coverage differs from predecessor: {row['cohort']}/{row['id']}/{name}: "
+                    f"{row['actual'].get(name)} != {expected}"
+                )
+    return failures
+
+
 def invariant_failures(area, rows):
     """A baseline refresh may record reviewed accuracy trade-offs, not invalid artifacts."""
     failures = []
     for row in rows:
         for name, value in row["actual"].items():
             target = None
-            if area == "alias-equivalence" or name == "parity":
+            if area == "alias-equivalence" or name in {
+                "parity",
+                "evidence_sealed",
+                "resume_identical",
+                "key_schedule_equal",
+                "notes_admitted_equal",
+                "guitar_unchanged",
+                "route_equal",
+                "route_method_equal",
+                "config_sha256_equal",
+                "scores_equal",
+                "winner_equal",
+                "other_effects_equal",
+                "pad_unchanged",
+            }:
                 target = 1.0
             elif name.endswith(("physical_violations", "/violations")):
                 target = 0.0
@@ -72,14 +107,14 @@ def master_entry(area, data, output, master, prior):
         raise ValueError(f"Refresh inventory hash mismatch: {area}")
     items = receipt_items(inventory, recorded, area)
     modes = {}
-    noise = dict(prior["noise"])
+    noise = dict(prior["noise"] if prior else {})
     for mode in ("fast", "full"):
         rows = [
             {**row, "expected": value, "actual": value}
             for row in inventory[mode]
             for value in (items[(row["cohort"], row["id"])],)
         ]
-        metrics = aggregate(rows)
+        metrics = aggregate(rows) if rows else {}
         modes[mode] = {
             "cases": len(rows),
             "metrics": {
@@ -99,7 +134,9 @@ def master_entry(area, data, output, master, prior):
             "baseline_commit": master,
         },
         "noise": noise,
-        "noise_basis": prior["noise_basis"],
+        "noise_basis": prior["noise_basis"]
+        if prior
+        else "Exact frozen predecessor replay; 1e-9 floor",
     }
 
 
@@ -117,23 +154,48 @@ def adopted_items(entry, data, area):
     return receipt_items(inventory, load(path), area)
 
 
+def receipt_metrics(entry, data, items):
+    """Derive aggregate values from the adopted receipt, not claimed summaries."""
+    inventory = load(data / entry["inventory"])
+    return {
+        mode: {
+            key: {"value": metric["actual"], "n": metric["actual_n"]}
+            for key, metric in aggregate(
+                [
+                    {**row, "expected": value, "actual": value}
+                    for row in inventory[mode]
+                    for value in (items[(row["cohort"], row["id"])],)
+                ]
+            ).items()
+        }
+        if inventory[mode]
+        else {}
+        for mode in ("fast", "full")
+    }
+
+
 def baseline_changes(previous, current, data):
     """Compare full adopted case eligibility as well as fast/full aggregate values."""
     changes = {}
     for area, entry in current["areas"].items():
-        prior = previous["areas"][area]
+        prior = previous["areas"].get(area)
         area_changes = {}
-        for mode, summary in entry["baseline"].items():
-            old = prior["baseline"][mode]["metrics"]
+        before = adopted_items(prior, data, area) if prior else {}
+        after = adopted_items(entry, data, area)
+        before_aggregate = (
+            receipt_metrics(prior, data, before) if prior else {"fast": {}, "full": {}}
+        )
+        after_aggregate = receipt_metrics(entry, data, after)
+        for mode, current_metrics in after_aggregate.items():
+            old = before_aggregate[mode]
             changed = {}
-            for metric in sorted(old.keys() | summary["metrics"].keys()):
-                before = old.get(metric)
-                new = summary["metrics"].get(metric)
-                if before != new:
-                    changed[metric] = {"previous": before, "current": new}
+            for metric in sorted(old.keys() | current_metrics.keys()):
+                prior_value = old.get(metric)
+                new = current_metrics.get(metric)
+                if prior_value != new:
+                    changed[metric] = {"previous": prior_value, "current": new}
             if changed:
                 area_changes[mode] = changed
-        before, after = adopted_items(prior, data, area), adopted_items(entry, data, area)
         eligibility = []
         item_changes = []
         for (cohort, case_id), metrics in sorted(before.items()):
@@ -153,6 +215,15 @@ def baseline_changes(previous, current, data):
                     eligibility.append(change)
                 else:
                     item_changes.append(change)
+        old_successors = (
+            load(data / prior["inventory"]).get("receipt_successors", {}) if prior else {}
+        )
+        successors = load(data / entry["inventory"]).get("receipt_successors", {})
+        added = {
+            path: receipt for path, receipt in successors.items() if path not in old_successors
+        }
+        if added:
+            area_changes["receipt_successors"] = added
         if eligibility:
             area_changes["eligibility_changes"] = eligibility
         if item_changes:
@@ -162,16 +233,107 @@ def baseline_changes(previous, current, data):
     return changes
 
 
-def adopt_refresh(previous, candidate, data, output, lock_path, previous_sha, *, accept=False):
-    """Publish the review before replacing the lock; reject unapproved eligibility swaps."""
+def value_changes(changes):
+    """Count changes in each mode independently; None transitions are eligibility changes."""
+    aggregate_drops = []
+    aggregate_increases = []
+    item_drops = 0
+    item_increases = 0
+    for area, detail in changes.items():
+        for mode in ("fast", "full"):
+            for metric, pair in detail.get(mode, {}).items():
+                before, after = pair["previous"], pair["current"]
+                if before is None or after is None:
+                    continue
+                a, b = before["value"], after["value"]
+                if a is None or b is None or a == b:
+                    continue
+                target = aggregate_drops if b < a else aggregate_increases
+                target.append(
+                    {
+                        "area": area,
+                        "mode": mode,
+                        "metric": metric,
+                        "previous": a,
+                        "current": b,
+                    }
+                )
+        for pair in detail.get("item_metric_changes", []):
+            if pair["current"] < pair["previous"]:
+                item_drops += 1
+            else:
+                item_increases += 1
+    return aggregate_drops, aggregate_increases, item_drops, item_increases
+
+
+def persist_baseline(candidate, data):
+    """Copy accepted receipts into permanent, content-checked baseline storage."""
+    source_commit = candidate.get("baseline_source_commit", candidate.get("baseline_commit"))
+    if not isinstance(source_commit, str) or not re.fullmatch(r"[0-9a-f]{7,40}", source_commit):
+        raise ValueError("Baseline needs an immutable source commit")
+    destination = data / "accuracy-suite/baselines" / source_commit[:7]
+    permanent = deepcopy(candidate)
+    copies = []
+    for area, entry in permanent["areas"].items():
+        receipt = entry["current_receipt"]
+        for record, field, name in (
+            (entry, "inventory", "inventory.json"),
+            (receipt, "path", "result.json"),
+        ):
+            source = data / record[field]
+            checksum = record["sha256"]
+            target = destination / area / name
+            if digest(source) != checksum:
+                raise ValueError(f"Refresh receipt changed: {source}")
+            if target.exists() and digest(target) != checksum:
+                raise FileExistsError(f"Permanent baseline differs: {target}")
+            copies.append((source, target, checksum))
+            record[field] = str(target.relative_to(data))
+    for source, target, checksum in copies:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with target.open("xb") as stream, source.open("rb") as original:
+                copyfileobj(original, stream)
+        except FileExistsError:
+            # An identical receipt may have been published already.
+            pass
+        if digest(target) != checksum:
+            raise ValueError(f"Permanent baseline copy differs: {target}")
+    return permanent
+
+
+def adopt_refresh(
+    previous,
+    candidate,
+    data,
+    output,
+    lock_path,
+    previous_sha,
+    *,
+    accept=False,
+    accept_value_decreases=False,
+):
+    """Publish review before replacing the lock; reject unapproved metric losses."""
     changes = baseline_changes(previous, candidate, data)
     count = sum(len(area.get("eligibility_changes", [])) for area in changes.values())
-    write(output / "baseline-candidate.json", candidate)
+    drops, increases, item_drops, item_increases = value_changes(changes)
+    for change in drops:
+        print(
+            f"Decreased aggregate {change['area']}/{change['mode']}/{change['metric']}: "
+            f"{change['previous']} -> {change['current']}",
+            flush=True,
+        )
     write(output / "baseline-changes.json", changes)
     result = {
         "baseline_changes": str(output / "baseline-changes.json"),
         "eligibility_change_count": count,
         "eligibility_changes_accepted": bool(count and accept),
+        "aggregate_value_decrease_count": len(drops),
+        "aggregate_value_increase_count": len(increases),
+        "item_value_decrease_count": item_drops,
+        "item_value_increase_count": item_increases,
+        "accept_value_decreases": accept_value_decreases,
+        "accepted_value_decreases": [],
         "refresh_adopted": False,
     }
     if count and not accept:
@@ -179,12 +341,31 @@ def adopt_refresh(previous, candidate, data, output, lock_path, previous_sha, *,
             "Scoring eligibility changed; inspect baseline-changes.json before explicitly "
             "rerunning with --accept-eligibility-changes"
         )
+        write(output / "baseline-candidate.json", candidate)
         return result
+    if drops and not accept_value_decreases:
+        result["refresh_rejected"] = (
+            "Aggregate values decreased; inspect baseline-changes.json before explicitly "
+            "rerunning with --accept-value-decreases"
+        )
+        write(output / "baseline-candidate.json", candidate)
+        return result
+    for area, entry in candidate["areas"].items():
+        actual = receipt_metrics(entry, data, adopted_items(entry, data, area))
+        if any(entry["baseline"][mode]["metrics"] != metrics for mode, metrics in actual.items()):
+            result["refresh_rejected"] = f"Candidate aggregate summary differs from receipt: {area}"
+            write(output / "baseline-candidate.json", candidate)
+            return result
     if digest(lock_path) != previous_sha:
         raise ValueError("Prior lock changed during refresh; candidate not adopted")
+    candidate = persist_baseline(candidate, data)
+    if digest(lock_path) != previous_sha:
+        raise ValueError("Prior lock changed while copying receipts; candidate not adopted")
+    write(output / "baseline-candidate.json", candidate)
     pending = lock_path.with_suffix(".json.pending")
     write(pending, candidate)
     os.replace(pending, lock_path)
     result["refresh_adopted"] = True
+    result["accepted_value_decreases"] = drops if accept_value_decreases else []
     result["refreshed_lock_sha256"] = digest(lock_path)
     return result

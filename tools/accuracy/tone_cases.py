@@ -104,6 +104,10 @@ def vocal_fx(ctx):
                 [(row["audio"], row["audio_sha256"]), (row["label"], row["label_sha256"])],
             )
 
+    from .vocal_tune_cases import vocal_tune
+
+    vocal_tune(ctx)
+
 
 def guitar_numeric_metrics(truth, pred, tolerances, numeric):
     """Match the published comparable prediction and applicable-label denominators."""
@@ -185,6 +189,10 @@ def guitar_fx(ctx):
             evaluate,
             [(row["path"], None)],
         )
+
+    from .guitar_detail_cases import guitar_detail
+
+    guitar_detail(ctx)
 
 
 def minifreak(ctx):
@@ -458,3 +466,7 @@ def synth_tone(ctx):
             [*inputs, *audio_inputs, *receipt["stem_hashes"].items()],
             quick=False,
         )
+
+    from .synth_route_cases import synth_route
+
+    synth_route(ctx)

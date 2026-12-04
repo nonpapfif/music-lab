@@ -4,7 +4,7 @@
 
 The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage extends through PR #66, with reviewed compatibility receipts for PR #67 and the PR #71 bass decoder on master after #71. It measures current production code with the same
+revision in the lock. Coverage extends through PR #66, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures on master after #74. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -104,7 +104,11 @@ successor receipts; DSP and the other 46 schedules are unchanged. Both historica
 receipts and successors are hash-pinned. The refresh report lists every changed
 schedule under `receipt_successors`; the adapter checks independently that only
 the documented global-fallback schedule and its score key signatures changed.
-The live replay also checks the original ensemble chord evidence.
+The live replay also checks the original ensemble chord evidence. PR #74
+subsequently merges enharmonic estimated key regions into one printed
+signature; all 60 schedules were reprojected and eight changed, with the
+same global/regional evidence and unchanged structure window fixtures.
+Both prior successor receipts and the newly reviewed successor are pinned.
 
 PR #71 changed the default bass decoder to 0.47/0.70/10 with octave
 collapse. The old 49-stem Slakh bass cohort now gates octave-folded
@@ -128,7 +132,7 @@ and labels modulo 12 without fitting a register shift to predictions, so a
 missing or wrong-note specialist output fails accuracy even if routing is
 correct. It does not establish octave accuracy.
 
-Adaptive MiniFreak matching and Mantra harmony opt-ins (#69/#70), fresh PR #68 guitar tone matching, novel separation
+Adaptive MiniFreak matching, Mantra harmony, and keyboard-layer sharing opt-ins (#69/#70/#73), fresh PR #68 guitar tone matching, novel separation
 outputs, matched plugin state generation, and real-world listening/hardware are not
 gated. #57 label/alias equivalence remains directly covered by the prior alias area.
 

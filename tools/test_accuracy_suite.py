@@ -1,16 +1,17 @@
 """Test the regression gate without any installed models or external dataset."""
 
 import json
+import subprocess
 import sys
 import tempfile
 import types
 import unittest
-import subprocess
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import accuracy_suite as suite
 from accuracy.alias_cases import normalized, xml_semantics
 from accuracy.core import Context, aggregate, digest, identity, load, regressions, write
 from accuracy.refresh import (
@@ -22,23 +23,26 @@ from accuracy.refresh import (
 )
 from accuracy.studio_cases import chords, invalid_string_shape
 from accuracy.tone_cases import guitar_numeric_metrics
-import accuracy_suite as suite
 
 
 class RegressionGateTest(unittest.TestCase):
     def test_parent_injection_exit_distinguishes_misses_and_worker_errors(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             data, assets = root / "data", root / "assets"
             data.mkdir()
             assets.mkdir()
             lock = root / "lock.json"
-            write(lock, {
-                "data": str(data), "assets": str(assets), "baseline_commit": "base"
-            })
+            write(lock, {"data": str(data), "assets": str(assets), "baseline_commit": "base"})
             args = types.SimpleNamespace(
-                data=data, assets=assets, inventory=False, full=False,
-                refresh_baseline=False, inject=True, area=["chords", "score-loss"]
+                data=data,
+                assets=assets,
+                inventory=False,
+                full=False,
+                refresh_baseline=False,
+                inject=True,
+                heavy=False,
+                area=["chords", "score-loss"],
             )
             for second_exit, second_failures, expected in (
                 (1, ["regression"], 1),
@@ -47,11 +51,15 @@ class RegressionGateTest(unittest.TestCase):
                 (1, [], 2),
             ):
                 with self.subTest(second_exit=second_exit, second_failures=second_failures):
-                    def run(command, **kwargs):
+
+                    def run(
+                        command, second_exit=second_exit, second_failures=second_failures, **kwargs
+                    ):
                         area = command[command.index("--worker") + 1]
                         dest = Path(command[command.index("--output") + 1])
                         code, failures = (
-                            (1, ["regression"]) if area == "chords"
+                            (1, ["regression"])
+                            if area == "chords"
                             else (second_exit, second_failures)
                         )
                         if failures is not None:
@@ -231,6 +239,32 @@ class RegressionGateTest(unittest.TestCase):
                     **expanded,
                     "full": [{"cohort": "tab", "id": "di", "expected": {"f1": 0.6}}],
                 },
+            )
+
+    def test_pr74_printed_schedule_merges_enharmonic_regions(self):
+        from accuracy.key_successor import printed_schedule
+
+        module = types.ModuleType("arrangement.score.markings")
+        signatures = {
+            "C# major": (7, "major"),
+            "Db major": (-5, "major"),
+            "D# major": (-3, "major"),
+            "A minor": (0, "minor"),
+        }
+        module.key_signature = signatures.__getitem__
+        with patch.dict(sys.modules, {module.__name__: module}):
+            self.assertEqual(printed_schedule("D# major", [], 8), {"1": "Eb major"})
+            self.assertEqual(
+                printed_schedule(
+                    "C# major", [{"start_bar": 2, "end_bar": 7, "name": "Db major"}], 8
+                ),
+                {"1": "Db major"},
+            )
+            self.assertEqual(
+                printed_schedule(
+                    "D# major", [{"start_bar": 3, "end_bar": 5, "name": "A minor"}], 8
+                ),
+                {"1": "Eb major", "3": "A minor", "6": "Eb major"},
             )
 
     def test_pr67_key_successor_only_restores_global_key_in_gaps(self):

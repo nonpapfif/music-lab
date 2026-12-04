@@ -4,7 +4,7 @@
 
 The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master after #77 and retains every prior metric value and eligibility slot. It measures current production code with the same
+revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master after #84, including its reviewed MiniFreak physical-span trade-offs. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -107,6 +107,20 @@ The Basic Pitch-only synth-duration and opt-in ranker/combined cohorts retain th
 decoder and clock against which their original metrics were measured. PR #76's
 recording kit supplies capture and scoring utilities; no user-confirmed new
 recording labels are added to this lock.
+
+PR #84 enforces a 36-semitone simultaneous span for a named MiniFreak setup.
+The score-loss physical audit checks the same limit independently from its
+allocated hand shapes. The merged-master refresh preserves all 125 PR #77
+panel cases and all other existing metric eligibility. Exactly 43 score-loss
+and synth-duration fast/full floors change (31 increases, 12 reviewed
+decreases). The fresh 540 score-loss decision files and 64 synth-duration
+guide MIDI files reproduce the approved candidate byte-for-byte, with 215
+illegal cells and 16 illegal sounding timestamps reduced to zero. The
+remaining 21 areas are unchanged. PR #80's declared meter/swing and PR #82's
+fresh live beat tracker have their own benchmarks; the registered suite
+retains its existing uniform/saved clocks. PR #83 updates song evidence.
+See the complete floor reconciliation and corrected fast lead sustain
+explanations in `accuracy-suite/revision5/pr84-reviewed-adoption/PR84-CHANGES.md`.
 
 PR #67 intentionally restored the global key outside regional key windows. The
 structure auto key-window and 14 of 60 live-release key schedules have reviewed

@@ -806,7 +806,7 @@ def test_estimated_chord_spelling_uses_global_key_or_existing_symbol(
         "ensemble_chord_candidates": [{"bar": 1, "through_bar": 1, "step": 0, "symbol": symbol}],
     }
     marks = ScoreMarkings(source, ScoreClock.from_source(source, 1))
-    assert marks.chords[1] == [ChordMark(0, expected, True)]
+    assert marks.chords[1] == [ChordMark(0, expected, True, "ensemble")]
 
 
 @pytest.mark.parametrize("field", ["key", "key_candidate"])
@@ -1115,5 +1115,8 @@ def test_key_change_uses_last_chord_when_shared_start_and_end_tie() -> None:
         ],
     }
     marks = ScoreMarkings(source, ScoreClock.from_source(source, 2))
-    assert marks.chords[1] == [ChordMark(2, "D#/A#", True), ChordMark(2, "G#/D#", True)]
-    assert marks.chords[2] == [ChordMark(0, "Ab/Eb", True)]
+    assert marks.chords[1] == [
+        ChordMark(2, "D#/A#", True, "ensemble"),
+        ChordMark(2, "G#/D#", True, "ensemble"),
+    ]
+    assert marks.chords[2] == [ChordMark(0, "Ab/Eb", True, "ensemble (key respelling)")]

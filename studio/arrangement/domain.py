@@ -175,6 +175,7 @@ class InstrumentSetup:
     max_fret: int = 24
     # Unique within the performer: equipment denotes an optional shared resource, not a setup.
     index: int = 0
+    max_key_span: int | None = None
 
     @classmethod
     def from_record(cls, data: Record, index: int = 0) -> "InstrumentSetup":
@@ -186,6 +187,9 @@ class InstrumentSetup:
         )
         if max_fret < 24:
             high = min(high, 64 + max_fret)
+        minifreak = data["instrument"] in {"keys", "synth"} and (
+            data.get("model") == "Arturia MiniFreak" or data.get("equipment") == "MiniFreak"
+        )
         return cls(
             data["instrument"],
             frozenset(data["roles"]),
@@ -199,6 +203,7 @@ class InstrumentSetup:
             data.get("processor"),
             max_fret,
             index,
+            36 if minifreak else None,
         )
 
 

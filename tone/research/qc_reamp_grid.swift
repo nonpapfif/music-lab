@@ -457,9 +457,10 @@ struct ReampGrid {
             if !audition.isEmpty {
                 let requested = modelLines(model).map { $0 + "*" }
                 let editors = try await cortex.lines(in: cortex.editorHeader(in: rows)).map(\.text)
+                let banner = audition[0].trimmingCharacters(in: CharacterSet(charactersIn: " |"))
                 guard old.count == 1, audition.count == 1,
-                      audition[0].contains("Press Esc to cancel or Enter to accept."),
-                      audition[0].hasSuffix("(Replacing " + old[0] + ")"),
+                      banner.contains("Press Esc to cancel or Enter to accept."),
+                      banner.hasSuffix("(Replacing " + old[0] + ")"),
                       editors.filter({ requested.contains($0) }).count == 1
                 else { throw DriverError("Unexpected model audition identity.") }
                 _ = try await safe(cortex, slotRequired: false)

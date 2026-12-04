@@ -15,6 +15,7 @@ from acoustic.rhythm import _grid, source_timeline
 from acoustic.section_features import key_section_ranges
 
 from .audio import decode_reference, download_youtube, file_hash, inspect_audio, render_reference
+from .live_clock import live_grid
 from .sections import estimate_sections
 
 
@@ -75,6 +76,7 @@ def _timing(
     steps: int,
     section_evidence: Path | None,
     sha256: str,
+    live_clock: str | None,
 ) -> dict[str, Any]:
     if bpm is not None and not 4 <= bpm <= 300:
         raise ValueError("bpm must be in 4..300")
@@ -85,7 +87,13 @@ def _timing(
     if first_downbeat is not None and not 0 <= first_downbeat < duration:
         raise ValueError("first_downbeat must be a finite prepared timestamp before the end")
     samples = decode_reference(target)
-    tempo, beats, candidates, tempo_source, downbeat = _grid(samples, bpm, meter, first_downbeat)
+    if live_clock not in (None, "auto", "onset", "beat-this"):
+        raise ValueError("Unsupported live grid method")
+    if live_clock is not None and bpm is None and first_downbeat is None:
+        grid = live_grid(samples, target, meter, live_clock)
+    else:
+        grid = _grid(samples, bpm, meter, first_downbeat)
+    tempo, beats, candidates, tempo_source, downbeat = grid
     bars = source_timeline(samples, beats, tempo, meter, downbeat, steps)
     bars[-1]["end"] = duration
     bars[-1]["cell_starts"] = [t for t in bars[-1]["cell_starts"] if t < duration]
@@ -146,6 +154,7 @@ def prepare(
     steps: int = 2,
     section_evidence: Path | None = None,
     legacy_measurements: bool = False,
+    live_clock: str | None = None,
 ) -> dict[str, Any]:
     """Create an immutable reference bundle at a new directory."""
     if (original is None) == (url is None):
@@ -205,6 +214,7 @@ def prepare(
             steps=steps,
             section_evidence=section_evidence,
             sha256=digest,
+            live_clock=live_clock,
         )
         if legacy_measurements:
             from .measurements import features

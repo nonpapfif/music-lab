@@ -56,6 +56,14 @@ copy a profile and set `"share_keyboard_layers": true` at its top level.
 Pass the copied JSON path to `--profile`. No bundled profile enables it; the earlier frozen
 MIDI comparison did not pass the coverage gates. Use it for review only.
 
+For new live recording bundles, pass `--live-grid auto` to
+`python -m recording_timeline` (selected automatically by the song agent for
+`--kind live`). It uses the optional local CPU Beat This tracker and the
+model-free live onset candidate while preserving the default studio clock.
+See [live timeline setup](docs/recording-timeline-usage.md#live-recording-clock)
+and [the paired beat accuracy experiment](research/live-grid.md).
+Existing prepared clocks and explicit known tempo/downbeat settings are retained.
+
 For the independent key-accuracy research harness and external results, see
 [key accuracy](research/key-accuracy.md).
 

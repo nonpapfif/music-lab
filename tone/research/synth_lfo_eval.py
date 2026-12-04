@@ -427,7 +427,8 @@ def test(root: Path, out: Path, workers: int) -> None:
     chosen = candidate(float(frozen["weight"]))
     if (out / "test" / chosen[0] / "summary.json").exists():
         raise FileExistsError("Frozen test has already been scored")
-    run(root, out / "test", "test", [adaptive(BUDGET), chosen, adaptive(SECONDARY_BUDGET)], workers)
+    # The reported-only adaptive-96 control was dropped for compute before test scoring.
+    run(root, out / "test", "test", [adaptive(BUDGET), chosen], workers)
     path = out / "test/comparison.json"
     accepted = accept_lfo(json.loads(path.read_text())[CONTROL][chosen[0]])
     dump(
@@ -437,7 +438,6 @@ def test(root: Path, out: Path, workers: int) -> None:
             "control": CONTROL,
             "accept_lfo": accepted,
             "comparison_sha256": sha(path),
-            "reported_only": adaptive(SECONDARY_BUDGET)[0],
         },
     )
     print("accept_lfo", accepted, flush=True)

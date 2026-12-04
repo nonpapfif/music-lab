@@ -480,9 +480,17 @@ struct ReampGrid {
                 let banner = audition[0].trimmingCharacters(in: CharacterSet(charactersIn: " |"))
                 guard old.count == 1, audition.count == 1,
                       banner.contains("Press Esc to cancel or Enter to accept."),
-                      banner.hasSuffix("(Replacing " + old[0] + ")"),
                       editors.filter({ requested.contains($0) }).count == 1
                 else { throw DriverError("Unexpected model audition identity.") }
+                var oldForms = old
+                if old[0].hasPrefix("G Cab (M) ") {
+                    // The mono cab editor and replacement banner use different headings.
+                    let base = old[0].dropFirst("G Cab (M) ".count)
+                    oldForms.append("Cabsim Guitar (M) \(base) (M)")
+                }
+                guard oldForms.contains(where: { banner.hasSuffix("(Replacing " + $0 + ")") }) else {
+                    throw DriverError("Unexpected old model in audition banner.")
+                }
                 _ = try await safe(cortex, slotRequired: false)
                 try cortex.assertFrontmost("accepting the identified scratch block audition")
                 try await cortex.key(36, foreground: true)

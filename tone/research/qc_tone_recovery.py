@@ -55,12 +55,21 @@ def metadata(row: Render) -> dict[str, Any]:
             "domain": "pcom" if cab is None else "neutral" if cab == NEUTRAL else "paired"}
 
 
-def freeze(manifest: Path, out: Path) -> None:
+def freeze(manifest: Path, out: Path, expected_rows: int = 490,
+           exclude_sha256: tuple[str, ...] = ()) -> None:
     ds = ReampDataset(manifest)
+    for r in ds.renders.values():
+        if r.kind == "verified_reamp" and r.capture.get("source_input_sha256") != (
+                ds.inputs[r.input_id].sha256):
+            raise ValueError(f"Input identity mismatch: {r.id}")
     rows = [metadata(r) for r in ds.renders.values() if r.kind == "verified_reamp"
-            and r.input_id.startswith(("P1-", "P3-")) and point(r) in POINTS]
-    if len(rows) != 490:
-        raise ValueError("Expected 490 primary guitar rows; repeats and probes excluded")
+            and r.input_id.startswith(("P1-", "P3-")) and point(r) in POINTS
+            and r.audio.sha256 not in exclude_sha256]
+    if len(rows) != expected_rows:
+        raise ValueError(f"Expected {expected_rows} primary guitar rows; found {len(rows)}")
+    keys = {(r["amp"], r["cab"], r["point"], r["di"]) for r in rows}
+    if len(keys) != len(rows):
+        raise ValueError("Duplicate amp/cab/point/DI primary row")
     amps = sorted({r["amp"] for r in rows})
     if not HELD_AMPS.issubset(amps):
         raise ValueError("Frozen amp split missing an amp")
@@ -69,6 +78,7 @@ def freeze(manifest: Path, out: Path) -> None:
     selected = {amp: POINTS[i % len(POINTS)] for i, amp in enumerate(sorted(HELD_AMPS))}
     save(out/"frozen.json", {"manifest": str(manifest), "manifest_sha256": sha(manifest),
         "held_amps": sorted(HELD_AMPS), "train_amps": sorted(set(amps)-HELD_AMPS),
+        "expected_rows": expected_rows, "exclude_sha256": exclude_sha256,
         "knob_folds": POINTS, "rows": rows, "window": [START, FRAMES],
         "au_search_ids": [r["id"] for r in rows if selected.get(r["amp"]) == r["point"]],
         "timing_calibration": ds.timing_calibration, "bootstrap_seed": 20261203})
@@ -225,11 +235,13 @@ def main() -> None:
     p.add_argument("out", type=Path)
     p.add_argument("action", choices=("freeze", "run"))
     p.add_argument("--manifest", type=Path)
+    p.add_argument("--expected-rows", type=int, default=490)
+    p.add_argument("--exclude-sha256", action="append", default=[])
     a = p.parse_args()
     if a.action == "freeze":
         if a.manifest is None:
             p.error("--manifest required")
-        freeze(a.manifest, a.out)
+        freeze(a.manifest, a.out, a.expected_rows, tuple(a.exclude_sha256))
     else:
         run(a.out)
 

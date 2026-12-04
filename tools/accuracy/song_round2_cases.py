@@ -113,7 +113,7 @@ def fresh_metrics(row, seal):
     return result
 
 
-def replay_bundle(root, assets, output, previous):
+def replay_bundle(assets, output, previous, expected_counts):
     import song_agent as agent
     import song_agent_round2_eval as harness
     from song_agent_arrangement_eval import normalized_source
@@ -173,19 +173,44 @@ def replay_bundle(root, assets, output, previous):
         "guitar_decoder_route": float(data["separated_guitar_decoder_parts"] == ["guitar"]),
         "synth_combined_route": float(data["synth_pitch_combined"] is True),
         **{
-            f"note_count_equal/{r['id']}": float(
-                r["count"]
-                == next(
-                    x["count"]
-                    for x in load(root / "song-agent/round2-live-parity/summary.json")["items"][0][
-                        "raw_notes"
-                    ]["layers"]
-                    if x["id"] == r["id"]
-                )
-            )
+            f"note_count_equal/{r['id']}": float(r["count"] == expected_counts[r["id"]])
             for r in notes["layers"]
         },
     }
+
+
+def reviewed_bundle_counts(ctx, run, prior_path, old):
+    counts = {layer["id"]: layer["count"] for layer in old["raw_notes"]["layers"]}
+    path = ctx.root / "accuracy-suite/revision4/master71/bundle-bass-pr71.json"
+    receipt = ctx.read(path)
+    original_notes = ctx.read(next((run / "notes").glob("*/evidence.json")))["data"]["layers"]
+    original_bass = next(
+        layer["notes"]["data"] for layer in original_notes if layer["layer_id"] == "bass"
+    )
+    sep = ctx.read(next((run / "separation").glob("*/evidence.json")))["data"]
+    if (
+        receipt["previous_sha256"] != ctx.hashes[str(prior_path)]
+        or receipt["selected"] != "basic-collapse/frame=0.47,onset=0.7,min=10"
+        or receipt["source"] != sep["stem_paths"]["bass"]
+        or receipt["source_sha256"] != sep["stems"]["bass"]["sha256"]
+        or receipt["previous_notes"] != original_bass
+        or len(original_bass) != counts["bass"]
+        or receipt["previous_count"] != counts["bass"]
+        or len(receipt["successor_notes"]) != receipt["successor_count"]
+    ):
+        raise ValueError("PR 71 bundle bass successor differs from its frozen source")
+    ctx.file(receipt["source"], receipt["source_sha256"])
+    change = {
+        "id": "Track01880/bass",
+        "changes": {
+            "note_count": {"previous": counts["bass"], "successor": receipt["successor_count"]}
+        },
+    }
+    ctx.record_successor(
+        prior_path, path, [change], "PR 71 (51edd53): bass threshold and octave collapse"
+    )
+    counts["bass"] = receipt["successor_count"]
+    return counts
 
 
 def resume_replay(run, output, config, paths):
@@ -364,7 +389,9 @@ def song_round2(ctx):
 
     bundle_run = root / "round2-live-parity/live"
     freeze_evidence(ctx, bundle_run, {"recording", "separation", "notes", "arrangement"})
-    old = ctx.read(root / "round2-live-parity/summary.json")["items"][0]
+    prior_path = root / "round2-live-parity/summary.json"
+    old = ctx.read(prior_path)["items"][0]
+    counts = reviewed_bundle_counts(ctx, bundle_run, prior_path, old)
     expected = {
         "parity": 1.0,
         "bundle_reused": 1.0,
@@ -378,7 +405,7 @@ def song_round2(ctx):
         dest = ctx.output / "round2/live-bundle"
         dest.parent.mkdir(parents=True, exist_ok=True)
         with patch.object(harness, "direct", side_effect=current_direct):
-            return replay_bundle(ctx.root, ctx.assets, dest, bundle_run)
+            return replay_bundle(ctx.assets, dest, bundle_run, counts)
 
     ctx.add("round2/saved-live-bundle", "Track01880", expected, saved_bundle, quick=False)
 

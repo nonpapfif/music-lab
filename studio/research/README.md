@@ -132,3 +132,123 @@ synthetic Slakh live-like tracks show +0.59 dB chunk-median SDR (simplified per-
 chunks skipped), median SI-SDR +1.56 dB. The +6.61 dB mean SI-SDR is dominated by nine near-silent
 default estimates. The remaining 15 yield +0.38/+0.68 dB. No real concert reference or checkpoint
 training independence was established.
+
+## Authored DI / hardware-reamp ground-truth checks
+
+The report-only `real_guitar_gt` harness evaluates the user's eight-bar 90 BPM guitar exercise.
+No production default is changed. It preserves the original TAB, creates separate audio-inferred
+pitch labels for two disputed passages, and excludes those passages from the supported string/fret
+score. The five DI takes and all three 36-scene Out 3 capture sets are read only. The hardware
+captures reuse the same P1 performance, so they are paired conditions, not independent players.
+The four muted downstrokes in bar 6 are not pitched note labels.
+
+Run from `studio/` with the installed Studio interpreter. Set `TAB`, `DI`, and `QC` to the
+original authored text, five-take directory, and dated Bank 7 directory. Use a new external root.
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
+mkdir -p "$E"/{base,cache,tmp,logs}
+export NUMBA_CACHE_DIR="$E/cache/numba" TMPDIR="$E/tmp"
+"$P" -m research.real_guitar_gt freeze "$TAB" "$DI" "$QC" "$E"
+"$P" -m research.real_guitar_gt_verify "$E"
+"$P" -m research.real_guitar_gt evaluate "$E"
+SCRIPT="$PWD/research/real_guitar_gt.py"
+(cd .. && git archive cb6621b studio | tar -x -C "$E/base")
+(cd "$E/base/studio" && PYTHONPATH="$PWD" "$P" "$SCRIPT" evaluate "$E" --base)
+```
+
+For each generated `mixes/<scene>.wav`, prepare `prepared/<scene>` using
+`python -m recording_timeline --input ... --title <scene> --bpm 90 --first-downbeat 0 --steps-per-beat 4`.
+Under the shared separation queue/lock, run `python -m stem_analysis separate` with the prepared
+manifest, `separated/<scene>`, `--model bs-roformer-sw-fixed-installed --targets guitar`.
+Rerun both evaluate commands with `--condition mix`. Incomplete manifests are not scored.
+The product master path obtains its native verified SW guitar route from the manifest;
+the base path consumes the same verified stem as an ordinary supplied guitar.
+The paired branch/commit, input/model hashes, and exact execution commands belong to the external
+report.
+
+```sh
+"$P" -m research.real_guitar_gt rescore "$E"
+"$P" -m research.real_guitar_gt rescore "$E" --base
+"$P" -m research.real_guitar_gt_report "$E"
+```
+
+`note-items.csv` and `NOTE-RESULTS.md` use only completed pairs. The onset tolerance is 50 ms,
+pitch tolerance 50 cents, and offset tolerance max(50 ms, 20% of the reference duration).
+The full offset label is the written gate, with a separate waveform-confirmed abrupt-cut
+sensitivity. The actual TAB MusicXML is parsed for exact position and technique cues.
+The optional `real_guitar_motion_replay.py` file can replay the failed round-three candidate
+policy from its historical source commit (502cf698) with the frozen model and this new DI only.
+It does not select thresholds or open the archived detector holdouts.
+
+## New recording kit evaluation
+
+The on-demand capture kit is prepared under
+`/Volumes/external/music/experiments/accuracy-20261203/recording-kit/`. Start with its
+`START-HERE.md` and checklists. It contains a fixed `kit.json`, note-only MIDI, click tracks,
+capture metadata, and confirmed guitar label CSVs. The recorder uses Logic and the existing
+hardware manually. No hardware, separation or paid service is invoked by the evaluator.
+
+From the current Studio checkout, use the installed interpreter without reinstalling assets:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+KIT=/Volumes/external/music/experiments/accuracy-20261203/recording-kit
+"$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.recording_kit \
+  "$KIT" "$KIT/scores-20261204" --synth-variants
+```
+
+Alternatively, open the kit's `score.command` after integration. Set `MUSIC_LAB_ROOT` to
+the reviewed worktree when testing before integration. Choose a fresh output directory
+for each invocation. The generators in `research.recording_kit_assets` can produce the
+clicks and MIDI from `kit.json` in a fresh kit directory with the declared source MIDI;
+they refuse to overwrite existing assets.
+
+Capture names are `captures/<id>--di.wav`, `--qc.wav`, `--hw.wav`, and `--v.wav`.
+The first sample is the excerpt's first beat after the count-in. The WAV must contain exactly
+the declared excerpt duration plus two seconds of tail, within ±50 ms. The scorer reports
+an incorrect bounce interval as pending instead of aligning it to predictions. The label file for a guitar
+take is `labels/<id>.csv`, one row per pitched note using zero-based quarter-note `beat`,
+`duration_beats`, string (1 high E through 6 low E), fret (0–21), and optional
+space-separated `technique`. Use fractional beat numbers for swing or subdivisions.
+An independent human confirmation or transcription of the played TAB is necessary;
+the nine song templates begin empty. The authored eight-bar control is included.
+Synth labels are the actual `midi/<id>.mid` note-on/off events, not a claim about the
+original recorded song notes. Do not send any edited version without updating that
+input first. Set the capture metadata row's `confirmed` to `yes` only after verifying
+the take follows the reference and the listed route. Record the measured residual
+transport latency in milliseconds (zero after compensation), not patch attack time.
+A QC recording must reuse its confirmed DI, and matched hardware/V patch pairs use
+the same exported patch file under `patches/`.
+
+The default validation split reserves both DI and QC for all five guitar takes involving
+P5, ZERO or scenes 7F/7G (18 validation captures, 10 reserved). The versioned kit keeps
+each complete performance in one split and rejects validation using a declared or recorded
+reserved pickup. Record the actual DI pickup code in the metadata `setup` field.
+All allocation and metadata split names are checked before any WAV or label is read.
+Unversioned historical synthetic diagnostic fixtures retain their original split layout.
+The separately explicit `--split holdout` is reserved for later authorized confirmation.
+The command freezes audio/label/patch identities before inference, uses the same
+Studio default raw analysis and actual exported TAB path as real-gt, and optionally
+compares the ranker and combined synth decoder on each identical capture.
+It writes `FROZEN.json`, `PROVENANCE.json`, `REPORT.md`, `results.json` and per-item
+analysis/TAB receipts. Successful complete selected input exits 0; incomplete or failed
+items, including malformed TAB/MIDI or incorrect bounce lengths, are listed and exit 2
+while valid captures continue. An invalid split or split mismatch rejects the manifest
+before inference. The report compares one-to-one 50 ms onset and 50-cent pitch,
+max(50 ms, 20% duration) gate-offset, exact string/fret, printed palm-mute and technique
+reachability. The timing labels are the declared score/MIDI clock with a fixed
+recorded latency adjustment, not separately measured guitar acoustic attack or release.
+Raw-note metrics use the adjusted clock; the main written TAB comparison uses the
+nominal grid, with audio-clock TAB metrics retained in the result JSON.
+Paired deltas use one song cluster per song and omit an interval when only one song
+is represented. Do not use these small within-player direction checks as population
+accuracy claims.
+
+Tsumugi, separated dense mixes, and direct tone-feature recovery remain separate
+experiments. Run any heavy inference only in the shared queue/lock window.
+The synthetic fixture in `tests/test_recording_kit.py` checks click timing, MIDI,
+freeze/holdout behavior, matching and report rendering without hardware or model inference.
+Run `make check` to verify Studio.

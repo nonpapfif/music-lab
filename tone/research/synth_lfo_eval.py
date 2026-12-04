@@ -156,7 +156,10 @@ def evaluate_item(
         directory = out / name / ident
         if (directory / "result.json").exists():
             continue
-        directory.mkdir(parents=True, exist_ok=False)
+        if directory.exists():
+            # An unscored search interrupted by a plugin crash restarts from the cache.
+            shutil.rmtree(directory)
+        directory.mkdir(parents=True)
         before = cache.render_count
         revised, edits, tuning = refine(
             baseline,
@@ -181,6 +184,8 @@ def evaluate_item(
     clean_audio, clean_rate = read_wav(target_dir / "target.wav")
     clean = usable_features(clean_audio, clean_rate, ref.frame_count, phrase.note_spans)
     common = out / "independent-a" / ident
+    if common.exists() and not (common / "result.json").exists():
+        shutil.rmtree(common)
     if common.exists():
         actual_a = json.loads((common / "result.json").read_text())
         if actual_a["seed_id"] != baseline.artifacts.key or (

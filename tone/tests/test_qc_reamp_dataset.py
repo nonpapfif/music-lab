@@ -109,6 +109,39 @@ class ReampDatasetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata mismatch"):
             self.dataset().read("r")
 
+    def test_digital_route_requires_raw_stereo_provenance(self) -> None:
+        route = "USB 5 -> USB 3/4"
+        raw = self.root / "stereo.wav"
+        with AudioFile(str(self.root / "render.wav")) as stream:
+            samples = stream.read(100)
+        with AudioFile(str(raw), "w", 48000, 2, bit_depth=32) as stream:
+            stream.write(np.repeat(samples, 2, axis=0))
+        metadata = dict(route=route, raw_stereo=raw.name, raw_stereo_sha256=sha256(raw),
+                        crop_start_frame=0, channel_reduction="identical_left")
+        self.row["capture"].update(metadata)
+        receipt = self.root / "receipt.json"
+        observed = json.loads(receipt.read_text())
+        observed.update(metadata, latency_frames=123)
+        receipt.write_text(json.dumps(observed))
+        self.row["capture"]["readback_receipt_sha256"] = sha256(receipt)
+        with self.assertRaisesRegex(ValueError, "Unexpected QC measurement route"):
+            self.dataset()
+        self.manifest.write_text(json.dumps(dict(
+            schema_version=1, measurement_route=route,
+            inputs={"p1": self.asset}, renders=[self.row],
+        )))
+        np.testing.assert_array_equal(ReampDataset(self.manifest).read("r"), samples)
+        manifest = json.loads(self.manifest.read_text())
+        manifest["renders"][0]["capture"]["catalog_plugin"] = "Archetype: Tim Henson X"
+        self.manifest.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "Catalog plugin identity mismatch"):
+            ReampDataset(self.manifest)
+        manifest["renders"][0]["capture"].pop("catalog_plugin")
+        self.manifest.write_text(json.dumps(manifest))
+        raw.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "Raw stereo capture hash mismatch"):
+            ReampDataset(self.manifest).read("r")
+
 
 if __name__ == "__main__":
     unittest.main()

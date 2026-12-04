@@ -29,6 +29,9 @@ class RegressionGateTest(unittest.TestCase):
     def test_named_minifreak_physical_span_is_checked_independently(self):
         for setup in ({"model": "Arturia MiniFreak"}, {"equipment": " minifreak "}):
             self.assertFalse(invalid_keyboard_span([48, 84], setup))
+            self.assertFalse(invalid_keyboard_span([49, 84], setup))
+            self.assertTrue(invalid_keyboard_span([49, 85], setup))
+            self.assertTrue(invalid_keyboard_span([45, 73], setup))
             self.assertTrue(invalid_keyboard_span([48, 85], setup))
             self.assertFalse(invalid_keyboard_span([], setup))
         self.assertFalse(invalid_keyboard_span([48, 85], {"model": "Piano"}))

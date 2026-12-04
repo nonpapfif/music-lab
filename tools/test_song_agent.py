@@ -270,6 +270,72 @@ class EvidenceTest(unittest.TestCase):
                 expected,
             )
 
+    def test_bundle_resume_freezes_only_used_synth_checkpoint(self):
+        recording = self.root / "recording.json"
+        recording.write_text("{}")
+        bundle = self.root / "stems.json"
+        bundle.write_text(json.dumps({"stems": {"bass": {}, "piano": {}, "other": {}}}))
+        weight = self.root / "models/transcription/other_v1_5.pth"
+        weight.parent.mkdir(parents=True)
+        run = self.root / "run"
+        cli = [
+            "song_agent.py", "run", str(self.audio), str(run),
+            "--artist-song", "test-song", "--title", "Test", "--kind", "live",
+            "--version", "test", "--assets-root", str(self.root),
+            "--recording-bundle", str(recording), "--stem-bundle", str(bundle),
+        ]
+        with (
+            patch.object(agent.Pipeline, "run", return_value={"sample": {"status": "complete"}}),
+            patch.object(agent, "claims", return_value={}),
+            patch.object(agent, "draft", return_value=run / "draft.md"),
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
+        ):
+            with patch.object(sys, "argv", cli):
+                self.assertEqual(agent.main(), 0)
+            path = run / "run.json"
+            self.assertIsNone(agent.read(path)["tsumugi_synth_checkpoint"])
+            snapshot = path.read_bytes()
+            weight.write_bytes(b"installed")
+            with patch.object(sys, "argv", cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            self.assertEqual(path.read_bytes(), snapshot)
+
+            # An earlier release pinned a checkpoint even for a non-synth bundle.
+            old = agent.read(path)
+            old["tsumugi_synth_checkpoint"] = agent.file_record(weight)
+            path.write_text(json.dumps(old))
+            snapshot = path.read_bytes()
+            weight.write_bytes(b"changed")
+            with patch.object(sys, "argv", cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            weight.unlink()
+            with patch.object(sys, "argv", cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            self.assertEqual(path.read_bytes(), snapshot)
+
+            # The actual bundle, rather than configured targets, selects the model.
+            bundle.write_text(json.dumps({"stems": {"synth-pad-2": {}}}))
+            weight.write_bytes(b"installed")
+            synth_run = self.root / "synth-run"
+            synth_cli = [*cli[:3], str(synth_run), *cli[4:]]
+            synth_cli.extend(["--targets", "piano"])
+            with patch.object(sys, "argv", synth_cli):
+                self.assertEqual(agent.main(), 0)
+            self.assertEqual(
+                agent.read(synth_run / "run.json")["tsumugi_synth_checkpoint"],
+                agent.file_record(weight),
+            )
+            with patch.object(sys, "argv", synth_cli + ["--resume"]):
+                self.assertEqual(agent.main(), 0)
+            weight.write_bytes(b"changed")
+            with (
+                patch.object(sys, "argv", synth_cli + ["--resume"]),
+                self.assertRaises(SystemExit) as failure,
+            ):
+                agent.main()
+            self.assertEqual(failure.exception.code, 1)
+
     def test_old_run_can_resume_with_explicit_guitar_tone_opt_out(self):
         run = self.root / "run"
         cli = [
@@ -306,8 +372,12 @@ class EvidenceTest(unittest.TestCase):
                 "guitar_probe_files",
                 "synth_pitch",
                 "vocal_tune_calibration",
+                "tsumugi_synth_checkpoint",
             ):
                 legacy.pop(key)
+            synth_checkpoint = self.root / "models/transcription/other_v1_5.pth"
+            synth_checkpoint.parent.mkdir(parents=True)
+            synth_checkpoint.write_bytes(b"new synth model")
             path.write_text(json.dumps(legacy))
             snapshot = path.read_bytes()
             for options in ([], ["--no-guitar-tone"]):
@@ -1036,6 +1106,35 @@ class EvidenceTest(unittest.TestCase):
         self.assertTrue(any("bass: " in line for line in projected))
         self.assertTrue(any("palm_mute" in line for line in projected))
         self.assertTrue(any("decoder parts: guitar" in line for line in projected))
+        runner.results["separation"]["data"]["stem_paths"]["synth-pad"] = "/stem/synth.flac"
+        synth_checkpoint = self.root / "other_v1_5.pth"
+        synth_checkpoint.write_bytes(b"tsumugi")
+        runner.config["tsumugi_synth_checkpoint"] = agent.file_record(synth_checkpoint)
+        synth = {
+            "name": "synth-pad",
+            "path": "audio/stem-synth-pad.flac",
+            "transcription_backend": "tsumugi_and_spectrum",
+        }
+        source_data["tracks"].append(synth)
+        source.write_text(json.dumps(source_data))
+        (variant / "audio").mkdir()
+        agent.save(
+            variant / "audio/synth-pad-tsumugi.json",
+            {"identity": {"model_sha256": agent.digest(synth_checkpoint)}},
+        )
+        with patch.object(runner, "command", return_value=receipt) as command:
+            data, _, model_hash = runner.arrangement(work)
+        self.assertTrue(command.call_args.kwargs["heavy"])
+        self.assertEqual(data["tsumugi_synth_models"], {"synth-pad": agent.digest(synth_checkpoint)})
+        self.assertEqual(model_hash, agent.digest(checkpoint))
+        runner.config.pop("tsumugi_synth_checkpoint")
+        synth["transcription_backend"] = "basic_pitch_onnx_and_spectrum"
+        source.write_text(json.dumps(source_data))
+        with patch.object(runner, "command", return_value=receipt) as command:
+            data, _, _ = runner.arrangement(work)
+        self.assertIn("--no-tsumugi-synth", command.call_args.args[2])
+        self.assertFalse(command.call_args.kwargs["heavy"])
+        self.assertNotIn("tsumugi_synth_models", data)
         source_data["timeline_revision"] = "wrong-revision"
         source.write_text(json.dumps(source_data))
         with (

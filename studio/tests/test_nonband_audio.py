@@ -250,6 +250,7 @@ def test_nonband_gate_uses_transcription_aliases(
             bpm=120,
             first_downbeat=0,
             backend="auto",
+            tsumugi_synth=False,
         )
         tracks = {track["name"]: track for track in source["tracks"]}
         assert [note["pitch"] for note in tracks[name]["model_notes"]] == [69]

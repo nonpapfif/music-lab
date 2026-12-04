@@ -135,8 +135,8 @@ class StudioService:
     ) -> Job:
         try:
             options.validate()
+            families = {source_family(name) for name, _ in stems}
             if stems:
-                families = {source_family(name) for name, _ in stems}
                 for family in ("bass", "guitar", "synth", "keys"):
                     if getattr(options, f"tsumugi_{family}") and family not in families:
                         raise ValueError(f"Tsumugi {family} transcription requires a {family} stem")
@@ -197,9 +197,14 @@ class StudioService:
                 ),
                 **{
                     flag: True
-                    for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_synth", "tsumugi_keys")
+                    for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_keys")
                     if getattr(options, flag)
                 },
+                **(
+                    {"tsumugi_synth": options.tsumugi_synth}
+                    if options.tsumugi_synth is not None or "synth" in families
+                    else {}
+                ),
                 **(
                     {"prepared_reference": options.prepared_reference}
                     if options.prepared_reference
@@ -277,10 +282,12 @@ class StudioService:
             options.synth_pitch_combined or "synth_pitch_combined" in state
         ):
             settings["synth_pitch_combined"] = options.synth_pitch_combined
-        for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_synth", "tsumugi_keys"):
+        for flag in ("tsumugi_bass", "tsumugi_guitar", "tsumugi_keys"):
             selected = getattr(options, flag)
             if selected is not None and (selected or flag in state):
                 settings[flag] = selected
+        if options.tsumugi_synth is not None:
+            settings["tsumugi_synth"] = options.tsumugi_synth
 
         effective = {**state, **settings}
         validate_transcription_choices(

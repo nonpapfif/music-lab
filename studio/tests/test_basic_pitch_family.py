@@ -194,6 +194,7 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
                 str(tmp_path / "library"),
                 "--backend",
                 "auto",
+                "--no-tsumugi-synth",
                 "--bpm",
                 "120",
                 "--first-downbeat",

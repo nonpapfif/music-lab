@@ -8,6 +8,7 @@ heavy-model lease. Match runs the existing Tone CLI with unchanged default retri
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import math
@@ -536,7 +537,10 @@ def main() -> None:
     elif args.stage == "match":
         if args.tone_python is None:
             parser.error("--tone-python required")
-        match(root, item, args.tone_python)
+        # Prevent overlapping retries when local audition commands share a result root.
+        with (root / item["song"] / "match.lock").open("a") as lease:
+            fcntl.flock(lease, fcntl.LOCK_EX)
+            match(root, item, args.tone_python)
     elif args.stage == "evaluate":
         evaluate(root, item)
 

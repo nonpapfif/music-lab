@@ -111,9 +111,14 @@ def hand_split(
     return None
 
 
-def max_keyboard_notes(notes: list[int], level: int) -> int:
+def max_keyboard_notes(notes: list[int], level: int, max_key_span: int | None = None) -> int:
     """Largest subset that can fit two ordered hands under the existing shape constraints."""
     ordered = sorted(notes)
+    if max_key_span is not None and ordered and ordered[-1] - ordered[0] > max_key_span:
+        return max(
+            max_keyboard_notes([p for p in ordered if low <= p <= low + max_key_span], level)
+            for low in ordered
+        )
     span = hand_span(level)
 
     def one_hand_prefix(pitches: list[int]) -> list[int]:
@@ -131,6 +136,14 @@ def max_keyboard_notes(notes: list[int], level: int) -> int:
     return max(a + b for a, b in zip(left, right))
 
 
+def keyboard_shape(
+    notes: list[int], setup: InstrumentSetup, fixed: dict[int, int] | None = None
+) -> list[list[int]] | None:
+    if notes and setup.max_key_span is not None and max(notes) - min(notes) > setup.max_key_span:
+        return None
+    return hand_split(notes, setup.level, fixed)
+
+
 def drum_limbs_fit(notes: set[int]) -> bool:
     kicks = notes & {35, 36}
     hands = notes - kicks - {44}
@@ -146,7 +159,7 @@ def technique(notes: list[int], setup: InstrumentSetup) -> Record | None:
         shape = fret_assignment(notes, tuning, 3 if setup.level < 3 else 5)
         return {"string_fret": shape} if shape is not None else None
     if instrument in ("keys", "synth"):
-        hands = hand_split(notes, setup.level)
+        hands = keyboard_shape(notes, setup)
         return {"hands": hands} if hands is not None else None
     if instrument == "vocals" and len(notes) > 1:
         return None
@@ -309,7 +322,10 @@ def realize(
                     key=lambda n: (
                         # Do not sacrifice another playable voice by deleting the wrong octave.
                         -min(
-                            limit, max_keyboard_notes([p for p in ordered if p != n], setup.level)
+                            limit,
+                            max_keyboard_notes(
+                                [p for p in ordered if p != n], setup.level, setup.max_key_span
+                            ),
                         ),
                         classes[n % 12] == 1,
                         index > 0 and n in cells[-1] and origins[n] <= held,

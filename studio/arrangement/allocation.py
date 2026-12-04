@@ -4,7 +4,16 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
 from arrangement.bass_fingering import assign_bass_positions
-from arrangement.domain import Cells, Performer, Record, bar_size, grid, performing_parts, validate
+from arrangement.domain import (
+    Cells,
+    Performer,
+    Record,
+    bar_size,
+    grid,
+    keyboard_setup_candidates,
+    performing_parts,
+    validate,
+)
 from arrangement.guitar_fingering import assign_guitar_positions
 from arrangement.guitar_voicing import split_guitar_voices
 from arrangement.keyboard_layers import layer_options, refit_keyboard_rows, share_keyboard_layers
@@ -294,9 +303,15 @@ def arrange(source: Record, profile: Record) -> list[Record]:
         share_keyboard_layers(source, roster, decisions, layer_candidates)
     assign_guitar_positions(source, roster, decisions)
     assign_bass_positions(source, roster, decisions)
-    # Setup identity is needed during realization, not in the published decision ledger.
+    # Preserve identity only when legacy descriptors cannot distinguish physical keyboard limits.
+    setups = {player.name: player.setups for player in roster}
     for row in decisions:
-        row.pop("_setup_index")
+        setup_index = row.pop("_setup_index")
+        if row["status"] == "assigned" and row["instrument"] in {"keys", "synth"}:
+            matching = keyboard_setup_candidates(setups[row["player"]], row)
+            limits = {(s.low, s.high, s.polyphony, s.max_key_span) for s in matching}
+            if len(limits) > 1 and any(s.max_key_span is not None for s in matching):
+                row["setup_index"] = setup_index
     return decisions
 
 

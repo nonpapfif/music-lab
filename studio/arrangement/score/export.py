@@ -7,12 +7,18 @@ from arrangement.domain import Record
 from arrangement.playability import source_family
 from arrangement.score.clock import ScoreClock
 from arrangement.score.live_effects import EffectCue, measured_cues
-from arrangement.score.markings import ScoreMarkings
+from arrangement.score.markings import ScoreMarkings, chord_chart
 from arrangement.score.notation import PdfEngraver, Tracks, score_xml
 from arrangement.score.playback import midi, write_guides
 from arrangement.score.tablature import tab_pdf, tab_xml
 
 __all__ = ["export", "midi", "score_xml"]
+
+MACHINE_GUIDE_NOTICE = (
+    "The delivered scores, guide audio, guide MIDI and practice tracks represent the machine "
+    "allocation, not the proposed live arrangement. Follow machine cues when playing along; "
+    "the proposed parts may have different entries or notes."
+)
 
 
 class ExportError(RuntimeError):
@@ -31,6 +37,7 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
         "# Rehearsal cues",
         "",
         "Effects are source evidence or estimates. Verify by ear.",
+        MACHINE_GUIDE_NOTICE,
         "guide.wav and the practice tracks contain dry synthesized instruments.",
         (
             "guide-effects.wav auditions local live approximations of the optional cues. "
@@ -208,6 +215,8 @@ def export(
         practice = write_guides(target, clock, tracks, decisions, cues)
         target = output / "cues.md"
         target.write_text(cue_sheet(source, decisions, cues))
+        target = output / "chord-chart.md"
+        target.write_text(chord_chart(source))
         return practice
     except Exception as exc:
         raise ExportError(target, exc) from exc

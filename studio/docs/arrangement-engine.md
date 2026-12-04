@@ -39,17 +39,24 @@ individual decisions, allocation method and guide paths.
   This is a two-stage heuristic, not a proof of globally optimal non-band coverage.
   Individual source ledgers remain intact; `shared_cover` links participating phrase IDs and
   the anchor's `cover_performance` holds the single combined physical part.
-- Keyboard and synth aliases (keyboard, keyboards, electric-piano, digital-piano, organ,
+- Only a profile with the explicit boolean `"share_keyboard_layers": true` enables the
+  experimental keyboard-layer policy (absent or false preserves the master allocation).
+  Keyboard and synth aliases (keyboard, keyboards, electric-piano, digital-piano, organ,
   harpsichord, piano, synthesizer, synthesiser, synth-lead, synth-pad) are core sources with
   their native fit and rest protection; they never receive cover fields.
   `arrangement.keyboard_layers` lets simultaneous core keys, synth and guitar parts share one
   playable staff. The whole-song schedule may count a second part only on a selected keyboard
   host candidate (a keys setup splits or layers; a synth patch layers only synth sources).
-  After non-band cover, a solo core keyboard part is refitted by whole note spans when that keeps
-  more source attacks, and remaining core parts are admitted as layers on keys, synth or guitar
-  staves. Physical hand, string, range, polyphony, attack-density, switch and equipment limits
-  are unchanged. `shared_layers` links the phrase IDs and the anchor's `layer_performance` holds
+  The layer candidates and final layer admission use the ordinary setup's realized
+  pitches, attacks and holds, preserving protected rests and skill reductions.
+  After non-band cover, a solo core keyboard part may be refitted by whole note spans
+  when that keeps more source attacks without bypassing skill reductions or protected rests.
+  Remaining core parts may join keys, synth or guitar staves. Physical hand, string, range,
+  polyphony, attack-density, switch and equipment limits are unchanged.
+  `shared_layers` links the phrase IDs and the anchor's `layer_performance` holds
   the combined part (non-band `cover_performance`, when present, holds the same staff).
+  Layer candidates inform the optimizer, but the final cover/refit/layer passes are heuristic.
+- In both policies:
   Bass, drums and the lead singer do not become extra melodic accompaniment players.
   A performer with a lead vocal setup is excluded from backing candidates, even when
   that backing phrase is required or the singer is otherwise idle. A separately declared
@@ -92,7 +99,9 @@ profile may fill spare capacity on that setup; it does not assume independent to
 on a shared guitar or keyboard. Additional source effects on shared parts remain evidence
 and are not independently auditioned. Undetected or unpitched loops/effects are unresolved,
 not invented notes. Suggested synth patches and the provisional keyboard ranges require rehearsal
-validation. Other profiles retain the original one-phrase allocation. The model does not
+validation. Profiles without `cover_non_band` or the explicit sharing option retain
+the original one-phrase allocation (except the existing single-drummer combination).
+The model does not
 simulate breathing, pedal routing, vocal lyrics, string bends, exact patch loads or a performer's
 movement between instruments. The tempo map assumes a quarter-note beat. Guide timbres are
 generated locally and do not reproduce the original instruments.

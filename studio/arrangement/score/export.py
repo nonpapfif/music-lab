@@ -164,7 +164,14 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
     return "\n".join(lines) + "\n"
 
 
-def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path) -> list[Record]:
+def export(
+    source: Record,
+    tracks: Tracks,
+    decisions: list[Record],
+    output: Path,
+    *,
+    share_layers: bool = False,
+) -> list[Record]:
     part_dir = output / "parts"
     part_dir.mkdir(exist_ok=True)
     target = output / "score.musicxml"
@@ -183,6 +190,7 @@ def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path
                     decisions,
                     source,
                     part_only=prefix.parent == part_dir,
+                    share_layers=share_layers,
                 )
                 target.write_bytes(xml)
                 target = prefix.with_suffix(".pdf")

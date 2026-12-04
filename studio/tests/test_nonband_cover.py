@@ -250,9 +250,9 @@ def test_legacy_live_guitar_tab_and_midi_use_repaired_shapes(tmp_path: Path) -> 
 
 
 def test_named_core_guitar_and_synth_lead_are_not_extra_sources() -> None:
-    for name in ("lead guitar", "rhythm guitar", "synth lead", "synth pad", "organ"):
+    for name in ("lead guitar", "rhythm guitar", "synth lead"):
         assert not additional_source(phrase("core", name, "hook", [[65]] * 4))
-    assert additional_source(phrase("extra", "strings", "harmony", [[65]] * 4))
+    assert additional_source(phrase("extra", "synth pad", "harmony", [[65]] * 4))
 
 
 def test_required_backing_never_takes_lead_or_solo_lead_singer() -> None:

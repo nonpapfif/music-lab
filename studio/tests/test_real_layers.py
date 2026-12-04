@@ -81,3 +81,11 @@ def test_rename_changes_labels_and_ids_and_restores_to_an_equal_ledger() -> None
     alias[0]["cover_sound"] = "soft pad"
     assert differing_rows(canonical, alias, mapping) == 1
     assert differing_rows(canonical, alias[:0], mapping) == 1
+
+
+def test_alias_comparison_does_not_rename_the_setup() -> None:
+    canonical = [{"phrase": "line", "source_instrument": "digital-piano", "instrument": "keys"}]
+    alias = [{"phrase": "line", "source_instrument": "keys", "instrument": "keys"}]
+    assert differing_rows(canonical, alias, {"keys": "digital-piano"}) == 0
+    alias[0]["instrument"] = "synth"
+    assert differing_rows(canonical, alias, {"keys": "digital-piano"}) == 1

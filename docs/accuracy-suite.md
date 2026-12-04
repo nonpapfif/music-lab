@@ -2,7 +2,7 @@
 
 ## Purpose and execution
 
-The offline suite protects the frozen accuracy gains first registered for PRs #38–50
+The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
 revision in the lock. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
@@ -49,10 +49,10 @@ and external calibration models used. They are intentionally stored on the SSD.
 | transcription-gt | GuitarSet 80, Slakh guitar 50, bass 49, keys/organ 38; `transcription-gt/*-manifest.json` | Actual Basic Pitch CPU inference and raw one-to-one transcription scoring. Synth's post-PR #47 raw ground truth is covered below. |
 | score-loss | Grid4: 80 human GuitarSet, 20 Slakh guitar, 20 bass, 38 keys and 32 synth; explicit grid2: 80 GuitarSet. `score-loss/round2/review-fix`, `score-loss/re-review-final` | Re-arrange the hash-checked, already-transcribed source at the original grid using both stock profiles; score emitted guide MIDI and independently audit physical shapes. |
 | arrangement-cover | 24 Slakh passages; `score-loss/round2/review-fix/mixed-final` | Re-run the real difficulty-evidence, core-first coverage path. Score core/non-band matches, transitions, F1 and constraints. The updated baseline is after PR #46, not PR #38's superseded old-field result. |
-| tempo-key | 460 raw held-out clips (GTZAN 240, GuitarSet 120, GiantSteps 100), 10 frozen stem-evidence clips in eight configurations, 22 regional clips; `tempo-key/key-only` | Current global key candidate path, including abstention, exact and MIREX weighted scores. Full mode additionally replays the frozen stem and regional research configurations. PR #39 stopped the separate tempo experiments. |
+| tempo-key | 460 raw benchmark clips (GTZAN 240, GuitarSet 120, GiantSteps 100), 10 frozen stem-evidence clips in eight configurations, 22 regional clips; `tempo-key/key-only` | Current global key candidate path, including abstention, exact and MIREX weighted scores. Full mode additionally replays the frozen stem and regional research configurations. PR #39 stopped the separate tempo experiments. |
 | chords | 120 GuitarSet supplied-auto and 120 DSP mix, 24 each Slakh DSP grid2/grid4 and retained auto grid4; three progression-disjoint folds of 40 performances per route; `chords/review-fixes/final` | Both modes run the actual current AudioAnalyzer from the identical audio/stems, including upstream note and timing evidence. Full runs all 312 raw pipeline cases and the frozen disjoint-fold weights (no refit). Score exact markings, majmin/sevenths/root and segmentation. |
 | tab-strings | Independent DI music (12), amplifier microphone (12), mirror (28), EGSet12 (12) at grid4, plus EGSet12 (12) at grid2; `tab-strings/independent` | Replay the exact note and TabCNN evidence through the live string optimizer on every frozen source; microphone recordings have a separate frozen 12-case denominator. Both modes additionally reanalyze one shortest labeled independent music and one mirror recording from raw audio, to check the front-end integration without letting an unrelated transcription change invalidate the optimizer-only comparison. EGSet retains the original cached source protocol. |
-| synth-duration | 32 held-out Slakh lead/pad stems; `synth-duration/product-test` | Re-run current Basic Pitch synth decoding on the fixed original clock and measure raw plus both profiles' sounding guide MIDI onset, release, duration and sustain. |
+| synth-duration | 32 reused Slakh lead/pad test stems; `synth-duration/product-test` | Re-run current Basic Pitch synth decoding on the fixed original clock and measure raw plus both profiles' sounding guide MIDI onset, release, duration and sustain. |
 | vocal-fx | 168 full and active, 98 phrase full and active, 25 paired clean and separated, 64 fresh harmony and 32 separated harmony; `vocal-fx/revision-2` | Re-extract features from the identical renders, score frozen schema-3 calibration, presence F1 and harmony interval. |
 | guitar-fx | 560 PB, 240 AU, 120 separated; `guitar-fx/round2` | Re-extract four-second audio-window features; score the selected opt-in version-2 model (common presence, subtype, native-unit MAE on comparable predictions, predicted coverage, tolerance and joint family/tolerance coverage). Failed originals stay in denominators. |
 | minifreak-match | 96 selected presets, 94 eligible measured reload pools; `minifreak-match/test-6db*` | Run the actual production RMS validation calculation on every real five-vs-five relabeling (23,688 per endpoint) and true edit group. No fresh plugin render or hardware validation. |
@@ -63,7 +63,7 @@ and external calibration models used. They are intentionally stored on the SSD.
 All published label caveats still apply: Slakh uses rendered MIDI, not annotated
 human synth performances; the GuitarSet and Guitar-TECHS training-overlap notes
 remain; fitted tone models estimate candidates, not authoritative effect settings.
-The suite covers the registered product-facing held-out evaluations, not all
+The suite covers the registered product-facing benchmark evaluations, not all
 historical tuning alternatives, unrelated research-only diagnostic refits, unmerged
 specialist follow-ups, or archived reserved data. It does not validate new
 separator outputs, new AU/VST renders, human listening, or hardware behavior.
@@ -174,6 +174,18 @@ independently pinned; missing cases, missing/changed files, nonfinite values,
 malformed metrics, or a worker that fails to publish a result all fail the run.
 An improved metric does not cancel a decreased metric in another cohort.
 
+The [December 4 re-audit](accuracy-claims-corrections.md#pr-65) confirms this is a
+one-sided floor, not exact equality for metrics: upward changes alone pass. Fast mode
+uses selected cases (e.g. 9/460 primary key items); the re-audit sampled five full/fast
+areas and integration verified 311 fast cases, not all full cases. The historical Slakh
+synth-duration floors use #40 admission. A fast-area replay of the now-rejected pre-#40
+admission candidate (three lead and three pad clips) failed 29/32 metric floors, including
+lead raw onset F1 0.2653 to 0.1309 and pad raw onset F1 0.3567 to 0.2753. The independent
+review replayed all 32 stems: the candidate failed 30/32 metric floors, with eight
+eligibility-change and six reduced-denominator diagnostics; the shipped #40/#47 decoder
+passed all full synth-duration floors. The default remains unchanged and the lock was not
+refreshed. This does not imply that the whole suite was rerun on the correction branch.
+
 The lock retains the historical PR #45 values and fully pins the refreshed
 master measurements. The final 8dc32be refresh retains the 9434f52 values:
 song-agent's two arrangement cases have
@@ -247,6 +259,10 @@ rules-only guitar FX, old reload test, old factory ranking, and damaged
 standalone song-agent key evidence, historical non-band accuracy, and 99th-fret
 bass shapes with unchanged MIDI pitches). Only new run artifacts can be written.
 The alias mutation drops one formerly matching raw track projection.
+
+The integration re-audit found that the parent command exits 1 even when an injection
+is missed. Inspect each area's `exit_code` in `summary.json` instead; exit 1 alone does
+not prove that all injected regressions were caught.
 Each area must publish a metric failure (exit 1); a successful mutation,
 input error, or missing receipt is not proof of sensitivity.
 The parent exits 1 only if every requested injection produces a metric failure receipt,

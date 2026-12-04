@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 
 from arrangement.domain import Cells, Record
 from arrangement.percussion_parts import performed_bars
-from arrangement.playability import source_family
+from arrangement.playability import allocation_family, source_family
 from arrangement.score.clock import ScoreClock
 from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.live_effects import measured_cues
@@ -216,6 +216,8 @@ def score_xml(
     decisions: list[Record],
     source: Record | None = None,
     part_only: bool = False,
+    *,
+    share_layers: bool = False,
 ) -> bytes:
     src = source or {"tempo": tempo}
     clock = ScoreClock.from_source(src, len(tracks[0][1]))
@@ -234,9 +236,16 @@ def score_xml(
     bars_per_system = 3 if clock.steps > 1 else 4
     assignments = performed_bars(decisions)
     covers: dict[tuple[str, int], list[Record]] = {}
+    layers: dict[tuple[str, int], list[Record]] = {}
     for row in decisions:
         if row["status"] == "assigned" and row.get("cover_sound"):
             covers.setdefault((row["player"], row["bar"]), []).append(row)
+        elif (
+            row["status"] == "assigned"
+            and row.get("shared_layers")
+            and not row.get("layer_performance")
+        ):
+            layers.setdefault((row["player"], row["bar"]), []).append(row)
     for row in decisions:
         if part_only and row["player"] not in selected_names:
             continue
@@ -312,6 +321,7 @@ def score_xml(
         last_source = None
         last_voicing = None
         last_cover: tuple[str, ...] = ()
+        last_layer: tuple[str, ...] = ()
         flats = False
         for number, bar in enumerate(bars, 1):
             measure = ET.SubElement(part, "measure", number=str(number))
@@ -403,7 +413,7 @@ def score_xml(
             if (
                 source_name
                 and source_name != last_source
-                and source_family(source_name) != instrument
+                and allocation_family(source_name, share_layers) != instrument
             ):
                 annotate(measure, f"Arranged from: {source_name}")
             last_source = source_name
@@ -412,6 +422,11 @@ def score_xml(
             if cover_labels and (cover_labels != last_cover or number in marks.sections):
                 annotate(measure, "Cover: " + ", ".join(cover_labels))
             last_cover = cover_labels
+            layered = layers.get((player["id"], number), [])
+            layer_labels = tuple(str(r["source_instrument"]) for r in layered)
+            if layer_labels and (layer_labels != last_layer or number in marks.sections):
+                annotate(measure, "Layer: " + ", ".join(layer_labels))
+            last_layer = layer_labels
             voicing = assignment.get("arranged_voice") if assignment else None
             if voicing and voicing != last_voicing:
                 annotate(measure, f"{voicing.title()} live voicing of one guitar source")
@@ -430,7 +445,7 @@ def score_xml(
                     fermatas.update(extra.get("fermatas", []))
                     if isinstance(extra.get("effects"), list) and extra["effects"]:
                         annotate(measure, "Source cue: " + ", ".join(map(str, extra["effects"])))
-            for covered in borrowed:
+            for covered in (*borrowed, *layered):
                 fermatas.update(phrases.get(covered["phrase"], {}).get("fermatas", []))
             lyrics = phrase.get("lyrics") if instrument == "vocals" else None
             active = bar[: len(times)]

@@ -3,9 +3,11 @@
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
+from arrangement.bass_fingering import assign_bass_positions
 from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
 from arrangement.guitar_fingering import assign_guitar_positions
 from arrangement.guitar_voicing import split_guitar_voices
+from arrangement.keyboard_layers import layer_options, refit_keyboard_rows, share_keyboard_layers
 from arrangement.nonband_cover import (
     additional_source,
     cover_sources,
@@ -15,11 +17,12 @@ from arrangement.nonband_cover import (
 from arrangement.percussion_parts import performed_bars, share_percussion
 from arrangement.playability import (
     Choice,
+    allocation_family,
+    allocation_name,
     maintain_holds,
     realize,
     sings_lead,
     source_family,
-    source_name,
 )
 
 Resource = tuple[str, str]
@@ -33,7 +36,13 @@ class EnsembleState:
     role_owner: dict[str, str] = field(default_factory=dict)
 
     def candidates(
-        self, phrase: Record, roster: list[Performer], steps: int, rests: dict[str, set[int]]
+        self,
+        phrase: Record,
+        roster: list[Performer],
+        steps: int,
+        rests: dict[str, set[int]],
+        *,
+        share_layers: bool = False,
     ) -> list[Choice]:
         if not phrase["cells"] or not any(phrase["cells"]):
             return []
@@ -48,19 +57,19 @@ class EnsembleState:
                 ):
                     continue
                 # A residual accompaniment may contain synth/strings even when the piano rests.
-                residual_keys = source_family(
-                    phrase.get("instrument")
+                residual_keys = allocation_family(
+                    phrase.get("instrument"), share_layers
                 ) == "other" and setup.instrument in {
                     "keys",
                     "synth",
                 }
                 silence = set() if residual_keys else rests.get(setup.instrument, set())
                 if (
-                    source_name(player.name) != setup.instrument
-                    and source_family(player.name) == setup.instrument
+                    allocation_name(player.name, share_layers) != setup.instrument
+                    and allocation_family(player.name, share_layers) == setup.instrument
                 ):
-                    silence = silence | rests.get(source_name(player.name), set())
-                option = realize(phrase, player, setup, steps, silence)
+                    silence = silence | rests.get(allocation_name(player.name, share_layers), set())
+                option = realize(phrase, player, setup, steps, silence, share_layers=share_layers)
                 if option:
                     if self.role_owner.get(phrase["role"]) == player.name:
                         option = replace(option, quality=option.quality + 2)
@@ -72,11 +81,11 @@ class EnsembleState:
         self.role_owner[phrase["role"]] = choice.player
 
 
-def source_rests(phrases: list[Record]) -> dict[str, set[int]]:
+def source_rests(phrases: list[Record], *, share_layers: bool = False) -> dict[str, set[int]]:
     """Protect cells where every available source for an instrument specifies a rest."""
     rests: dict[str, set[int]] = {}
     for phrase in phrases:
-        family = source_family(phrase.get("instrument"))
+        family = allocation_family(phrase.get("instrument"), share_layers)
         if not family:
             continue
         cells = phrase["cells"] or []
@@ -87,7 +96,7 @@ def source_rests(phrases: list[Record]) -> dict[str, set[int]]:
         # Withhold substitutions when separation could not attribute audible
         # material. Its source status stays unknown in the decision ledger.
         silent.update(phrase.get("unattributed_steps", []))
-        for key in {family, source_name(phrase["instrument"])}:
+        for key in {family, allocation_name(phrase["instrument"], share_layers)}:
             rests[key] = rests.get(key, silent) & silent
     return rests
 
@@ -199,7 +208,8 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     by_bar: dict[int, list[Record]] = {}
     for phrase in source["phrases"]:
         by_bar.setdefault(phrase["bar"], []).append(phrase)
-    rests = {bar: source_rests(group) for bar, group in by_bar.items()}
+    share_layers = profile.get("share_keyboard_layers", False)
+    rests = {bar: source_rests(group, share_layers=share_layers) for bar, group in by_bar.items()}
     state = EnsembleState()
     cover = profile.get("cover_non_band", False)
     lead_singers = {
@@ -212,15 +222,19 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     }
 
     def options_for(phrase: Record) -> list[Choice]:
-        if cover and additional_source(phrase):
+        if cover and additional_source(phrase, share_layers=share_layers):
             if source_family(phrase.get("instrument")) != "vocals":
                 return []
             return [
                 c
-                for c in state.candidates(phrase, roster, steps, rests[phrase["bar"]])
+                for c in state.candidates(
+                    phrase, roster, steps, rests[phrase["bar"]], share_layers=share_layers
+                )
                 if c.setup.instrument == "vocals" and c.player not in lead_singers
             ]
-        options = state.candidates(phrase, roster, steps, rests[phrase["bar"]])
+        options = state.candidates(
+            phrase, roster, steps, rests[phrase["bar"]], share_layers=share_layers
+        )
         return [
             c
             for c in options
@@ -233,12 +247,20 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     decisions = []
     one_drummer = sum(any(s.instrument == "drums" for s in p.setups) for p in roster) == 1
     shared: dict[str, list[str]] = {}
+    layer_candidates: dict[str, list[Choice]] = {}
     if any(len(p.setups) > 1 for p in roster):
         from arrangement.song_schedule import schedule
 
         timeline = [p for _, group in sorted(by_bar.items()) for p in group]
         all_options = [options_for(p) for p in timeline]
-        selections = schedule(timeline, all_options, roster)
+        layers = []
+        if share_layers:
+            from arrangement.score.clock import ScoreClock
+
+            count = max(max(p["bar"] for p in timeline), len(source.get("timeline", [])))
+            layers = layer_options(timeline, all_options, ScoreClock.from_source(source, count))
+            layer_candidates.update((p["id"], c) for p, c in zip(timeline, all_options))
+        selections = schedule(timeline, all_options, roster, layers)
         if one_drummer:
             shared = share_percussion(timeline, selections, all_options)
         for phrase, selection, candidates in zip(timeline, selections, all_options):
@@ -246,6 +268,8 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     else:
         for _, phrases in sorted(by_bar.items()):
             options = [options_for(phrase) for phrase in phrases]
+            if share_layers:
+                layer_candidates.update((p["id"], c) for p, c in zip(phrases, options))
             selected = select_bar(phrases, options)
             if one_drummer:
                 shared.update(share_percussion(phrases, selected, options))
@@ -263,8 +287,13 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     decisions = split_guitar_voices(source, roster, decisions)
     enforce_live_frets(roster, decisions, cover)
     if cover:
-        cover_sources(source, roster, decisions)
+        cover_sources(source, roster, decisions, share_layers=share_layers)
+    if share_layers:
+        # Non-band cover keeps its capacity before the optional core layer pass.
+        refit_keyboard_rows(source, roster, decisions)
+        share_keyboard_layers(source, roster, decisions, layer_candidates)
     assign_guitar_positions(source, roster, decisions)
+    assign_bass_positions(source, roster, decisions)
     # Setup identity is needed during realization, not in the published decision ledger.
     for row in decisions:
         row.pop("_setup_index")

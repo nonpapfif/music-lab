@@ -59,6 +59,17 @@ The [ground-truth transcription benchmark](research/transcription_gt/README.md) 
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
 The [non-band audio benchmark](research/nonband_audio/README.md) evaluates residual note
 recovery and family attribution on the same frozen separated mixtures through band-live.
+The [backing-vocal harmony benchmark](research/vocal-harmony.md) evaluates experimental
+multivoice note and Mantra-setting candidates against annotated choir and AU renders.
+It improved held-out clean float-pitch note F1 and interval estimates, but separated
+rounded-MIDI/offset accuracy and single-stem Mantra recovery regressed.
+It remains separate from the default transcription route.
+
+`python -m acoustic.mantra_harmony LEAD BACKING OUT.json --key ROOT [--key-mode minor]` is an
+opt-in Mantra harmony-candidate report for separate lead and backing vocal stems. It uses the
+frozen A1 decoder and emits Mantra fields only when its confidence passes a threshold fixed on
+tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/vocal-harmony-2.md)
+for the held-out precision and abstention rates. No default output changes.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
 harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and
@@ -82,6 +93,12 @@ path. Model-assisted guitar analysis also saves candidate string probabilities w
 pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,
 and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
+
+Bass TAB (four-string standard tuning) keeps the allocated pitches and ties, then chooses a
+string/fret path that stays within a one-finger-per-fret hand position and avoids open strings
+where a fretted note is near. On held-out human IDMT bass lines, exact string+fret accuracy on
+matched notes rose from 0.577 to 0.716 through the full Studio path. See
+[the bass TAB benchmark](research/bass-tab.md).
 
 On a model-assisted standalone guitar recording explicitly supplied as a guitar stem
 with the same decoded samples as the reference, Studio can add strict palm-mute

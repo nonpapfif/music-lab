@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
+from arrangement.bass_fingering import assign_bass_positions
 from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
 from arrangement.guitar_fingering import assign_guitar_positions
 from arrangement.guitar_voicing import split_guitar_voices
@@ -277,6 +278,7 @@ def arrange(source: Record, profile: Record) -> list[Record]:
     refit_keyboard_rows(source, roster, decisions)
     share_keyboard_layers(source, roster, decisions)
     assign_guitar_positions(source, roster, decisions)
+    assign_bass_positions(source, roster, decisions)
     # Setup identity is needed during realization, not in the published decision ledger.
     for row in decisions:
         row.pop("_setup_index")

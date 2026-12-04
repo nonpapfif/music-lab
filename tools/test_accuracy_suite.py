@@ -21,11 +21,18 @@ from accuracy.refresh import (
     master_entry,
     validate_inventory,
 )
-from accuracy.studio_cases import chords, invalid_string_shape
+from accuracy.studio_cases import chords, invalid_keyboard_span, invalid_string_shape
 from accuracy.tone_cases import guitar_numeric_metrics
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_named_minifreak_physical_span_is_checked_independently(self):
+        for setup in ({"model": "Arturia MiniFreak"}, {"equipment": " minifreak "}):
+            self.assertFalse(invalid_keyboard_span([48, 84], setup))
+            self.assertTrue(invalid_keyboard_span([48, 85], setup))
+            self.assertFalse(invalid_keyboard_span([], setup))
+        self.assertFalse(invalid_keyboard_span([48, 85], {"model": "Piano"}))
+
     def test_synth_panel_scores_gate_the_automatic_route_and_paired_metrics(self):
         from accuracy.synth_panel_cases import panel_metrics
 

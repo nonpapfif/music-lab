@@ -315,3 +315,24 @@ was used for tuning. Slakh-only comparisons to the best factory were inconclusiv
 the stronger Surge gains do not establish exact real-song synthesis or user
 perceptual preferences. The detailed external REPORT.md retains paired intervals,
 per-item evidence, note metrics, raw source/target/license hashes and limits.
+
+## MiniFreak LFO recovery
+
+`synth_lfo_data.py` builds identity-disjoint targets with known LFO rate, wave, fixed
+destination and depth (and unmodulated controls). `synth_lfo_eval.py` compares the
+adaptive search with the opt-in LFO stage (`refine(..., modulation_reference=...)`) on
+separated references, freezes the weight on tune, and scores the preregistered gate once.
+
+```sh
+E=/Volumes/external/music/experiments/accuracy-20261203
+python -m research.synth_lfo_data $E/synth-lfo/data $E --stage select
+python -m research.synth_lfo_data $E/synth-lfo/data $E --stage render --shard 0 --shards 1
+python -m research.synth_lfo_data $E/synth-lfo/data $E --stage audit
+# Mix with research.synth_search_data.prepare, separate under sep.lock, then:
+python -m research.synth_lfo_eval $E/synth-lfo/data $E/synth-lfo/eval --stage tune --workers 5
+python -m research.synth_lfo_eval $E/synth-lfo/data $E/synth-lfo/eval --stage freeze
+python -m research.synth_lfo_eval $E/synth-lfo/data $E/synth-lfo/eval --stage test --workers 5
+```
+
+The 2026-12-04 test failed its non-inferiority gate on unmodulated patches; see
+`$E/synth-lfo/REPORT.md`.

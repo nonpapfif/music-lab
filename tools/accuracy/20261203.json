@@ -238,11 +238,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/alias-equivalence/result.json",
-        "sha256": "f81adc4e6ae91566222dfaa7a972f665a4c4ccbdc714b2909fb4e4514248b79f"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/alias-equivalence/result.json",
+        "sha256": "7cab731fa67ae653aa3e107fa67fa9fa5b035c70e489bb7a41c9cd26b1abd5a5"
       },
-      "inventory": "accuracy-suite/baselines/da94088/alias-equivalence/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/alias-equivalence/inventory.json",
       "noise": {
         "guitar/bleed": 1e-09,
         "guitar/decisions": 1e-09,
@@ -354,11 +354,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/arrangement-cover/result.json",
-        "sha256": "4270b94aa59b381740ebc8c3adb4240ba66868c21d0f008e42ffae8d6f937ff5"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/arrangement-cover/result.json",
+        "sha256": "684e95bfc7fee05fb1baece5ef1e955b4ccab7051a9572b7a1a298784fbc4002"
       },
-      "inventory": "accuracy-suite/baselines/da94088/arrangement-cover/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/arrangement-cover/inventory.json",
       "noise": {
         "band-live/core/50ms_matches": 1e-09,
         "band-live/core/exact_f1": 1e-09,
@@ -642,11 +642,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/chords/result.json",
-        "sha256": "45ef5fbeab82b7499f14253f3c9cce4f71f71d2beed90014fe03474155f0ce87"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/chords/result.json",
+        "sha256": "94eabbd30ef76da59a44be9feee74b1941b75e30529de1edbe35729eae3a83f4"
       },
-      "inventory": "accuracy-suite/baselines/da94088/chords/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/chords/inventory.json",
       "noise": {
         "guitar-auto4/majmin": 1e-09,
         "guitar-auto4/root": 1e-09,
@@ -6898,11 +6898,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/guitar-fx/result.json",
-        "sha256": "30d10e8de2df79672c8388f880d9882fcac85779f1827830aa5124414f9dcec3"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-fx/result.json",
+        "sha256": "7b668970f8e128bfe84779590f0bd75127ff1a698a38e9f8af7328a562423b6b"
       },
-      "inventory": "accuracy-suite/baselines/da94088/guitar-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-fx/inventory.json",
       "noise": {
         "au/balanced/presence_compression": 1e-09,
         "au/balanced/presence_delay": 1e-09,
@@ -7820,11 +7820,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/guitar-mix/result.json",
-        "sha256": "7f1ce7d36f3712c5346cfe60017492cdf07cb812b2c02fbb878f7ec99ad3ba20"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-mix/result.json",
+        "sha256": "910591287ad35abb8558050c90ad2642000928009d449a467b9ec2cf1f482f7f"
       },
-      "inventory": "accuracy-suite/baselines/da94088/guitar-mix/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-mix/inventory.json",
       "noise": {
         "techs-mirror/gain/offset_f1": 1e-09,
         "techs-mirror/gain/onset_f1": 1e-09,
@@ -8834,11 +8834,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/guitar-technique/result.json",
-        "sha256": "96f13a7f207ab3eafd426148e45f93e0351b59b12f51bdc7175894179ffcf13f"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-technique/result.json",
+        "sha256": "053374842a1f49f0cc72fba9197111335545810aab42aaadf2106b33b54a35bb"
       },
-      "inventory": "accuracy-suite/baselines/da94088/guitar-technique/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-technique/inventory.json",
       "noise": {
         "actual-route/route_equal": 1e-09,
         "broader/agpt/on/negative_fn": 1e-09,
@@ -9189,11 +9189,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/guitar-tone/result.json",
-        "sha256": "62ef76a097d718cd4343d2b1d6d5c1b4016daea26cbf28eaa6703c0234189b20"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-tone/result.json",
+        "sha256": "ec303d83346c81aa25932b28b906ed80da6b8672764d0413ee124bde403c5d95"
       },
-      "inventory": "accuracy-suite/baselines/da94088/guitar-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-tone/inventory.json",
       "noise": {
         "qc-transfer/gain/negative_logmel_db": 1e-09,
         "qc-transfer/gain/negative_profile_distance": 1e-09,
@@ -9488,11 +9488,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/live-release/result.json",
-        "sha256": "92bfa2f5300e818c47bd4d799825c01f498140a7608fc85589176bf6b7753984"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/live-release/result.json",
+        "sha256": "440be87c5429e37997e3c462ab95a344348aaf66f4dc1ef322912ffaeca7f8e2"
       },
-      "inventory": "accuracy-suite/baselines/da94088/live-release/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/live-release/inventory.json",
       "noise": {
         "guitarset/bleed/gain/offset_f1": 1e-09,
         "guitarset/bleed/gain/onset_f1": 1e-09,
@@ -9664,11 +9664,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/live-separation/result.json",
-        "sha256": "1d643c178c4381eeab9d5e01747a5114f811fef57f87cfecf552763c8796f15a"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/live-separation/result.json",
+        "sha256": "381a0b88a365091d1b2cc11d052e724a45823c0610e76b7f32705f050101819a"
       },
-      "inventory": "accuracy-suite/baselines/da94088/live-separation/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/live-separation/inventory.json",
       "noise": {
         "round2/no-synth/gain/sdr_db": 1e-09,
         "round2/no-synth/gain/si_sdr_db": 1e-09,
@@ -9776,11 +9776,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/minifreak-match/result.json",
-        "sha256": "046d6453e06853f322e7ba6c196b4bfef77e65254de98db6c2fae79fed06ee3e"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/minifreak-match/result.json",
+        "sha256": "3a65def09f71d0c7268c1bcc49fa5ee3c4fd2694e3a6b61d76df4821beb813e1"
       },
-      "inventory": "accuracy-suite/baselines/da94088/minifreak-match/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/minifreak-match/inventory.json",
       "noise": {
         "real-reload-partitions/eligible": 1e-09,
         "real-reload-partitions/negative_false_failure": 1e-09,
@@ -9960,11 +9960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/nonband-audio/result.json",
-        "sha256": "8c1fe7401417676c4650531f359e6b5c98bc006f7f5b4b4c3be2e5d5aa8d6339"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/nonband-audio/result.json",
+        "sha256": "c127c7f326df10e827a6963f36af7bc06b49be5a7531b25079b7f89f4ca20ed7"
       },
-      "inventory": "accuracy-suite/baselines/da94088/nonband-audio/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/nonband-audio/inventory.json",
       "noise": {
         "combined/test/gain/core_raw_matches": 1e-09,
         "combined/test/gain/negative_estimates": 1e-09,
@@ -10246,11 +10246,11 @@
             },
             "synth/band-live/attack_group_onset": {
               "n": 3,
-              "value": 0.4391
+              "value": 0.4351333333333333
             },
             "synth/band-live/chord_jaccard": {
               "n": 2,
-              "value": 0.5416666666666666
+              "value": 0.4638888888888889
             },
             "synth/band-live/physical_violations": {
               "n": 3,
@@ -10258,23 +10258,23 @@
             },
             "synth/band-live/pitch_class_onset": {
               "n": 3,
-              "value": 0.32593333333333335
+              "value": 0.3093
             },
             "synth/band-live/pitch_onset": {
               "n": 3,
-              "value": 0.15346666666666667
+              "value": 0.15946666666666667
             },
             "synth/band-live/pitch_onset_offset": {
               "n": 3,
-              "value": 0.023518863369887576
+              "value": 0.023931623931623933
             },
             "synth/six-piece/attack_group_onset": {
               "n": 3,
-              "value": 0.3893
+              "value": 0.38816666666666666
             },
             "synth/six-piece/chord_jaccard": {
               "n": 2,
-              "value": 0.686111111111111
+              "value": 0.6083333333333333
             },
             "synth/six-piece/physical_violations": {
               "n": 3,
@@ -10282,15 +10282,15 @@
             },
             "synth/six-piece/pitch_class_onset": {
               "n": 3,
-              "value": 0.2947
+              "value": 0.2949333333333333
             },
             "synth/six-piece/pitch_onset": {
               "n": 3,
-              "value": 0.12433333333333334
+              "value": 0.12996666666666667
             },
             "synth/six-piece/pitch_onset_offset": {
               "n": 3,
-              "value": 0.04662592309651133
+              "value": 0.038047138047138045
             }
           }
         },
@@ -10539,11 +10539,11 @@
             },
             "synth/band-live/attack_group_onset": {
               "n": 32,
-              "value": 0.38314375
+              "value": 0.382146875
             },
             "synth/band-live/chord_jaccard": {
               "n": 9,
-              "value": 0.6008417508417508
+              "value": 0.5873456790123457
             },
             "synth/band-live/physical_violations": {
               "n": 32,
@@ -10551,23 +10551,23 @@
             },
             "synth/band-live/pitch_class_onset": {
               "n": 32,
-              "value": 0.322584375
+              "value": 0.321328125
             },
             "synth/band-live/pitch_onset": {
               "n": 32,
-              "value": 0.16851875
+              "value": 0.17115
             },
             "synth/band-live/pitch_onset_offset": {
               "n": 32,
-              "value": 0.027495259276190204
+              "value": 0.027647881365272315
             },
             "synth/six-piece/attack_group_onset": {
               "n": 32,
-              "value": 0.37938125
+              "value": 0.378871875
             },
             "synth/six-piece/chord_jaccard": {
               "n": 9,
-              "value": 0.6329405162738496
+              "value": 0.6194444444444445
             },
             "synth/six-piece/physical_violations": {
               "n": 32,
@@ -10575,25 +10575,25 @@
             },
             "synth/six-piece/pitch_class_onset": {
               "n": 32,
-              "value": 0.313709375
+              "value": 0.314396875
             },
             "synth/six-piece/pitch_onset": {
               "n": 32,
-              "value": 0.16259375
+              "value": 0.165396875
             },
             "synth/six-piece/pitch_onset_offset": {
               "n": 32,
-              "value": 0.025911714309071476
+              "value": 0.02527508140702429
             }
           }
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/score-loss/result.json",
-        "sha256": "a371da27de08ad1071425c985b20f27367444a51778e53c76b6220596e1b7f8d"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/score-loss/result.json",
+        "sha256": "fd0421e314deaf1aeba66deb9062781c02703b1b180206c0f75cf83f18c090f8"
       },
-      "inventory": "accuracy-suite/baselines/da94088/score-loss/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/score-loss/inventory.json",
       "noise": {
         "bass/band-live/attack_group_onset": 1e-09,
         "bass/band-live/chord_jaccard": 1e-09,
@@ -11257,11 +11257,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/song-agent/result.json",
-        "sha256": "1f2b78e57c99332ca59d859c9c83bea90a89b9b6fbc3ebbc188648bc468c9bfc"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/song-agent/result.json",
+        "sha256": "3dbe8c9d8f034439f51e3288dac7dc529a519573821f772efb808002c1b9cff8"
       },
-      "inventory": "accuracy-suite/baselines/da94088/song-agent/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/song-agent/inventory.json",
       "noise": {
         "arrangement/core/f1": 1e-09,
         "arrangement/nonband/f1": 1e-09,
@@ -11694,11 +11694,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/structure/result.json",
-        "sha256": "b47c95f19f88542d8eb4d83a90a333462499c062b6d6b897b71ed258037b19c1"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/structure/result.json",
+        "sha256": "bc4018b06ca49d9afdf319ffe649557c1b2a6b0e90f4a5bb2d12fa074867ec79"
       },
-      "inventory": "accuracy-suite/baselines/da94088/structure/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/structure/inventory.json",
       "noise": {
         "harmonix/gain/boundary_0.5_f": 1e-09,
         "harmonix/gain/boundary_3.0_f": 1e-09,
@@ -11756,15 +11756,15 @@
             },
             "lead/band-live/guide_midi/offset_f1": {
               "n": 3,
-              "value": 0.1311950811021635
+              "value": 0.13184349763297132
             },
             "lead/band-live/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.20640099112120586
+              "value": 0.2069618490671122
             },
             "lead/band-live/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.29238210139751386
+              "value": 0.294028332018518
             },
             "lead/band-live/raw/duration_mae": {
               "n": 3,
@@ -11784,19 +11784,19 @@
             },
             "lead/six-piece/guide_midi/duration_mae": {
               "n": 3,
-              "value": -0.26247246141493186
+              "value": -0.26415515203993184
             },
             "lead/six-piece/guide_midi/offset_f1": {
               "n": 3,
-              "value": 0.13107903412634767
+              "value": 0.13191564770512137
             },
             "lead/six-piece/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.2045442395081529
+              "value": 0.20811625022151337
             },
             "lead/six-piece/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.2923821013975138
+              "value": 0.3004723826044351
             },
             "lead/six-piece/raw/duration_mae": {
               "n": 3,
@@ -11816,7 +11816,7 @@
             },
             "pad/band-live/guide_midi/duration_mae": {
               "n": 3,
-              "value": -1.697211770977512
+              "value": -1.7273471895729982
             },
             "pad/band-live/guide_midi/offset_f1": {
               "n": 3,
@@ -11824,11 +11824,11 @@
             },
             "pad/band-live/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.16116443942530898
+              "value": 0.15342995169082124
             },
             "pad/band-live/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.16503414616637188
+              "value": 0.16674902380880757
             },
             "pad/band-live/raw/duration_mae": {
               "n": 3,
@@ -11852,15 +11852,15 @@
             },
             "pad/six-piece/guide_midi/offset_f1": {
               "n": 3,
-              "value": 0.03666666666666667
+              "value": 0.03654970760233918
             },
             "pad/six-piece/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.1727437641723356
+              "value": 0.17227592791502566
             },
             "pad/six-piece/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.24162379976911183
+              "value": 0.2462857476345365
             },
             "pad/six-piece/raw/duration_mae": {
               "n": 3,
@@ -11885,19 +11885,19 @@
           "metrics": {
             "lead/band-live/guide_midi/duration_mae": {
               "n": 9,
-              "value": -0.5187411670030225
+              "value": -0.5210385943535237
             },
             "lead/band-live/guide_midi/offset_f1": {
               "n": 11,
-              "value": 0.08115242089646475
+              "value": 0.08322977042047593
             },
             "lead/band-live/guide_midi/onset_f1": {
               "n": 11,
-              "value": 0.17301850249095393
+              "value": 0.17682232462164899
             },
             "lead/band-live/guide_midi/sustain_iou": {
               "n": 11,
-              "value": 0.20775896989545686
+              "value": 0.21275956366983412
             },
             "lead/band-live/raw/duration_mae": {
               "n": 10,
@@ -11917,19 +11917,19 @@
             },
             "lead/six-piece/guide_midi/duration_mae": {
               "n": 9,
-              "value": -0.46896183761451965
+              "value": -0.4718201618400209
             },
             "lead/six-piece/guide_midi/offset_f1": {
               "n": 11,
-              "value": 0.07990865050912105
+              "value": 0.08203732650075929
             },
             "lead/six-piece/guide_midi/onset_f1": {
               "n": 11,
-              "value": 0.1670575702328486
+              "value": 0.1716826158455766
             },
             "lead/six-piece/guide_midi/sustain_iou": {
               "n": 11,
-              "value": 0.20394208756036647
+              "value": 0.21070014967635747
             },
             "lead/six-piece/raw/duration_mae": {
               "n": 10,
@@ -11949,7 +11949,7 @@
             },
             "pad/band-live/guide_midi/duration_mae": {
               "n": 15,
-              "value": -1.2529922534287172
+              "value": -1.2590193371478144
             },
             "pad/band-live/guide_midi/offset_f1": {
               "n": 21,
@@ -11957,11 +11957,11 @@
             },
             "pad/band-live/guide_midi/onset_f1": {
               "n": 21,
-              "value": 0.18281869716310759
+              "value": 0.18171377034389505
             },
             "pad/band-live/guide_midi/sustain_iou": {
               "n": 21,
-              "value": 0.3043532542085628
+              "value": 0.30459823672891073
             },
             "pad/band-live/raw/duration_mae": {
               "n": 17,
@@ -11985,15 +11985,15 @@
             },
             "pad/six-piece/guide_midi/offset_f1": {
               "n": 21,
-              "value": 0.02789664185464857
+              "value": 0.027935240092403234
             },
             "pad/six-piece/guide_midi/onset_f1": {
               "n": 21,
-              "value": 0.19089355185254808
+              "value": 0.19126917150562966
             },
             "pad/six-piece/guide_midi/sustain_iou": {
               "n": 21,
-              "value": 0.3185343024629768
+              "value": 0.31952418030467805
             },
             "pad/six-piece/raw/duration_mae": {
               "n": 17,
@@ -12015,11 +12015,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/synth-duration/result.json",
-        "sha256": "fa945b2f213e366a5adf4ccabf4f7ce7a0bfb86d9fe0a987fc8fb1413bd86e09"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-duration/result.json",
+        "sha256": "24a6be87e338723efdf4955b1016f93ee6e2e67799a7863c775de2c94925648e"
       },
-      "inventory": "accuracy-suite/baselines/da94088/synth-duration/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-duration/inventory.json",
       "noise": {
         "lead/band-live/guide_midi/duration_mae": 1e-09,
         "lead/band-live/guide_midi/offset_f1": 1e-09,
@@ -12838,11 +12838,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/synth-panel/result.json",
-        "sha256": "9e8d9f2522d570eb854f6b684bd7fcfd2aa2ba85876093701cc71bd532f300df"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-panel/result.json",
+        "sha256": "70633ab2691950a79216f0c4f38ed3b712f167017ec6d90b63580e2fc45468c8"
       },
-      "inventory": "accuracy-suite/baselines/da94088/synth-panel/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-panel/inventory.json",
       "noise": {
         "automatic-alias/parity": 1e-09,
         "automatic-alias/route_equal": 1e-09,
@@ -14174,11 +14174,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/synth-pitch/result.json",
-        "sha256": "b9dfa9818adcf4f7fae68fe6ef35e69a320b54a0d15c23859abab27ff1fd8efa"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-pitch/result.json",
+        "sha256": "0c38b34f547b47e5032860dbd164bf9252fbcc459b23a76b553ae85a5c75bf27"
       },
-      "inventory": "accuracy-suite/baselines/da94088/synth-pitch/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-pitch/inventory.json",
       "noise": {
         "combined/cli-route/notes_equal": 1e-09,
         "combined/cli-route/route_equal": 1e-09,
@@ -15141,11 +15141,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/synth-tone/result.json",
-        "sha256": "1bf7556366fcd5784b5c0eef219cfdf503d7a15770e71a855025ff57965d45d5"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-tone/result.json",
+        "sha256": "c66d885ace41ca904c5a4e284c1e8055ef65548ff5b541368b2f86cba92dead3"
       },
-      "inventory": "accuracy-suite/baselines/da94088/synth-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-tone/inventory.json",
       "noise": {
         "fresh/baseline/clean_mfcc_l1": 1e-09,
         "fresh/baseline/clean_spectral_distance": 1e-09,
@@ -15960,11 +15960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/tab-strings/result.json",
-        "sha256": "2eb21feaf4522b06c39eecb8ffaf3c6e02cedfd8a92bb03fcfc3752ff183b0d0"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/tab-strings/result.json",
+        "sha256": "5ffde1de904013c2caa972f30748ed9efe62e8b39e458ee5e369314bb64b3d49"
       },
-      "inventory": "accuracy-suite/baselines/da94088/tab-strings/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/tab-strings/inventory.json",
       "noise": {
         "eg-grid2/egset12/band-live/conditional_exact": 1e-09,
         "eg-grid2/egset12/band-live/negative_fret_mae": 1e-09,
@@ -16172,11 +16172,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/tempo-key/result.json",
-        "sha256": "c6e707b611cc4831c72c2a7202d183610f1984f245981614219be97e0e437a32"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/tempo-key/result.json",
+        "sha256": "1af53e7f742106461a63a3844f7388a994094bf6cd8a3500528cbe39b175eb8d"
       },
-      "inventory": "accuracy-suite/baselines/da94088/tempo-key/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/tempo-key/inventory.json",
       "noise": {
         "giantsteps/exact": 1e-09,
         "giantsteps/weighted": 1e-09,
@@ -16456,11 +16456,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/transcription-gt/result.json",
-        "sha256": "64290426e83608f44b9c9d090cf4c16fd49f23cb8a8bbeddbd59dce429adebb9"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/transcription-gt/result.json",
+        "sha256": "00055bb3f9dd41a6240c7c8baffee475bcb4db0c5fe6c9ef256e0eaf792df4d3"
       },
-      "inventory": "accuracy-suite/baselines/da94088/transcription-gt/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/transcription-gt/inventory.json",
       "noise": {
         "guitarset/guitar/offset_f1": 1e-09,
         "guitarset/guitar/offset_precision": 1e-09,
@@ -16625,11 +16625,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/tsumugi/result.json",
-        "sha256": "6ada8846ff959f149efefce7fa985378706963f29c387844f0e5a0b160c557f3"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/tsumugi/result.json",
+        "sha256": "c97c4dd21a0af3c842e23933121be70a7459c8a978006bae1a3a9819df9e244b"
       },
-      "inventory": "accuracy-suite/baselines/da94088/tsumugi/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/tsumugi/inventory.json",
       "noise": {
         "bass/gain/folded_offset_f1": 1e-09,
         "bass/gain/folded_onset_f1": 1e-09,
@@ -18782,11 +18782,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-        "path": "accuracy-suite/baselines/da94088/vocal-fx/result.json",
-        "sha256": "b97c890c820cb880eb4e8b52506d7fc0e84dfdb3b85656fa7771933d341bf1ba"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/vocal-fx/result.json",
+        "sha256": "2f94da6326954cfb63b20c4f4be88d0642a14d3733200b8857ac4289bf2f3001"
       },
-      "inventory": "accuracy-suite/baselines/da94088/vocal-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/vocal-fx/inventory.json",
       "noise": {
         "fresh-full/joint_harmony": 1e-09,
         "fresh-separated/joint_harmony": 1e-09,
@@ -19071,8 +19071,8 @@
     }
   },
   "assets": "/Users/elsholtzia/Music/music-lab/studio",
-  "baseline_commit": "d92e563f4f6982b5b24f7c8174df2bd375bcc549",
-  "baseline_source_commit": "da94088ef823ea8683d3fcf0e300e6bcc7d7907b",
+  "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+  "baseline_source_commit": "c6d344aad53d9e26836b55f71100a7d7c99fbe55",
   "data": "/Volumes/external/music/experiments/accuracy-20261203",
   "model_sha256": {
     "/Users/elsholtzia/Music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",

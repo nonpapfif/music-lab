@@ -4,7 +4,7 @@
 
 The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master after #84, including its reviewed MiniFreak physical-span trade-offs. It measures current production code with the same
+revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master after #86, including the reviewed MiniFreak keybed trade-offs from #84 and #86. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -121,6 +121,21 @@ fresh live beat tracker have their own benchmarks; the registered suite
 retains its existing uniform/saved clocks. PR #83 updates song evidence.
 See the complete floor reconciliation and corrected fast lead sustain
 explanations in `accuracy-suite/revision5/pr84-reviewed-adoption/PR84-CHANGES.md`.
+
+PR #86 further requires all sounding notes of the named MiniFreak to fit a
+37-key C-to-C keybed at an allowed octave position. The independent
+score-loss physical audit also checks that condition. The full refresh
+reproduced the 47 reviewed aggregate changes (23 fast and 24 full) with
+26 increases and 21 decreases relative to the adopted PR #84 floors.
+The cumulative 47 changes relative to the pre-PR #84 lock comprise 28
+increases and 19 decreases. Eligibility and the other 21 area floor maps
+are unchanged. In the fresh decision and guide outputs, illegal grid cells
+fell from 357 to zero and illegal sounding MIDI positions from 107 to zero.
+The exact three-way floor reconciliation, affected cases, source PRs and
+causes are recorded in
+`accuracy-suite/revision5/pr86-reviewed-adoption/PR86-CHANGES.md`.
+PR #85's keyboard geometry and export changes do not alter the other
+registered metric values.
 
 PR #67 intentionally restored the global key outside regional key windows. The
 structure auto key-window and 14 of 60 live-release key schedules have reviewed

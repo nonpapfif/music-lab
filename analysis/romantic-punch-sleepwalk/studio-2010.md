@@ -6,7 +6,7 @@ Studio recording on *Midnight Cinderella*, released June 4, 2010. The full uploa
 ## Coverage and source
 
 - Completed on December 1, 2026: full-mix listening analysis by Gemini for Mac (Hydrogen) using the attached MP3. The pass covered form, arrangement, guitar/keyboard texture, vocal layering and rehearsal cues.
-- External directory: `/Volumes/external/music-copy-lab/runs/romantic-punch-sleepwalk-2010/`.
+- External directory: `/Volumes/external/music/archive/music-copy-lab-runs/runs/romantic-punch-sleepwalk-2010/`.
 - Attached file: `gemini-input.mp3`, SHA-256 `4c6cd6b251e7764c97a76f4e6315dabd31f2f231fea486ae648151e4c56418fd`.
 - Original upload: `source.webm`, SHA-256 `8711102ba6a7eb9e20585b58510726c6f0eeb42d0b996dbdfc907c209b2708cf`. The decoded stereo reference and provenance are in `input.flac` and `source.json`.
 
@@ -37,3 +37,94 @@ Times and instrument labels are Gemini's estimates from the stereo mix. The temp
 - Try the guitar releases and drum changes together at 0:23, 1:29 and 2:51. Check each transition against the record before putting it on a cue sheet.
 - For the chorus, give one singer the melody and try the second voice in unison or at the octave. This is a rehearsal arrangement. Individual singer assignments and harmony intervals remain unverified.
 - The high guitar and keys overlap. The recording analysis supports trying a quiet sustained keyboard part under the chorus. The exact patch, guitar effect and number of overdubs remain uncertain.
+
+## Local band rehearsal draft (December 5, 2026)
+
+- Analyst: Codex. Method: local signal measurements, default fresh six-output SW separation,
+  Basic Pitch/DSP transcription, and the normal Studio `band-live` arrangement from
+  `tools/song_agent.py run --kind studio --bpm 160 --guitar-tone` with an explicit DI library.
+  Executing commit `c72a5764a8c5b6728a95ed444ce169bb2bdc0add`. Evidence review of
+  the December 1 Gemini (Hydrogen) stereo-mix listening report above; no new machine
+  audio-language-model or human listening.
+- Source: `input.flac` in the corrected external directory, SHA-256
+  `6def03831350bd964f865ac963306e0fe0f5d6b77b86534a5f09656e3fb1c452`.
+  Prepared timeline has 9,675,789 stereo frames at 44,100 Hz, trim offset 0, and
+  a 160 BPM grid. Proposed first downbeat 0.267410 s, confidence 0.25 (uncertain).
+  The 148 score bars include a preroll at bar 1. C major is a converging key
+  candidate, not a verified key.
+- Prepared-audio section candidates: the initial and refined maps both have 17
+  regions. Against Gemini's 23, 49, 62, 89, 116, 130, 171 and 199 s starts, the
+  nearest local starts are 27.267, 51.267, 63.267, 87.267, 120.267, 132.267,
+  171.267 and 189.267 s. Local role names conflict particularly at 132.267
+  (verse) and 171.267 (chorus); the final chorus start differs by 9.73 s.
+  Keep the earlier listening-map cues pending a count against the recording.
+- 0–5 s: median SW guitar bar RMS is −32.0 dBFS, −0.3 dB relative to the mix.
+  This supports guitar dominance; the aggregate guitar stem does not identify
+  overdubs. Raw note candidates include repeated MIDI 48 and 79; exact arpeggio
+  pitch, string position and attack need listening. 0–12 s signal-only FX gives
+  a crunch/overdrive candidate. 23–49 s and 89–116 s: palm muting is Gemini's
+  reported performance description, not a confirmed technique detection.
+- 62–89, 130–171 and 199–216 s: piano-class SW median bar RMS −28.2, −27.0
+  and −27.1 dBFS (verse 1 −33.3 dBFS); raw piano-class note spans ≥0.5 s count
+  35, 66 and 19 respectively. These are model-output measurements, not
+  verified synth identity or pitch/releases. A quiet hand-played sustained
+  keyboard part is the proposed chorus role.
+- 140–144 s: Nolly X local inverse proxy using library DI
+  `00_Rock1-130-A_solo.wav` reduces measured feature loss from 0.1835465 to
+  0.1141838 after reload. The library DI independence and actual QC equivalence
+  remain unverified. Native candidate blocks and A/B WAVs are linked in the
+  report. The signal-only guitar FX steps report no delay in the containing
+  window although the proxy selects delay; verify by bypass A/B. Signal-only
+  Mantra windows suggest reverb, not confirmed delay, harmonizer or backing
+  vocal intervals. The default SW separation cannot independently name synth,
+  so its MiniFreak step is explicitly unconfirmed.
+- Whole song: 749 assigned machine decisions and 570 uncertain source regions.
+  The DFT/spectral and model-assisted chord candidates cover 147/148 and
+  78/148 bars; they agree on the first exact step/symbol in 48 of 78 shared bars.
+  The draft includes guitarist, keys, bass and drum PDF/MusicXML, guitar and
+  bass TAB, practice guides, cue sheet, two chord estimates and separate
+  section comparison. Mechanical string/fret/pitch checks pass; 116 guitar
+  onset groups exceed the preferred two-fret span, and 14 keyboard groups
+  exceed six voices. The score-geometry review flags rather than silently
+  changes them.
+- Files:
+  `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/romantic-punch-sleepwalk/`
+  (`REPORT.md`, `song-agent-default/run.json`, immutable step receipts,
+  `scores/`, `guide-audio/`, `section-map.md`, `chord-chart.md`,
+  `rehearsal-cues.md`, `tone-candidates/`, `listening-checks/`).
+  Confidence: high for source identity, clock and static artifact checks;
+  uncalibrated/low for musical correctness and original gear. Reviewer:
+  pending independent review and user listening; no hardware changes or
+  play-through verified.
+
+### Named synth follow-up (December 5, 2026)
+
+- Analyst: Codex, separate local Mega-53 named-synth extraction on the same
+  prepared full-track clock; normal Studio Tsumugi/spectrum arrangement, Basic
+  Pitch raw spans and MiniFreak V software audition. This does not replace the
+  default SW separation or primary score. Evidence:
+  `synth-supplement/stems/manifest.json`, `synth-supplement/arrangement.json`,
+  `synth-supplement/excerpt.json` and `synth-supplement/match/manifest.json`
+  inside the package directory above.
+- The named synth output is extremely weak. Median bar RMS for 62–89,
+  130–171 and 199–216 s is −79.8, −74.7 and −74.9 dBFS respectively.
+  The selected 199–211 s window is −71.49 dBFS RMS, −60.72 dB relative to
+  the prepared mix. Presence is unresolved: the separator may miss the
+  sustained keyboard or isolate mostly bleed/artifacts. This is not a
+  negative finding about the existence of keyboards in the recording.
+- The separate Tsumugi candidate score contains 148 measures, 402 pitched
+  elements and 56 assigned synth phrases; it is labeled
+  `scores/synth-candidate-unverified.pdf`/MusicXML and must not be added to the
+  primary keys part as a confirmed overdub. The MiniFreak reference MIDI uses
+  62 contained Basic Pitch spans with seven boundary notes excluded.
+  The 48-factory software comparison selected 60's Organ, with fresh-reload
+  median distance 0.3997528 (A) to 0.3881120 (edited B); A/B files are in
+  `tone-candidates/minifreak-weak-reference/`. This is feature matching to
+  a weak candidate output and estimated performance, not proof of organ
+  or original patch. Keep quiet hand-played sustain under the chorus as
+  a rehearsal proposal until the actual keyboard layer and harmony are
+  checked by ear.
+- Confidence: high for the measured levels, matching execution and artifact
+  identities; low/unconfirmed for synth presence, exact pitch and preset.
+  Reviewer: pending independent review and user listening. No hardware or
+  preset application.

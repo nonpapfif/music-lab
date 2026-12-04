@@ -212,7 +212,30 @@ def source_timeline(
     seconds = len(x) / RATE
     anchor = beats[0]
     timeline: list[dict[str, Any]] = []
-    if anchor > 0:
+    pickup = info.get("observed_pickup_beats")
+    if anchor > 0 and pickup is not None:
+        prefix = [0.0, *(float(t) for t in pickup if 0 < t < anchor)]
+        # The zero timestamp is a coverage boundary, not an observed beat.
+        # Subdivide backwards from the first observed beat so a partial pickup
+        # does not stretch a beat to fit the beginning of the recording.
+        first = prefix[1] if len(prefix) > 1 else anchor
+        cells = _prefix_grid(0, first, spacing / steps_per_beat)
+        for start, end in zip(prefix[1:], [*prefix[2:], anchor]):
+            cells.append(start)
+            cells.extend(
+                start + (end - start) * i / steps_per_beat for i in range(1, steps_per_beat)
+            )
+        timeline.append(
+            {
+                "bar": 1,
+                "kind": "preroll" if anchor <= info["first_activity_seconds"] + 0.015 else "pickup",
+                "start": 0.0,
+                "end": anchor,
+                "beats": prefix,
+                "cell_starts": cells,
+            }
+        )
+    elif anchor > 0:
         boundaries = sorted(t for t in np.arange(anchor, 0, -spacing * meter) if t > 0.00001)
         for start, end in zip([0.0, *boundaries[:-1]], boundaries):
             kind = "preroll" if end <= info["first_activity_seconds"] + 0.015 else "pickup"

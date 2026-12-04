@@ -250,6 +250,10 @@ def aliases(ctx):
             "--stem",
             f"other={fixture}/other.wav",
         ]
+        # Preserve the original CPU decoder equivalence and bleed benchmark.
+        # The synth-panel heavy area checks automatic Tsumugi aliases separately.
+        if family == "synth":
+            argv.append("--no-tsumugi-synth")
         with contextlib.redirect_stdout(stdout):
             status = main(argv)
         print(alias, status, stdout.getvalue().strip(), flush=True)

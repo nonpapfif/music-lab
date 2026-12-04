@@ -26,6 +26,24 @@ from accuracy.tone_cases import guitar_numeric_metrics
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_synth_panel_scores_gate_the_automatic_route_and_paired_metrics(self):
+        from accuracy.synth_panel_cases import panel_metrics
+
+        basic = {
+            stage: {"precision": 0.4, "recall": 0.5, "f1": 0.45} for stage in ("onset", "offset")
+        }
+        specialist = {
+            stage: {"precision": 0.8, "recall": 0.7, "f1": 0.75} for stage in ("onset", "offset")
+        }
+        expected = panel_metrics(basic, specialist, True)
+        self.assertEqual(expected["off/onset_f1"], 0.45)
+        self.assertEqual(expected["on/offset_f1"], 0.75)
+        self.assertAlmostEqual(expected["gain/offset_f1"], 0.30)
+        actual = panel_metrics(basic, basic, False)
+        rows = [{"cohort": "clean/lead", "id": "one", "expected": expected, "actual": actual}]
+        self.assertTrue(regressions(aggregate(rows), {}))
+        self.assertIn("route_equal", invariant_failures("synth-panel", rows)[0])
+
     def test_parent_injection_exit_distinguishes_misses_and_worker_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

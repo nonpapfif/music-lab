@@ -170,3 +170,49 @@ Use the same-condition oracle stem run to bound transcription loss independently
 separator, and an explicit-stem replay of the same delivered SW files to isolate the verified
 SW guitar decoder route. These are controlled mixture-recovery metrics, not evidence of
 commercial-song note accuracy. Reproduce the model-free checks with `make check`.
+
+## Dense keyboard separation route confirmation
+
+`research.keys_route` compares the normal SW piano delivery against the existing
+individual piano/synth live-video ensemble on the same frozen dense mixtures.
+It checks the actual Studio model and stem receipts and measures delivered
+keyboard waveform SDR and raw note F1 against joint keyboard truth. Candidate
+piano and synth predictions are concatenated without duplicate removal; their
+delivered waveforms are summed without fitting a gain. Its primary gate requires
+positive lower bounds for both 95% paired context-bootstrap intervals and exact
+SW guitar, bass, vocal and drum model/audio/note-event parity. The three
+conditions for each source context are resampled together, not as independent songs.
+It also reports individual keyboard targets, offset F1 and score F1 as diagnostics.
+
+See `/Volumes/external/music/experiments/accuracy-20261203/keys-route/` for
+the frozen source spec, driver scripts, separation and Studio logs, match receipts
+and REPORT.md. Prepare a new external run with the same six-layer mixture
+constructor above (keyboard labels are sufficient for this specific scorer).
+Use the existing Python environment and set `MCOPY_ASSETS_ROOT` as above.
+For each prepared audio bundle, run the following two extraction routes only
+under the shared model queue/lock:
+
+```sh
+"$P" -m stem_analysis separate RECORDING_MANIFEST SW_BUNDLE \
+  --model bs-roformer-sw-fixed-installed --targets guitar piano vocals bass drums
+"$P" -m stem_analysis separate RECORDING_MANIFEST INDIVIDUAL_BUNDLE \
+  --model live-video-ensemble --targets guitar piano synth vocals bass drums
+"$P" -m studio run RECORDING_MANIFEST RUN_LIBRARY --profile band-live \
+  --backend auto --stem-bundle STEM_BUNDLE_MANIFEST
+```
+
+Use the external `run_batch.zsh` driver as the directory layout reference:
+`prepared/<id>`, `separated/<id>/{sw,individual}`,
+`runs/<id>/{sw,individual}`, `mixes/manifest.json`, and `spec.json`.
+Freeze a disjoint two-context diagnostic and six-context evaluation cohort
+with three mixture conditions each before any held-out inference. Run and
+check the diagnostic split, then evaluate the test split once:
+
+```sh
+"$P" -m research.keys_route /path/to/experiment tune
+"$P" -m research.keys_route /path/to/experiment test
+```
+
+The scorer refuses to overwrite an existing split receipt. Retain the per-item
+results and failed gates as well as improvements. Synthetic source mixing and
+MIDI command labels cannot establish actual live concert or instrument accuracy.

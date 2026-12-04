@@ -156,6 +156,15 @@ mode-plus-interval accuracy rose from 0.469 to 0.844. Direction accuracy remaine
 These results
 do not establish exact studio settings; see the benchmark recipe and external report.
 
+**Correction (2026-12-04; [#43](../docs/accuracy-claims-corrections.md#pr-43)).**
+The revised run (rather than mixed original and revised receipts) gives delay MAE
+58.77 to 19.80 ms, RT60 MAE 1.509 to 0.509 s, and separated macro-F1 0.221 to
+0.462 on 25 clips from two singers. The 168 clean renders represent four sustained-vowel
+recordings. The revised eight-clip listening-model comparison is 0.163 versus analyzer
+0.385, from saved model answers, not human listening. Harmony test settings recur in
+tuning, so the joint gains establish transfer to those voices at tested settings, not
+new effect recipes.
+
 For separated vocal phrases, opt in to the frozen second-round Tune asset:
 `/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-tune-separated-v4.json`.
 Use it explicitly as `--calibration`. Schema 4 applies only the Tune detector and
@@ -716,14 +725,24 @@ Nolly Original graphic EQ and a bounded sensitivity search. Existing
 `guitar_tone_match` behavior is unchanged; no existing pipeline calls v2 automatically.
 The frozen tuning selection is strong ridge (16), three starts, and a maximum 200 A+B
 renders. This is the default of the new opt-in command only. On 18 held-out different-DI
-excerpts, profile distance improves from .1832 to .1282 (paired 95% piece-bootstrap gain
-interval .0401–.0691); independent log-mel improves from 3.181 to 2.488 dB. On 14 new
-extended-family/independent-cab truths it improves from .2439 to .1945 and 4.372 to
-3.423 dB. On 12 real QC captures in both input conventions, profile distance improves
-from .3098 to .2338 (normalized DI) and .3095 to .2364 (preserved DI);
+H1 excerpts reused from the first matcher, profile distance improves from .1832 to .1282
+(paired 95% piece-bootstrap gain interval .0401–.0691); secondary log-mel improves from
+3.181 to 2.488 dB. On the 14 clean H2 extended-family/independent-cab truths it improves
+from .2439 to .1945 and 4.372 to 3.423 dB. On 12 real QC captures in both input conventions,
+profile distance improves from .3098 to .2338 (normalized DI) and .3095 to .2364 (preserved DI);
 both paired slot intervals are positive. Exact H1 amp identity falls from 50% to 27.8%,
 and H2 cabinet/mic identity gates fail. This supports a better audition candidate,
 not better unique dial or mic recovery. See the frozen external experiment report.
+
+**Correction (2026-12-04; [#68](../docs/accuracy-claims-corrections.md#pr-68)).**
+The completed tone audit found that the original PR mislabeled the 14 clean H2 renders
+(.2439 to .1945) as separated. On the six actual separated H1 references, clean-target
+profile distance improves from .1636 to .1341 (lower is better; five of six improve).
+The secondary log-mel metric was withheld from candidate ranking and selection but
+overlaps the spectral objective. H1 same-probe truth-render distance worsens from
+.1969 to .2134; the QC 24 rows are two input-level treatments of the same 12 captures.
+These distances are feature-matching measurements, not independent listening or
+hardware-chain comparisons.
 
 Use the installed macOS Audio Units and the locked Tone runtime. Build the IR asset
 once to a new external path, never into Git. The command measures each named cabinet
@@ -766,9 +785,9 @@ unverified. Do not infer the original pickup or exact rig from a level-invariant
 `--qc-sheet` validation occurs after search and the four WAV writes: invalid paths or missing
 blocks can leave no `match.json` and require a fresh output folder. Explicit 10/6 position/distance
 grid steps are required for the measured validation; defaults 5/3 failed the 1 dB check (1.35 dB).
-Other invalid inputs may traceback and nonpositive grid steps are unchecked. Profile distances
-are proxies, not dial recovery or hardware parity; the validity re-audit did not rerun the
-headline numbers.
+Other invalid inputs may traceback and nonpositive grid steps are unchecked. The
+completed tone re-audit reproduced the profile headline and corrected the cohort label above;
+neither audit establishes listening or hardware parity.
 
 The reusable evaluation is `research.guitar_tone2_evaluate`. The frozen measured asset
 is `cabs-refined-3.npz` in the external `guitar-tone-match-2` experiment directory. Its

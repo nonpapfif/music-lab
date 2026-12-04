@@ -93,6 +93,9 @@ def collect(root: Path) -> dict[str, list[dict[str, Any]]]:
                 if (dest / "same-di-scores.json").is_file():
                     same["scores"] = load(dest / "same-di-scores.json")
                 groups.setdefault("song-same-di-blind", []).append(same)
+    if (root / "synth-repeat-scores.json").is_file():
+        for row in load(root / "synth-repeat-scores.json"):
+            groups.setdefault(row["domain"] + "-repeats", []).append(row)
     return groups
 
 
@@ -103,6 +106,9 @@ def comparisons(group: str) -> tuple[tuple[str, str], ...]:
                 ("v2-earlier", "v2-selected"), ("v2-fresh", "v2-selected"))
     if group in ("pr69-edited-plugin", "estimated_song_stem", "archived_custom_plugin_render"):
         return (("retrieval", "legacy"), ("retrieval", "adaptive"), ("legacy", "adaptive"))
+    if group.endswith("-repeats"):
+        return (("retrieval", "legacy"), ("retrieval-adaptive", "adaptive"),
+                ("legacy", "adaptive"), ("retrieval", "retrieval-adaptive"))
     if group == "song-same-di-blind":
         return (("default", "v2"), ("qc_prior", "v2"))
     if group.startswith(("qc", "song")):

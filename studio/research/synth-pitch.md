@@ -2,8 +2,8 @@
 
 ## Scope and measured decision
 
-Keep the restored pre-#40 Basic Pitch synth admission and #47 release refinement as default.
-The ranker retains its original #40 admission thresholds (0.20/0.70/10). Use an
+Keep #40 Basic Pitch synth admission (0.20/0.70/10) and #47 release refinement as default.
+The ranker retains the same original admission thresholds. Use an
 explicit `--synth-pitch-ranker` for identified MiniFreak synth candidate work only.
 The selector considers the original pitch and ±12/±1 alternatives using independent harmonic
 and attack evidence plus local register/model context; it does not uniquely identify oscillator
@@ -88,6 +88,7 @@ or a listening/rehearsal review.
 **Correction (2026-12-04; [#52](../../docs/accuracy-claims-corrections.md#pr-52),
 [#40](../../docs/accuracy-claims-corrections.md#pr-40)).** The 42 new patches replay the same
 five-note tuning phrase. Correct notes increase only 77 to 80 of 210 while total predictions fall
-456 to 300; register MAE is conditional and excludes three clips. Historical baseline figures used
-#40 admission, not the restored default. Reproduce frozen comparisons at the recorded revision;
-rebuilding caches at current HEAD measures a different baseline.
+456 to 300; register MAE is conditional and excludes three clips. Historical baseline figures
+used the retained #40/#47 decoder. A pre-#40-admission research replay was rejected as a default
+because pooled onset and the full Slakh guides regressed. Reproduce frozen comparisons at the
+recorded revision.

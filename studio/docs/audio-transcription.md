@@ -104,14 +104,17 @@ or change separation audio. The isolated guitar settings and non-guitar note dec
 remain unchanged. Full score accuracy, other separators, and actual concert recordings
 remain unverified. See the [guitar mixture benchmark](../research/guitar-mix-notes.md).
 
-For the recognized synth family, the default admission settings are restored to frame threshold
-0.29, onset-peak threshold 0.52, seven-frame minimum. The historical 0.20/0.70/10 settings
-improved onset F1 on 32 Slakh lead/pad renders (0.168 to 0.227), but lowered raw onset
-F1 on eight content-new SoundFont performances (0.838 to 0.794). With PR #47 release
-refinement still enabled, the restored admission improves onset F1 from 0.794 to 0.841
-but reduces onset+offset F1 from 0.360 to 0.311 on that panel. Neither panel validates
-human-played synths. The two calibrated Basic Pitch pitch opt-ins retain their original
-0.20/0.70/10 admission seed; the independent brass route is unchanged.
+For the recognized synth family, keep the PR #40 admission settings: frame threshold
+0.20, onset-peak threshold 0.70, ten-frame minimum. These settings improved onset F1
+on 32 Slakh lead/pad renders (0.168 to 0.227), but lowered raw onset F1 on eight
+content-new SoundFont performances (0.838 to 0.794). With PR #47 release refinement in
+both arms, the evaluated pre-#40 admission alternative (0.29/0.52/7) improves eight-clip
+macro onset F1 from 0.794 to 0.841 but reduces macro onset+offset F1 from 0.360 to 0.311.
+Pooled onset/offset F1 falls 0.791/0.386 to 0.774/0.310, and full 32-stem Slakh band-live
+guide F1 falls 0.1795/0.0456 to 0.1462/0.0242. Keep #40 and #47 as the default;
+the alternative is research-only. Neither panel validates human-played synths.
+Both calibrated Basic Pitch pitch opt-ins use the original #40 admission seed;
+the independent brass route remains unchanged.
 See the [audit correction](../../docs/accuracy-claims-corrections.md#pr-40) and the
 [Slakh regression-gate trade-off](../../docs/accuracy-suite.md).
 Synth candidates additionally bridge same-pitch gaps up to 120 ms when the following entry

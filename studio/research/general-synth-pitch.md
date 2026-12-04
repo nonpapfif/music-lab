@@ -97,8 +97,9 @@ duration (at most 1.0 s). Otherwise the original release-refined note list is re
 The historical 118-item confirmation (shared generator and tuning phrase) measured onset
 0.491→0.589 and conditional paired register MAE 2.870→2.546. The corresponding
 common-reference register interval crosses zero. The opt-in keeps its original #40 admission
-and release path even when the guard abstains; the ordinary default admission was restored
-separately. Other instrument families and input audio are unchanged.
+and release path even when the guard abstains; ordinary synth still uses #40 admission plus #47
+release refinement. The rejected pre-#40 admission replay remains research-only. Other
+instrument families and input audio are unchanged.
 
 Reproduce the follow-up with `research.general_synth_pitch guard "$D/tune-cache"
 "$D/routed/calibration.json" "$D/guarded"`. Use the frozen `fresh-slakh-tracks.json`

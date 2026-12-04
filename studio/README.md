@@ -72,8 +72,10 @@ tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/
 for the held-out precision and abstention rates. No default output changes.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
-harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder (restored pre-#40 admission with #47 release
-tracking) remains the default. The selector improved onset F1 on new MiniFreak patches
+harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder
+(#40 admission with #47 release tracking) remains the default. A research replay of
+pre-#40 admission improved the eight-clip macro onset metric but regressed pooled onset
+and final guide accuracy on all 32 Slakh stems in aggregate. The selector improved onset F1 on new MiniFreak patches
 playing the tuning phrase, mostly by removing false notes, but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
 for the split, commands, measured limitations and review status.
 The [guitar mixture benchmark](research/guitar-mix-notes.md) measures those

@@ -73,10 +73,14 @@ struct ReampGrid {
         let lines = try await cortex.lines(in: region).map(\.text)
         let supported = modelLines(model)
         let matches = lines.filter { supported.contains($0) }
-        guard matches.count == 1 else {
-            throw DriverError("Expected editor model \(model), found \(lines).")
+        if matches.count == 1 { return matches[0] }
+        // The full-window OCR sometimes resolves a glyph (e.g. C12Q) that the crop misreads.
+        let full = try await cortex.lines().filter { region.contains($0.frame.center) }.map(\.text)
+        let alternate = full.filter { supported.contains($0) }
+        guard alternate.count == 1 else {
+            throw DriverError("Expected editor model \(model), found \(lines) / \(full).")
         }
-        return matches[0]
+        return alternate[0]
     }
 
     @MainActor
@@ -465,22 +469,29 @@ struct ReampGrid {
             }
             try await cortex.click(rows[0][index - 1].center)
             _ = try await safe(cortex)
-            let oldLines = try await cortex.lines(in: cortex.editorHeader(in: rows)).map(\.text)
-            let old = oldLines.filter {
-                $0.hasPrefix("Guitar Amplifier ") || $0.hasPrefix("Bass Amplifier ") ||
-                $0.hasPrefix("G Cab ") || $0.hasPrefix("Guitar Cabinet ")
+            let header = try cortex.editorHeader(in: rows)
+            func modelHeader(_ line: String) -> Bool {
+                line.hasPrefix("Guitar Amplifier ") || line.hasPrefix("Bass Amplifier ") ||
+                line.hasPrefix("G Cab ") || line.hasPrefix("Guitar Cabinet ")
             }
+            let oldFull = try await cortex.lines().filter { header.contains($0.frame.center) }
+                .map(\.text).filter(modelHeader)
+            let old = oldFull.count == 1 ? oldFull :
+                try await cortex.lines(in: header).map(\.text).filter(modelHeader)
             try await choose(cortex, label: sidebarLabel ?? model, occurrence: occurrence)
             try await cortex.pause(0.35)
-            let visible = try await cortex.lines().map(\.text)
+            let full = try await cortex.lines()
+            let visible = full.map(\.text)
             let audition = visible.filter { $0.hasPrefix("Auditioning.") }
             if !audition.isEmpty {
                 let requested = modelLines(model).map { $0 + "*" }
                 let editors = try await cortex.lines(in: cortex.editorHeader(in: rows)).map(\.text)
+                let fullEditors = full.filter { header.contains($0.frame.center) }.map(\.text)
                 let banner = audition[0].trimmingCharacters(in: CharacterSet(charactersIn: " |"))
                 guard old.count == 1, audition.count == 1,
                       banner.contains("Press Esc to cancel or Enter to accept."),
-                      editors.filter({ requested.contains($0) }).count == 1
+                      (editors.filter({ requested.contains($0) }).count == 1 ||
+                       fullEditors.filter({ requested.contains($0) }).count == 1)
                 else { throw DriverError("Unexpected model audition identity.") }
                 var oldForms = old
                 if old[0].hasPrefix("G Cab (M) ") {

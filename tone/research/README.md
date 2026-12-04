@@ -344,6 +344,9 @@ python -m research.tone_real_targets_compare "$work" wasure-prior
 python -m research.tone_real_targets_compare "$work" prior-qc --previous "$previous"
 python -m research.tone_real_targets_compare "$work" historical-freeze --previous "$previous"
 python -m research.tone_real_targets_compare "$work" historical-score
+python -m research.tone_real_targets_compare "$work" synth-repeats
+python -m research.tone_real_targets_fuzz "$work" fit
+python -m research.tone_real_targets_fuzz "$work" test
 python -m research.tone_real_targets_summary "$work"
 ```
 
@@ -360,3 +363,6 @@ TABLES.md and metrics.json for data, denominators, score settings and limitation
 The spectral transport metric is withheld from search but shares broad spectral
 information with the search objective. A dominant peak agreement is not note F1
 and a level-matched audition package is not a listening result.
+The separate fuzz diagnostic chooses a hard-clipping proxy on the two fit
+windows, seals its per-target choice, then scores a previously unscored phrase.
+It is not a QC pedal model or a production matcher option.

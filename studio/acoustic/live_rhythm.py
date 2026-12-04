@@ -43,9 +43,13 @@ def from_events(x: Audio, beats: list[float], downbeats: list[float], meter: int
     tempo = 60 / spacing
     # Minimal peak decoding already requires positive beat logits. Reject sparse,
     # implausible clocks rather than converting a few isolated peaks to a tempo.
+    # Respect the supported 4 BPM lower limit for each local interval,
+    # not just the nominal tempo. This leaves headroom below the 24-bit
+    # MIDI tempo ceiling even at the boundary of a long phrase break.
     if (
         not 55 <= tempo <= 300
         or np.any(intervals < 0.15)
+        or np.any(intervals > 60 / 4)
         or np.mean((intervals >= 0.55 * spacing) & (intervals <= 1.65 * spacing)) < 0.85
         or times[-1] - times[0] < 0.75 * seconds
     ):

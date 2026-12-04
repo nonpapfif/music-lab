@@ -5,18 +5,21 @@ import subprocess
 import sys
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import soundfile as sf
 
 from acoustic.clock_features import RATE, Audio
+from acoustic.live_beat_worker import MODEL_SHA256, MODEL_VERSION
 from acoustic.live_onsets import robust_grid
 from acoustic.live_rhythm import Grid, from_events
 from acoustic.rhythm import _grid, source_timeline
 from arrangement.score.clock import ScoreClock
 from recording_timeline.bundle import prepare
 from recording_timeline.live_clock import live_grid
+from research.live_separation_conditions import crowd_noise
 from stem_analysis import validate_timeline
 from stem_transcription import grid
 
@@ -181,6 +184,10 @@ def test_padded_live_clock_exports_score(
         for j in range(len(cells)):
             assert clock.microseconds_per_beat(i, j) > 0
 
+    assert_score_export(bundle, tmp_path / "library")
+
+
+def assert_score_export(bundle: Path, library: Path) -> None:
     result = subprocess.run(
         [
             sys.executable,
@@ -188,7 +195,7 @@ def test_padded_live_clock_exports_score(
             "studio",
             "run",
             str(bundle / "manifest.json"),
-            str(tmp_path / "library"),
+            str(library),
             "--backend",
             "dsp",
             "--profile",
@@ -202,3 +209,65 @@ def test_padded_live_clock_exports_score(
     arrangement = Path(json.loads(result.stdout)["arrangement"])
     assert (arrangement / "score.musicxml").is_file()
     assert (arrangement / "score.pdf").is_file()
+
+
+@pytest.mark.parametrize("bed", ["pause", "crowd"])
+def test_model_auto_phrase_return_exports_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bed: str
+) -> None:
+    """A model may detect both phrases but miss every beat in a 19-second break."""
+    x, beats, _ = fixture()
+    silence = np.zeros(19 * RATE)
+    if bed == "crowd":
+        # Use the same deterministic crowd generator and SNR as the KBS review.
+        silence = crowd_noise(19 * RATE * 2, float(np.sqrt(np.mean(x**2))) * 10 ** (-18 / 20))[
+            ::2
+        ].mean(axis=1)
+    padded = np.concatenate((x, silence, x[-10 * RATE :]))
+    original = tmp_path / "return.wav"
+    sf.write(original, padded, RATE)
+    returned = [t for t in beats if t >= len(x) / RATE - 10]
+    raw_beats = [*beats, *(t + 29 for t in returned)]
+    assert max(np.diff(raw_beats)) > 19
+    raw = {
+        "raw_beats": raw_beats,
+        "raw_downbeats": raw_beats[2::4],
+        "model_sha256": MODEL_SHA256,
+        "model_version": MODEL_VERSION,
+    }
+    checkpoint = tmp_path / "models/transcription/beat_this-final0.ckpt"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.touch()
+    calls: list[list[str]] = []
+
+    def worker(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, json.dumps(raw), "")
+
+    with monkeypatch.context() as m:
+        m.setattr("recording_timeline.live_clock.assets_root", lambda: tmp_path)
+        m.setenv("MCOPY_BEAT_PYTHON", sys.executable)
+        m.setattr("recording_timeline.live_clock.subprocess", SimpleNamespace(run=worker))
+        bundle = tmp_path / "bundle"
+        manifest = prepare(
+            bundle, title="Phrase return", original=original, steps=4, live_clock="auto"
+        )
+        assert len(calls) == 1
+        timeline = manifest["timeline"]
+        bars, _, _ = grid(timeline, manifest["audio"]["duration_seconds"])
+        clock = ScoreClock.from_source(
+            {"timeline": bars, "beats_per_bar": 4, "steps_per_beat": 4}, len(bars)
+        )
+        for i, cells in enumerate(clock.cell_lengths):
+            for j in range(len(cells)):
+                assert clock.microseconds_per_beat(i, j) > 0
+        assert timeline["tempo_source"] != "beat-this"
+        with pytest.raises(ValueError, match="coherent beat and downbeat clock"):
+            prepare(
+                tmp_path / "explicit",
+                title="Phrase return",
+                original=original,
+                steps=4,
+                live_clock="beat-this",
+            )
+    assert_score_export(bundle, tmp_path / "library")

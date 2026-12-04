@@ -1,5 +1,8 @@
 """Regression tests for live-only beat tracking and immutable prepared clocks."""
 
+import json
+import subprocess
+import sys
 from itertools import pairwise
 from pathlib import Path
 
@@ -11,8 +14,11 @@ from acoustic.clock_features import RATE, Audio
 from acoustic.live_onsets import robust_grid
 from acoustic.live_rhythm import Grid, from_events
 from acoustic.rhythm import _grid, source_timeline
+from arrangement.score.clock import ScoreClock
 from recording_timeline.bundle import prepare
+from recording_timeline.live_clock import live_grid
 from stem_analysis import validate_timeline
+from stem_transcription import grid
 
 
 def fixture() -> tuple[np.ndarray, list[float], list[float]]:
@@ -129,3 +135,70 @@ def test_live_model_explicit_runtime_failure_is_not_silently_ignored(
     monkeypatch.delenv("MCOPY_BEAT_PYTHON")
     new = prepare(tmp_path / "dsp-default", title="Example", original=src, live_clock="auto")
     assert new["timeline"]["tempo_source"] == "live-onset"
+
+
+@pytest.mark.parametrize(
+    ("method", "lead", "tail"),
+    [("onset", 5, 0), ("beat-this", 5, 0), ("beat-this", 0, 7)],
+)
+def test_padded_live_clock_exports_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, lead: int, tail: int
+) -> None:
+    """The review's five-second lead and seven-second outro must survive both consumers."""
+    x, beats, downbeats = fixture()
+    padded = np.pad(x, (lead * RATE, tail * RATE))
+    original = tmp_path / "padded.wav"
+    sf.write(original, padded, RATE)
+    observed: list[float] = []
+
+    def track(samples: Audio, source: Path, meter: int, selected: str) -> Grid:
+        if method == "beat-this":
+            candidate = from_events(
+                samples, [t + lead for t in beats], [t + lead for t in downbeats], meter
+            )
+            assert candidate is not None
+        else:
+            candidate = live_grid(samples, source, meter, selected)
+        observed.extend(candidate[-1]["observed_pickup_beats"])
+        observed.extend(candidate[1])
+        return candidate
+
+    monkeypatch.setattr("recording_timeline.bundle.live_grid", track)
+    bundle = tmp_path / "bundle"
+    manifest = prepare(
+        bundle, title="Padded live fixture", original=original, steps=4, live_clock=method
+    )
+    timeline = manifest["timeline"]
+    assert timeline["tempo_source"] == ("beat-this" if method == "beat-this" else "live-onset")
+    duration = manifest["audio"]["duration_seconds"]
+    bars, _, _ = grid(timeline, duration)
+    actual = [beat for bar in bars for beat in bar["beats"]]
+    assert all(t in actual for t in observed)
+    clock = ScoreClock.from_source(
+        {"timeline": bars, "beats_per_bar": 4, "steps_per_beat": 4}, len(bars)
+    )
+    for i, cells in enumerate(clock.cell_lengths):
+        for j in range(len(cells)):
+            assert clock.microseconds_per_beat(i, j) > 0
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "studio",
+            "run",
+            str(bundle / "manifest.json"),
+            str(tmp_path / "library"),
+            "--backend",
+            "dsp",
+            "--profile",
+            "band-live",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    arrangement = Path(json.loads(result.stdout)["arrangement"])
+    assert (arrangement / "score.musicxml").is_file()
+    assert (arrangement / "score.pdf").is_file()

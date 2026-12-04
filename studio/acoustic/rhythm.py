@@ -1,5 +1,6 @@
 """Estimate a beat grid from spectral flux and local onset alignment."""
 
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -225,16 +226,37 @@ def source_timeline(
             cells.extend(
                 start + (end - start) * i / steps_per_beat for i in range(1, steps_per_beat)
             )
-        timeline.append(
-            {
-                "bar": 1,
-                "kind": "preroll" if anchor <= info["first_activity_seconds"] + 0.015 else "pickup",
-                "start": 0.0,
-                "end": anchor,
-                "beats": prefix,
-                "cell_starts": cells,
-            }
-        )
+        # Split long uncovered lead-ins from the downbeat backwards. Every
+        # observed pickup contributes exactly one beat of cells, so chunking
+        # from the end retains their timestamps and their phase in the last bar.
+        limit = meter * steps_per_beat
+        if len(cells) <= limit:
+            parts = [(cells, prefix)]
+        else:
+            first_size = len(cells) % limit or limit
+            parts = []
+            cuts = [0, *range(first_size, len(cells), limit), len(cells)]
+            for lo, hi in pairwise(cuts):
+                part = cells[lo:hi]
+                offset = len(part) % steps_per_beat
+                beat_starts = (
+                    [part[0], *part[offset::steps_per_beat]] if offset else part[::steps_per_beat]
+                )
+                parts.append((part, beat_starts))
+        for index, (part, beat_starts) in enumerate(parts):
+            end = parts[index + 1][0][0] if index + 1 < len(parts) else anchor
+            timeline.append(
+                {
+                    "bar": len(timeline) + 1,
+                    "kind": "preroll"
+                    if end <= info["first_activity_seconds"] + 0.015
+                    else "pickup",
+                    "start": part[0],
+                    "end": end,
+                    "beats": beat_starts,
+                    "cell_starts": part,
+                }
+            )
     elif anchor > 0:
         boundaries = sorted(t for t in np.arange(anchor, 0, -spacing * meter) if t > 0.00001)
         for start, end in zip([0.0, *boundaries[:-1]], boundaries):
@@ -249,6 +271,13 @@ def source_timeline(
                     "cell_starts": _prefix_grid(start, end, spacing / steps_per_beat),
                 }
             )
+    if pickup is not None:
+        # The tracker can stop before the recording ends. Cover the unobserved
+        # tail with extrapolated beats using the same final local interval.
+        # Never stretch the last musical cell to span an otherwise empty outro.
+        final_spacing = beats[-1] - beats[-2] if len(beats) > 1 else spacing
+        tail = np.arange(beats[-1] + final_spacing, seconds - 0.02, final_spacing)
+        beats = [*beats, *map(float, tail)]
     intervals = np.diff(beats)
     for i in range(0, len(beats), meter):
         end = beats[i + meter] if i + meter < len(beats) else seconds

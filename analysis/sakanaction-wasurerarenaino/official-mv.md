@@ -140,3 +140,35 @@ did not consistently improve.
 - Confidence: measured machine distances in octaves (lower is closer), not physical chain
   identification, subjective listening or verified scene-to-section mapping. Reviewer pending;
   no human listening, hardware operation, preset replacement or QC-sheet change.
+
+## MiniFreak real-target matcher evidence — 2026-12-04
+
+- Analyst: Codex; local VST3 render search, fixed default 48-factory bank, retrieval, legacy
+  full-24 and PR 69 adaptive-72. Existing estimated performance MIDI and audio were reused.
+  Scores are independent spectral transport (octaves; lower closer) over all five fresh
+  reload takes. Estimated stems and prior software patch bounces are separate domains.
+  This is neither original-patch identification nor human listening.
+
+The Wasure archive `wasurerarenaino-source-match-20261125` names the same official MV
+but records a different retained source hash `cd8efacfdafbc2b1a4664198182b3138946b3f7861d8e97852324647924b23c4`.
+Its source excerpt and clock are not hash-identical to the later full recording above.
+The intro excerpt is labeled 13.5–19.1 s; exact official-video time for the saved chorus
+phrase is not independently verified. The user-authored WasureMain_v3 software replay
+on the old chorus MIDI measured .171 octave transport, 9.012 dB trajectory MAE and
+.147 dominant spectral peak agreement; this is not a recovered original synth.
+The approved Gossamer Strings preview has no saved aligned MIDI and was excluded.
+
+- **wasure-intro-stem (archived phrase)**: retrieval / full / adaptive mean transport 0.227 / 0.230 / 0.326.
+  Target: `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/intro/stem.wav` (SHA-256 `3db7004e4cb0453f566a0114357145c3dc0c50e8f7134bc596109955b9357e05`).
+  MIDI: `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/intro/phrase.mid` (SHA-256 `1a9719bf335d5623b7869929d72aaa00d87114de9cce65d523f4f2c6bae1b63b`).
+- **wasure-chorus-stem (archived phrase)**: retrieval / full / adaptive mean transport 0.246 / 0.249 / 0.245.
+  Target: `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/chorus/stem.wav` (SHA-256 `73457c558a48a7812d65d2f217c3d003732d78c02c731b2bba751b1e1f185e97`).
+  MIDI: `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/chorus/phrase.mid` (SHA-256 `266ce77cbb205c3757e294b24fc651f526f1988c6270b7426c8ffc1a4a56b35c`).
+- **wasure-chorus-render (archived phrase)**: retrieval / full / adaptive mean transport 0.590 / 0.565 / 0.559.
+  Target: `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/chorus/B.wav` (SHA-256 `62b8888d4e90e290a47dd55e452cf7c3cfbb5c5338be0fea0fee8241e31e77d7`).
+  MIDI: `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/chorus/phrase.mid` (SHA-256 `266ce77cbb205c3757e294b24fc651f526f1988c6270b7426c8ffc1a4a56b35c`).
+
+- Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md` and `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/synth-repeat-scores.json`.
+- Confidence: high in the recorded software metrics and saved reloads; low in original
+  patch identity, performance MIDI accuracy on commercial stems and perceived tone.
+  Independent reviewer and human listening pending. No hardware or preset application.

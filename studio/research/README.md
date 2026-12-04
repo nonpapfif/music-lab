@@ -182,3 +182,40 @@ sensitivity. The actual TAB MusicXML is parsed for exact position and technique 
 The optional `real_guitar_motion_replay.py` file can replay the failed round-three candidate
 policy from its historical source commit (502cf698) with the frozen model and this new DI only.
 It does not select thresholds or open the archived detector holdouts.
+
+## Effects-heavy isolated guitar decoder
+
+Research only. Reuse the Guitar-TECHS P3 official direct-input/audio-MIDI pairs
+from the prior independent TAB manifest. The Tone renderer freezes the 12-piece
+cohort, reads only public DI, and records actual AU settings and hashes. Odd
+pieces tune the router/decoder; even pieces validate. The final test uses the
+already characterized, frozen `real_guitar_gt` DI/QC cohort without refitting.
+
+From `tone/`, with the installed Tone interpreter and a new external directory:
+
+```sh
+E=/Volumes/external/music/experiments/accuracy-20261203
+W="$E/qc-heavy-guitar-new"
+"$HOME/Music/music-lab/tone/.venv/bin/python" -m research.qc_heavy_render \
+  "$E/tab-strings/independent/manifest.json" "$W/render"
+```
+
+From `studio/` with the installed Studio interpreter:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+"$P" -m research.qc_heavy_eval "$W" tune
+"$P" -m research.qc_heavy_eval "$W" validation
+# Run only after the independent development validation passes.
+"$P" -m research.qc_heavy_eval "$W" real --real "$E/real-gt"
+```
+
+Each stage refuses to overwrite its outputs. Keep the selection unchanged after
+tuning. The final test checks the validation gate, selection hash, frozen manifest
+and original audio hashes, and compares the isolated baseline to the prior actual
+analyzer predictions. Both F1 metrics use the real-GT harness. The per-item JSON
+contains note spans, paired metrics, and routing evidence. No separator, hardware
+or paid API is used. The render gain classes are nominal proxies, not calibrated QC
+dial equivalents. The final test has one real exercise and one reamped performance;
+published prior scores are known, so it is not an untouched blind test.

@@ -64,6 +64,10 @@ Choose a profile JSON. Profiles support 1–16 performers, skill 1–5,
 MIDI range 12–127, simultaneous note limits and instrument switches with available rest bars.
 Opt in to simultaneous backing vocals and enter that performer’s vocal range and skill.
 See `profiles/` for examples.
+For experimental core keyboard/synth layer sharing, copy the desired profile and set
+`"share_keyboard_layers": true` at the top level of that JSON. Use its path with `--profile`
+or the direct arrangement command. Omit the field (or set it to false) for the existing
+allocation and alias policy. The option does not change transcription or separated audio.
 
 Use `--profile band-live` for the five-player live lineup confirmed on 2026-12-02:
 vocals, drums, bass, a dedicated keyboardist who also plays the MiniFreak, and a performer

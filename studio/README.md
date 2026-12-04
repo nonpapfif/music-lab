@@ -47,6 +47,10 @@ For the five-piece band, pass `--profile band-live` to the Studio run. The alloc
 reserves core parts, then covers additional source notes using available guitar,
 piano or synth capacity. See the [arrangement engine](docs/arrangement-engine.md)
 for its limits, source coverage cues and the offline MIDI benchmark.
+To experiment with shared core keyboard layers and canonical keyboard/synth alias allocation,
+copy a profile and set `"share_keyboard_layers": true` at its top level.
+Pass the copied JSON path to `--profile`. No bundled profile enables it; the earlier frozen
+MIDI comparison did not pass the coverage gates. Use it for review only.
 
 For the independent key-accuracy research harness and external results, see
 [key accuracy](research/key-accuracy.md).

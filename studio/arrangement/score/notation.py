@@ -376,7 +376,8 @@ def score_xml(
             times = clock.cell_lengths[number - 1]
             durations = [divisions // clock.steps] * len(times)
             partial = len(times) < meter * clock.steps
-            if partial:
+            time_warped = partial and not clock.declared(number - 1)
+            if time_warped:
                 cumulative = 0.0
                 boundary = 0
                 for i, seconds in enumerate(times):
@@ -384,12 +385,13 @@ def score_xml(
                     next_boundary = max(boundary + 1, round(cumulative * divisions))
                     durations[i] = next_boundary - boundary
                     boundary = next_boundary
+            if partial:
                 measure.set("implicit", "yes")
             if index == 1:
                 for beat in range(len(times)):
                     us = (
                         round(60_000_000 / tempo)
-                        if partial
+                        if time_warped
                         else clock.microseconds_per_beat(number - 1, beat)
                     )
                     if number == 1 and beat == 0:

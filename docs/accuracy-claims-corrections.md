@@ -245,10 +245,11 @@ setting on the same 26 items.
 **Source:** `validity-audit-3/AUDIT.md`, `integration-audit-2/AUDIT.md`.
 
 Parity is standalone equality, not correctness; component caveats carry over. Full fresh studio/live
-separation was not rerun in the second integration audit. Schema 4 passed via --vocal-calibration
-also enables Tune: use schema 3 there and --vocal-tune-calibration for schema 4 by convention, not
-enforced validation. The evaluation CLI creates the output folder before checking --replay-run; a
-bad replay requires a fresh destination.
+separation was not rerun in the second integration audit. On audited revision `009d491`,
+schema 4 passed via --vocal-calibration also enabled Tune despite the flag convention.
+The evaluation CLI created the output folder before checking --replay-run; a bad replay
+required a fresh destination. These are historical observations; see the
+[current song-agent usage](song-agent.md) for calibration and replay validation.
 
 ## PR #65
 
@@ -258,8 +259,9 @@ bad replay requires a fresh destination.
 The frozen regression gate is one-sided (drops beyond the replay-noise allowance, typically 1e-9,
 fail); upward changes alone do not fail. Fast mode is not the whole cohort (e.g. 9/460 primary key
 items); #53 section accuracy and #54 bleed gate remain ungated. Five sampled areas and the 311-case
-fast suite passed on 009d491, not a new full-suite revalidation. --inject returns 1 even when an
-injection is missed; inspect per-area exit codes in summary.json. The rejected pre-#40 admission
+fast suite passed on 009d491, not a new full-suite revalidation. At that revision --inject
+returned 1 even when an injection was missed. See the [current gate](accuracy-suite.md#verify-the-gate)
+for exit codes and receipts. The rejected pre-#40 admission
 candidate failed 29/32 historical floors in the six-case Slakh synth-duration fast selection
 and 30/32 metric floors on the full 32 stems; the reviewer also found eligibility and denominator
 changes. The shipped #40/#47 path passed every full synth-duration floor. No lock refresh was
@@ -274,10 +276,11 @@ release. Pre-#40 admission alone scores 0.838 macro onset; the research alternat
 release scores 0.841/0.311 but loses pooled onset and full Slakh guide accuracy (see #40).
 The Tsumugi 0.982/0.946 receipt is historical, not re-inferred. New GM SoundFont pieces are
 content-new but close to Tsumugi's training-render domain. GuitarSet overlap is Basic Pitch
-training, not Lakh; Slakh Lakh overlap is uncertain. A verified SW bundle with --tsumugi-guitar can
-keep guitar_from_mix=true despite not using the Basic Pitch verified decoder; the current song agent
-does not request Tsumugi. Conflict validation/exit codes differ (argparse 2 vs service 1); missing
-required stems may leave a failed session.
+training, not Lakh; Slakh Lakh overlap is uncertain. On audited revision `009d491`, a verified
+SW bundle with --tsumugi-guitar could keep guitar_from_mix=true despite not using the Basic
+Pitch verified decoder. Conflict validation/exit codes differed (argparse 2 vs service 1);
+missing required stems could leave a failed session. See [current Studio usage](../studio/usage.md)
+for decoder provenance and option validation. The song agent does not request Tsumugi.
 
 ## PR #67
 
@@ -285,19 +288,21 @@ required stems may leave a failed session.
 
 Printed key-signature fixes do not validate global key estimates. Slakh 1,992-row parity and organ
 146/165 were not re-run here; retained synth-pad/digital-piano cover behavior is deliberate.
-Synth-lead also lacks native synth allocation fit. Programmatic AnalysisOptions still defaults
-steps_per_beat to 2 while CLI defaults to 4, so default-option reanalysis can reset 4 to 2; named
-strings/brass still do not feed harmony. These limitations remain open.
+Synth-lead also lacks native synth allocation fit. At audited revision `009d491`,
+programmatic AnalysisOptions defaulted steps_per_beat to 2 while the CLI defaulted to 4, so
+default-option reanalysis could reset 4 to 2; named strings/brass did not feed harmony. See the
+[current Studio usage](../studio/usage.md) for the grid and harmony fixes.
 
 ## PR #68
 
 **Source:** `integration-audit-2/AUDIT.md`, `validity-audit-2b/AUDIT.md`.
 
-The documented valid QC sheet route works, but --qc-sheet is checked only after search and four WAV
-writes. A bad path or missing block exits 1 with no match.json, and a retry needs a fresh folder.
-Use explicit 10/6 position/distance steps: build-cabs defaults 5/3 give a grid that failed the 1 dB
-validation (1.35 dB). Other invalid file/time/cab/model inputs may traceback; nonpositive grid steps
-are unchecked. Profile-distance evidence is not dial recovery or QC hardware parity.
+At audited revision `009d491`, the documented valid QC sheet route worked, but --qc-sheet
+was checked only after search and four WAV writes. A bad path or missing block exited 1 with
+no match.json, and a retry needed a fresh folder. The old build-cabs 5/3 default gave a grid
+that failed the 1 dB validation (1.35 dB); other invalid inputs could traceback and nonpositive
+steps were unchecked. See the [current Tone usage](../tone/README.md#multi-family-guitar-tone-matching-experimental-opt-in)
+for preflight and grid defaults. Profile-distance evidence is not dial recovery or QC hardware parity.
 
 The completed tone audit reproduced the fixed H1 profile improvement 0.183214 → 0.128232.
 The six actual separated H1 references improve from 0.163643 to 0.134127 (lower is better;

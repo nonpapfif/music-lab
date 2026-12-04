@@ -234,6 +234,16 @@ class StudioService:
         state = self.jobs.state(key)
         if not state.get("inputs") or revision != state["revision"]:
             raise RuntimeError("Select an uploaded reference at its current revision.")
+        prepared = state.get("prepared_reference")
+        # Older API imports could save the requested grid instead of the active clock's grid.
+        previous = {
+            **state,
+            "steps_per_beat": (
+                prepared["timeline"]["steps_per_beat"]
+                if prepared
+                else state.get("steps_per_beat", 2)
+            ),
+        }
         settings = {
             "backend": options.backend,
             "meter": options.meter,
@@ -242,12 +252,12 @@ class StudioService:
             "steps_per_beat": (
                 options.steps_per_beat
                 if options.steps_per_beat is not None
-                else state.get("steps_per_beat", 2)
+                else previous["steps_per_beat"]
             ),
         }
 
-        if state.get("prepared_reference") and any(
-            state.get(name) != settings[name] for name in settings if name != "backend"
+        if prepared and any(
+            previous.get(name) != settings[name] for name in settings if name != "backend"
         ):
             # Keep the key: a null prepared clock still identifies prepared input.
             settings["prepared_reference"] = None

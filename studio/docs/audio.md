@@ -201,8 +201,12 @@ track was ineligible, or the checkpoint or runtime was absent. A selected but co
 raises an error.
 
 **Correction (2026-12-04; [#67](../../docs/accuracy-claims-corrections.md#pr-67),
-[#66](../../docs/accuracy-claims-corrections.md#pr-66)).** The Studio CLI defaults to grid4 while
-AnalysisOptions.steps_per_beat remains 2; default-option API reanalysis can reset a saved grid4
-session to grid2 while new flags inherit saved state. Tsumugi option conflicts can fail in argparse
-(2) or service (1); absent required stems may leave a failed session. Named strings/brass are not
-harmony inputs.
+[#66](../../docs/accuracy-claims-corrections.md#pr-66)).** At audited revision `009d491`, the
+facade defaulted to two steps and could reset a grid-4 session; named strings/brass were excluded
+from harmony. New CLI and facade imports now default to four steps, while the lower-level direct
+analysis API retains two. Omitted reanalysis options preserve the effective saved grid, including
+the active prepared timeline in older sessions with contradictory session metadata. Explicit
+changes create a new analysis revision. Incompatible Tsumugi guitar/technique CLI flags reject
+before import (2), and missing requested families in explicitly supplied stems reject before
+staging (1). Named strings, brass and woodwind contribute to harmony when active; silent and
+empty layers do not switch the spectral route.

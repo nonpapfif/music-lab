@@ -374,8 +374,11 @@ class HarmonyAudio:
     def add(self, family: str | None, audio: Audio) -> None:
         if family not in HARMONY_SOURCE_FAMILIES:
             return
-        self.pitched_stems += 1
         count = min(len(audio), len(self.mix))
+        # An empty or silent layer is not an additional harmonic source.
+        if not np.any(audio[:count]):
+            return
+        self.pitched_stems += 1
         self.harmonic[:count] += audio[:count]
         if family == "bass":
             self.bass[:count] += audio[:count]

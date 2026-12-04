@@ -1,8 +1,11 @@
 import argparse
 import hashlib
 import json
+import shutil
+import struct
 import subprocess
 import sys
+import wave
 from io import BytesIO
 from pathlib import Path
 from threading import Event
@@ -306,6 +309,58 @@ def test_cli_timeline_title_survives_reanalysis(tmp_path: Path, recording_flac: 
             key, "score.musicxml", rendered["arrangements"][-1]["id"]
         )
         assert ET.parse(later_score).findtext("work/work-title") == title
+    finally:
+        service.jobs.close()
+
+
+@pytest.mark.parametrize(
+    ("bpm", "requested_grid", "result_grid", "retain_clock"),
+    [(130, None, 4, False), (120, 2, 2, False), (120, 4, 4, True), (120, None, 4, True)],
+)
+def test_preupgrade_prepared_session_uses_effective_grid(
+    tmp_path: Path, bpm: int, requested_grid: int | None, result_grid: int, retain_clock: bool
+) -> None:
+    fixture = Path(__file__).parent / "fixtures" / "legacy_prepared_session"
+    legacy = read(fixture / "session.json")
+    key = legacy["id"]
+    library = tmp_path / "library"
+    folder = library / key
+    old_source = folder / legacy["source"]
+    old_source.parent.mkdir(parents=True)
+    shutil.copyfile(fixture / "session.json", folder / "session.json")
+    shutil.copyfile(fixture / "source.json", old_source)
+    reference = folder / legacy["inputs"]["mix"]
+    with wave.open(str(reference), "wb") as stream:
+        stream.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
+        stream.writeframes(b"".join(struct.pack("<h", (i % 200 - 100) * 40) for i in range(88200)))
+    assert (
+        hashlib.sha256(reference.read_bytes()).hexdigest()
+        == (legacy["prepared_reference"]["audio"]["sha256"])
+    )
+    mix = old_source.parent / read(old_source)["mix_path"]
+    mix.parent.mkdir()
+    shutil.copyfile(reference, mix)
+    original = old_source.read_bytes()
+    service = StudioService(library)
+    try:
+        state = service.detail(key)
+        assert state["steps_per_beat"] == 2
+        assert state["document"]["steps_per_beat"] == 4
+        assert state["prepared_reference"]["timeline"]["steps_per_beat"] == 4
+        service.reanalyze(
+            key,
+            state["revision"],
+            AnalysisOptions("dsp", bpm=bpm, first_downbeat=0, steps_per_beat=requested_grid),
+        ).future.result(timeout=30)
+        revised = service.detail(key)
+        assert revised["status"] == "ready", revised["error"]
+        assert revised["revision"] == 2
+        assert revised["steps_per_beat"] == revised["document"]["steps_per_beat"] == result_grid
+        assert revised["document"]["tempo"] == bpm
+        assert bool(revised["prepared_reference"]) is retain_clock
+        if retain_clock:
+            assert revised["document"]["timeline"] == state["document"]["timeline"]
+        assert old_source.read_bytes() == original
     finally:
         service.jobs.close()
 

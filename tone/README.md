@@ -784,12 +784,12 @@ Cabinet ordinal mapping, exact knob parity and hardware acoustic equivalence rem
 unverified. Do not infer the original pickup or exact rig from a level-invariant match.
 
 **Correction (2026-12-04; [#68](../docs/accuracy-claims-corrections.md#pr-68)).**
-`--qc-sheet` validation occurs after search and the four WAV writes: invalid paths or missing
-blocks can leave no `match.json` and require a fresh output folder. Explicit 10/6 position/distance
-grid steps are required for the measured validation; defaults 5/3 failed the 1 dB check (1.35 dB).
-Other invalid inputs may traceback and nonpositive grid steps are unchecked. The
-completed tone re-audit reproduced the profile headline and corrected the cohort label above;
-neither audit establishes listening or hardware parity.
+At audited revision `009d491`, late QC validation could leave four WAVs without `match.json`;
+the old 5/3 position/distance default failed the sampled 1 dB check (1.35 dB). The current
+preflight and receipt order above replace that behavior. The CLI now defaults to 10/6 steps,
+rejects nonpositive grid steps, and reports invalid runtime inputs with a nonzero exit.
+The completed tone re-audit reproduced the profile headline and corrected the cohort label
+above; neither audit establishes listening or hardware parity.
 
 The reusable evaluation is `research.guitar_tone2_evaluate`. The frozen measured asset
 is `cabs-refined-3.npz` in the external `guitar-tone-match-2` experiment directory. Its
@@ -800,10 +800,13 @@ phrase before using the new candidate for rehearsal.
 
 ## Verify
 
+The complete suite requires the locked optional measurement group (SciPy). Use a separate
+`UV_PROJECT_ENVIRONMENT` if preserving an existing installed environment.
+
 ```sh
 uv run --locked --offline ruff check .
 uv run --locked --offline mypy --explicit-package-bases .
-uv run --locked --offline python -m unittest discover -v
+uv run --locked --offline --group measurements python -m unittest discover -v
 ```
 
 The full suite includes MiniFreak integration checks that require the installed Arturia factory

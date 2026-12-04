@@ -260,6 +260,26 @@ struct ReampGrid {
                                              screenshot: screenshot)
         } else {
             let window = try cortex.windowFrame()
+            let popups = tree.filter {
+                $0.role == "AXPopUpButton" && $0.frame.map {
+                    $0.minX >= region.minX && $0.maxX <= window.maxX &&
+                    $0.minY > region.minY + 45 && $0.midY < window.maxY - 40
+                } == true
+            }
+            for popup in popups {
+                let f = popup.frame!
+                let headings = tree.filter {
+                    $0.role == "AXStaticText" && $0.frame.map {
+                        ($0.minX...$0.maxX).contains(f.midX) && $0.midY < f.midY &&
+                        f.midY - $0.midY < 130
+                    } == true
+                }.sorted { $0.frame!.midY > $1.frame!.midY }
+                guard let heading = headings.first, !popup.valueText.isEmpty,
+                      values[normalized(heading.valueText)] == nil else {
+                    throw DriverError("Amplifier menu readback is unavailable.")
+                }
+                values[normalized(heading.valueText)] = popup.valueText
+            }
             let rawSliders = tree.filter {
                 $0.role == "AXSlider" && $0.frame.map {
                     $0.minX >= region.minX && $0.maxX <= window.maxX &&

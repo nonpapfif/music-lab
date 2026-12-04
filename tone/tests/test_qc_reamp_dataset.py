@@ -132,6 +132,10 @@ class ReampDatasetTest(unittest.TestCase):
         )))
         np.testing.assert_array_equal(ReampDataset(self.manifest).read("r"), samples)
         manifest = json.loads(self.manifest.read_text())
+        manifest["timing_calibration"] = {"status": "baseline_calibrated_end_repeat_shifted"}
+        self.manifest.write_text(json.dumps(manifest))
+        self.assertEqual(ReampDataset(self.manifest).timing_calibration,
+                         manifest["timing_calibration"])
         manifest["renders"][0]["capture"]["catalog_plugin"] = "Archetype: Tim Henson X"
         self.manifest.write_text(json.dumps(manifest))
         with self.assertRaisesRegex(ValueError, "Catalog plugin identity mismatch"):

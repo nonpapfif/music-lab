@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -14,6 +16,9 @@ import soundfile as sf
 
 from acoustic.analyzer import AudioAnalyzer
 from acoustic.features import RATE
+from acoustic.media import decode
+from acoustic.note_model import BasicPitch, NoteSpan
+from musiccopy.transcription.audio_worker import load_worker_audio
 from rearrange_studio.service import AnalysisOptions, Recording, StudioService
 from studio import main
 
@@ -72,6 +77,164 @@ def run_args(recording: Path, library: Path, *stems: str) -> list[str]:
     ]
 
 
+@pytest.mark.parametrize("kind", ["mono", "stereo", "surround", "m4a"])
+def test_worker_audio_preserves_supported_formats_and_all_channels(
+    tmp_path: Path, recording: Path, kind: str
+) -> None:
+    mono, rate = sf.read(recording, dtype="float32")
+    source = recording
+    if kind == "stereo":
+        source = tmp_path / "stereo.wav"
+        sf.write(source, np.column_stack((mono, -mono)), rate)
+    elif kind == "surround":
+        source = tmp_path / "surround.wav"
+        sf.write(
+            source, np.column_stack((np.zeros_like(mono), np.zeros_like(mono), mono, mono)), rate
+        )
+    elif kind == "m4a":
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            pytest.skip("FFmpeg is required for the AAC fixture")
+        source = tmp_path / "synth.m4a"
+        subprocess.run(
+            [ffmpeg, "-v", "error", "-i", str(recording), "-c:a", "aac", str(source)],
+            check=True,
+        )
+    original = source.read_bytes()
+    paths = []
+
+    def stock_loader(path: Path, *, target_sample_rate: int) -> np.ndarray:
+        assert target_sample_rate == RATE
+        paths.append(path)
+        signal, _ = sf.read(path, dtype="float32", always_2d=True)
+        return signal[:, :2]
+
+    signal = load_worker_audio(source, RATE, stock_loader)
+    assert source.read_bytes() == original
+    assert len(paths) == 1
+    if kind in ("mono", "stereo"):
+        assert paths == [source]
+        expected, _ = sf.read(source, dtype="float32", always_2d=True)
+        np.testing.assert_array_equal(signal, expected)
+    else:
+        assert paths[0] != source and not paths[0].exists()
+        assert signal.shape[1] == 1
+        np.testing.assert_allclose(signal[:, 0], decode(source), atol=1e-7)
+        assert np.max(np.abs(signal)) > 0.05
+
+
+@pytest.mark.parametrize(
+    "mode", ["automatic", "disabled", "assets_missing", "dsp", "ranker", "combined"]
+)
+def test_auto_synth_selection(
+    tmp_path: Path, recording: Path, worker: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    model = Mock(spec=BasicPitch)
+    model.predict.return_value = [NoteSpan(57, 0.2, 0.8, 0.75)]
+    monkeypatch.setattr("acoustic.analyzer.MODEL", checkpoint)
+    constructor = Mock(return_value=model)
+    monkeypatch.setattr("acoustic.analyzer.BasicPitch", constructor)
+    if mode == "assets_missing":
+        monkeypatch.setenv("MCOPY_PYTHON", str(tmp_path / "unavailable-python"))
+    source = AudioAnalyzer().analyze(
+        recording,
+        tmp_path / "out",
+        stems={"synth": recording},
+        backend="dsp" if mode == "dsp" else "auto",
+        bpm=120,
+        first_downbeat=0,
+        tsumugi_synth=False if mode == "disabled" else None,
+        synth_pitch_ranker=mode == "ranker",
+        synth_pitch_combined=mode == "combined",
+    )
+    track = source["tracks"][0]
+    if mode == "automatic":
+        assert source["synth_transcription_status"] == "tsumugi_selected"
+        assert track["transcription_backend"] == "tsumugi_and_spectrum"
+        assert track["model_notes"][0]["pitch"] == 64
+        assert worker.exists()
+        constructor.assert_not_called()
+    elif mode == "dsp":
+        assert track["transcription_backend"] == "dsp"
+        assert not worker.exists()
+        constructor.assert_not_called()
+    else:
+        assert track["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
+        assert track["model_notes"] == [{"pitch": 57, "start": 0.2, "end": 0.8, "score": 0.75}]
+        assert model.predict.call_args.kwargs == {"family": "synth"}
+        assert not worker.exists()
+        if mode == "assets_missing":
+            assert source["synth_transcription_status"] == "tsumugi_assets_absent"
+        if mode in ("ranker", "combined"):
+            assert source[f"synth_pitch_{mode}"] is True
+
+
+def test_auto_synth_worker_failure_is_not_silently_retried(
+    tmp_path: Path, recording: Path, worker: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "acoustic.analyzer.transcribe_part", Mock(side_effect=RuntimeError("worker failed"))
+    )
+    with pytest.raises(RuntimeError, match="worker failed"):
+        AudioAnalyzer().analyze(
+            recording, tmp_path / "out", stems={"synth": recording}, bpm=120, first_downbeat=0
+        )
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_model_assisted_cli_and_reanalysis_preserve_synth_selection(
+    tmp_path: Path,
+    recording: Path,
+    worker: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    disabled: bool,
+) -> None:
+    checkpoint = tmp_path / "nmp.onnx"
+    checkpoint.touch()
+    model = Mock(spec=BasicPitch)
+    model.predict.return_value = [NoteSpan(57, 0.2, 0.8, 0.75)]
+    monkeypatch.setattr("acoustic.analyzer.MODEL", checkpoint)
+    monkeypatch.setattr("acoustic.analyzer.BasicPitch", Mock(return_value=model))
+    library = tmp_path / "library"
+    args = run_args(recording, library, "synth-pad", "piano")
+    args[args.index("dsp")] = "auto"
+    if disabled:
+        args.append("--no-tsumugi-synth")
+    assert main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    service = StudioService(library)
+    key = result["session"]
+    options = AnalysisOptions("auto", bpm=120, first_downbeat=0)
+    expected = "basic_pitch_onnx_and_spectrum" if disabled else "tsumugi_and_spectrum"
+    try:
+        state = service.jobs.state(key)
+        assert state["tsumugi_synth"] is (False if disabled else None)
+        source = json.loads((library / key / state["source"]).read_text())
+        assert [t["transcription_backend"] for t in source["tracks"]] == [
+            expected,
+            "basic_pitch_onnx_and_spectrum",
+        ]
+        service.reanalyze(key, state["revision"], options).future.result()
+        state = service.jobs.state(key)
+        assert state["tsumugi_synth"] is (False if disabled else None)
+        source = json.loads((library / key / state["source"]).read_text())
+        assert source["tracks"][0]["transcription_backend"] == expected
+        # Legacy sessions omitted the synth flag. Preserve the old behavior.
+        session = library / key / "session.json"
+        saved = json.loads(session.read_text())
+        saved.pop("tsumugi_synth")
+        session.write_text(json.dumps(saved))
+        service.reanalyze(key, state["revision"], options).future.result()
+        state = service.jobs.state(key)
+        source = json.loads((library / key / state["source"]).read_text())
+        assert source["tracks"][0]["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
+    finally:
+        service.jobs.close()
+
+
 @pytest.mark.parametrize(
     ("stem", "other", "flag", "part"),
     [
@@ -128,7 +291,10 @@ def test_opt_in_routes_only_requested_family(
     state = json.loads((library / result["session"] / "session.json").read_text())
     old = json.loads((library / baseline_result["session"] / "session.json").read_text())
     assert state[f"tsumugi_{flag}"] is True
-    assert f"tsumugi_{flag}" not in old
+    if flag == "synth":
+        assert old["tsumugi_synth"] is None
+    else:
+        assert f"tsumugi_{flag}" not in old
 
 
 @pytest.mark.parametrize(

@@ -189,13 +189,20 @@ Stem audio and existing saved sources are unchanged. See the
 [non-band audio evaluation](../research/nonband_audio/README.md) and the separate
 [transcription ground-truth benchmark](../research/transcription_gt/README.md).
 
-Studio's heavier specialist opt-ins `--tsumugi-guitar`, `--tsumugi-synth`, and
+Studio's heavier specialists `--tsumugi-guitar`, `--tsumugi-synth`, and
 `--tsumugi-keys` use the existing isolated Music Copy worker for the requested labeled
-stems. A reviewer's independent new-performance panel favors the Tsumugi synth opt-in on
+stems. The worker preserves the stock mono/stereo input path and uses Studio's
+floating-point mono decode for unsupported containers and inputs with more than
+two channels. The archived stem and its source hash remain the original input.
+Recognized synth stems in new model-assisted Studio sessions automatically select
+installed Tsumugi assets after the [prospective multi-engine panel](../research/synth-panel.md)
+passed the release gates. `--no-tsumugi-synth` selects the existing Basic Pitch route.
+The standalone `audio_transcription transcribe --method basic-pitch` command retains
+its explicit Basic Pitch contract. The earlier reviewer's new-performance panel favors Tsumugi on
 isolated and separated tonal lead/pad clips; piano/organ results vary by patch. Historical
 GuitarSet/Slakh comparisons are threshold-held-out, not verified training-independent.
-Selecting Tsumugi does not itself change the Basic Pitch default, stem audio, layer IDs,
-arrangement base roles or other tracks. The historical synth comparator used the PR #40
+Synth selection preserves stem audio, layer IDs, arrangement base roles and other tracks' decoders.
+The historical synth comparator used the PR #40
 admission; see the corrected baseline above. At audited revision `009d491`, verified SW Tsumugi
 guitar could incorrectly carry `guitar_from_mix: true`. New analyses mark only the actual
 specialized Basic Pitch route; check the backend in historical receipts.

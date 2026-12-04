@@ -94,6 +94,7 @@ def run(row: Record, output: Path, profile: Record, *, route: dict[str, str]) ->
             bpm=row["bpm"],
             first_downbeat=row["downbeat"],
             steps_per_beat=4,
+            tsumugi_synth=False,
         )
     decisions = arrange(source, profile)
     (output / "decisions.json").write_text(json.dumps(decisions, indent=2))

@@ -61,7 +61,7 @@ class AudioAnalyzer:
         guitar_pull_off: bool = False,
         synth_pitch_combined: bool = False,
         tsumugi_guitar: bool = False,
-        tsumugi_synth: bool = False,
+        tsumugi_synth: bool | None = None,
         tsumugi_keys: bool = False,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
@@ -140,6 +140,23 @@ class AudioAnalyzer:
                 tracks.append(EvidenceTrack(name, dest, "user_supplied"))
         else:
             tracks = (self.separator or select_strategy(backend)).extract(mix_path, folder)
+        synth_transcription_status = None
+        if (
+            tsumugi_synth is None
+            and backend != "dsp"
+            and self.transcriber is None
+            and not (synth_pitch_ranker or synth_pitch_combined)
+            and any(transcription_family(track.name) == "synth" for track in tracks)
+        ):
+            try:
+                validate_part_assets("keyboard")
+            except FileNotFoundError:
+                # Preserve the available Basic Pitch / DSP route on installations
+                # without the optional specialist assets. Explicit requests fail above.
+                synth_transcription_status = "tsumugi_assets_absent"
+            else:
+                requested["synth"] = "keyboard"
+                synth_transcription_status = "tsumugi_selected"
         mixed_guitars = sw_guitar_stems(guitar_mix_provenance) if guitar_mix_provenance else {}
         if mixed_guitars:
             assert guitar_mix_provenance is not None
@@ -400,6 +417,11 @@ class AudioAnalyzer:
             "analysis_sample_rate": RATE,
             "requested_backend": backend,
             "note_model_status": model_status,
+            **(
+                {"synth_transcription_status": synth_transcription_status}
+                if synth_transcription_status
+                else {}
+            ),
             **({"synth_pitch_ranker": True} if synth_pitch_ranker else {}),
             **({"synth_pitch_combined": True} if synth_pitch_combined else {}),
             "tempo_candidates": candidates,

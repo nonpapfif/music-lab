@@ -52,8 +52,9 @@ AREAS = {
     "live-separation": ("studio", "live_separation_cases", "live_separation"),
     "guitar-tone": ("tone", "guitar_tone_cases", "guitar_tone"),
     "tsumugi": ("studio", "tsumugi_cases", "tsumugi"),
+    "synth-panel": ("studio", "synth_panel_cases", "synth_panel"),
 }
-HEAVY_AREAS = {"tsumugi"}
+HEAVY_AREAS = {"tsumugi", "synth-panel"}
 # PR 71 outputs the sounding register while these historical Slakh labels are
 # octave-shifted. Keep their raw scores in the receipt/change report, but use
 # the independently frozen folded precision/recall/F1 as the accuracy gates.
@@ -389,7 +390,7 @@ def main():
     parser.add_argument(
         "--heavy",
         action="store_true",
-        help="Include Tsumugi specialists (full only; caller must hold sep.lock)",
+        help="Include Tsumugi specialists and synth panel (full only; hold sep.lock)",
     )
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument(

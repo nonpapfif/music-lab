@@ -453,6 +453,7 @@ struct ReampGrid {
         if action == "select" {
             var sidebarLabel: String?
             var occurrence: Int?
+            var expectedOld: String?
             for field in fields {
                 if field.hasPrefix("--sidebar-label="), sidebarLabel == nil {
                     sidebarLabel = String(field.dropFirst("--sidebar-label=".count))
@@ -460,6 +461,8 @@ struct ReampGrid {
                           let n = Int(field.dropFirst("--sidebar-occurrence=".count)),
                           (1...2).contains(n) {
                     occurrence = n
+                } else if field.hasPrefix("--old-model="), expectedOld == nil {
+                    expectedOld = String(field.dropFirst("--old-model=".count))
                 } else {
                     throw DriverError("Unexpected model selection argument.")
                 }
@@ -474,10 +477,15 @@ struct ReampGrid {
                 line.hasPrefix("Guitar Amplifier ") || line.hasPrefix("Bass Amplifier ") ||
                 line.hasPrefix("G Cab ") || line.hasPrefix("Guitar Cabinet ")
             }
-            let oldFull = try await cortex.lines().filter { header.contains($0.frame.center) }
-                .map(\.text).filter(modelHeader)
-            let old = oldFull.count == 1 ? oldFull :
-                try await cortex.lines(in: header).map(\.text).filter(modelHeader)
+            let old: [String]
+            if let expectedOld {
+                old = [try await editorName(cortex, expectedOld, rows)]
+            } else {
+                let oldFull = try await cortex.lines().filter { header.contains($0.frame.center) }
+                    .map(\.text).filter(modelHeader)
+                old = oldFull.count == 1 ? oldFull :
+                    try await cortex.lines(in: header).map(\.text).filter(modelHeader)
+            }
             try await choose(cortex, label: sidebarLabel ?? model, occurrence: occurrence)
             try await cortex.pause(0.35)
             let full = try await cortex.lines()

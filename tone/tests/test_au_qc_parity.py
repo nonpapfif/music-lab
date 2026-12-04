@@ -71,9 +71,11 @@ class AuQcParityTest(unittest.TestCase):
                             delta={"thd_db": 0}, null_depth_db=25)
                        for level in (-50, -40, -30, -20)],
         )
-        rows: list[dict[str, Any]] = [dict(point=point, input=key, split="test", nominal=metrics.copy(),
-                     qc_neighbours={"mid": {"spectral_band_mae_db": .3}})
-                for point in TEST for key in INPUTS]
+        rows: list[dict[str, Any]] = [
+            dict(point=point, input=key, split="test", nominal=metrics.copy(),
+                 qc_neighbours={"mid": {"spectral_band_mae_db": .3}})
+            for point in TEST for key in INPUTS
+        ]
         self.assertTrue(screen(rows, "nominal")["waveform_pass"])
         rows[0]["nominal"]["spectral_band_mae_db"] = .3
         self.assertFalse(screen(rows, "nominal")["coarse_pass"])

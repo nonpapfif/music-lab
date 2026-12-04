@@ -55,6 +55,8 @@ def validate(source: Record, profile: Record) -> None:
         raise ValueError("Expected 1-16 quarter beats per bar and 1, 2 or 4 steps per beat")
     if type(profile.get("cover_non_band", False)) is not bool:
         raise TypeError("cover_non_band must be true or false")
+    if type(profile.get("share_keyboard_layers", False)) is not bool:
+        raise TypeError("share_keyboard_layers must be true or false")
     players = records(profile, "players")
     if len(players) > 16:
         raise ValueError("Expected at most sixteen players")

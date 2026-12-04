@@ -1,7 +1,9 @@
-"""Share simultaneous core keyboard, synth and guitar layers on one playable staff."""
+"""Opt-in sharing of simultaneous core keyboard, synth and guitar layers."""
+
+from copy import deepcopy
 
 from arrangement.domain import InstrumentSetup, Performer, Record
-from arrangement.nonband_cover import note_events, reduce_into
+from arrangement.nonband_cover import Realization, note_events, reduce_into
 from arrangement.playability import Choice, measured_attack_rate_fits, transcription_family
 from arrangement.score.clock import ScoreClock
 
@@ -16,21 +18,21 @@ def layer_family(phrase: Record) -> str | None:
     return family if family in LAYERED else None
 
 
-def fits_setup(phrase: Record, setup: InstrumentSetup) -> bool:
-    roles = {phrase["role"], phrase.get("base_role", phrase["role"])}
-    return bool(roles & setup.roles) and (phrase["level"] <= setup.level or setup.simplify)
-
-
 def layer_allowed(phrase: Record, setup: InstrumentSetup, anchor: Record | None) -> bool:
     """A keys setup splits or layers any part; a synth patch layers only synth sources."""
-    return (
-        setup.instrument in KEYBOARD
-        and fits_setup(phrase, setup)
-        and not (
-            setup.instrument == "synth"
-            and (layer_family(phrase) != "synth" or (anchor and layer_family(anchor) != "synth"))
-        )
+    return setup.instrument in KEYBOARD and not (
+        setup.instrument == "synth"
+        and (layer_family(phrase) != "synth" or (anchor and layer_family(anchor) != "synth"))
     )
+
+
+def admit_choice(choice: Choice, occupied: Record | None, duration: float) -> Realization | None:
+    """Use only pitches, attacks and holds admitted by ordinary setup realization."""
+    events = note_events({"cells": choice.cells, "continuations": choice.continuations})
+    result = reduce_into(events, choice.setup, occupied, len(choice.cells), duration)
+    if result:
+        result.changes = sorted(set(result.changes) | set(choice.changes))
+    return result
 
 
 def layer_options(
@@ -50,19 +52,28 @@ def layer_options(
         duration = sum(clock.cell_lengths[bar - 1])
         for p in members:
             phrase = phrases[p]
-            events = note_events(phrase)
             for q in members:
                 if q == p:
                     continue
                 for host in options[q]:
                     if not layer_allowed(phrase, host.setup, phrases[q]):
                         continue
+                    choice = next(
+                        (
+                            c
+                            for c in options[p]
+                            if c.player == host.player and c.setup.index == host.setup.index
+                        ),
+                        None,
+                    )
+                    if choice is None:
+                        continue
                     staff = {
                         "cells": host.cells,
                         "continuations": host.continuations,
                         "technique": host.technique,
                     }
-                    result = reduce_into(events, host.setup, staff, len(phrase["cells"]), duration)
+                    result = admit_choice(choice, staff, duration)
                     if not result:
                         continue
                     changes = sorted({*result.changes, "layered on one keyboard staff"})
@@ -85,7 +96,12 @@ def staff(row: Record) -> Record:
     return row.get("cover_performance") or row.get("layer_performance") or row
 
 
-def share_keyboard_layers(source: Record, roster: list[Performer], rows: list[Record]) -> None:
+def share_keyboard_layers(
+    source: Record,
+    roster: list[Performer],
+    rows: list[Record],
+    candidates: dict[str, list[Choice]],
+) -> None:
     """Admit unplaced core keyboard, synth or guitar phrases as declared layers.
 
     A keys setup is one stage keyboard that may split or layer patches. A synth setup holds
@@ -123,17 +139,17 @@ def share_keyboard_layers(source: Record, roster: list[Performer], rows: list[Re
         bar = row["bar"]
         family = layer_family(phrase)
         duration = sum(clock.cell_lengths[bar - 1])
-        events = note_events(phrase)
+        options = {(c.player, c.setup.index): c for c in candidates[phrase["id"]]}
         best = None
         rank: tuple[int, ...] = (-1,)
         for player in roster:
             occupied = bookings.get((player.name, bar))
             anchor = phrases[occupied["phrase"]] if occupied else None
             for setup in player.setups:
-                if not (
-                    layer_allowed(phrase, setup, anchor)
-                    or (setup.instrument == "guitar" and fits_setup(phrase, setup))
-                ):
+                choice = options.get((player.name, setup.index))
+                if choice is None:
+                    continue
+                if not (layer_allowed(phrase, setup, anchor) or setup.instrument == "guitar"):
                     continue
                 if occupied:
                     if occupied["_setup_index"] != setup.index:
@@ -149,13 +165,7 @@ def share_keyboard_layers(source: Record, roster: list[Performer], rows: list[Re
                     )
                 ):
                     continue
-                result = reduce_into(
-                    events,
-                    setup,
-                    staff(occupied) if occupied else None,
-                    len(phrase["cells"]),
-                    duration,
-                )
+                result = admit_choice(choice, staff(occupied) if occupied else None, duration)
                 if not result:
                     continue
                 value = (
@@ -174,9 +184,7 @@ def share_keyboard_layers(source: Record, roster: list[Performer], rows: list[Re
         if result.carried:
             changes.append("held note rearticulated on entering the shared part")
         if occupied:
-            changes.append(
-                f"layered with {occupied['source_instrument']} on one {setup.instrument}"
-            )
+            changes.append(f"layered on one {setup.instrument} staff")
         row.update(
             status="assigned",
             player=player.name,
@@ -200,7 +208,7 @@ def share_keyboard_layers(source: Record, roster: list[Performer], rows: list[Re
             combined = {k: result.physical[k] for k in ("cells", "continuations", "technique")}
             occupied["layer_performance"] = combined
             if occupied.get("cover_performance"):
-                occupied["cover_performance"] = combined
+                occupied["cover_performance"] = deepcopy(combined)
         else:
             bookings[player.name, bar] = row
             if setup.equipment:
@@ -230,14 +238,20 @@ def refit_keyboard_rows(source: Record, roster: list[Performer], rows: list[Reco
             or row.get("shared_layers")
             or row.get("shared_cover")
             or row.get("shared_percussion")
+            or row.get("cover_sound")
+            or "source instrument rest preserved" in row["changes"]
         ):
             continue
         setup = setups[row["player"], row["_setup_index"]]
-        if phrase.get("musician_edited_steps") or (
-            isinstance(phrase.get("difficulty_evidence"), dict)
-            and not measured_attack_rate_fits(phrase, setup)
+        if (
+            phrase["level"] > setup.level
+            or phrase.get("musician_edited_steps")
+            or (
+                isinstance(phrase.get("difficulty_evidence"), dict)
+                and not measured_attack_rate_fits(phrase, setup)
+            )
         ):
-            # Keep the primary skill reduction of edited or measured too-fast phrases.
+            # Never undo primary skill reductions, including on legacy inputs without evidence.
             continue
         size = len(phrase["cells"])
         result = reduce_into(

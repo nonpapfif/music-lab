@@ -21,6 +21,8 @@ COMBINED = [[48, 60, 67, 72], [48, 67], [52, 69, 74], [55, 69]]
 def keys_profile() -> Record:
     profile = json.loads((ROOT / "profiles/band-live.json").read_text())
     profile["players"] = [p for p in profile["players"] if p["instrument"] == "keys"]
+    profile["players"][0]["alternates"] = []
+    profile["share_keyboard_layers"] = True
     return profile
 
 
@@ -44,7 +46,7 @@ def layered() -> tuple[Record, Record, list[Record]]:
         "title": "Layers",
         "tempo": 100,
         "phrases": [
-            phrase("piano", [[48, 60], [48], [52], [55]]),
+            {**phrase("piano", [[48, 60], [48], [52], [55]]), "importance": 2},
             phrase("organ", [[67], [67], [69], [69]], [[], [67], [], [69]]),
             phrase("synth", [[72], [], [74], []]),
         ],
@@ -77,7 +79,7 @@ def test_measured_cues_ignore_layer_members() -> None:
 def test_notation_and_cue_sheet_name_the_layers() -> None:
     source, profile, rows = layered()
     tracks = list(parts(source, profile, rows))
-    xml = ET.fromstring(score_xml(source["title"], 100, tracks, rows, source))
+    xml = ET.fromstring(score_xml(source["title"], 100, tracks, rows, source, share_layers=True))
     words = [n.text or "" for n in xml.findall(".//words")]
     assert "Layer: organ, synth" in words
     assert sum(w.startswith("Possible delay") for w in words) == 1
@@ -101,3 +103,24 @@ def test_midi_contains_each_layered_note_once() -> None:
         m.note for track in song.tracks for m in track if m.type == "note_on" and m.velocity > 0
     ]
     assert sorted(onsets) == sorted([48, 60, 67, 72, 48, 52, 69, 74, 55])
+
+
+def test_native_alias_does_not_get_a_false_rearrangement_cue() -> None:
+    profile = keys_profile()
+    source: Record = {
+        "title": "Alias",
+        "tempo": 100,
+        "phrases": [phrase("digital-piano", [[60]] * 4)],
+    }
+    rows = arrange(source, profile)
+    xml = ET.fromstring(
+        score_xml(
+            source["title"],
+            100,
+            list(parts(source, profile, rows)),
+            rows,
+            source,
+            share_layers=True,
+        )
+    )
+    assert not any("Arranged from:" in (n.text or "") for n in xml.findall(".//words"))

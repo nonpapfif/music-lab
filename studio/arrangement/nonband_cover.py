@@ -7,11 +7,11 @@ from itertools import combinations
 
 from arrangement.domain import Cells, InstrumentSetup, Performer, Record
 from arrangement.playability import (
+    allocation_family,
     fret_assignment,
     fretting_fingers,
     hand_split,
     source_family,
-    transcription_family,
 )
 from arrangement.score.clock import ScoreClock
 
@@ -20,11 +20,16 @@ COVER = {"guitar", "keys", "synth"}
 GUITAR_TUNING = (40, 45, 50, 55, 59, 64)
 
 
-def additional_source(phrase: Record) -> bool:
-    family = transcription_family(phrase.get("instrument"))
+def additional_source(phrase: Record, *, share_layers: bool = False) -> bool:
+    family = allocation_family(phrase.get("instrument"), share_layers)
     if family == "vocals":
         return phrase.get("base_role", phrase["role"]) == "backing"
-    return family is not None and family not in CORE | {"mix"}
+    return family is not None and family not in CORE | {
+        "mix",
+        "lead guitar",
+        "rhythm guitar",
+        "synth lead",
+    }
 
 
 @dataclass(frozen=True)
@@ -342,7 +347,9 @@ def supports_cover(phrase: Record, setup: InstrumentSetup) -> bool:
     )
 
 
-def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -> None:
+def cover_sources(
+    source: Record, roster: list[Performer], rows: list[Record], *, share_layers: bool = False
+) -> None:
     """Allocate unresolved non-band parts on spare or compatible occupied setups."""
     phrases = {p["id"]: p for p in source["phrases"]}
     count = max(max(p["bar"] for p in phrases.values()), len(source.get("timeline", [])))
@@ -358,7 +365,7 @@ def cover_sources(source: Record, roster: list[Performer], rows: list[Record]) -
     endings: dict[tuple[str, str, int], tuple[Record, dict[int, int]]] = {}
     for row in rows:
         phrase = phrases[row["phrase"]]
-        if row["status"] == "assigned" or not additional_source(phrase):
+        if row["status"] == "assigned" or not additional_source(phrase, share_layers=share_layers):
             continue
         if not any(phrase["cells"] or []):
             if row["status"] == "missing_evidence":

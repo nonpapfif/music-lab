@@ -109,10 +109,11 @@ transcription family as well. Lead/rhythm guitar use the native guitar fit bonus
 allocation but keep their harmony role instead of acquiring native guitar's
 pulse protection. Like other guitar sources, they can still be assigned to another
 playable instrument when the guitarist is occupied. Guitar articulation marks require
-a realized guitar part. Keyboard and synth aliases are core arrangement sources with the
-native keys or synth fit; simultaneous keyboard-family layers share one playable keyboard
-staff (see the arrangement engine), which kept held-out Slakh coverage of both core and
-non-band lines at or above the previous policy.
+a realized guitar part. Keyboard and synth aliases retain the existing arrangement family
+and additional-source coverage policy by default. The explicit profile option
+`"share_keyboard_layers": true` enables core keyboard/synth alias classification together with
+experimental layer sharing. The frozen MIDI coverage tests did not establish non-inferiority;
+see the [arrangement engine](arrangement-engine.md) for its limits.
 The 19-label CLI test verifies the model settings, original source IDs and roles,
 source programs, and nonempty ensemble harmony on fixed model-free evidence.
 

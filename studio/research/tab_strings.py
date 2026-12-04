@@ -283,7 +283,7 @@ def strip_positions(rows: list[Record]) -> list[Record]:
             row.pop("technique")
             for field in ("cover_performance", "layer_performance"):
                 if row.get(field):
-                    row[field].pop("technique")
+                    row[field].pop("technique", None)
     return clean
 
 

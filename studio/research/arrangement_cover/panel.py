@@ -44,7 +44,14 @@ def panel_tracks(root: Path, split: str, ids: list[str] | None, count: int | Non
     return paths
 
 
-def run(paths: list[Path], profile: Record, output: Path, aliases: bool) -> list[Record]:
+def run(
+    paths: list[Path],
+    profile: Record,
+    output: Path,
+    aliases: bool,
+    *,
+    difficulty_evidence: bool = False,
+) -> list[Record]:
     output.mkdir(parents=True)
     results = []
     for path in paths:
@@ -53,6 +60,10 @@ def run(paths: list[Path], profile: Record, output: Path, aliases: bool) -> list
             raise ValueError(f"{path}: not an eligible panel track")
         if aliases:
             rename_keyboard_lines(source, ALIASES)
+        if difficulty_evidence:
+            # Studio uses this field; preserve the historical panel as a separate condition.
+            for phrase in source["phrases"]:
+                phrase["difficulty_evidence"] = phrase["difficulty"]
         rows = arrange(source, profile)
         item = {
             "track": path.parent.name,
@@ -134,6 +145,7 @@ def main() -> None:
     selection.add_argument("--ids", type=Path, help="JSON list of track IDs")
     selection.add_argument("--count", type=int, help="first eligible tracks of the split")
     runner.add_argument("--keyboard-aliases", action="store_true")
+    runner.add_argument("--difficulty-evidence", action="store_true")
     paired = commands.add_parser("compare", help="paired comparison of two panel outputs")
     paired.add_argument("before", type=Path)
     paired.add_argument("after", type=Path)
@@ -143,7 +155,13 @@ def main() -> None:
         ids = json.loads(args.ids.read_text()) if args.ids else None
         paths = panel_tracks(args.root, args.split, ids, args.count)
         profile = json.loads(args.profile.read_text())
-        for item in run(paths, profile, args.output, args.keyboard_aliases):
+        for item in run(
+            paths,
+            profile,
+            args.output,
+            args.keyboard_aliases,
+            difficulty_evidence=args.difficulty_evidence,
+        ):
             m = item["metrics"]
             print(item["track"], m.get("core"), m.get("nonband"), len(item["violations"]))
         return

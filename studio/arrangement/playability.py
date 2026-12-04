@@ -15,6 +15,25 @@ source_name = instruments.source_name
 MAX_HAND_NOTES = 5
 
 
+def allocation_family(instrument: object, share_layers: bool) -> str | None:
+    if share_layers:
+        family = transcription_family(instrument)
+        if family in {"keys", "synth"}:
+            return family
+    return source_family(instrument)
+
+
+def allocation_name(name: str, share_layers: bool) -> str:
+    """Normalize keyboard aliases while retaining numbered source/player identity."""
+    normalized = source_name(name)
+    if share_layers:
+        family = transcription_family(name)
+        if family in {"keys", "synth"}:
+            suffix = normalized.rsplit(" ", 1)[-1]
+            return f"{family} {suffix}" if suffix.isdigit() else family
+    return normalized
+
+
 def fretting_fingers(shape: list[list[int]]) -> int:
     """Minimum positions with barres; a lower played fret interrupts the barre."""
     ordered = sorted(shape)
@@ -199,7 +218,13 @@ def sustained_phrase(phrase: Record, steps: int) -> bool:
 
 
 def realize(
-    phrase: Record, player: Performer, setup: InstrumentSetup, steps: int, rests: set[int]
+    phrase: Record,
+    player: Performer,
+    setup: InstrumentSetup,
+    steps: int,
+    rests: set[int],
+    *,
+    share_layers: bool = False,
 ) -> Choice | None:
     base_role = phrase.get("base_role", phrase["role"])
     drum_role = base_role in {"drums", "percussion"}
@@ -211,7 +236,7 @@ def realize(
         return None
     if drum_role != (setup.instrument == "drums"):
         return None
-    family = source_family(phrase.get("instrument"))
+    family = allocation_family(phrase.get("instrument"), share_layers)
     if family == "vocals" and base_role == "backing" and setup.instrument != "vocals":
         return None
     native_keyboard = native_keyboard_source(phrase, setup)
@@ -311,11 +336,12 @@ def realize(
     if not any(cells) or (lower_skill and not changes):
         return None
     native_fit = family == setup.instrument or (
-        setup.instrument in {"guitar", "keys", "synth"}
-        and transcription_family(phrase.get("instrument")) == setup.instrument
+        setup.instrument == "guitar" and transcription_family(phrase.get("instrument")) == "guitar"
     )
     quality = 5 * native_fit - 3 * len(changes)
-    if source_name(str(phrase.get("instrument") or "")) == source_name(player.name):
+    if allocation_name(str(phrase.get("instrument") or ""), share_layers) == allocation_name(
+        player.name, share_layers
+    ):
         quality += 2
     if (
         base_role == "melody"

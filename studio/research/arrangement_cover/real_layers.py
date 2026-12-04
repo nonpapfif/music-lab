@@ -12,7 +12,6 @@ import json
 from collections import Counter, defaultdict
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
 
 from arrangement.allocation import arrange
 from arrangement.domain import Record
@@ -36,19 +35,16 @@ def rename_source(source: Record, renames: dict[str, str]) -> tuple[Record, dict
     return renamed, back
 
 
-def restore_labels(value: Any, mapping: dict[str, str]) -> Any:
-    """Replace every string equal to a renamed label or phrase id with its original."""
-    if isinstance(value, str):
-        return mapping.get(value, value)
-    if isinstance(value, list):
-        return [restore_labels(v, mapping) for v in value]
-    if isinstance(value, dict):
-        return {k: restore_labels(v, mapping) for k, v in value.items()}
-    return value
-
-
 def differing_rows(canonical: list[Record], renamed: list[Record], mapping: dict[str, str]) -> int:
-    restored = restore_labels(renamed, mapping)
+    """Restore only source labels and phrase references, not performer or setup names."""
+    restored = deepcopy(renamed)
+    for row in restored:
+        for field in ("phrase", "source_instrument"):
+            if field in row:
+                row[field] = mapping.get(row[field], row[field])
+        for field in ("shared_cover", "shared_layers", "shared_percussion"):
+            if field in row:
+                row[field] = [mapping.get(value, value) for value in row[field]]
     return sum(a != b for a, b in zip(canonical, restored)) + abs(len(canonical) - len(restored))
 
 

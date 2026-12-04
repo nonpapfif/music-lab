@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 
 from arrangement.domain import Cells, Record
 from arrangement.percussion_parts import performed_bars
-from arrangement.playability import source_family
+from arrangement.playability import allocation_family, source_family
 from arrangement.score.clock import ScoreClock
 from arrangement.score.guitar_marks import guitar_marks
 from arrangement.score.live_effects import measured_cues
@@ -216,6 +216,8 @@ def score_xml(
     decisions: list[Record],
     source: Record | None = None,
     part_only: bool = False,
+    *,
+    share_layers: bool = False,
 ) -> bytes:
     src = source or {"tempo": tempo}
     clock = ScoreClock.from_source(src, len(tracks[0][1]))
@@ -411,7 +413,7 @@ def score_xml(
             if (
                 source_name
                 and source_name != last_source
-                and source_family(source_name) != instrument
+                and allocation_family(source_name, share_layers) != instrument
             ):
                 annotate(measure, f"Arranged from: {source_name}")
             last_source = source_name

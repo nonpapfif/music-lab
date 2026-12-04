@@ -61,6 +61,9 @@ clock for the new analysis revision only.
 The lower-level `analyze_audio` and
 `AudioAnalyzer` defaults remain two for direct callers and reproducible experiments.
 Set a first downbeat in source seconds, tempo or meter using the command options.
+For mixed quarter-note meters or declared swing, pass
+[`--meter-map`](README.md#declared-meter-changes-and-swing); omission preserves the existing
+uniform grid.
 Opening an existing session leaves its saved files unchanged. Re-rendering uses the improved
 arrangement rules, including profiles that do not opt into non-band coverage.
 The source JSON records the timeline, track measures,

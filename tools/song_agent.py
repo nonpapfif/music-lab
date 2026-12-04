@@ -787,6 +787,12 @@ class Pipeline:
             args += ["--bpm", str(timeline["tempo"])]
         if timeline["first_downbeat"]["method"] == "user":
             args += ["--first-downbeat", str(timeline["first_downbeat"]["seconds"])]
+        mapped_inputs = []
+        if timeline.get("meter_map"):
+            meter_map = work / "meter-map.json"
+            save(meter_map, timeline["meter_map"])
+            args += ["--meter-map", str(meter_map)]
+            mapped_inputs.append(meter_map)
         self.command(work, "studio", args)
         manifest = folder / "manifest.json"
         result = read(
@@ -817,7 +823,7 @@ class Pipeline:
                     "section_evidence_sha256"
                 ],
             },
-            [adoption, manifest, Path(result["audio_path"]), dsp_source],
+            [adoption, manifest, Path(result["audio_path"]), dsp_source, *mapped_inputs],
             section_model_hash(result["timeline"]["sections"]),
         )
 

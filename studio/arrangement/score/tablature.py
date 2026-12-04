@@ -73,12 +73,17 @@ def tab_pdf(
     cv.setTitle(f"{source['title']} - {player['id']} TAB")
     marks = ScoreMarkings(source, clock)
     measures = ET.fromstring(staff_xml).findall("part/measure")
+    mixed = any(clock.meter(i) != clock.meter(0) for i in range(len(measures)))
+    mapped = any("beats_per_bar" in b for b in source.get("timeline", []))
+    meter_heading = "Mixed meter" if mixed else f"{clock.meter(0)}/4"
     phrases = {p["id"]: p for p in source["phrases"]}
     pages: list[list[tuple[int, list[str], float]]] = [[]]
     y = height - 100
     for index, measure in enumerate(measures):
         number = index + 1
         labels = list(marks.sections.get(number, []))
+        if mixed:
+            labels.append(f"{clock.meter(index)}/4")
         key_text = marks.key_label(number)
         if key_text:
             labels.append(key_text)
@@ -118,7 +123,7 @@ def tab_pdf(
         cv.drawString(36, height - 32, source["title"])
         cv.setFont("Helvetica", 10)
         cv.drawString(
-            36, height - 51, f"{player['id']} TAB  |  {source['tempo']} BPM  |  {clock.beats}/4"
+            36, height - 51, f"{player['id']} TAB  |  {source['tempo']} BPM  |  {meter_heading}"
         )
         cv.drawString(
             36,
@@ -144,6 +149,13 @@ def tab_pdf(
                 cv.drawString(41, yy - 3, name)
                 cv.line(x0, yy, right, yy)
             count = len(clock.cell_lengths[index])
+            spacing = (right - x0) / count
+            # Long measures have narrower columns. Keep adjacent held frets distinct.
+            fret_size = (
+                min(9, (spacing - 2) / cv.stringWidth("(24)", "Helvetica-Bold", 1))
+                if mapped or mixed
+                else 9
+            )
             for step in range(count):
                 x = x0 + (step + 0.5) * (right - x0) / count
                 shapes = row["technique"][step]["string_fret"] if row else []
@@ -158,10 +170,16 @@ def tab_pdf(
                     )
                     yy = y - 8 * (number - 1)
                     cv.setFillColorRGB(1, 1, 1)
-                    cv.rect(x - 6, yy - 4, 12, 8, stroke=0, fill=1)
+                    glyph = f"({fret})" if held else str(fret)
+                    mask_width = 12
+                    if fret_size < 9:
+                        mask_width = min(
+                            spacing - 1, cv.stringWidth(glyph, "Helvetica-Bold", fret_size) + 1
+                        )
+                    cv.rect(x - mask_width / 2, yy - 4, mask_width, 8, stroke=0, fill=1)
                     cv.setFillColorRGB(0, 0, 0)
-                    cv.setFont("Helvetica-Bold", 9)
-                    cv.drawCentredString(x, yy - 3, f"({fret})" if held else str(fret))
+                    cv.setFont("Helvetica-Bold", fret_size)
+                    cv.drawCentredString(x, yy - 3, glyph)
         cv.setFont("Helvetica", 9)
         cv.drawRightString(width - 36, 24, f"{page_number} / {len(pages)}")
         cv.showPage()

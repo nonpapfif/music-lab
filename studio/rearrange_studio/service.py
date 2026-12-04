@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, TypedDict
 
+from acoustic.meter_map import validate_meter_map
 from acoustic.transcription_instruments import source_family, validate_transcription_choices
 from rearrange_studio.audit import AuditLog, safe_message
 from rearrange_studio.store import MAX_BYTES, Data, JobExecutor, RunRepository, SessionSummary, read
@@ -55,8 +56,10 @@ class AnalysisOptions:
     tsumugi_guitar: bool | None = None
     tsumugi_synth: bool | None = None
     tsumugi_keys: bool | None = None
+    meter_map: Data | None = None
 
     def validate(self) -> None:
+        validate_meter_map(self.meter_map, self.steps_per_beat)
         validate_transcription_choices(
             tsumugi_synth=self.tsumugi_synth,
             synth_pitch_ranker=self.synth_pitch_ranker,
@@ -135,12 +138,14 @@ class StudioService:
     ) -> Job:
         try:
             options.validate()
+            if options.meter_map and options.prepared_reference:
+                raise ValueError("Use the prepared clock or a new meter map, not both")
             families = {source_family(name) for name, _ in stems}
             if stems:
                 for family in ("bass", "guitar", "synth", "keys"):
                     if getattr(options, f"tsumugi_{family}") and family not in families:
                         raise ValueError(f"Tsumugi {family} transcription requires a {family} stem")
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             self.audit.record(key, "import", "failed", backend=options.backend, error=exc)
             raise
         title = (
@@ -174,6 +179,11 @@ class StudioService:
                 if not re.fullmatch(r"[a-z0-9_-]{1,40}", label) or label in paths:
                     raise ValueError("Each stem needs a unique label.")
                 paths[label] = copy_recording(file, "stem-" + label)
+            selected_map = (
+                options.prepared_reference["timeline"].get("meter_map")
+                if options.prepared_reference
+                else options.meter_map
+            )
             state = self.repo.update(
                 directory,
                 inputs={"mix": reference, "stems": paths},
@@ -186,6 +196,7 @@ class StudioService:
                     if options.prepared_reference
                     else options.steps_per_beat or DEFAULT_STEPS_PER_BEAT
                 ),
+                **({"meter_map": selected_map} if selected_map else {}),
                 **({"synth_pitch_ranker": True} if options.synth_pitch_ranker else {}),
                 **({"guitar_palm_mute": True} if options.guitar_palm_mute is True else {}),
                 **({"guitar_pull_off": True} if options.guitar_pull_off is True else {}),
@@ -249,7 +260,7 @@ class StudioService:
                 else state.get("steps_per_beat", 2)
             ),
         }
-        settings = {
+        settings: Data = {
             "backend": options.backend,
             "meter": options.meter,
             "bpm": options.bpm,
@@ -261,6 +272,11 @@ class StudioService:
             ),
         }
 
+        if options.meter_map is not None:
+            settings["meter_map"] = options.meter_map
+        validate_meter_map(
+            settings.get("meter_map", state.get("meter_map")), settings["steps_per_beat"]
+        )
         if prepared and any(
             previous.get(name) != settings[name] for name in settings if name != "backend"
         ):

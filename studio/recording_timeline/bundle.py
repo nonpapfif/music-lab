@@ -11,7 +11,7 @@ from typing import Any
 
 from acoustic.clock_features import RATE, _db
 from acoustic.recording_manifest import timeline_hash
-from acoustic.rhythm import _grid, source_timeline
+from acoustic.rhythm import recording_grid
 from acoustic.section_features import key_section_ranges
 
 from .audio import decode_reference, download_youtube, file_hash, inspect_audio, render_reference
@@ -75,6 +75,7 @@ def _timing(
     steps: int,
     section_evidence: Path | None,
     sha256: str,
+    meter_map: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if bpm is not None and not 4 <= bpm <= 300:
         raise ValueError("bpm must be in 4..300")
@@ -85,8 +86,9 @@ def _timing(
     if first_downbeat is not None and not 0 <= first_downbeat < duration:
         raise ValueError("first_downbeat must be a finite prepared timestamp before the end")
     samples = decode_reference(target)
-    tempo, beats, candidates, tempo_source, downbeat = _grid(samples, bpm, meter, first_downbeat)
-    bars = source_timeline(samples, beats, tempo, meter, downbeat, steps)
+    tempo, candidates, tempo_source, downbeat, bars = recording_grid(
+        samples, bpm, meter, first_downbeat, steps, meter_map
+    )
     bars[-1]["end"] = duration
     bars[-1]["cell_starts"] = [t for t in bars[-1]["cell_starts"] if t < duration]
     energies = [_db(samples[round(b["start"] * RATE) : round(b["end"] * RATE)]) for b in bars]
@@ -103,6 +105,9 @@ def _timing(
             or any(
                 a["bar"] != b["bar"]
                 or a["kind"] != b["kind"]
+                or a.get("beats_per_bar", meter) != b.get("beats_per_bar", meter)
+                or a.get("swing", 0.5) != b.get("swing", 0.5)
+                or a.get("beat_clock") != b.get("beat_clock")
                 or abs(a["start"] - b["start"]) > 1 / RATE
                 or abs(a["end"] - b["end"]) > 1 / RATE
                 or len(a["cell_starts"]) != len(b["cell_starts"])
@@ -121,6 +126,7 @@ def _timing(
         "beats_per_bar": meter,
         "steps_per_beat": steps,
         "first_downbeat": downbeat,
+        **({"meter_map": meter_map} if meter_map else {}),
         "bars": bars,
         "sections": sections,
         **({"key_sections": key_section_ranges(bars, energies, phrases)} if basis else {}),
@@ -146,6 +152,7 @@ def prepare(
     steps: int = 2,
     section_evidence: Path | None = None,
     legacy_measurements: bool = False,
+    meter_map: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create an immutable reference bundle at a new directory."""
     if (original is None) == (url is None):
@@ -205,6 +212,7 @@ def prepare(
             steps=steps,
             section_evidence=section_evidence,
             sha256=digest,
+            meter_map=meter_map,
         )
         if legacy_measurements:
             from .measurements import features

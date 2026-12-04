@@ -182,3 +182,64 @@ sensitivity. The actual TAB MusicXML is parsed for exact position and technique 
 The optional `real_guitar_motion_replay.py` file can replay the failed round-three candidate
 policy from its historical source commit (502cf698) with the frozen model and this new DI only.
 It does not select thresholds or open the archived detector holdouts.
+
+## New recording kit evaluation
+
+The on-demand capture kit is prepared under
+`/Volumes/external/music/experiments/accuracy-20261203/recording-kit/`. Start with its
+`START-HERE.md` and checklists. It contains a fixed `kit.json`, note-only MIDI, click tracks,
+capture metadata, and confirmed guitar label CSVs. The recorder uses Logic and the existing
+hardware manually. No hardware, separation or paid service is invoked by the evaluator.
+
+From the current Studio checkout, use the installed interpreter without reinstalling assets:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+KIT=/Volumes/external/music/experiments/accuracy-20261203/recording-kit
+"$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.recording_kit \
+  "$KIT" "$KIT/scores-20261204" --synth-variants
+```
+
+Alternatively, open the kit's `score.command` after integration. Set `MUSIC_LAB_ROOT` to
+the reviewed worktree when testing before integration. Choose a fresh output directory
+for each invocation. The generators in `research.recording_kit_assets` can produce the
+clicks and MIDI from `kit.json` in a fresh kit directory with the declared source MIDI;
+they refuse to overwrite existing assets.
+
+Capture names are `captures/<id>--di.wav`, `--qc.wav`, `--hw.wav`, and `--v.wav`.
+The first sample is the excerpt's first beat after the count-in. The label file for a guitar
+take is `labels/<id>.csv`, one row per pitched note using zero-based quarter-note `beat`,
+`duration_beats`, string (1 high E through 6 low E), fret (0–21), and optional
+space-separated `technique`. Use fractional beat numbers for swing or subdivisions.
+An independent human confirmation or transcription of the played TAB is necessary;
+the nine song templates begin empty. The authored eight-bar control is included.
+Synth labels are the actual `midi/<id>.mid` note-on/off events, not a claim about the
+original recorded song notes. Do not send any edited version without updating that
+input first. Set the capture metadata row's `confirmed` to `yes` only after verifying
+the take follows the reference and the listed route. Record the measured residual
+transport latency in milliseconds (zero after compensation), not patch attack time.
+A QC recording must reuse its confirmed DI, and matched hardware/V patch pairs use
+the same exported patch file under `patches/`.
+
+The default validation split skips the entire ZERO song and every 7F/7G QC capture.
+The separately explicit `--split holdout` is reserved for later authorized confirmation.
+The command freezes audio/label/patch identities before inference, uses the same
+Studio default raw analysis and actual exported TAB path as real-gt, and optionally
+compares the ranker and combined synth decoder on each identical capture.
+It writes `FROZEN.json`, `PROVENANCE.json`, `REPORT.md`, `results.json` and per-item
+analysis/TAB receipts. Successful complete selected input exits 0; incomplete or failed
+items are listed and exit 2. The report compares one-to-one 50 ms onset and 50-cent pitch,
+max(50 ms, 20% duration) gate-offset, exact string/fret, printed palm-mute and technique
+reachability. The timing labels are the declared score/MIDI clock with a fixed
+recorded latency adjustment, not separately measured guitar acoustic attack or release.
+Raw-note metrics use the adjusted clock; the main written TAB comparison uses the
+nominal grid, with audio-clock TAB metrics retained in the result JSON.
+Paired deltas use one song cluster per song and omit an interval when only one song
+is represented. Do not use these small within-player direction checks as population
+accuracy claims.
+
+Tsumugi, separated dense mixes, and direct tone-feature recovery remain separate
+experiments. Run any heavy inference only in the shared queue/lock window.
+The synthetic fixture in `tests/test_recording_kit.py` checks click timing, MIDI,
+freeze/holdout behavior, matching and report rendering without hardware or model inference.
+Run `make check` to verify Studio.

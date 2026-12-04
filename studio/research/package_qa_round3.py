@@ -25,9 +25,11 @@ from research.song_agent_legacy_bundle import digest, read, write
 
 LION = "thornapple-lion-on-the-shore"
 KICK = "kenshi-yonezu-kick-back"
+CHAMBER = "mac-demarco-chamber-of-reflection"
 SLEEPWALK = "romantic-punch-sleepwalk"
 DANCE = "yerin-baek-dance-on-you"
 GROUP_A = {"lee-young-ji-yerin-baek-a-long-walk", DANCE}
+GROUP_B = {KICK, CHAMBER}
 LION_CHANGES = [(1, 4), (114, 7), (121, 8), (122, 4)]
 SWING_WORDS = "Swing eighths (2:1)"
 GROUP_A_CHECKLIST = "\ud569\uc8fc-\ud655\uc778\ud45c.md"
@@ -144,7 +146,10 @@ def verify_meter_delivery(folder: Path, expected: list[tuple[int, int]]) -> Reco
         raise ValueError("The saved source does not have the declared meter and swing map")
     files = [folder / "score.musicxml", *sorted((folder / "parts").glob("*.musicxml"))]
     for file in files:
-        for part in ET.parse(file).findall("part"):
+        score = ET.parse(file)
+        if score.findtext("work/work-title") != source["title"]:
+            raise ValueError(f"Wrong recording title in {file}")
+        for part in score.findall("part"):
             written: list[tuple[int, int]] = []
             for measure in part.findall("measure"):
                 value = measure.findtext("attributes/time/beats")
@@ -162,6 +167,8 @@ def verify_meter_delivery(folder: Path, expected: list[tuple[int, int]]) -> Reco
         pages = PdfReader(pdf).pages
         if not pages:
             raise ValueError(f"Empty PDF: {pdf}")
+        if source["title"] not in pages[0].extract_text():
+            raise ValueError(f"Missing recording title in {pdf}")
         if file.name.endswith(".tab.musicxml"):
             content = "\n".join(page.extract_text() for page in pages)
             if SWING_WORDS not in content or any(
@@ -260,7 +267,7 @@ def operational_projection(base: Path, slug: str, package: Path) -> None:
         for name in ("score.musicxml", "guide.mid", "guide.wav", "cues.md", "chord-chart.md"):
             if digest(rehearsal / name) != digest(arrangement / name):
                 raise ValueError(f"Group A projection diverged: {name}")
-    elif slug == KICK:
+    elif slug in GROUP_B:
         subprocess.run(
             [
                 sys.executable,
@@ -301,8 +308,9 @@ def publish_package(base: Path, slug: str, old: Path, output: Path, lion: Path) 
             current = lion
             source = read(lion / "source.json")
             previous_source = read(old / variant / "source.json")
+            override = {**source, "title": previous_source["title"]}
             if "recording_id" in previous_source:
-                override = {**source, "recording_id": previous_source["recording_id"]}
+                override["recording_id"] = previous_source["recording_id"]
             result["declared_meter"] = verify_meter_delivery(current, LION_CHANGES)
         elif slug == KICK and variant == "arrangement":
             override = ordered_kick_sections(read(current / "source.json"))
@@ -314,7 +322,8 @@ def publish_package(base: Path, slug: str, old: Path, output: Path, lion: Path) 
     review = read(arrangement / "review.json")
     shutil.copyfile(arrangement / "chord-chart.md", output / "chord-chart.md")
     (output / "minifreak-cover.md").write_text(synth_cover_sheet(review["decisions"]))
-    (output / "section-map.md").write_text(
+    section_map = "score-section-map.md" if slug == SLEEPWALK else "section-map.md"
+    (output / section_map).write_text(
         "\n".join(
             [
                 "# Section candidates on the selected clock",
@@ -370,9 +379,15 @@ def publish_package(base: Path, slug: str, old: Path, output: Path, lion: Path) 
             ),
         ]
     if slug == SLEEPWALK:
+        shutil.copyfile(old / "section-map.md", output / "section-map.md")
         shutil.copyfile(old / "rehearsal-cues.md", output / "rehearsal-cues.md")
         lines += [
             "",
+            (
+                "[Earlier listening-anchor comparison](section-map.md) is preserved on the "
+                "unchanged recording clock; use the [score-facing map](score-section-map.md) "
+                "for the selected machine sections."
+            ),
             (
                 "[Separate proposed live cues](rehearsal-cues.md) rest at the intro; the main "
                 "machine Keys guide enters at 0 s."
@@ -395,7 +410,7 @@ def publish_package(base: Path, slug: str, old: Path, output: Path, lion: Path) 
         ]
     operational_projection(base, slug, output)
     if (output / "rehearsal").is_dir():
-        projection = "rehearsal/README.md" if slug == KICK else f"rehearsal/{GROUP_A_CHECKLIST}"
+        projection = "rehearsal/README.md" if slug in GROUP_B else f"rehearsal/{GROUP_A_CHECKLIST}"
         lines += ["", f"- [Musician-facing projection]({projection})"]
     (output / "README.md").write_text("\n".join(lines) + "\n")
     write(output / "qa-receipt.json", result)

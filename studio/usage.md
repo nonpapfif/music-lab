@@ -258,9 +258,10 @@ score increased from 0.602/0.059 to 0.653/0.653, but church-organ onset F1 decli
 0.344 to 0.181 on one patch. Review keyboard results by patch. The panel uses two SoundFonts,
 not microphone recordings or played keyboards; it does not establish a new default.
 
-The [re-audit](../docs/accuracy-claims-corrections.md#pr-66) showed the #40 admission
-regressed raw onset on this panel; after restoring the default with #47 release tracking,
-the measured Basic Pitch comparator is 0.841/0.311. Tsumugi figures are historical and
+The [re-audit](../docs/accuracy-claims-corrections.md#pr-66) found that #40 admission
+regressed the raw eight-clip macro onset score. The research alternative using pre-#40
+admission with #47 release scored 0.841/0.311, but lost pooled onset and full Slakh guide
+accuracy. The retained Basic Pitch comparator is 0.794/0.360. Tsumugi figures are historical and
 the SoundFont domain is close to its training render style. Real separated audio remains
 unverified. A verified SW bundle with Tsumugi guitar may still carry `guitar_from_mix: true`
 even though it did not use the specialized Basic Pitch decoder.
@@ -307,7 +308,7 @@ on new patches replaying the same tuning phrase improved raw
 onset/pitch scores mostly through deletion of false notes; conditional register MAE is
 not independent full-output accuracy. The frozen Slakh register and guide MIDI measures did not
 improve. Both pitch opt-ins retain the original calibrated #40 admission seed, even on combined
-guard abstention; ordinary Basic Pitch uses the restored pre-#40 admission. Strong detune and
+guard abstention; ordinary Basic Pitch retains #40 admission plus #47 release. Strong detune and
 glide cases remain difficult. Review the result
 against the ordinary Basic Pitch path before using it as a score. The option is recorded in the
 session and source, survives retry/reanalysis, and only changes synth-family decoding, using

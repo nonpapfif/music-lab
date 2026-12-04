@@ -7,6 +7,8 @@ their original meaning and are not rewritten. The source audits are read-only lo
 `validity-audit-2/AUDIT.md`, `validity-audit-2b/AUDIT.md`, `validity-audit-3/AUDIT.md`
 and `integration-audit-2/AUDIT.md`. The initial validity audits checked master `009d491`;
 the completed tone audit (2b) replayed master `3406099`. Each used its own findings/probe files.
+The independent follow-up `claims-correction/review/REVIEW.md` also compared the complete
+32-stem synth-duration cohort with the proposed pre-#40 admission alternative.
 This is a correction of evidence scope, not a new full benchmark or listening validation.
 
 
@@ -28,7 +30,7 @@ has six within-test duplicate songs and GiantSteps+ is EDM only.
 
 ## PR #40
 
-**Source:** `validity-audit-1/AUDIT.md`.
+**Source:** `validity-audit-1/AUDIT.md`, `claims-correction/review/REVIEW.md`.
 
 GuitarSet 0.640 → 0.797 is held out only from threshold selection: Basic Pitch trained on about 90%
 of GuitarSet (exact membership unpublished; paper arXiv:2203.09893, Table 1), and 54/80 test items
@@ -37,10 +39,15 @@ gain holds; Slakh training overlap is unresolved though likely outside training 
 One validation/test track pair shares an underlying MSD song. Slakh synth 0.168 → 0.227 holds on 32
 renders but fails to transfer: eight new synth performances score 0.838 → 0.794 onset F1 and 0.110 →
 0.021 raw onset+offset F1 before PR #47. Tuning used only ten Slakh synth items with octave-label
-issues. The general synth improvement claim is withdrawn; restoring pre-#40 default admission with
-#47 release tracking is supported for onset accuracy. On that panel the full release-refined path
-trades onset 0.794 → 0.841 against offset 0.360 → 0.311. The calibrated pitch opt-ins retain their
-original seed.
+issues. The general synth improvement claim is withdrawn; the pre-#40 admission is an evaluated
+research alternative, not a restored default. With #47 release refinement in both paths, the
+eight-clip macro onset/offset F1 changes 0.7938/0.3604 → 0.8413/0.3110 for the alternative.
+Pooled onset/offset F1 on the same 148 notes instead falls 0.7908/0.3856 → 0.7738/0.3095;
+the macro onset gain is sensitive to one clip (+0.4375). On the full 32 Slakh stems the model-note
+F1 falls 0.2321/0.0678 → 0.1727/0.0366 and band-live guide F1 falls
+0.1795/0.0456 → 0.1462/0.0242. Keep #40 admission and #47 release as the ordinary default.
+The calibrated pitch opt-ins retain their original behavior; no alternative user-facing switch
+is introduced. Neither synthetic corpus establishes accuracy on human-played synths.
 
 ## PR #41
 
@@ -98,13 +105,16 @@ reuses test-track passages and authored MIDI, not independent confirmation.
 
 ## PR #47
 
-**Source:** `validity-audit-1/AUDIT.md`.
+**Source:** `validity-audit-1/AUDIT.md`, `claims-correction/review/REVIEW.md`.
 
 The same 32 Slakh test stems were already used in #40 and score-loss rounds; no test-set parameter
 selection was shown. Final band-live offset gain is 17/910 additional correct notes (13 up, 6 down;
 sign-test p=0.17; interval crosses zero without the best item); six-piece adds 21 (p=0.04).
 Raw-stage offset and every duration MAE and sustain-IoU interval include zero. The historical
-results used #40 admission, not the subsequently restored synth default.
+results and retained default use #40 admission plus #47 release refinement. In the later review,
+keeping #47 but substituting pre-#40 admission reduced full 32-stem band-live guide
+onset/offset F1 from 0.1795/0.0456 to 0.1462/0.0242. The rejected alternative improves
+the small-panel macro onset comparisons, not pooled onset or the broader Slakh guide.
 
 ## PR #48
 
@@ -242,23 +252,27 @@ bad replay requires a fresh destination.
 
 ## PR #65
 
-**Source:** `validity-audit-3/AUDIT.md`, `integration-audit-2/AUDIT.md`.
+**Source:** `validity-audit-3/AUDIT.md`, `integration-audit-2/AUDIT.md`,
+`claims-correction/review/REVIEW.md`.
 
 The frozen regression gate is one-sided (drops beyond the replay-noise allowance, typically 1e-9,
 fail); upward changes alone do not fail. Fast mode is not the whole cohort (e.g. 9/460 primary key
 items); #53 section accuracy and #54 bleed gate remain ungated. Five sampled areas and the 311-case
 fast suite passed on 009d491, not a new full-suite revalidation. --inject returns 1 even when an
-injection is missed; inspect per-area exit codes in summary.json. The subsequent synth admission
-correction fails 29/32 historical floors in the six-case Slakh synth-duration fast selection; do
-not silently refresh the frozen lock.
+injection is missed; inspect per-area exit codes in summary.json. The rejected pre-#40 admission
+candidate failed 29/32 historical floors in the six-case Slakh synth-duration fast selection
+and 30/32 metric floors on the full 32 stems; the reviewer also found eligibility and denominator
+changes. The shipped #40/#47 path passed every full synth-duration floor. No lock refresh was
+made and the default stays unchanged.
 
 ## PR #66
 
 **Source:** `validity-audit-1/AUDIT.md`, `integration-audit-2/AUDIT.md`.
 
-The historical 0.794/0.360 Basic Pitch isolated synth comparator used the #40 admission default.
-Pre-#40 admission alone scores 0.838 onset, and with unchanged #47 release it scores 0.841/0.311;
-the Tsumugi 0.982/0.946 receipt is historical, not re-inferred. New GM SoundFont pieces are
+The 0.794/0.360 Basic Pitch isolated synth comparator uses the retained #40 admission plus #47
+release. Pre-#40 admission alone scores 0.838 macro onset; the research alternative with #47
+release scores 0.841/0.311 but loses pooled onset and full Slakh guide accuracy (see #40).
+The Tsumugi 0.982/0.946 receipt is historical, not re-inferred. New GM SoundFont pieces are
 content-new but close to Tsumugi's training-render domain. GuitarSet overlap is Basic Pitch
 training, not Lakh; Slakh Lakh overlap is uncertain. A verified SW bundle with --tsumugi-guitar can
 keep guitar_from_mix=true despite not using the Basic Pitch verified decoder; the current song agent

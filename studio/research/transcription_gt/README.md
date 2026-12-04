@@ -112,9 +112,10 @@ existing profiles' arrangement exports. The independent review confirmed fixed-s
 equivalence (26 byte-identical non-PDF artifacts and 10 PDFs with identical decoded page content);
 33 of 38 exports changed on the six-piece default audio run. The held-out note accuracy evidence
 supports guitar threshold changes, not an assertion of general synth or arranged-score quality.
-The original synth gain on Slakh did not transfer to content-new synth clips. The default
-synth admission is restored to pre-#40 thresholds, with #47 release refinement kept.
-The two calibrated pitch opt-ins retain #40 admission.
+The original synth gain on Slakh did not transfer to the independent eight-clip macro onset
+metric. A pre-#40 admission research replay also regressed pooled onset and full Slakh guide
+accuracy; keep #40 admission and #47 release refinement as default. The two calibrated pitch
+opt-ins retain #40 admission.
 
 Model eligibility and decoder selection both use transcription aliases, including lead-guitar,
 rhythm-guitar, synth-lead, synth-pad and cataloged keyboard labels. The arrangement family and
@@ -169,8 +170,8 @@ configuration or item order. Its cache verifies both the model hash and the inpu
 
 The independent review generated 20 new SoundFont performances after checkpoint publication,
 freezing labels and waveforms before inference, and separated ten mixtures made from the
-first performance of every patch. Macro onset+pitch / onset+offset F1, current Basic Pitch
-master `8dc32be` (historical comparator, before the synth admission rollback) versus stock Tsumugi:
+first performance of every patch. Macro onset+pitch / onset+offset F1, historical Basic Pitch
+master `8dc32be` (the retained #40/#47 synth path) versus stock Tsumugi:
 
 | Condition | Clips | Basic Pitch | Tsumugi |
 | --- | ---: | ---: | ---: |
@@ -181,20 +182,35 @@ master `8dc32be` (historical comparator, before the synth admission rollback) ve
 | Isolated acoustic guitar | 4 | 0.924/0.502 | 1.000/1.000 |
 | SW-separated guitar | 2 | 0.796/0.515 | 0.910/0.868 |
 
-The [December 4 re-audit](../../../docs/accuracy-claims-corrections.md#pr-66) found a
-weaker historical Basic Pitch comparator for synth: raw decoder onset F1 falls from
-0.838 to 0.794 with #40 admission. Restoring admission and retaining #47 release refinement
-produces 0.841/0.311, against the historical Tsumugi 0.982/0.946. The new GM SoundFont
-render domain resembles Tsumugi's training-render domain. Reproduce the independent
-Basic Pitch check with the same frozen panel (new output file):
+The [December 4 re-audit](../../../docs/accuracy-claims-corrections.md#pr-40) found that raw
+decoder macro onset F1 falls from 0.838 to 0.794 with #40 admission. The independent follow-up
+compared the actual two release-refined paths (both with #47) on the same panel and full Slakh
+cohort. Each pair is onset+pitch / onset+offset F1:
+
+| Condition | #40 admission (retained) | Pre-#40 admission (research) |
+| --- | ---: | ---: |
+| Eight isolated synth clips, macro | 0.7938/0.3604 | 0.8413/0.3110 |
+| Eight isolated band-live guides, macro | 0.8662/0.3173 | 0.9205/0.3059 |
+| Same 148 notes, pooled | 0.7908/0.3856 | 0.7738/0.3095 |
+| Four separated versions of the same performances, macro | 0.4764/0.1853 | 0.5111/0.1297 |
+| Full Slakh 32 synth stems, model notes | 0.2321/0.0678 | 0.1727/0.0366 |
+| Full Slakh 32 synth stems, band-live guides | 0.1795/0.0456 | 0.1462/0.0242 |
+
+The eight-clip macro onset gain is sensitive to one clip; removing that clip leaves a mean
+onset decline of 0.0082. The pooled result and the broader Slakh guide favor the shipped
+decoder. Retain #40 admission with #47 release; the proposed alternative is research-only
+and does not alter the historical Tsumugi comparator. The new GM SoundFont domain resembles
+Tsumugi's training-render domain. Reproduce the isolated Basic Pitch comparison with the
+same frozen panel (new output file):
 
 ```sh
 "$A/.venv/bin/python" -m research.transcription_gt.synth_default_panel \
   "$E/review/7056648/fresh/frozen.json" /path/to/new-result.json
 ```
 
-The historical tables retain their frozen numbers. No separated-panel rerun was done for
-the restored default.
+The original tables and score receipts retain their frozen numbers. The follow-up evidence,
+including separated and full Slakh replays, is at the external
+`claims-correction/review/REVIEW.md`. No human-performed synth is validated.
 
 All four isolated synth patches improved on both metrics; one church-organ patch regressed
 in onset F1 (0.344 to 0.181). The new sequences reduce composition overlap risk but two

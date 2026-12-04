@@ -178,12 +178,13 @@ The [December 4 re-audit](accuracy-claims-corrections.md#pr-65) confirms this is
 one-sided floor, not exact equality for metrics: upward changes alone pass. Fast mode
 uses selected cases (e.g. 9/460 primary key items); the re-audit sampled five full/fast
 areas and integration verified 311 fast cases, not all full cases. The historical Slakh
-synth-duration floors use #40 admission. A fast-area replay on the rollback branch
-(three lead and three pad clips) fails 29/32 metric floors, including lead raw onset
-F1 0.2653 to 0.1309 and pad raw onset F1 0.3567 to 0.2753. This is a measured
-domain trade-off against the independent panel, not a gate bug. Keep the frozen
-lock unchanged pending a separate reviewed decision; do not call this branch a
-passing accuracy-suite revision.
+synth-duration floors use #40 admission. A fast-area replay of the now-rejected pre-#40
+admission candidate (three lead and three pad clips) failed 29/32 metric floors, including
+lead raw onset F1 0.2653 to 0.1309 and pad raw onset F1 0.3567 to 0.2753. The independent
+review replayed all 32 stems: the candidate failed 30/32 metric floors, with eight
+eligibility-change and six reduced-denominator diagnostics; the shipped #40/#47 decoder
+passed all full synth-duration floors. The default remains unchanged and the lock was not
+refreshed. This does not imply that the whole suite was rerun on the correction branch.
 
 The lock retains the historical PR #45 values and fully pins the refreshed
 master measurements. The final 8dc32be refresh retains the 9434f52 values:

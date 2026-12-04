@@ -346,3 +346,48 @@ per-capture hardware readbacks. The eight 7A reference scenes have acoustic scor
 Switch-class, native-proxy name, single-mic and conditional nominal dial comparisons are
 not proof of device, effect algorithm or dial equivalence. Per-item results are in
 `tone-items.csv` and `tone-comparison.json`; `TONE-RESULTS.md` aggregates complete pairs.
+
+## Real QC inverse tone recovery
+
+This report-only benchmark uses the verified digital reamp manifest, not historical
+full-chain scenes as training labels. It does not access the Quad Cortex. It excludes
+repeat takes and harmonic probes, freezes whole-amp and independent knob-point folds,
+and evaluates the existing profile lookup alongside training-only feature weighting and
+ridge regression. The fixed amp-only AU bank permits unseen PCOM hypotheses; the
+measured lookup cannot emit an unseen amp. The separate AU search calls the current
+v1/v2 search functions on a frozen 24-row stratified subset.
+
+Use the installed Tone interpreter without reinstalling it. Start a new output
+directory on external storage. The accepted Nolly Crunch low AU receipt is in the
+sweep directory's sibling `nolly-crunch-low-retry`. The registered historical-target
+directories must already contain the archived renders from their respective evaluations.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+work="$experiment/qc-tone-recovery-new"
+mkdir "$work"
+python -m research.qc_tone_recovery "$work" freeze \
+  --manifest "$experiment/qc-reamp/digital-v1/manifest.json"
+python -m research.qc_tone_recovery "$work" run
+python -m research.qc_tone_recovery_au "$work" bank \
+  --sweep "$experiment/qc-reamp/resume-20261205/sweep"
+python -m research.qc_tone_recovery_au "$work" search \
+  --model "$experiment/guitar-fx/round2/models/selected-model.json" \
+  --cabs "$experiment/guitar-tone-match-2/cabs-refined-3.npz"
+python -m research.qc_tone_recovery_summary "$work" bank
+python -m research.qc_tone_recovery_summary "$work" search
+python -m research.qc_tone_recovery_transfer "$work" "$experiment"
+python -m unittest tests.test_qc_tone_recovery
+```
+
+The corpus is 490 primary guitar crops. Check `frozen.json`, `items.json`,
+`summary.json`, the AU-search receipts, paired bootstrap summaries and transfer
+receipts. Search can be split over nonoverlapping `--shard` / `--shards` values and
+resumed from completed per-item receipts. The verified loader checks capture
+provenance and hashes. The four-second profiles tolerate small timing differences;
+the +296-frame calibration is not a per-item exact offset. The knob grid has fixed
+mid and anticorrelated bass/treble, so exact independent four-axis recovery is not
+established. AU knob comparisons are nominal; the historical transfer compares
+different-performance captured candidates, not an actual reopened hardware chain.
+No hardware action, product default change or listening claim follows from these
+results.

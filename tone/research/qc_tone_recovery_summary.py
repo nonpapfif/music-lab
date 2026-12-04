@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from guitar_tone_match import AMPS
+from quad_cortex.qc_catalog import CHAINS
 from research.guitar_tone_evaluate import paired
 from research.qc_tone_recovery import DIALS, save
 
@@ -71,6 +73,25 @@ def search_summary(out: Path) -> dict[str, Any]:
                            for r in valid]
                     # The v1 native and PCOM lists are one alternative per family.
                     entry[name][f"top{k}"] = describe(top) if top else None
+                if name == "v2":
+                    # PR68 additionally reported Nolly-family stock proxy names. This
+                    # is a projection, not a claim those names were emitted by v2.
+                    proxy = []
+                    for r in valid:
+                        method = r[name]
+                        ranked = [method["matched"]]+[
+                            x["settings"] for x in sorted(
+                                (x for x in method["trace"] if "loss" in x and "settings" in x),
+                                key=lambda x: x["loss"])]
+                        families = list(dict.fromkeys(s["family"] for s in ranked))
+                        projected = [CHAINS[AMPS.index(f.removeprefix("nolly:"))][0]
+                                     if f.startswith("nolly:") else "" for f in families]
+                        proxy.append(projected)
+                    for k in (1, 3):
+                        hits = [float(r["row"]["amp"] in names[:k])
+                                for r, names in zip(valid, proxy, strict=True)]
+                        entry[name][f"legacy_stock_proxy_top{k}"] = (
+                            describe(hits) if hits else None)
                 entry[name]["dials"] = {}
                 for dial in DIALS:
                     common = [r for r in valid if dial in r["row"]["dials"]

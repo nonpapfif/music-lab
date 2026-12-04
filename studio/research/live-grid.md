@@ -32,7 +32,10 @@ Source-paired 95% bootstrap beat F1 gain: DSP +0.190 [0.091, 0.288];
 cascade +0.265 [0.179, 0.353]. Downbeat gains are +0.119 [0.028, 0.221]
 and +0.427 [0.265, 0.588]. Clean recordings explicitly routed through live
 also pass the prospectively frozen noninferiority gates. Default studio
-recording manifests are unchanged on all 40 clean test clips.
+recording manifests are unchanged on all 40 clean test clips. The post-review
+lead-in/outro projection correction reproduced all 120 predictions in each arm
+and the complete scored summaries byte for byte. Five-second lead-ins and
+seven-second outros now pass DSP bar validation and rehearsal score export.
 
 The exact real KBS *A Long Walk* excerpt (original 64–124 s) previously fell
 back to 120 BPM; the live methods report 79.127 and 78.947 BPM respectively.

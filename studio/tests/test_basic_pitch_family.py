@@ -51,7 +51,16 @@ def test_guitar_note_splits_require_stronger_attack() -> None:
     assert len(model.predict(x, family="guitar")) == 1
 
 
-def test_synth_lower_frame_threshold_and_longer_note_minimum() -> None:
+@pytest.mark.parametrize("mode", ("default", "ranker", "combined"))
+def test_synth_admission_and_release_by_mode(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from acoustic import general_synth_pitch, note_release, synth_pitch
+
+    release = Mock(side_effect=lambda _x, notes, *_args: notes)
+    ranker = Mock(side_effect=lambda _x, notes: notes)
+    combined = Mock(side_effect=lambda _x, notes, *_args: notes)
+    monkeypatch.setattr(note_release, "refine_synth_releases", release)
+    monkeypatch.setattr(synth_pitch, "refine_synth_pitches", ranker)
+    monkeypatch.setattr(general_synth_pitch, "refine_general_synth_pitches", combined)
     model = fake_model()
     activity, attacks = model.session.run.return_value
     activity.fill(0)
@@ -61,7 +70,16 @@ def test_synth_lower_frame_threshold_and_longer_note_minimum() -> None:
     attacks[0, MARGIN + 1, (19, 24)] = 0.8
     x = np.zeros(22050)
     assert [n.pitch for n in model.predict(x)] == [40]
-    assert [n.pitch for n in model.predict(x, family="synth")] == [45]
+    model.synth_pitch_ranker = mode == "ranker"
+    model.synth_pitch_combined = mode == "combined"
+    expected = [40] if mode == "default" else [45]
+    assert [n.pitch for n in model.predict(x, family="synth")] == expected
+    assert [n.pitch for n in release.call_args.args[1]] == expected
+    assert release.call_count == 1
+    assert ranker.call_count == int(mode == "ranker")
+    assert combined.call_count == int(mode == "combined")
+    assert [n.pitch for n in model.predict(x, family="brass")] == [45]
+    assert release.call_count == 1
 
 
 def test_grid_transcriber_routes_guitar_family() -> None:
@@ -141,8 +159,7 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
 
     model = fake_model()
     activity, attacks = model.session.run.return_value
-    # Separate all three decoder settings: legacy accepts pitches 40/45/55,
-    # guitar rejects 40, and synth accepts 50 but rejects short pitch 55.
+    # Legacy and default synth accept pitches 40/45/55; guitar rejects 40.
     activity[0, MARGIN + 1 : MARGIN + 18, 29] = 0.25
     activity[0, MARGIN + 1 : MARGIN + 9, 34] = 0.80
     attacks[0, MARGIN + 1, (29, 34)] = 0.80
@@ -151,7 +168,7 @@ def test_full_studio_run_routes_stem_alias_without_changing_role(
     attacks[0, MARGIN + 25, (39, 43, 46)] = 0.80
     expected = {
         "guitar": [45, 55, 60, 64, 67],
-        "synth": [40, 45, 50, 60, 64, 67],
+        "synth": [40, 45, 55, 60, 64, 67],
         "keys": [40, 45, 55, 60, 64, 67],
     }
 

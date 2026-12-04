@@ -493,22 +493,27 @@ struct ReampGrid {
             let audition = visible.filter { $0.hasPrefix("Auditioning.") }
             if !audition.isEmpty {
                 let requested = modelLines(model).map { $0 + "*" }
-                let editors = try await cortex.lines(in: cortex.editorHeader(in: rows)).map(\.text)
-                let fullEditors = full.filter { header.contains($0.frame.center) }.map(\.text)
-                let banner = audition[0].trimmingCharacters(in: CharacterSet(charactersIn: " |"))
-                guard old.count == 1, audition.count == 1,
-                      banner.contains("Press Esc to cancel or Enter to accept."),
-                      (editors.filter({ requested.contains($0) }).count == 1 ||
-                       fullEditors.filter({ requested.contains($0) }).count == 1)
-                else { throw DriverError("Unexpected model audition identity.") }
+                guard old.count == 1 else { throw DriverError("Unexpected old editor identity.") }
                 var oldForms = old
                 if old[0].hasPrefix("G Cab (M) ") {
                     // The mono cab editor and replacement banner use different headings.
                     let base = old[0].dropFirst("G Cab (M) ".count)
                     oldForms.append("Cabsim Guitar (M) \(base) (M)")
                 }
-                guard oldForms.contains(where: { banner.hasSuffix("(Replacing " + $0 + ")") }) else {
-                    throw DriverError("Unexpected old model in audition banner.")
+                // A fresh read-only OCR check can resolve an ambiguous glyph without another
+                // selection action. The old and new labels must still match in full.
+                _ = try await cortex.wait("Unexpected model audition identity.", seconds: 4) {
+                    let current = try await cortex.lines()
+                    let banners = current.map(\.text).filter { $0.hasPrefix("Auditioning.") }
+                    guard banners.count == 1 else { return nil as Bool? }
+                    let banner = banners[0].trimmingCharacters(in: CharacterSet(charactersIn: " |"))
+                    guard banner.contains("Press Esc to cancel or Enter to accept."),
+                          oldForms.contains(where: { banner.hasSuffix("(Replacing " + $0 + ")") })
+                    else { return nil }
+                    let editors = current.filter { header.contains($0.frame.center) }.map(\.text)
+                    if editors.filter({ requested.contains($0) }).count == 1 { return true }
+                    let cropped = try await cortex.lines(in: header).map(\.text)
+                    return cropped.filter({ requested.contains($0) }).count == 1 ? true : nil
                 }
                 _ = try await safe(cortex, slotRequired: false)
                 try cortex.assertFrontmost("accepting the identified scratch block audition")

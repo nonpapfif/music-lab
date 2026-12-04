@@ -192,6 +192,9 @@ path. Model-assisted guitar analysis also saves candidate string probabilities w
 pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older score sources,
 and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
+Empty TAB projections carry explicit warnings; a dedicated guitar profile remains an explicit
+alternative to a dual-role allocation. See [rehearsal geometry and edits](docs/rehearsal-geometry.md)
+for the held-note keyboard screen and documented section-label corrections.
 
 Bass TAB (four-string standard tuning) keeps the allocated pitches and ties, then chooses a
 string/fret path that stays within a one-finger-per-fret hand position and avoids open strings

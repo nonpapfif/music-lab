@@ -2,10 +2,12 @@
 
 import json
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from arrangement.allocation import arrange, parts
-from arrangement.domain import Record
+from arrangement.domain import Record, performing_parts
 from arrangement.score.export import export, midi, score_xml
+from arrangement.score.tablature import empty_tab_warning
 
 __all__ = ["arrange", "midi", "parts", "render_arrangement", "score_xml"]
 
@@ -52,5 +54,18 @@ def render_arrangement(source: Record, profile: Record, output: Path) -> Record:
     report["practice_tracks"] = export(
         source, tracks, decisions, output, share_layers=profile.get("share_keyboard_layers", False)
     )
+    warnings = []
+    for index, player in enumerate(performing_parts(profile), 1):
+        instrument = player["instrument"]
+        if instrument in {"guitar", "bass"}:
+            tab = output / "parts" / f"P{index}.tab.musicxml"
+            warning = empty_tab_warning(ET.parse(tab).getroot(), instrument)
+            if warning:
+                warnings.append(f"{player['id']}: {warning} See the staff and allocation review.")
+    if warnings:
+        report["warnings"] = warnings
+        cues = output / "cues.md"
+        heading, _, body = cues.read_text().partition("\n")
+        cues.write_text(heading + "\n\n" + "\n".join(f"- {w}" for w in warnings) + "\n" + body)
     (output / "review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     return report

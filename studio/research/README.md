@@ -252,3 +252,29 @@ experiments. Run any heavy inference only in the shared queue/lock window.
 The synthetic fixture in `tests/test_recording_kit.py` checks click timing, MIDI,
 freeze/holdout behavior, matching and report rendering without hardware or model inference.
 Run `make check` to verify Studio.
+
+## Replaying finished musician QA packages
+
+The package QA replay reads the saved source and profile from each completed package receipt.
+It does not rerun separation or note models. It writes a new package with the canonical
+score-facing chord chart, source paths resolved against the producer, and explicitly labeled
+machine guides. A changed sounding allocation is re-rendered; an unchanged one retains
+the original notation and audio. Original tone evidence and agent receipts remain read-only.
+The replay checks MiniFreak spans in the written MusicXML (including held notes) and every
+realized cell using the performed setup and its declared register, chord events against the
+score cues, PDF parsing, and guide/individual track
+sample clocks. These checks do not establish musical correctness by ear.
+
+Run from `studio/`, using a new external output directory:
+
+```sh
+python -m research.package_qa_replay /path/to/frozen-qa-receipts \
+  /path/to/original-rehearsal-packages /path/to/new-packages
+```
+
+Each receipt must identify the original arrangement review under `inputs.review.json`.
+Group A and B delivery callers must copy the canonical variant chart (or invoke
+`arrangement.score.markings.publish_score_chart` for a legacy variant), not rebuild
+a chart from ensemble candidates. The helper copies an existing canonical file verbatim.
+The optional Sleepwalk synth supplement is kept separate and unverified. See the new
+`summary.json` and each package's `qa-receipt.json`, `README.md`, and checksum catalog.

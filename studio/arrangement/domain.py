@@ -185,6 +185,7 @@ class InstrumentSetup:
     max_fret: int = 24
     # Unique within the performer: equipment denotes an optional shared resource, not a setup.
     index: int = 0
+    max_key_span: int | None = None
 
     @classmethod
     def from_record(cls, data: Record, index: int = 0) -> "InstrumentSetup":
@@ -196,6 +197,11 @@ class InstrumentSetup:
         )
         if max_fret < 24:
             high = min(high, 64 + max_fret)
+        minifreak = data["instrument"] in {"keys", "synth"} and any(
+            isinstance(value, str)
+            and value.strip().casefold() in {"minifreak", "arturia minifreak"}
+            for value in (data.get("model"), data.get("equipment"))
+        )
         return cls(
             data["instrument"],
             frozenset(data["roles"]),
@@ -209,6 +215,7 @@ class InstrumentSetup:
             data.get("processor"),
             max_fret,
             index,
+            36 if minifreak else None,
         )
 
 
@@ -225,6 +232,22 @@ class Performer:
             for index, alt in enumerate([{}, *data.get("alternates", [])])
         )
         return cls(data["id"], setups, data.get("switch_rest_bars", 1))
+
+
+def keyboard_setup_candidates(
+    setups: tuple[InstrumentSetup, ...], row: Record
+) -> list[InstrumentSetup]:
+    """Match the published setup descriptors without guessing from performed pitches."""
+    return [
+        setup
+        for setup in setups
+        if setup.instrument == row["instrument"]
+        and setup.equipment == row.get("equipment")
+        and setup.level == row.get("player_level")
+        and setup.processor == row.get("processor")
+        and setup.effects == frozenset(row.get("available_effects", []))
+        and (row.get("setup_index") is None or setup.index == row["setup_index"])
+    ]
 
 
 def backing_setup(player: Record) -> Record:

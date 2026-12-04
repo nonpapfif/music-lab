@@ -35,7 +35,12 @@ individual decisions, allocation method and guide paths.
   A core guitar chord outside the applicable limits is revoiced, or reduced only when
   simplification is declared and no legal fingering exists; the source ledger and explicit
   change mark remain. The keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
-  limits still apply. A synth carries one suggested sound type, not an assumed split/layer.
+  limits still apply. A declared MiniFreak (either `MiniFreak` or `Arturia MiniFreak` in model or equipment,
+  case-insensitive) allows at most 36 semitones
+  between the lowest and highest sounding pitches, including holds and shared layers. Its
+  declared register still permits octave selection; the span is not a fixed MIDI window.
+  Other keyboard setups retain their existing limits. A synth carries one suggested sound type,
+  not an assumed split/layer.
   This is a two-stage heuristic, not a proof of globally optimal non-band coverage.
   Individual source ledgers remain intact; `shared_cover` links participating phrase IDs and
   the anchor's `cover_performance` holds the single combined physical part.
@@ -179,6 +184,10 @@ chord. Sustained mix-supported bass pitches can suggest an inversion. A bass ant
 the candidate to the previous bar only in the absence of conflicting upper voices. Uncertain
 inversions and ambiguous triads remain unresolved. The score first uses these ensemble
 candidates, then unambiguous per-stem triads lasting a beat in otherwise unresolved bars.
+The exported `chord-chart.md` uses exactly these score-facing events and tonal spellings,
+with supplied, ensemble (including key respelling), or per-stem provenance. Its steps are
+zero-based, while the machine cues use one-based steps. Other harmony analyses are separate
+evidence, not events to substitute for the score.
 Regional key estimates use chroma and harmonic function in four to eight bars within the same
 section. The score uses regional estimates inside supported regions and the global estimate
 outside them, emitting a key event only when the effective key changes. Without a global

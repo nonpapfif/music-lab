@@ -253,11 +253,42 @@ def synth_repeats(root: Path) -> None:
     save(root / "synth-repeat-scores.json", rows)
 
 
+def plugin_oracles(root: Path) -> None:
+    """Measure software replay floor from archived companion patch and MIDI bytes."""
+    config = load(root / "plugin-oracle-frozen.json")
+    check_row(config)
+    results = []
+    for row in config["rows"]:
+        check_row(row)
+        ref = audio(row["source"])
+        midi = Path(row["midi"])
+        preset = Path(row["preset"])
+        tail = max(.5, ref.shape[-1] / RATE - read_midi(midi).duration_seconds)
+        dest = root / "plugin-oracles" / row["id"]
+        dest.mkdir(parents=True, exist_ok=False)
+        takes: list[dict[str, Any]] = []
+        with MiniFreakRenderer(midi_path=midi, config=RenderConfig(tail_seconds=tail)) as host:
+            for i in range(2):
+                rendered = host.render_candidate(preset)
+                file = dest / f"take-{i+1}.wav"
+                write_raw_wav(file, rendered.audio, rendered.sample_rate)
+                takes.append({"file": str(file), "sha256": sha(file),
+                              "score": score(ref, rendered.audio, aligned=True)})
+        results.append({
+            "id": row["id"], "receipt_match": row["companion_patch_receipt_match"],
+            "preset": str(preset), "preset_sha256": sha(preset),
+            "midi_sha256": sha(midi), "takes": takes,
+            "mean": {key: float(np.mean([r["score"][key] for r in takes]))
+                     for key in takes[0]["score"]},
+        })
+    save(root / "plugin-oracle-scores.json", results)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("action", choices=("historical-freeze", "historical-score", "prior-qc",
-                                     "blind", "wasure-prior", "synth-repeats"))
+                                     "blind", "wasure-prior", "synth-repeats", "plugin-oracles"))
     p.add_argument("--previous", type=Path)
     p.add_argument("--item")
     a = p.parse_args()
@@ -274,6 +305,8 @@ def main() -> None:
         wasure_prior(a.root)
     elif a.action == "synth-repeats":
         synth_repeats(a.root)
+    elif a.action == "plugin-oracles":
+        plugin_oracles(a.root)
     else:
         blind_song(a.root, a.item)
 

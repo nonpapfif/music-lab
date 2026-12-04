@@ -345,6 +345,7 @@ python -m research.tone_real_targets_compare "$work" prior-qc --previous "$previ
 python -m research.tone_real_targets_compare "$work" historical-freeze --previous "$previous"
 python -m research.tone_real_targets_compare "$work" historical-score
 python -m research.tone_real_targets_compare "$work" synth-repeats
+python -m research.tone_real_targets_compare "$work" plugin-oracles
 python -m research.tone_real_targets_fuzz "$work" fit
 python -m research.tone_real_targets_fuzz "$work" test
 python -m research.tone_real_targets_summary "$work"

@@ -42,8 +42,10 @@ TAB and rehearsal cues are consistent. Labels remain candidates if listening
 and exact boundaries are unverified.
 
 The external Group B publisher selects the sections from an explicitly supplied
-`--variant` source manifest. Without an override it continues to use the agent's
-refined-section receipt. Use `python -m research.rehearsal_operational_checks`
+`--variant` source manifest or the CLI's embedded review source. Unspecified
+end bars and prepared start seconds remain unknown. Without an override it
+continues to use the agent's refined-section receipt. Use `python -m research.rehearsal_operational_checks`
 with the historical package root, new package root, saved previous Group B
 script, and a fresh output directory to verify both installed entry points
-against the known reproductions and the no-override control.
+against the known reproductions and the no-override control. Repeat
+`--variant-fixture /path/to/variant` to include saved compatibility reproductions.

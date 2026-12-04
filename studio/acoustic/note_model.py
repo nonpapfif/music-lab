@@ -137,6 +137,8 @@ class BasicPitch:
         # Instrument settings were selected before scoring held-out examples.
         if family == "guitar":
             settings = (0.47, 0.70, 7)
+        elif family == "bass":
+            settings = (0.47, 0.70, 10)
         elif family in {"synth", "brass"}:
             settings = (0.20, 0.70, 10)
         elif family in {"other", "strings", "woodwind"}:
@@ -149,6 +151,8 @@ class BasicPitch:
             spans = decode_guitar_mix(activity, attacks, len(x), sample_step / RATE)
         else:
             spans = self._decode(activity, attacks, len(x), sample_step, *settings)
+        if family == "bass":
+            return collapse_octaves(spans)
         if family == "guitar" and guitar_baseline is not None:
             guitar_baseline.extend(spans)
         if family == "guitar" and spans:
@@ -177,3 +181,21 @@ class BasicPitch:
                 )
             return released
         return spans
+
+
+def collapse_octaves(spans: list[NoteSpan]) -> list[NoteSpan]:
+    """Keep the strongest of bass notes that start together an octave multiple apart."""
+    used: set[int] = set()
+    result = []
+    for a, note in enumerate(spans):
+        if a in used:
+            continue
+        group = [a]
+        for b in range(a + 1, len(spans)):
+            if spans[b].start - note.start > 0.05:
+                break
+            if b not in used and (spans[b].pitch - note.pitch) % 12 == 0:
+                group.append(b)
+        used.update(group)
+        result.append(max((spans[i] for i in group), key=lambda n: (n.score, -n.pitch)))
+    return result

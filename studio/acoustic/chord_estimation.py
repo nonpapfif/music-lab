@@ -11,6 +11,7 @@ from scipy import ndimage
 from .chord_model import WEIGHTS
 from .features import RATE, Audio
 from .key_estimation import key_frames
+from .transcription_instruments import HARMONY_SOURCE_FAMILIES
 
 NAMES = ("C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 QUALITIES = (
@@ -371,7 +372,7 @@ class HarmonyAudio:
         self.pitched_stems = 0
 
     def add(self, family: str | None, audio: Audio) -> None:
-        if family not in {"bass", "keys", "piano", "synth", "guitar", "other"}:
+        if family not in HARMONY_SOURCE_FAMILIES:
             return
         self.pitched_stems += 1
         count = min(len(audio), len(self.mix))

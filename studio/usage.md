@@ -52,8 +52,12 @@ aligned stems.
 
 Choose one, two or four steps per beat. For a new audio file, `studio run` defaults to four
 to retain sixteenth-note attacks; use `--steps-per-beat 2` for the previous eighth-note grid.
-Prepared timeline manifests retain their existing grid, and programmatic analysis defaults are
-unchanged. Set a first downbeat in source seconds, tempo or meter using the command options.
+New imports through `StudioService` likewise default to four when `AnalysisOptions.steps_per_beat`
+is omitted. Reanalysis with that option omitted retains the saved grid (older sessions without a
+grid field retain their two-step fallback). Pass 1, 2 or 4 explicitly to change it.
+Prepared timeline manifests retain their existing grid. The lower-level `analyze_audio` and
+`AudioAnalyzer` defaults remain two for direct callers and reproducible experiments.
+Set a first downbeat in source seconds, tempo or meter using the command options.
 Opening an existing session leaves its saved files unchanged. Re-rendering uses the improved
 arrangement rules, including profiles that do not opt into non-band coverage.
 The source JSON records the timeline, track measures,
@@ -93,6 +97,9 @@ Audio-derived notes, downbeats, instrumentation, chord/key labels and effect can
 listening review. Relative energy is a level measurement and can include bleed. Model source
 labels can group several instruments. Confident allocation to a performer does not confirm how
 parts were played on the recording.
+Named strings, brass and woodwind stems contribute to both note-based harmony and the
+existing spectral harmony route where that route is enabled. Percussion and vocal stems
+remain excluded from those harmonic-stem inputs.
 [Audio methods, model provenance and limitations](docs/audio.md).
 
 ## Command line
@@ -237,6 +244,9 @@ are mutually exclusive; the latter two remain compatible with `--tsumugi-keys`.
 of other tracks' decoders. The strict palm-mute default and experimental technique cues were
 validated for Basic Pitch guitar notes, not Tsumugi. No automatic technique cues are inferred for
 Tsumugi guitar, and combining it with `--guitar-palm-mute` or `--guitar-pull-off` is rejected.
+The `guitar_from_mix` track marker identifies actual use of the verified separated-guitar
+Basic Pitch route; it is absent when the Tsumugi guitar decoder is selected.
+For explicitly supplied stems, a missing requested family is rejected before importing audio.
 When reanalyzing through `AnalysisOptions`, explicitly disable an incompatible saved option
 before switching; an omitted setting inherits the saved choice.
 Unselected tracks still use the requested Studio backend. A missing asset or failed specialist

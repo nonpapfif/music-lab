@@ -121,3 +121,22 @@ with all 37 search cache entries reused and 18 fresh verification renders. Its s
 receipt is `/Volumes/external/music/experiments/accuracy-20261203/synth-tone/wasure-shared-mode-5.1.2/`.
 The original ranking remains the default because separated held-out exact top-1 results
 did not consistently improve.
+
+## Guitar tone transfer evidence — 2026-12-04
+
+
+- Original recording: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/source/input.flac` (SHA-256 `2d2ded05dd3c1644d4857d6f8d4346076fab2e6813efce44b4ebea0a0067fdc7`, same identity as above).
+- Retained estimated guitar stem: `/Volumes/external/music/archive/rearrange/runs/four-song-fresh-20261128-QDyzGK/sakanaction-wasurerarenaino/local/bs-roformer-sw-fixed-installed/guitar.flac` (SHA-256 `a3f8121f4b2085d6efff65f5c4f3419bce1914c582f5e6780d562a11beb0afb3`).
+- Analyst: Codex, read-only archived stem reuse, local AU renders and withheld spectral power transport.
+  Excerpts were chosen by RMS, not listening-confirmed sections. The source performance and true rig
+  are unknown; P3 is the search probe and P1 is the same exercise captured by the archived scene.
+
+| Retained time | Scene prior | P3 transport v1 / v2 / default | Same-P1 transport v2 / QC prior / default |
+|---|---|---:|---:|
+| 56–60 s | 7F-E | 0.801 / 0.479 / 1.005 | 0.306 / 0.611 / 0.837 |
+| 144–148 s | 7F-F | 0.557 / 0.567 / 0.949 | 0.418 / 0.537 / 0.670 |
+
+- Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md`; per-excerpt receipts and audio under `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/song/`.
+- Confidence: measured machine distances in octaves (lower is closer), not physical chain
+  identification, subjective listening or verified scene-to-section mapping. Reviewer pending;
+  no human listening, hardware operation, preset replacement or QC-sheet change.

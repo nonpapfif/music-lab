@@ -7,6 +7,7 @@ import csv
 import json
 import math
 import re
+import struct
 import subprocess
 import sys
 from collections import defaultdict
@@ -27,6 +28,9 @@ from research.score_loss_ground_truth import fidelity, read_midi
 Record = dict[str, Any]
 STUDIO = Path(__file__).resolve().parents[1]
 CONDITIONS = {"guitar": ("di", "qc"), "synth": ("hw", "v")}
+SPLITS = ("validation", "holdout")
+BOUNCE_TAIL_SECONDS = 2.0
+BOUNCE_TOLERANCE_SECONDS = 0.05
 SYNTH_VARIANTS = ("default", "ranker", "combined")
 TECHNIQUES = ("bend", "slide", "vibrato", "palm_mute", "hammer_on", "pull_off", "slap")
 
@@ -35,19 +39,26 @@ def guitar_reference(path: Path, bpm: float, beats: int) -> list[Record]:
     """One row per pitched attack on the actual string, with excerpt-relative beat positions."""
     result = []
     with path.open(newline="") as handle:
-        for row in csv.DictReader(handle):
-            start = float(Fraction(row["beat"]))
-            duration = float(Fraction(row["duration_beats"]))
-            string, fret = int(row["string"]), int(row["fret"])
-            kinds = row.get("technique", "").split()
+        reader = csv.DictReader(handle, strict=True)
+        if not {"beat", "duration_beats", "string", "fret"} <= set(reader.fieldnames or []):
+            raise ValueError(f"Missing required TAB columns: {path}")
+        for row in reader:
+            try:
+                start = float(Fraction(row["beat"]))
+                duration = float(Fraction(row["duration_beats"]))
+                string, fret = int(row["string"]), int(row["fret"])
+            except (ValueError, TypeError, ZeroDivisionError, OverflowError) as exc:
+                raise ValueError(f"Invalid TAB event at {path}:{reader.line_num}: {row}") from exc
+            kinds = (row.get("technique") or "").split()
             if not (
                 0 <= start < beats
                 and 0 < duration <= beats - start + 1e-8
                 and 1 <= string <= 6
                 and 0 <= fret <= 21
                 and set(kinds) <= set(TECHNIQUES)
+                and None not in row
             ):
-                raise ValueError(f"Invalid TAB event: {row}")
+                raise ValueError(f"Invalid TAB event at {path}:{reader.line_num}: {row}")
             result.append(
                 {
                     "start": start * 60 / bpm,
@@ -64,19 +75,68 @@ def guitar_reference(path: Path, bpm: float, beats: int) -> list[Record]:
 
 
 def midi_reference(path: Path, bpm: float, beats: int) -> list[Record]:
-    messages = [msg for track in mido.MidiFile(path).tracks for msg in track]
+    try:
+        messages = [msg for track in mido.MidiFile(path).tracks for msg in track]
+        song = pretty_midi.PrettyMIDI(str(path))
+        notes = [dict(asdict(n), kinds=[]) for n in read_midi(path)]
+    except (
+        OSError,
+        EOFError,
+        ValueError,
+        IndexError,
+        KeyError,
+        TypeError,
+        OverflowError,
+        ZeroDivisionError,
+        struct.error,
+    ) as exc:
+        raise ValueError(f"Invalid MIDI label: {path} ({type(exc).__name__}: {exc})") from exc
     if any(not msg.is_meta and msg.type not in ("note_on", "note_off") for msg in messages):
         raise ValueError(f"Expected note-only MIDI without program changes or controls: {path}")
-    song = pretty_midi.PrettyMIDI(str(path))
     _, tempos = song.get_tempo_changes()
     if len(tempos) != 1 or not math.isclose(float(tempos[0]), bpm, abs_tol=0.01):
         raise ValueError(f"MIDI tempo differs from the fixed session tempo: {path}")
     if any(i.is_drum or i.pitch_bends or i.control_changes for i in song.instruments):
         raise ValueError(f"Expected note-only MIDI without bends or pedal data: {path}")
-    notes = [dict(asdict(n), kinds=[]) for n in read_midi(path)]
     if not notes or max(n["end"] for n in notes) > beats * 60 / bpm + 0.001:
         raise ValueError(f"Empty or out-of-range MIDI: {path}")
     return notes
+
+
+def validate_splits(spec: Record, meta: dict[tuple[str, str], Record], split: str) -> None:
+    """Check every declared allocation before inspecting any selected audio or labels."""
+    if split not in SPLITS:
+        raise ValueError(f"Unknown requested split: {split!r}")
+    for (take_id, condition), note in meta.items():
+        if note.get("split") not in SPLITS:
+            raise ValueError(
+                f"Unknown metadata split for {take_id}--{condition}: {note.get('split')!r}"
+            )
+    reserved_pickups = set(spec.get("reserved_pickups", []))
+    for take in spec["takes"]:
+        take_id = take["id"]
+        conditions = take["conditions"]
+        if set(conditions) != set(CONDITIONS[take["kind"]]):
+            raise ValueError(f"Invalid conditions: {take_id}")
+        for condition, allocation in conditions.items():
+            item_id = f"{take_id}--{condition}"
+            if allocation not in SPLITS:
+                raise ValueError(f"Unknown kit split for {item_id}: {allocation!r}")
+            capture = meta.get((take_id, condition))
+            if capture and capture["split"] != allocation:
+                raise ValueError(f"Capture metadata split differs from kit: {item_id}")
+        # Unversioned historical diagnostic fixtures retain their original split layout.
+        if spec.get("schema_version") == 1 and len(set(conditions.values())) != 1:
+            raise ValueError(
+                f"Versioned kit must keep the complete performance in one split: {take_id}"
+            )
+        actual_pickup = meta.get((take_id, "di"), {}).get("setup")
+        if "validation" in conditions.values() and (
+            take.get("pickup") in reserved_pickups or actual_pickup in reserved_pickups
+        ):
+            raise ValueError(
+                f"Reserved pickup requires the complete performance in holdout: {take_id}"
+            )
 
 
 def freeze(root: Path, dest: Path, split: str, variants: list[str]) -> Record:
@@ -94,6 +154,7 @@ def freeze(root: Path, dest: Path, split: str, variants: list[str]) -> Record:
     ids = [t["id"] for t in spec["takes"]]
     if len(set(ids)) != len(ids) or any(not re.fullmatch(r"[a-z0-9-]+", i) for i in ids):
         raise ValueError("Invalid or duplicate take IDs")
+    validate_splits(spec, meta, split)
     frozen: Record = {
         "split": split,
         "variants": variants,
@@ -108,15 +169,11 @@ def freeze(root: Path, dest: Path, split: str, variants: list[str]) -> Record:
         beats = take["bars"] * take["beats_per_bar"]
         if not 4 <= bpm <= 300 or not isinstance(beats, int) or beats <= 0:
             raise ValueError(f"Invalid clock: {take_id}")
-        if set(take["conditions"]) != set(CONDITIONS[kind]):
-            raise ValueError(f"Invalid conditions: {take_id}")
         for condition, allocation in take["conditions"].items():
             if allocation != split:
                 continue
             item_id = f"{take_id}--{condition}"
             note = meta.get((take_id, condition), {})
-            if note and note["split"] != allocation:
-                raise ValueError(f"Capture metadata split differs from kit: {item_id}")
             source = root / "captures" / f"{item_id}.wav"
             label = (
                 root
@@ -143,11 +200,16 @@ def freeze(root: Path, dest: Path, split: str, variants: list[str]) -> Record:
                 info = sf.info(source)
                 if info.channels not in (1, 2) or (kind == "guitar" and info.channels != 1):
                     raise ValueError("Unexpected channel count")
-                if info.duration < beats * 60 / bpm + max(0, latency) - 0.05:
-                    raise ValueError("Capture shorter than its declared excerpt")
+                expected_duration = beats * 60 / bpm + BOUNCE_TAIL_SECONDS
+                if abs(info.duration - expected_duration) > BOUNCE_TOLERANCE_SECONDS:
+                    raise ValueError(
+                        f"Capture duration {info.duration:.3f} s; expected "
+                        f"{expected_duration:.3f} s ±{BOUNCE_TOLERANCE_SECONDS:.3f} s "
+                        "(excerpt plus two-second tail; exclude the count-in)"
+                    )
                 if min(n["start"] + latency for n in reference) < -0.001:
                     raise ValueError("Reference precedes capture start")
-            except (OSError, ValueError, RuntimeError, KeyError, ZeroDivisionError) as exc:
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError, csv.Error) as exc:
                 frozen["pending"].append({"id": item_id, "reason": str(exc)})
                 continue
             # QC must be the same DI, even if the QC condition itself is held out.
@@ -157,7 +219,7 @@ def freeze(root: Path, dest: Path, split: str, variants: list[str]) -> Record:
             ):
                 frozen["pending"].append({"id": item_id, "reason": "Missing confirmed DI"})
                 continue
-            patch_name = note.get("patch_file", "").strip()
+            patch_name = (note.get("patch_file") or "").strip()
             patch = root / "patches" / patch_name
             if patch_name and (Path(patch_name).name != patch_name or not patch.is_file()):
                 frozen["pending"].append(
@@ -407,7 +469,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recorded_folder", type=Path)
     parser.add_argument("output", type=Path, help="New external result folder")
-    parser.add_argument("--split", choices=("validation", "holdout"), default="validation")
+    parser.add_argument("--split", choices=SPLITS, default="validation")
     parser.add_argument(
         "--synth-variants",
         action="store_true",
@@ -415,7 +477,10 @@ def main() -> int:
     )
     args = parser.parse_args()
     variants = list(SYNTH_VARIANTS) if args.synth_variants else ["default"]
-    frozen = freeze(args.recorded_folder, args.output, args.split, variants)
+    try:
+        frozen = freeze(args.recorded_folder, args.output, args.split, variants)
+    except ValueError as exc:
+        parser.error(str(exc))
     models = [MODEL, assets_root() / "models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx"]
     provenance = {
         "git_head": subprocess.check_output(

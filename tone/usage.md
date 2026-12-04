@@ -109,10 +109,20 @@ run or modify source separation. Do not use it with individual unrelated WAVs.
   resonance, the amp envelope, and available wet/time controls of one active effect. Mute probes
   select the effect. The saved patch keeps the effect's slot, algorithm, and mode. Use
   `--search-mode filter` to run the earlier filter, envelope, and FX search with the same budget.
-- `--max-trials 24` is the default bound on B probes and tuning trials, including failed
-  and cached attempts. Factory ranking and A/B verification use separate render counts.
-  A larger budget tests more engine choices. The manifest lists choices that were scored,
-  choices that produced no usable score, and choices the budget did not reach.
+- `--search-mode adaptive` opts in to the sensitivity-guided parameter refinement measured
+  on the independent edited-preset benchmark. It screens actual legal settings across
+  oscillator shapes/types, filter and ADSR, fixed LFO destinations/rates/waves, unison,
+  and active effect controls. A score floor from independent seed reopens and two fresh
+  reopens of each shortlisted finalist guard against stochastic candidate selection.
+  The default adaptive budget is 72 probes. The existing factory score, serialized render
+  cache and A/B reload gate are unchanged. The tuning receipt records the distinct balanced
+  objective, per-axis sensitivity, trial outcomes, repeat floor, fresh finalist scores and
+  selected edits. Its objective scores are not directly comparable to the legacy tuning score.
+- `--max-trials 24` is the default bound on B probes and tuning trials in full/filter mode,
+  including failed and cached attempts. Adaptive uses 72 unless overridden. Factory ranking,
+  adaptive confirmation reopens (up to eight), and the 18 A/B verification renders are
+  separate from the probe budget. Explicit `--max-trials 0` retains the retrieved preset.
+  The default search and ranking remain unchanged without the opt-in flag.
 - `A.wav` and `B.wav` are raw float WAVs from fresh preset reloads. The settings JSONs retain
   the normalized readback and requested edits. Every factory and tuning score uses audio from
   a fresh instance opened from the corresponding saved preset bytes. `reloads/` contains

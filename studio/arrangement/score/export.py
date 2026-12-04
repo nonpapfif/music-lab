@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from arrangement.domain import Record
+from arrangement.percussion_parts import performed_bars
 from arrangement.playability import source_family
 from arrangement.score.clock import ScoreClock
 from arrangement.score.live_effects import EffectCue, measured_cues
@@ -188,6 +189,7 @@ def export(
             scores = [(output / "score", tracks)]
             scores.extend((part_dir / f"P{i}", [track]) for i, track in enumerate(tracks, 1))
             clock = ScoreClock.from_source(source, len(tracks[0][1]))
+            assignments = performed_bars(decisions)
             for prefix, selected in scores:
                 target = prefix.with_suffix(".musicxml")
                 xml = score_xml(
@@ -204,8 +206,15 @@ def export(
                 engraver.render(xml, target)
                 player = selected[0][0]
                 if prefix.parent == part_dir and player["instrument"] in {"guitar", "bass"}:
+                    instrument_bars = {
+                        bar
+                        for (name, bar), row in assignments.items()
+                        if name == player["id"] and row["instrument"] == player["instrument"]
+                    }
                     target = prefix.with_suffix(".tab.musicxml")
-                    target.write_bytes(tab_xml(xml, player["instrument"]))
+                    target.write_bytes(
+                        tab_xml(xml, player["instrument"], instrument_bars=instrument_bars)
+                    )
                     target = prefix.with_suffix(".tab.pdf")
                     tab_pdf(source, player, decisions, clock, target, xml)
         target = output / "guide.mid"

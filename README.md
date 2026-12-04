@@ -12,6 +12,7 @@ Existing jobs and sessions use their recorded source and state paths.
 | MiniFreak patches and matching, Mantra preset building, vocal FX analysis and measurements, guitar effect analysis and inverse matching, Neural DSP preset editing, and native Quad Cortex planning and automation | [Tone](tone/README.md), [Quad Cortex](tone/quad_cortex/) |
 | Integrated recording-to-band evidence and draft song note | [Song agent](docs/song-agent.md), `python3 tools/song_agent.py run` |
 | Frozen accuracy regression checks across Studio and Tone | [Accuracy suite](docs/accuracy-suite.md), `python3 -B tools/accuracy_suite.py` |
+| Confirmed guitar DI, QC and known-MIDI synth capture evaluation | [Recording kit](studio/research/README.md#new-recording-kit-evaluation), `python -m research.recording_kit` from `studio/` |
 
 The [timeline command](studio/docs/recording-timeline.md) runs `python -m recording_timeline`
 from `studio/`. Its [entry point](studio/recording_timeline/__main__.py) calls `bundle.prepare`

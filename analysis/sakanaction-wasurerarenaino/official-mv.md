@@ -121,3 +121,29 @@ with all 37 search cache entries reused and 18 fresh verification renders. Its s
 receipt is `/Volumes/external/music/experiments/accuracy-20261203/synth-tone/wasure-shared-mode-5.1.2/`.
 The original ranking remains the default because separated held-out exact top-1 results
 did not consistently improve.
+
+## Known-MIDI hardware capture candidates (2026-12-04)
+
+- Purpose: planned MiniFreak hardware and V recordings on exactly the same note-only MIDI,
+  using the live brass and prechorus strings patches. These are capture stimuli, not
+  confirmed original-song note annotations.
+- Brass: previous approximate chorus MIDI at
+  `/Volumes/external/music/archive/minifreak-lab/outputs/wasurerarenaino-source-match-20261125/chorus/phrase.mid`
+  (SHA-256 `266ce77cbb205c3757e294b24fc651f526f1988c6270b7426c8ffc1a4a56b35c`),
+  first 5 s, upper register at or above MIDI 60. Its archived timing is preserved in
+  a constant 86 BPM MIDI with 22 retained notes.
+- Strings: the dated MiniFreak handoff identifies the prechorus at 79–93 s. Codex
+  reanalyzed the existing 14 s synth estimate
+  `/Volumes/external/music/archive/minifreak-lab/outputs/bank7-ref-audit-20261129/02-wasu-strings_stem-synth_1m19-1m33.wav`
+  (SHA-256 `a1cf25be087da72cd210111d422380263b9ecf3f85b4b644979d3f8106c82bcd`).
+  Studio Basic Pitch estimated 69 total notes, 25 at or above MIDI 60. The first four
+  nominal bars (11.163 s) of this excerpt retain 22 upper-register notes. This local
+  archived source has not been newly aligned to the retained official FLAC.
+- Both note-only stimuli have at most six simultaneous MIDI gates and omit program
+  changes. Source and resulting MIDI hashes and exact selections are in
+  `/Volumes/external/music/experiments/accuracy-20261203/recording-kit/ASSETS.json`.
+  The strings extraction is a low-confidence musical hypothesis and shares a model
+  with the future evaluator. Only the actual played MIDI is the exact command label.
+- Analyst: Codex recording-kit worker; machine and source-receipt review only.
+  The user has not listened to these candidates or captured any hardware audio.
+  Independent review and confirmation of the exact MiniFreak patches remain pending.

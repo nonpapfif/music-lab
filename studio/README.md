@@ -65,6 +65,10 @@ recurrence, with section role and repetition evidence for rehearsal cues. See
 
 The [ground-truth transcription benchmark](research/transcription_gt/README.md) measures
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
+The [recording kit evaluator](research/README.md#new-recording-kit-evaluation) scores
+confirmed guitar TAB and known synth MIDI against new DI, Quad Cortex and MiniFreak
+recordings. It freezes input identities, reports missing captures, and reserves the
+preassigned holdout. It runs offline and leaves the production defaults unchanged.
 The [non-band audio benchmark](research/nonband_audio/README.md) evaluates residual note
 recovery and family attribution on the same frozen separated mixtures through band-live.
 The [backing-vocal harmony benchmark](research/vocal-harmony.md) evaluates experimental

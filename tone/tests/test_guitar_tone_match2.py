@@ -4,7 +4,9 @@ import csv
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from dataclasses import replace
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -35,6 +37,9 @@ from guitar_tone_rigs import (
     amp_values,
     convolve,
     fit_eq,
+)
+from guitar_tone_rigs import (
+    main as cabs_main,
 )
 
 
@@ -220,6 +225,108 @@ class Tone2Tests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     main()
 
+    def test_cli_validates_all_qc_names_before_search(self) -> None:
+        fixture = Path(__file__).parent/"fixtures/guitar_tone2_qc_names.csv"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sheet = root/"sheet"
+            ref, di, asset = root/"ref.wav", root/"di.wav", root/"asset.npz"
+            write(ref, dry())
+            write(di, np.flip(dry(), axis=1))
+            asset.write_bytes(b"fixture")
+            args = ["tone2", str(ref), str(root/"out"), "--cab-irs",
+                    str(asset), "--di", str(di), "--qc-sheet", str(sheet)]
+            with (patch("guitar_tone_match2.search2",
+                        side_effect=AssertionError("Search before QC validation")) as search,
+                  patch("guitar_tone_match2.RigRenderer") as renderer,
+                  patch("guitar_tone_match2.Renderer"),
+                  patch("guitar_tone_match2.CabLibrary.load", return_value=library()),
+                  patch("guitar_tone_match2.estimate", return_value={}),
+                  patch("guitar_tone_match2.from_estimates", return_value=Settings()),
+                  patch("sys.argv", args)):
+                for kind in ("missing", "columns", "unselected amp", "unselected chorus"):
+                    if kind == "columns":
+                        sheet.mkdir()
+                        (sheet/"QC_4.1.1_Plugins.csv").write_text("wrong,headers\n")
+                    elif kind == "unselected amp":
+                        (sheet/"QC_4.1.1_Plugins.csv").write_text(
+                            fixture.read_text().replace(
+                                "Acoustic Amp,Archetype: Tim Henson X\n", ""))
+                        (sheet/"Devices.csv").write_text("Name\nVintage Chorus\n")
+                    elif kind == "unselected chorus":
+                        (sheet/"QC_4.1.1_Plugins.csv").write_bytes(fixture.read_bytes())
+                        (sheet/"Devices.csv").write_text("Name\nOther Chorus\n")
+                    stderr = StringIO()
+                    with redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
+                        main()
+                    self.assertEqual(error.exception.code, 1)
+                    self.assertIn("QC", stderr.getvalue())
+                    self.assertFalse((root/"out").exists())
+                search.assert_not_called()
+                renderer.assert_not_called()
+
+    def test_cli_input_failures_have_clear_errors_and_no_results(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ref, di, silent = (root/f"{name}.wav" for name in ("ref", "di", "silent"))
+            write(ref, dry())
+            write(di, np.flip(dry(), axis=1))
+            write(silent, np.zeros_like(dry()))
+            corrupt = root/"corrupt.npz"
+            corrupt.write_bytes(b"not an npz")
+            existing = root/"existing"
+            existing.mkdir()
+            missing = root/"missing"
+            for reference, probe, asset, dest, extra, message in (
+                (missing, di, corrupt, root/"out", [], "missing"),
+                (ref, missing, corrupt, root/"out", [], "missing"),
+                (ref, di, missing, root/"out", [], "missing"),
+                (ref, di, corrupt, root/"out", [], "Invalid cabinet asset"),
+                (silent, di, corrupt, root/"out", [], "Silent guitar"),
+                (ref, silent, corrupt, root/"out", [], "silent"),
+                (ref, di, corrupt, existing, [], "Output already exists"),
+                (ref, di, corrupt, root/"out", ["--start", "100"], "seek"),
+            ):
+                args = ["tone2", str(reference), str(dest), "--cab-irs", str(asset),
+                        "--di", str(probe), *extra]
+                stderr = StringIO()
+                with (patch("sys.argv", args), redirect_stderr(stderr),
+                      self.assertRaises(SystemExit) as error):
+                    main()
+                self.assertNotEqual(error.exception.code, 0)
+                self.assertIn(message.lower(), stderr.getvalue().lower())
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertFalse((root/"out").exists())
+                self.assertEqual(list(existing.iterdir()), [])
+            args = ["tone2", str(ref), str(root/"out"), "--cab-irs", str(corrupt),
+                    "--di", str(di), "--model", str(missing)]
+            stderr = StringIO()
+            with (patch("sys.argv", args), patch("guitar_tone_match2.CabLibrary.load",
+                    return_value=library()), redirect_stderr(stderr), self.assertRaises(
+                    SystemExit) as error):
+                main()
+            self.assertEqual(error.exception.code, 1)
+            self.assertIn("missing", stderr.getvalue())
+            self.assertFalse((root/"out").exists())
+
+    def test_build_cabs_uses_refined_grid_and_rejects_nonpositive_steps(self) -> None:
+        with patch("guitar_tone_rigs.build_cab_library") as build:
+            args = ["rigs", "build-cabs", "asset.npz"]
+            with patch("sys.argv", args):
+                cabs_main()
+            _, positions, distances, _ = build.call_args.args
+            self.assertEqual((len(positions), len(distances)), (11, 7))
+            np.testing.assert_allclose(positions, np.linspace(0, 1, 11))
+            np.testing.assert_allclose(distances, np.linspace(0, 1, 7))
+            build.reset_mock()
+            for flag in ("--position-steps", "--distance-steps"):
+                for value in ("0", "-1"):
+                    with (patch("sys.argv", args+[flag, value]), redirect_stderr(StringIO()),
+                          self.assertRaises(SystemExit) as error):
+                        cabs_main()
+                    self.assertEqual(error.exception.code, 2)
+            build.assert_not_called()
+
     def test_library_exclusion_and_common_window_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -231,6 +338,13 @@ class Tone2Tests(unittest.TestCase):
             manifest = root/"library.json"
             manifest.write_text(json.dumps([{"id": "source", "path": str(source)},
                                             {"id": "other", "path": str(other)}]))
+            sheet = root/"sheet"
+            sheet.mkdir()
+            fixture = Path(__file__).parent/"fixtures/guitar_tone2_qc_names.csv"
+            plugins = sheet/"QC_4.1.1_Plugins.csv"
+            plugins.write_bytes(fixture.read_bytes())
+            devices = sheet/"Devices.csv"
+            devices.write_text("Name\nVintage Chorus\n")
             class FakeV1:
                 def render(self, di: np.ndarray, _: Settings) -> np.ndarray:
                     return di
@@ -240,7 +354,11 @@ class Tone2Tests(unittest.TestCase):
 
             def fake_search(ref: np.ndarray, di: np.ndarray, initial: Rig, *args: object
                             ) -> tuple[Rig, np.ndarray, list[dict[str, float]]]:
-                return initial, di.mean(axis=0, keepdims=True), [{"loss": .1}]
+                # The catalog may disappear during the search. Use the validated snapshot.
+                plugins.unlink(missing_ok=True)
+                devices.unlink(missing_ok=True)
+                return replace(initial, chorus_mix=20.), di.mean(axis=0, keepdims=True), [
+                    {"loss": .1}]
 
             asset = root/"unused.npz"
             asset.write_bytes(b"test")
@@ -252,11 +370,14 @@ class Tone2Tests(unittest.TestCase):
                   patch("guitar_tone_match2.from_estimates", return_value=Settings()),
                   patch("guitar_tone_match2.search2", side_effect=fake_search)):
                 args = ["tone2", str(ref), str(root/"library-out"), "--cab-irs", str(asset),
-                        "--probe-library", str(manifest), "--reference-di-id", "source"]
+                        "--probe-library", str(manifest), "--reference-di-id", "source",
+                        "--qc-sheet", str(sheet)]
                 with patch("sys.argv", args):
                     main()
                 receipt = json.loads((root/"library-out/match.json").read_text())
                 self.assertEqual(receipt["di"], str(other))
+                self.assertIn("Vintage Chorus", [b["name"] for b in receipt["qc"]["blocks"]])
+                self.assertEqual(len(list((root/"library-out").glob("*.wav"))), 4)
                 self.assertEqual(receipt["duration_s"], 1.)
                 self.assertEqual((receipt["ridge"], receipt["starts"], receipt["budget"]),
                                  ("strong", 3, 200))
@@ -271,6 +392,14 @@ class Tone2Tests(unittest.TestCase):
                 receipt = json.loads((root/"own-out/match.json").read_text())
                 self.assertEqual(receipt["duration_s"], 1.)
                 self.assertEqual(receipt["requested_duration_s"], 2.)
+                args[2] = str(root/"failed-write")
+                with (patch("sys.argv", args), patch("guitar_tone_match2.write",
+                        side_effect=OSError("disk write failed")), redirect_stderr(StringIO()),
+                      self.assertRaises(SystemExit) as error):
+                    main()
+                self.assertEqual(error.exception.code, 1)
+                self.assertEqual(json.loads((root/"failed-write/match.json").read_text())[
+                    "matched"]["chorus_mix"], 20.)
 
     def test_missing_hash_or_linearity_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

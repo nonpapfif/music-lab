@@ -31,6 +31,8 @@ HPFS = (20., 100.)
 LPFS = (20000., 8000., 5000., 3500.)
 POSITIONS = (0., .2, .4, .6, .8, 1.)
 DISTANCES = (0., .33, .67, 1.)
+POSITION_STEPS = 10
+DISTANCE_STEPS = 6
 LINEARITY_LIMIT = 1e-4
 
 
@@ -420,8 +422,10 @@ def build_cab(key: str, cab: str, positions: tuple[float, ...], distances: tuple
     return path
 
 
-def build_cab_library(path: Path, positions: tuple[float, ...] = POSITIONS,
-                      distances: tuple[float, ...] = DISTANCES, workers: int = 1) -> None:
+def build_cab_library(path: Path,
+                      positions: tuple[float, ...] = tuple(np.linspace(0, 1, POSITION_STEPS+1)),
+                      distances: tuple[float, ...] = tuple(np.linspace(0, 1, DISTANCE_STEPS+1)),
+                      workers: int = 1) -> None:
     if path.exists():
         raise FileExistsError(path)
     part_dir = path.with_suffix(".parts")
@@ -464,10 +468,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("build-cabs",))
     parser.add_argument("output", type=Path)
-    parser.add_argument("--position-steps", type=int, default=5)
-    parser.add_argument("--distance-steps", type=int, default=3)
+    parser.add_argument("--position-steps", type=int, default=POSITION_STEPS)
+    parser.add_argument("--distance-steps", type=int, default=DISTANCE_STEPS)
     parser.add_argument("--workers", type=int, default=1, choices=(1, 2, 3, 4))
     args = parser.parse_args()
+    if min(args.position_steps, args.distance_steps) < 1:
+        parser.error("Position and distance steps must be positive")
     build_cab_library(args.output, tuple(np.linspace(0, 1, args.position_steps+1)),
                       tuple(np.linspace(0, 1, args.distance_steps+1)), args.workers)
 

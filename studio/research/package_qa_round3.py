@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -163,7 +164,10 @@ def verify_meter_delivery(folder: Path, expected: list[tuple[int, int]]) -> Reco
             raise ValueError(f"Empty PDF: {pdf}")
         if file.name.endswith(".tab.musicxml"):
             content = "\n".join(page.extract_text() for page in pages)
-            if not all(word in content for word in [SWING_WORDS, *(f"{m}/4" for _, m in expected)]):
+            if SWING_WORDS not in content or any(
+                not re.search(rf"(?m)^Bar {bar}\n[^\n]*\b{meter}/4\b", content)
+                for bar, meter in expected
+            ):
                 raise ValueError(f"Missing printed meter or swing in {pdf}")
     elapsed = 0.0
     signatures = []
@@ -241,9 +245,15 @@ def operational_projection(base: Path, slug: str, package: Path) -> None:
         if slug == DANCE:
             lines[2:2] = [
                 (
-                    "- Dedicated guitar variant; see the separate machine allocation for the "
-                    "keyboard-heavy alternative. Do not mix guides."
+                    "- Dedicated guitar variant; the [separate machine allocation]"
+                    "(../machine-allocation/cues.md) has an empty guitar TAB. Do not mix guides."
                 ),
+            ]
+            lines = [
+                "- parts: dedicated guitar, keys, bass, vocals and drums; see cues.md for roles."
+                if line.startswith("- parts:")
+                else line
+                for line in lines
             ]
         checklist.write_text("\n".join(lines) + "\n")
         (rehearsal / "section-map.md").write_text((package / "section-map.md").read_text())

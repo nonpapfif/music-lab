@@ -126,3 +126,12 @@ as well as positive metrics; do not select a weight from held-out scores.
 Run `make check` for offline tests. Check `metrics-*.json` and
 `priority-metrics-*.json` for the measured scores, and the worker jobs and logs for
 input/model identity. No listening or instrument-role verification is implied.
+
+## Live guitar separation, round 3
+
+`guitar_sep_wiener`, `guitar_sep_crowd` and `guitar_sep_residual` tune one candidate family each
+on the frozen round 2 validation tracks only. `guitar_sep_live` scores a frozen candidate on the
+80 test tracks and applies the gate. `guitar_sep_notes` adds note F1 for the separated-guitar
+decoder against Slakh MIDI. Protocol, results and commands are in
+`accuracy-20261203/guitar-sep-live/FROZEN.md` and `REPORT.md` on the external drive. No family
+passed validation, so no route or default changed.

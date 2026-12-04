@@ -22,6 +22,9 @@ from the same environment. To keep a separate runtime-only environment, set
 `UV_PROJECT_ENVIRONMENT` to a different path before syncing or running it.
 
 Pass the library directory as the second argument to `studio run` to create a new session there.
+New sessions use four grid steps per beat by default in both the CLI and Studio service.
+Reanalysis retains the saved grid unless a new value is explicitly selected.
+For direct acoustic analysis and experiment compatibility, the lower-level default remains two.
 
 | Task | Command and details |
 | --- | --- |

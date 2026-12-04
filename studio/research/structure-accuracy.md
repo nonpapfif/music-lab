@@ -68,3 +68,8 @@ and paired song-bootstrap 95% intervals.
 
 See the experiment's `REPORT.md` for results, frozen model and annotation hashes, tuning
 comparisons and dataset limitations. Run `make check` for offline regression and static checks.
+
+**Correction (2026-12-04; [#53](../../docs/accuracy-claims-corrections.md#pr-53)).** The 84-song
+boundary F3 0.269 to 0.595 and pairwise F 0.468 to 0.597 reproduce, but trivial baselines are
+stronger than master (10 s grid F3 0.357; whole-song segment pairwise F 0.474). Role accuracy 0.443
+versus constant chorus 0.326. Isophonics artists may overlap tune/test.

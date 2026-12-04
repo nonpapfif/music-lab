@@ -199,3 +199,10 @@ The optional note model loads only for an eligible pitched track when the verifi
 and ONNX Runtime are available. `note_model_status` records whether DSP was requested, the
 track was ineligible, or the checkpoint or runtime was absent. A selected but corrupt model
 raises an error.
+
+**Correction (2026-12-04; [#67](../../docs/accuracy-claims-corrections.md#pr-67),
+[#66](../../docs/accuracy-claims-corrections.md#pr-66)).** The Studio CLI defaults to grid4 while
+AnalysisOptions.steps_per_beat remains 2; default-option API reanalysis can reset a saved grid4
+session to grid2 while new flags inherit saved state. Tsumugi option conflicts can fail in argparse
+(2) or service (1); absent required stems may leave a failed session. Named strings/brass are not
+harmony inputs.

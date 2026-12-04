@@ -52,8 +52,9 @@ aligned stems.
 
 Choose one, two or four steps per beat. For a new audio file, `studio run` defaults to four
 to retain sixteenth-note attacks; use `--steps-per-beat 2` for the previous eighth-note grid.
-Prepared timeline manifests retain their existing grid, and programmatic analysis defaults are
-unchanged. Set a first downbeat in source seconds, tempo or meter using the command options.
+Prepared timeline manifests retain their existing grid. The programmatic AnalysisOptions default
+remains two steps per beat; default-option API reanalysis can reset an existing grid4 session to
+grid2 while other saved opt-ins inherit their settings. Set a first downbeat in source seconds, tempo or meter using the command options.
 Opening an existing session leaves its saved files unchanged. Re-rendering uses the improved
 arrangement rules, including profiles that do not opt into non-band coverage.
 The source JSON records the timeline, track measures,
@@ -250,21 +251,30 @@ uv run --locked python -m studio run reference.flac runs --backend auto \
 
 **Measured recommendation:** prefer the Tsumugi synth opt-in for reviewed tonal lead/pad
 stems. The independent new-performance panel (generated and frozen after model publication)
-improved raw onset+pitch / onset+offset F1 from 0.794/0.360 to 0.982/0.946 on eight isolated
+historically improved raw onset+pitch / onset+offset F1 from 0.794/0.360 to 0.982/0.946 on eight isolated
 synth clips, and from 0.476/0.185 to 0.633/0.507 on four separated synth clips. All four
 isolated synth patches improved both metrics. On eight isolated piano/organ clips the pooled
 score increased from 0.602/0.059 to 0.653/0.653, but church-organ onset F1 declined from
 0.344 to 0.181 on one patch. Review keyboard results by patch. The panel uses two SoundFonts,
 not microphone recordings or played keyboards; it does not establish a new default.
 
-The retrospective public-corpus comparison uses current Basic Pitch at master `8dc32be`
+The [re-audit](../docs/accuracy-claims-corrections.md#pr-66) found that #40 admission
+regressed the raw eight-clip macro onset score. The research alternative using pre-#40
+admission with #47 release scored 0.841/0.311, but lost pooled onset and full Slakh guide
+accuracy. The retained Basic Pitch comparator is 0.794/0.360. Tsumugi figures are historical and
+the SoundFont domain is close to its training render style. Real separated audio remains
+unverified. A verified SW bundle with Tsumugi guitar may still carry `guitar_from_mix: true`
+even though it did not use the specialized Basic Pitch decoder.
+
+The retrospective public-corpus comparison uses historical Basic Pitch at master `8dc32be`
 (including PR 47 release refinement and PR 63 verified SW-guitar decoding). The 32 isolated
 Slakh synth clips score 0.232/0.068 with Basic Pitch and 0.372/0.243 with stock Tsumugi;
 six separated synth clips score 0.190/0.075 and 0.270/0.193 respectively. Both Tsumugi and
 MuScriptor have Lakh MIDI training ancestry, the source of Slakh's compositions; exact
 track overlap is unknown. Basic Pitch documents GuitarSet and Slakh training data. These
-public-corpus scores are held out from threshold selection, not verified training-held-out
-accuracy. The 38 isolated Slakh piano/organ stems improve from 0.671/0.336 to 0.824/0.615.
+public-corpus scores are held out from local threshold selection, not verified training-held-out
+accuracy. Basic Pitch trained on approximately 90% of GuitarSet; Slakh test overlap is unresolved.
+The 38 isolated Slakh piano/organ stems improve from 0.671/0.336 to 0.824/0.615.
 GuitarSet accompaniment improves from 0.696/0.337 to 0.805/0.361, but solo offset F1 declines
 from 0.768 to 0.663. Keep Basic Pitch as the default for guitar, synth and keys, and for separated
 guitar: on the three retrospective verified SW clips, current Basic Pitch scores 0.503/0.346
@@ -293,12 +303,16 @@ uv run --locked python -m studio run reference.flac runs --backend auto \
 
 
 This requires an aligned recognized synth-family stem and the existing Basic Pitch checkpoint.
-It is not a default or a general synthesizer MIDI-register correction. The independent MiniFreak
-render benchmark improved raw onset/pitch and register measures, but the frozen Slakh register
-and guide MIDI measures did not. Strong detune and glide cases remain difficult. Review the result
+It is not a default or a general synthesizer MIDI-register correction. The MiniFreak benchmark
+on new patches replaying the same tuning phrase improved raw
+onset/pitch scores mostly through deletion of false notes; conditional register MAE is
+not independent full-output accuracy. The frozen Slakh register and guide MIDI measures did not
+improve. Both pitch opt-ins retain the original calibrated #40 admission seed, even on combined
+guard abstention; ordinary Basic Pitch retains #40 admission plus #47 release. Strong detune and
+glide cases remain difficult. Review the result
 against the ordinary Basic Pitch path before using it as a score. The option is recorded in the
-session and source, survives retry/reanalysis, and only changes synth note hypotheses after the
-usual release refinement. No stem audio changes. DSP and custom transcriber routes cannot use it.
+session and source, survives retry/reanalysis, and only changes synth-family decoding, using
+the frozen admission and release path before pitch hypotheses. No stem audio changes. DSP and custom transcriber routes cannot use it.
 See [synth pitch accuracy](research/synth-pitch.md).
 
 ## Components and handoffs

@@ -100,3 +100,10 @@ covers repeated open G/B with contradictory audio and long legacy score-only
 passages. The external report records the real CLI and saved-session rerender
 checks and separate independent paired intervals. Treat the old GuitarSet scores
 as training-overlapping historical diagnostics, not independent claims.
+
+**Correction (2026-12-04; [#48](../../docs/accuracy-claims-corrections.md#pr-48),
+[#40](../../docs/accuracy-claims-corrections.md#pr-40)).** The 12 P3 recordings are one performer (8
+improve, 3 decline, 1 tie). Conditional exact string/fret 39.45% to 54.52% covers only the 44.8% of
+correctly matched pitch/onset reference notes; full TAB F1 is 0.181 to 0.241. The six-piece
+t-interval crosses zero and chord-span errors rise 0.38 to 1.30. EGSet12 song 10 informed the guard;
+the other 11 songs score 51.39% to 72.56%. Basic Pitch likely trained on most GuitarSet items too.

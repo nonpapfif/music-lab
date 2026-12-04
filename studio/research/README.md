@@ -126,3 +126,9 @@ as well as positive metrics; do not select a weight from held-out scores.
 Run `make check` for offline tests. Check `metrics-*.json` and
 `priority-metrics-*.json` for the measured scores, and the worker jobs and logs for
 input/model identity. No listening or instrument-role verification is implied.
+
+**Correction (2026-12-04; [#59](../../docs/accuracy-claims-corrections.md#pr-59)).** The 24 primary
+synthetic Slakh live-like tracks show +0.59 dB chunk-median SDR (simplified per-second SNR, silent
+chunks skipped), median SI-SDR +1.56 dB. The +6.61 dB mean SI-SDR is dominated by nine near-silent
+default estimates. The remaining 15 yield +0.38/+0.68 dB. No real concert reference or checkpoint
+training independence was established.

@@ -33,6 +33,14 @@ MIDI uses 120 BPM to encode elapsed time. Use the exact stem IDs from `inspect-s
 The flag `--stem` can be repeated. [Model and pilot inventory](transcription-migration-inventory.md)
 covers source versions, local checkpoints, TabCNN, Tsumugi, and MuScriptor.
 
+For an explicitly labeled bass stem, Basic Pitch uses frame threshold 0.47, onset-peak threshold
+0.70 and a ten-frame minimum. Of notes that start within 50 ms an octave multiple apart, it keeps
+only the one with the highest mean activation. Bass is mostly one line, so these notes are
+usually harmonic ghosts. Settings were selected on tune data only, with labels in the sounding
+register. On held-out tests, onset+pitch F1 improved from 0.649 to 0.912 on 52 fresh Slakh stems
+(paired 95% interval +0.231 to +0.293). It improved from 0.404 to 0.742 on 11 human IDMT bass
+lines (+0.245 to +0.420). See [the bass benchmark](../research/bass-tab.md). Tsumugi bass stays opt-in.
+
 For an isolated explicitly labeled guitar stem, Basic Pitch uses frame threshold 0.47 and onset-peak
 threshold 0.70 (seven-frame minimum), instead of 0.29 and 0.52. The decoder changes only
 note candidates, not stem audio. The setting was selected using the GuitarSet and Slakh guitar

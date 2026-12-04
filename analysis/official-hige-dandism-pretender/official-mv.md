@@ -31,6 +31,9 @@ bounce is a custom MiniFreak V software target, not hardware.
   Target: `/Volumes/external/music/minifreak/pretender-20261121T030559Z/performance-v6/Pretender.wav` (SHA-256 `e7b173da55b570f17d927128f89368ecfc0089ae6df85887555c626ab94330fe`).
   MIDI: `/Volumes/external/music/minifreak/pretender-20261121T030559Z/performance-v6/Pretender.mid` (SHA-256 `2930925c789a07e70632cb2cde4b4d2a536860b7e1c62f20b77214143613b41f`).
 
+- The colocated saved companion patch and MIDI reopened twice on current MiniFreak V: mean
+  transport .0443 octave, peak agreement .9323, versus adaptive .2493/.8545. The older
+  preset has no explicit saved hash receipt, so exact companion provenance is not proven.
 - Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md` and `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/synth-repeat-scores.json`.
 - Confidence: high in the recorded software metrics and saved reloads; low in original
   patch identity, performance MIDI accuracy on commercial stems and perceived tone.

@@ -29,6 +29,9 @@ bounce is a custom MiniFreak V software target, not hardware.
   Target: `/Volumes/external/music/minifreak/pretender-live-h8rZAMiRTTo/performance-articulation/Pretender Live.wav` (SHA-256 `7b76374e63091d8bd8be0394bcf98c6ab96d7e6aa742f0caca0f410c6b29d0e6`).
   MIDI: `/Volumes/external/music/minifreak/pretender-live-h8rZAMiRTTo/performance-articulation/Pretender Live.mid` (SHA-256 `4ebb63f11de578df7e847b979de189dfdc969e69abc6234d73e45698af3d5d74`).
 
+- The saved companion preset SHA matches its old verification; reopening twice on current
+  MiniFreak V yields mean transport .0344 octave, peak agreement .9650, versus adaptive
+  .3151/.8903. This is a privileged software replay floor, not an eligible search candidate.
 - Evidence: `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/REPORT.md` and `/Volumes/external/music/experiments/accuracy-20261203/tone-real-targets/synth-repeat-scores.json`.
 - Confidence: high in the recorded software metrics and saved reloads; low in original
   patch identity, performance MIDI accuracy on commercial stems and perceived tone.

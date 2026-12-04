@@ -11,6 +11,7 @@ import numpy as np
 from pedalboard import load_plugin  # type: ignore[attr-defined]
 from pedalboard.io import AudioFile
 
+from quad_cortex.qc_catalog import load_catalog
 from quad_cortex.reamp_dataset import ReampDataset
 from research.qc_reamp_au import COMPONENTS, render
 from research.qc_reamp_logic import record
@@ -31,6 +32,34 @@ TIM_CATALOG_NAMES = {
     "tim-roses": "Acoustic Amp", "tim-cherubs-i": "Crunch Amp Ch1",
     "tim-cherubs-ii": "Crunch Amp Ch2", "tim-pink": "Lead Amp",
 }
+
+
+EDITOR_NAMES = {
+    "cory-clean": "Cory Wong The Clean Machine",
+    "cory-snob": "Cory Wong The Amp Snob",
+    "cory-funk": "Cory Wong D.I. Funk Console",
+    "tim-roses": "Tim Henson Acoustic",
+    "tim-cherubs-i": "Tim Henson Crunch Ch1",
+    "tim-cherubs-ii": "Tim Henson Crunch Ch2",
+    "tim-pink": "Tim Henson Lead",
+}
+
+
+def validate_identity(family: str, editor: str, catalog_name: str,
+                      settings: dict[str, Any] | None = None) -> None:
+    name, mode, prefix, channel = FAMILIES[family]
+    if (editor != EDITOR_NAMES[family]
+        or catalog_name != TIM_CATALOG_NAMES.get(family, editor)):
+        raise ValueError("PCOM family, editor and catalog identity mismatch")
+    matches = [row for row in load_catalog()
+               if row["name"] == catalog_name
+               and row["required_plugin"] == f"Archetype: {name} X"]
+    if len(matches) != 1:
+        raise ValueError("PCOM catalog identity is not unique")
+    if settings is not None and (settings.get("amp_type") != mode
+                                 or (channel is not None
+                                     and settings.get(prefix + "channel") != channel)):
+        raise ValueError("PCOM AU amp or channel mapping mismatch")
 
 
 def base_request(plugin: Any) -> dict[str, Any]:
@@ -133,13 +162,15 @@ def calibration(root: Path, name: str, base: dict[str, Any], output: Path) -> in
 
 def run(root: Path, family: str, model: str, skip: set[str], select_first: bool,
         sidebar_label: str | None = None, sidebar_occurrence: int | None = None) -> None:
+    catalog_name = TIM_CATALOG_NAMES.get(family, model)
+    validate_identity(family, model, catalog_name)
     resume = root / "resume-20261205"
     helper = resume / "qc-reamp-grid"
     project = resume / "Logic QC Sweep2.logicx"
     dataset_root = root / "digital-v1"
     source = json.loads((resume / "logic-sweep-stimulus.json").read_text())
     name, _, _, _ = FAMILIES[family]
-    plugin = load_plugin(str(COMPONENTS / f"Archetype {name} X.component"))
+    plugin: Any = load_plugin(str(COMPONENTS / f"Archetype {name} X.component"))
     selection = resume / "sweep" / f"{family}-selection"
     selection.mkdir(parents=True, exist_ok=False)
     fields: tuple[str, ...] = (f"--sidebar-label={sidebar_label}",) if sidebar_label else ()
@@ -147,6 +178,7 @@ def run(root: Path, family: str, model: str, skip: set[str], select_first: bool,
         fields += (f"--sidebar-occurrence={sidebar_occurrence}",)
     initial = grid_call(root, helper, selection, model, "select" if select_first else "read",
                         fields)
+    validate_identity(family, initial["name"], catalog_name)
     base = base_request(plugin)
     latency = calibration(root, name, base, resume / f"{name.lower().replace(' ', '-')}-bypass.wav")
     cases = points(initial["parameters"])
@@ -163,16 +195,27 @@ def run(root: Path, family: str, model: str, skip: set[str], select_first: bool,
         target = resume / "sweep" / setting
         target.mkdir(parents=True, exist_ok=False)
         before = grid_call(root, helper, target, model, "set", knobs)
+        validate_identity(family, before["name"], catalog_name)
         settings = mapping(plugin, family, before["parameters"])
+        validate_identity(family, before["name"], catalog_name, settings)
+        _, mode, prefix, channel = FAMILIES[family]
+        plugin.amp_type = mode
+        if str(plugin.amp_type) != mode:
+            raise ValueError("PCOM AU amp readback mismatch")
+        if channel is not None:
+            setattr(plugin, prefix + "channel", channel)
+            if str(getattr(plugin, prefix + "channel")) != channel:
+                raise ValueError("PCOM AU channel readback mismatch")
         (target / "mapping.json").write_text(json.dumps({
             "model": model, "qc": before["parameters"], "au": settings,
         }, indent=2) + "\n")
         print(f"Start {setting}", flush=True)
         record(project, target / "take", source["sha256"], source["frames"])
         after = grid_call(root, helper, target, model, "read")
+        validate_identity(family, after["name"], catalog_name, settings)
         take = json.loads((target / "take/logic-take.json").read_text())
         rows = register(dataset_root, setting, take, [before], [after],
-                        catalog_names=[TIM_CATALOG_NAMES.get(family, model)],
+                        catalog_names=[catalog_name],
                         catalog_plugin=f"Archetype: {name} X")
         dataset = ReampDataset(dataset_root / "manifest.json")
         for key, asset in dataset.inputs.items():

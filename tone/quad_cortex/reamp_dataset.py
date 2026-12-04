@@ -126,7 +126,7 @@ class ReampDataset:
             match = re.fullmatch(r"([1-9]|[12][0-9]|3[0-2])[A-H]", slot)
             if not match:
                 raise ValueError("Invalid standard-8 slot")
-            capture = item["capture"]
+            capture = dict(item["capture"])
             blocks = tuple(Block.parse(block) for block in item["blocks"])
             if kind == "verified_reamp":
                 if int(match[1]) < 8 or capture["readback_verified"] is not True:
@@ -160,6 +160,25 @@ class ReampDataset:
                             "channel_reduction", "latency_frames"
                         ))):
                         raise ValueError("Digital capture provenance mismatch")
+                    source = data["inputs"].get(item["input_id"])
+                    if source is None:
+                        raise ValueError("Unknown DI identity")
+                    expected = dict(
+                        source_input_sha256=source["sha256"],
+                        source_sha256=source["logic_source_sha256"],
+                        crop_start_frame=source["logic_start_frame"],
+                        duration_frames=source["frames"],
+                    )
+                    if (type(expected["crop_start_frame"]) is not int
+                        or expected["crop_start_frame"] < 0
+                        or not re.fullmatch(r"[0-9a-f]{64}", expected["source_sha256"])
+                        or any(capture.get(key) != value or observed.get(key) != value
+                               for key, value in expected.items())
+                        or item["audio"]["frames"] != expected["duration_frames"]):
+                        raise ValueError("Digital input provenance mismatch")
+                    capture["latency_source"] = "initial_bypass_calibration"
+                    if self.timing_calibration is not None:
+                        capture["timing_calibration"] = self.timing_calibration
                     if observed.get("catalog_plugin") != capture.get("catalog_plugin"):
                         raise ValueError("Catalog plugin identity mismatch")
                     if "catalog_plugin" in capture:

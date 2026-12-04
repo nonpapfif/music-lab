@@ -10,6 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 from pedalboard.io import AudioFile
@@ -34,10 +35,37 @@ def call(arguments: list[str], output: Path) -> dict[str, Any]:
 
 
 def snapshot(output: Path) -> dict[str, Any]:
-    return dict(call(["get-app-state"], output)["snapshot"])
+    state = dict(call(["get-app-state"], output)["snapshot"])
+    # The Orca tree reports a title, which is not a unique document identity.
+    script = (
+        'tell application "System Events"\n'
+        f'tell (first application process whose bundle identifier is "{APP}")\n'
+        'set w to front window\n'
+        'return (name of w) & linefeed & (value of attribute "AXDocument" of w as text)\n'
+        'end tell\nend tell'
+    )
+    process = subprocess.run(["osascript", "-e", script], capture_output=True, text=True,
+                             timeout=15, check=True)
+    output.with_name(output.stem + "-document.txt").write_text(process.stdout)
+    title, _, document = process.stdout.rstrip("\n").partition("\n")
+    if title != state["window"]["title"]:
+        raise RuntimeError("Logic window changed during document readback")
+    state["documentPath"] = document
+    return state
 
 
 def check_layout(state: dict[str, Any], project: Path) -> str:
+    document = state.get("documentPath")
+    if not isinstance(document, str):
+        raise RuntimeError("Logic document path is unavailable")
+    if document.startswith("file:"):
+        url = urlsplit(document)
+        if url.netloc not in ("", "localhost") or url.query or url.fragment:
+            raise RuntimeError("Unexpected Logic document URL")
+        document = unquote(url.path)
+    actual = Path(document)
+    if not actual.is_absolute() or actual.resolve() != project.resolve():
+        raise RuntimeError("Unexpected Logic document path")
     tree = str(state["treeText"]).replace("Record Enable, recording,", "Record Enable,")
     window = state["window"]
     armed_tracks: set[int] = set()
@@ -129,10 +157,8 @@ def record(project: Path, receipt_dir: Path, input_sha: str, frames: int) -> Pat
         raise RuntimeError("Logic is not stopped at bar 1 beat 1")
     existing = set(media.glob("*.wav"))
     take: Path | None = None
-    started = False
     try:
         click(RECORD_POINT, receipt_dir / "logic-record-action.json")
-        started = True
         current = check_layout(snapshot(receipt_dir / "logic-recording.json"), project)
         if not recording(current, True):
             raise RuntimeError("Logic did not start recording")
@@ -154,11 +180,15 @@ def record(project: Path, receipt_dir: Path, input_sha: str, frames: int) -> Pat
         else:
             raise RuntimeError("Logic recording did not reach the required duration")
     finally:
-        if started:
+        # A failed click may have been delivered before its response was lost.
+        current = check_layout(snapshot(receipt_dir / "logic-pre-stop.json"), project)
+        if "toggle button Record, Value: 1" in current:
             click(STOP_POINT, receipt_dir / "logic-stop-action.json")
             stopped = check_layout(snapshot(receipt_dir / "logic-stopped.json"), project)
             if not recording(stopped, False):
                 raise RuntimeError("Logic transport did not stop")
+        elif not recording(current, False):
+            raise RuntimeError("Unable to verify Logic transport state")
     if take is None:
         raise RuntimeError("No captured audio file")
     with AudioFile(str(take)) as stream:

@@ -291,8 +291,10 @@ The read-only dataset loader in `quad_cortex/reamp_dataset.py` returns captured
 audio for an exact played waveform and complete block readback. It does not model
 the device or process arbitrary new DI. It verifies WAV metadata and SHA-256 on
 read, and requires a matching receipt, safe standard-8 slot (8A onward), firmware,
-Cortex Control version, calibrated latency, and In 1 -> Out 3 at master 50 for
-fresh measured entries. Missing or ambiguous parameter combinations are not
+Cortex Control version, calibrated latency, and master 50 for fresh measured
+entries. The legacy manifest route defaults to In 1 -> Out 3. A separate manifest
+may explicitly use USB 5 -> USB 3/4; its raw stereo recording and exact mono crop
+must also match the receipt. Missing or ambiguous parameter combinations are not
 interpolated. Historical complete-preset recordings are excluded from candidate
 and exact lookup and require explicit test-only access.
 
@@ -319,6 +321,16 @@ The comparison utilities in `research/qc_reamp_metrics.py` measure bypass delay
 and gain, level-matched log-band differences, short-time RMS envelope error and
 single-tone harmonic distortion. See the external experiment report before using
 the dataset.
+
+The research-only Logic sweep modules use the external experiment's calibrated
+project copy and prepared source, the live unsaved 9A scratch grid, and its held
+`qc.lock`. They require an operator to verify routing, project and audio device
+setup first. They do not recall or save presets. `qc_reamp_logic.py` records one
+guarded take; `qc_reamp_run_nolly.py` and `qc_reamp_run_pcom.py` run explicit
+amp-only comparison grids. `qc_reamp_run_stock.py` records an inspected amp and
+cab with full ordered before/after readbacks and fixed microphone/filter settings.
+They stop on unexpected UI state, clipping, silence, or readback mismatch.
+Evidence and failures remain in the experiment directory.
 
 ```python
 from pathlib import Path

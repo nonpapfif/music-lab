@@ -35,9 +35,9 @@ reference score or musician supplies the meter or swing. For example:
 ```json
 {
   "changes": [
-    {"measure": 81, "beats": 7},
-    {"measure": 88, "beats": 8},
-    {"measure": 89, "beats": 4}
+    {"measure": 113, "beats": 7},
+    {"measure": 120, "beats": 8},
+    {"measure": 121, "beats": 4}
   ],
   "swing": 0.6666666666666666
 }
@@ -51,17 +51,25 @@ uv run --locked --no-dev python -m recording_timeline runs/prepared \
   --steps-per-beat 4 --meter-map meter-map.json
 ```
 
-The declarations above illustrate the printed meter schedule of Lion on the Shore. The
-downbeat and constant-tempo alignment are **provisional**, not verified timestamps.
+The declarations above illustrate the repeat-unfolded meter schedule of Lion on the Shore.
+The printed measures 9–40 are repeated before the second ending, adding 32 measures
+to the later printed meter changes at m.81, 88 and 89. The 124 BPM / 0.756 s
+alignment is supported by separated-stem timing evidence but remains a review candidate.
 
 - `changes` is optional. Entries use strictly increasing, one-based musical measure numbers
   **from the first downbeat**; pickups and preroll do not consume a measure in the map.
-  Each entry supplies 1–16 quarter-note beats until the next change. Before the first entry,
+  Unfold written repeats and alternate endings into the performed measure sequence before
+  assigning numbers. Each entry supplies 1–16 quarter-note beats until the next change.
+  Before the first entry,
   `--meter` (4 by default) applies. Only quarter-note denominator meters are supported.
 - `beat_times` is an optional complete, strictly increasing list of quarter-note beat
   starts in retained/prepared audio seconds, beginning at the first downbeat. Do not include
-  the terminal audio end. This replaces the estimated beat clock, not the source audio;
-  omitted BPM is derived from median beat spacing. An explicit first downbeat must agree.
+  the terminal audio end, which closes the last declared beat. A slowing final beat may be
+  longer than the global median; to catch obviously incomplete maps, the final gap must
+  not exceed twice the larger of the median and the last supplied inter-beat interval.
+  This replaces the estimated beat clock, not the source audio; omitted BPM is derived
+  from median beat spacing. An explicit first downbeat must agree. The declared beat clock
+  also preserves score-grid MIDI ticks, including maps that specify beat times alone.
   A meter schedule without timestamps uses the existing beat tracker or supplied BPM/downbeat.
 - `swing` is optional, a long-eighth fraction from 0.5 (straight) to 0.8. For 2:1 swing use
   2/3. The grid requires two or four steps per beat; the four-step grid divides each of the
@@ -74,8 +82,8 @@ downbeat and constant-tempo alignment are **provisional**, not verified timestam
   The prepared clock and per-bar fields are authoritative until the session is reanalyzed.
 - The timeline's existing contiguous bar IDs still include any pickup/preroll. These IDs
   remain the numbers used in score parts and rehearsal cues. A one-bar pickup therefore
-  places musical measure 81 at generated bar 82. Confirm the relation to the printed score
-  before performing.
+  places unfolded musical measure 113 at generated bar 114. Confirm the relation to the
+  printed score before performing.
 
 The bar-specific grid drives note quantization, phrase padding, arrangement, MIDI, guide audio,
 MusicXML (including TAB XML), staff PDFs and TAB PDFs. Mixed-meter PDFs use extra space for long

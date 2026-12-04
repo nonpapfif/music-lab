@@ -15,7 +15,7 @@ from acoustic.clock_features import RATE
 from acoustic.file_identity import file_sha256
 from acoustic.note_grid import NearestNoteGrid
 from acoustic.note_model import NoteSpan
-from acoustic.rhythm import source_timeline
+from acoustic.rhythm import recording_grid, source_timeline
 from arrangement.score.clock import ScoreClock
 from arrangement.score.notation import score_xml
 from arrangement.score.performance import Tracks
@@ -88,11 +88,15 @@ def clocked_bars(
     beat_times: list[float], end: float, steps: int, mapping: Record | None
 ) -> tuple[float, list[Record]]:
     tempo = float(60 / np.median(np.diff(beat_times)))
-    # Only the length is consumed. This is annotation transfer, not audio detection.
+    # A silent recording isolates annotation transfer from audio detection. Exercise
+    # the same declaration validation and construction as the recording/session API.
     silence = np.broadcast_to(np.float64(0), (round(end * RATE),))
-    bars = source_timeline(
-        silence, beat_times, tempo, 4, {"first_activity_seconds": 0}, steps, mapping
-    )
+    if mapping is not None:
+        tempo, _, _, _, bars = recording_grid(
+            silence, None, 4, None, steps, {**mapping, "beat_times": beat_times}
+        )
+    else:
+        bars = source_timeline(silence, beat_times, tempo, 4, {"first_activity_seconds": 0}, steps)
     return tempo, bars
 
 
@@ -166,6 +170,8 @@ def harmonix_case(path: Path, tolerance: float) -> Record:
     exact = (
         len(candidate) == len(starts)
         and all(abs(b["start"] - t) < 1 / RATE for b, t in zip(candidate, starts))
+        and [t for b in candidate for t in b["beats"]] == beats
+        and all(b.get("beat_clock") == "declared" for b in candidate)
         and [clock.meter(i) for i in range(len(candidate))] == meters
         and [len(c) for c in clock.cell_lengths] == [n * 2 for n in meters]
     )
@@ -211,7 +217,7 @@ def guitarset_case(path: Path, steps: int, ratio: float) -> Record:
         for n in a["data"]
         if 0 <= n["time"] < end and n["duration"] > 0
     ]
-    _, straight = clocked_bars(beats, end, steps, None)
+    _, straight = clocked_bars(beats, end, steps, {})
     _, swung = clocked_bars(beats, end, steps, {"swing": ratio})
     results = {}
     for arm, bars in (("baseline", straight), ("candidate", swung)):

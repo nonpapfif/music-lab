@@ -217,11 +217,13 @@ def source_timeline(
     changes = {row["measure"]: row["beats"] for row in mapping.get("changes", [])}
     meter = changes.get(1, meter)
     ratio = mapping.get("swing", 0.5)
+    declared_beats = "beat_times" in mapping
 
     def metadata() -> dict[str, Any]:
         return {
             **({"beats_per_bar": meter} if changes else {}),
             **({"swing": ratio} if ratio > 0.5 else {}),
+            **({"beat_clock": "declared"} if declared_beats else {}),
         }
 
     anchor = beats[0]
@@ -260,9 +262,17 @@ def source_timeline(
         starts: list[float] = []
         local = beats[i : i + meter]
         for j, t in enumerate(local, i):
-            step = (
-                intervals[j] if j < len(intervals) else intervals[-1] if len(intervals) else spacing
-            )
+            if declared_beats and j == len(beats) - 1:
+                # The audio endpoint closes the last authored beat, including a ritardando.
+                step = seconds - t
+            else:
+                step = (
+                    intervals[j]
+                    if j < len(intervals)
+                    else intervals[-1]
+                    if len(intervals)
+                    else spacing
+                )
             starts.append(t)
             for subdivision in range(1, steps_per_beat):
                 cell = (
@@ -311,7 +321,10 @@ def recording_grid(
         ):
             raise ValueError("Meter-map beats must fit audio and agree with first_downbeat")
         median_spacing = float(np.median(np.diff(beats)))
-        if seconds - beats[-1] > 2 * median_spacing:
+        # Use the terminal local interval as well as the nominal pulse when rejecting
+        # obviously truncated maps. A ritardando can be much slower than the median.
+        terminal_spacing = max(median_spacing, beats[-1] - beats[-2])
+        if seconds - beats[-1] > 2 * terminal_spacing:
             raise ValueError("Meter-map beat_times must cover the recording to its final beat")
         tempo = bpm or float(60 / median_spacing)
         if not 4 <= tempo <= 300:

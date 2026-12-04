@@ -115,6 +115,148 @@ def test_map_rejects_truncation_conflicting_clock_and_single_step() -> None:
         recording_grid(x, 120, 4, 0, 2, {"changes": [{"measure": 99, "beats": 7}]})
 
 
+def test_declared_terminal_ritardando_closes_at_audio_end() -> None:
+    # Median period is 500 ms, but the last two quarters slow to 1.2 and 1.3 s.
+    audio = np.zeros(round(4.5 * RATE))
+    beats = [0, 0.5, 1, 1.5, 2, 3.2]
+    _, _, _, _, bars = recording_grid(audio, None, 3, None, 2, {"beat_times": beats})
+    assert [t for bar in bars for t in bar["beats"]] == beats
+    assert bars[-1]["cell_starts"] == pytest.approx([1.5, 1.75, 2, 2.6, 3.2, 3.85])
+    assert bars[-1]["end"] == pytest.approx(4.5)
+
+
+def test_unfolded_repeat_schedule_places_odd_passage_at_recorded_candidate() -> None:
+    beats = 60 / 124
+    audio = np.zeros(round(340.25 * RATE))
+    _, _, _, _, bars = recording_grid(
+        audio,
+        124,
+        4,
+        0.756,
+        4,
+        {
+            "changes": [
+                {"measure": 81 + 32, "beats": 7},
+                {"measure": 88 + 32, "beats": 8},
+                {"measure": 89 + 32, "beats": 4},
+            ],
+            "swing": 2 / 3,
+        },
+    )
+    changes = [
+        (bar["bar"], bar["beats_per_bar"], bar["start"])
+        for i, bar in enumerate(bars)
+        if i and bar["beats_per_bar"] != bars[i - 1]["beats_per_bar"]
+    ]
+    assert [(bar, meter) for bar, meter, _ in changes] == [(114, 7), (121, 8), (122, 4)]
+    assert [t for _, _, t in changes] == pytest.approx(
+        [0.756 + p * beats for p in (448, 497, 505)], abs=1e-8
+    )
+    # Separate retained drum transient measurements do not prove beat one but
+    # independently reject the previous 62-second-early passage.
+    assert all(
+        abs(t - onset) < 0.05 for (_, _, t), onset in zip(changes, (217.496, 241.200, 245.066))
+    )
+
+
+def test_beat_only_onsets_are_metrical_ticks_and_physical_seconds() -> None:
+    audio = np.zeros(round(4.4 * RATE))
+    beats = [0, 0.5, 1, 1.5, 2, 2.6, 3.2, 3.8]
+    _, _, _, _, bars = recording_grid(audio, 120, 4, 0, 2, {"beat_times": beats})
+    source = {"tempo": 120, "steps_per_beat": 2, "timeline": bars}
+    tracks = [({"id": "Guitar", "instrument": "guitar"}, [[[57], []] * 4] * 2)]
+    song = mido.MidiFile(file=BytesIO(midi(120, tracks, source=source)))
+    tick = 0
+    onsets = []
+    for message in song.tracks[0]:
+        tick += message.time
+        if message.type == "note_on":
+            onsets.append(tick / song.ticks_per_beat)
+    assert onsets == list(range(8))
+    seconds = 0.0
+    elapsed = []
+    for message in song:
+        seconds += message.time
+        if message.type == "note_on":
+            elapsed.append(seconds)
+    assert elapsed == pytest.approx(beats, abs=1e-6)
+
+
+@pytest.mark.parametrize("prepared, redundant", [(False, False), (True, False), (False, True)])
+def test_declared_beat_only_midi_keeps_quarters_after_reopen(
+    tmp_path: Path, prepared: bool, redundant: bool
+) -> None:
+    audio = tmp_path / "rubato.wav"
+    beats = [0, 0.5, 1, 1.5, 2, 2.6, 3.2, 3.8]
+    samples = np.zeros(round(4.4 * RATE))
+    for t in beats:
+        pulse = 0.3 * np.sin(np.arange(round(0.22 * RATE)) * 2 * np.pi * 220 / RATE)
+        start = round(t * RATE)
+        samples[start : start + len(pulse)] = pulse
+    sf.write(audio, samples, RATE)
+    mapping: dict = {"beat_times": beats}
+    if redundant:
+        mapping["changes"] = [{"measure": 1, "beats": 4}]
+    reference = None
+    if prepared:
+        dest = tmp_path / "recording"
+        data = prepare(dest, title="Rubato", original=audio, bpm=120, steps=2, meter_map=mapping)
+        reference = {
+            k: data[k] for k in ("title", "timeline", "audio", "recording_id", "timeline_revision")
+        }
+        audio = dest / "audio.flac"
+    library = tmp_path / "library"
+    service = StudioService(library)
+    try:
+        with audio.open("rb") as mix, audio.open("rb") as guitar:
+            job = service.import_audio(
+                Recording(audio.name, mix),
+                [("guitar", Recording(audio.name, guitar))],
+                AnalysisOptions(
+                    "dsp",
+                    bpm=120,
+                    steps_per_beat=2,
+                    prepared_reference=reference,
+                    meter_map=None if prepared else mapping,
+                ),
+            )
+        job.future.result(timeout=60)
+        state = service.detail(job.key)
+        assert state["status"] == "ready", state.get("error")
+    finally:
+        service.jobs.close()
+    reopened = StudioService(library)
+    try:
+        state = reopened.detail(job.key)
+        assert state["meter_map"] == mapping
+        assert all(b["beat_clock"] == "declared" for b in state["document"]["timeline"])
+        # The saved declaration is retained when a prepared or raw grid is changed.
+        reopened.reanalyze(
+            job.key, state["revision"], AnalysisOptions("dsp", bpm=120, steps_per_beat=4)
+        ).future.result(timeout=60)
+        state = reopened.detail(job.key)
+        assert state["status"] == "ready", state.get("error")
+        assert all(b["beat_clock"] == "declared" for b in state["document"]["timeline"])
+        reopened.render(
+            job.key, ArrangementRequest(state["revision"], presets()["two-guitars"], [])
+        ).future.result(timeout=120)
+        final = reopened.detail(job.key)
+        assert final["status"] == "ready", final.get("error")
+        path = reopened.repo.folder(job.key) / final["arrangements"][-1]["id"]
+        song = mido.MidiFile(path / "guide.mid")
+        ticks = 0
+        tempos = []
+        for message in song.tracks[0]:
+            ticks += message.time
+            if message.type == "set_tempo":
+                tempos.append((ticks / song.ticks_per_beat, message.tempo))
+        assert tempos == [(0, 500000), (4, 600000)]
+        assert ticks == 8 * song.ticks_per_beat
+        assert song.length == pytest.approx(4.4, abs=1e-6)
+    finally:
+        reopened.jobs.close()
+
+
 def test_pickup_does_not_consume_a_declared_measure() -> None:
     x = np.zeros(round(6.25 * RATE))
     beats = [0.75 + 0.5 * i for i in range(11)]

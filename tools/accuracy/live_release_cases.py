@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from .key_successor import reviewed_live
+from .key_successor import reviewed_live, reviewed_printed_live
 from .paired_cases import note_metrics, paired_metrics
 
 
@@ -100,9 +100,8 @@ def live_release(ctx):
     rows = ctx.read(root / "release/test-manifest.json")
     receipt = {r["id"]: r for r in ctx.read(root / "review-fix/human-rows.json")}
     prior_keys = root / "review-fix/key-product/rows.json"
-    keys = {
-        (r["id"], r["condition"]): r for r in reviewed_live(ctx, prior_keys, ctx.read(prior_keys))
-    }
+    prior = reviewed_live(ctx, prior_keys, ctx.read(prior_keys))
+    keys = {(r["id"], r["condition"]): r for r in reviewed_printed_live(ctx, prior)}
     ctx.file(root / "FROZEN.md")
     ctx.file(root / "release/FROZEN.md")
     ctx.file(root / "review-fix/guard-selection.json")

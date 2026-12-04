@@ -1986,8 +1986,12 @@ def main() -> int:
         checkpoint = assets / "models/basic-pitch/nmp.onnx"
         synth_checkpoint = assets / "models/transcription/other_v1_5.pth"
         targets = args.targets or (LIVE_TARGETS if args.kind == "live" else DEFAULT_TARGETS)
-        automatic_synth = not args.synth_pitch and (
-            args.stem_bundle is not None or any(stem_label(name) in SYNTH_LABELS for name in targets)
+        stem_bundle = file_record(args.stem_bundle) if args.stem_bundle else None
+        stem_names = read(Path(stem_bundle["path"]))["stems"] if stem_bundle else targets
+        if stem_bundle:
+            verify_files([stem_bundle])
+        automatic_synth = not args.synth_pitch and any(
+            stem_label(name) in SYNTH_LABELS for name in stem_names
         )
         configuration: Record = {
             "schema_version": 1,
@@ -2011,6 +2015,7 @@ def main() -> int:
             or (LIVE_MODEL if args.kind == "live" else DEFAULT_MODEL),
             "targets": targets,
             "checkpoint": file_record(checkpoint) if checkpoint.is_file() else None,
+            "stem_bundle": stem_bundle,
             "tsumugi_synth_checkpoint": (
                 file_record(synth_checkpoint)
                 if automatic_synth and synth_checkpoint.is_file()
@@ -2021,7 +2026,6 @@ def main() -> int:
         }
         for key in (
             "recording_bundle",
-            "stem_bundle",
             "guitar_calibration",
             "vocal_calibration",
             "vocal_tune_calibration",
@@ -2058,6 +2062,9 @@ def main() -> int:
                 "guitar_probe_library": None,
                 "guitar_probe_files": [],
             } | saved
+            if not automatic_synth and "tsumugi_synth_checkpoint" in previous:
+                # The earlier bundle-presence rule pinned unused weights.
+                previous["tsumugi_synth_checkpoint"] = None
             if previous != configuration:
                 raise ValueError("Resume requires the identical input and run options")
         else:

@@ -191,7 +191,10 @@ Stem audio and existing saved sources are unchanged. See the
 
 Studio's heavier specialists `--tsumugi-guitar`, `--tsumugi-synth`, and
 `--tsumugi-keys` use the existing isolated Music Copy worker for the requested labeled
-stems. Recognized synth stems in new model-assisted Studio sessions automatically select
+stems. The worker preserves the stock mono/stereo input path and uses Studio's
+floating-point mono decode for unsupported containers and inputs with more than
+two channels. The archived stem and its source hash remain the original input.
+Recognized synth stems in new model-assisted Studio sessions automatically select
 installed Tsumugi assets after the [prospective multi-engine panel](../research/synth-panel.md)
 passed the release gates. `--no-tsumugi-synth` selects the existing Basic Pitch route.
 The standalone `audio_transcription transcribe --method basic-pitch` command retains

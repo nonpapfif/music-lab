@@ -59,8 +59,10 @@ Recognized synth stems use Studio's automatic Tsumugi route when its assets
 are available, unless an explicit Basic Pitch synth pitch option is selected.
 The arrangement command uses the optional heavy-model lock in this case and
 records any actual Tsumugi checkpoint identities alongside its source evidence.
-New song-agent runs freeze the optional Tsumugi checkpoint identity in their
-configuration; old configurations and runs without the checkpoint retain
+New song-agent runs freeze the optional Tsumugi checkpoint identity when
+recognized synth stems are requested or present in the supplied bundle. The
+actual bundle labels take precedence over requested targets. Unused synth
+checkpoints do not affect non-synth run resumption. Old configurations and runs without the checkpoint retain
 Basic Pitch. The standalone Basic Pitch note stage retains its explicit method.
 This preserves the separation model and guitar output hashes rather than
 treating the stems as unclassified uploads. Studio's own model-assisted grid, score-loss mitigations and

@@ -11,6 +11,7 @@ from arrangement.allocation import arrange, parts
 from arrangement.domain import InstrumentSetup, Record
 from arrangement.engine import render_arrangement
 from arrangement.nonband_cover import note_events, reduce_into
+from arrangement.playability import keyboard_shape, max_keyboard_notes
 from arrangement.score.clock import ScoreClock
 from arrangement.score.export import cue_sheet, score_xml
 from arrangement.score.markings import chord_chart, publish_score_chart
@@ -105,6 +106,31 @@ def test_span_only_limits_named_setup_and_shared_sounding_cells() -> None:
     assert result.physical["cells"][1:3] == [[45, 72], [45, 72]]
     assert result.physical["continuations"][2] == [45, 72]
     assert anchor["cells"][2] == [45]
+
+
+def test_chamber_bar95_requires_a_single_c_to_c_octave_position(tmp_path: Path) -> None:
+    # Chamber m.95: a 36-semitone chord is physically impossible on a C-to-C
+    # keybed. The declared register allows each pitch alone, not their combination.
+    pitches = [47, 54, 83]
+    cells = [pitches, pitches] + [[] for _ in range(14)]
+    source = source_for(dict(phrase(cells, [[], pitches] + [[] for _ in range(14)]), bar=95))
+    generic = keys_profile(synth=False, simplify=False)
+    mini = keys_profile(simplify=False)
+    assert arrange(source, generic)[0]["cells"] == cells
+    assert arrange(source, mini)[0]["status"] == "no_capable_player"
+    setup = InstrumentSetup.from_record(mini["players"][0])
+    assert keyboard_shape(pitches, setup) is None
+    assert keyboard_shape([48, 54, 84], setup) is not None
+    assert keyboard_shape([36, 48, 72], setup) is not None
+    assert keyboard_shape([35, 48], setup) is None
+    assert max_keyboard_notes(pitches, setup.level, setup.max_key_span) == 2
+    report = render_arrangement(source, keys_profile(), tmp_path)
+    stats = span_stats(tmp_path, report)
+    assert stats["xml_slices"] > 0
+    assert stats["xml_outside_keybed"] == stats["grid_outside_keybed"] == 0
+    played = report["decisions"][0]["cells"]
+    assert played[0] == played[1] and len(played[0]) == 2
+    assert max(played[0]) <= min(played[0]) // 12 * 12 + 36
 
 
 def test_kanden_bar5_per_stem_chord_in_score_and_chart(tmp_path: Path) -> None:

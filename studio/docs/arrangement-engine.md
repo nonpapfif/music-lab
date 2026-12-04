@@ -36,9 +36,12 @@ individual decisions, allocation method and guide paths.
   simplification is declared and no legal fingering exists; the source ledger and explicit
   change mark remain. The keyboard register, polyphony, per-bar attack density, idle-bar switches and equipment
   limits still apply. A declared MiniFreak (either `MiniFreak` or `Arturia MiniFreak` in model or equipment,
-  case-insensitive) allows at most 36 semitones
-  between the lowest and highest sounding pitches, including holds and shared layers. Its
-  declared register still permits octave selection; the span is not a fixed MIDI window.
+  case-insensitive) requires every sounding pitch set, including holds and shared layers,
+  to lie inside its declared register and one 37-key C-to-C octave position. In MIDI terms,
+  `max(pitches) <= 12 * (min(pitches) // 12) + 36`. A B2–B5 chord therefore does not fit
+  even though its span is exactly 36 semitones. The range still permits whole-octave
+  selection. This per-slice screen does not establish that octave changes between
+  successive voicings are practical during a performance.
   Other keyboard setups retain their existing limits. A synth carries one suggested sound type,
   not an assumed split/layer.
   This is a two-stage heuristic, not a proof of globally optimal non-band coverage.

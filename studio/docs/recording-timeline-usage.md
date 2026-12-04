@@ -61,8 +61,10 @@ The live clock stores `tempo_source: "beat-this"` or `"live-onset"` for
 an admitted estimate. It retains individual observed beat intervals for
 quantization and uses the median interval to report a candidate nominal BPM.
 The model's meter agreement, when present, is not a calibrated confidence.
-Downbeat and pickup placement remain unverified candidates; synthetic leading
-coverage at zero and the incomplete final measure are not observed beats.
+Downbeat and pickup placement remain unverified candidates. Long lead-ins
+are split into consumable bars; uncovered trailing time is extrapolated from
+the final local beat interval. Synthetic boundary and extrapolated beats are
+not additional observed beat evidence.
 A legacy `"fallback"` source remains an unconfirmed musical tempo.
 The source, prepared audio samples, FLAC hash and trim offsets are unchanged.
 See [live grid evaluation](../research/live-grid.md) for the measured scope.

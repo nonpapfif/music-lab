@@ -48,3 +48,13 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 
 - Confidence: low on original-song FX attribution; [corrected controlled-render report](/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md) documents separated-domain misses, exact harmony ambiguity and weak correction controls. A lag is not a confirmed echo; no positive decision is not evidence of absence.
 - Reviewer: automated exact field read-back through `build_mantra` on the legacy template and all 21 candidate dictionaries on a current 1.2.1 template. Real-song AU playback and human listening remain pending.
+
+## Rehearsal package candidates (2026-12-05)
+
+- Source: `/Volumes/external/music/archive/music-copy-lab/runs/kanden/input.flac`; SHA-256 `f2c9252c674290144ee3f43652dd0fd0fa8abbef370ee494a9f5fe0a690e1a9f`.
+- Source interval: 0.0–292.7107709750567 s (original-input seconds).
+- Analyst: Music Lab tools; Codex evidence review. Method: fresh default studio separation, model-assisted band-live arrangement and local tone candidate stages at commit `c72a5764a8c5b6728a95ed444ce169bb2bdc0add`. No paid API or hardware.
+- Confidence: uncalibrated machine candidates; reviewer pending; human listening not verified; song agent exit 2.
+- Package: [rehearsal](/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/kenshi-yonezu-kanden/rehearsal); [evidence](/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/kenshi-yonezu-kanden/rehearsal/evidence.md).
+- Stage results: arrangement=complete; dsp=complete; guitar_fx=complete; guitar_tone=complete; harmony=complete; key=complete; notes=complete; recording=complete; refined_sections=complete; sections=complete; separation=complete; synth_tone=unconfirmed; vocal_fx=complete.
+- Open questions: source musical boundaries, beat and chord labels, separated instrument presence/bleed, pitch and fingering accuracy, live switching and tone fit. See the package checklist.

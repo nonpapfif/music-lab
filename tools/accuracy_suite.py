@@ -284,6 +284,22 @@ def run(args):
             bad = True
     write(output / "summary.json", overall)
     print(f"Accuracy suite receipt: {output / 'summary.json'}", flush=True)
+    if args.inject:
+        # A process error (even exit 1) is not evidence of metric sensitivity.
+        for record in overall["areas"].values():
+            if record["exit_code"] != 1 or "result" not in record:
+                return 2
+            try:
+                result = load(Path(record["result"]))
+            except (OSError, ValueError):
+                return 2
+            if (
+                not isinstance(result, dict)
+                or result.get("injected") is not True
+                or not result.get("failures")
+            ):
+                return 2
+        return 1
     return int(bad)
 
 

@@ -85,6 +85,8 @@ matching the executing component schema. Vocal schema 3 remains the normal
 calibration; a schema-2 calibration is not compatible. An explicit
 `--vocal-tune-calibration PATH` selects the schema-4 Tune opt-in in place of
 `--vocal-calibration`; the report retains its singer-dependent limitations.
+New runs require the corresponding calibration schema for each flag. Existing immutable
+schema-4 runs admitted under the old flag can resume with the identical saved options.
 
 ```sh
   --guitar-calibration /path/to/guitar_fx_model.json \

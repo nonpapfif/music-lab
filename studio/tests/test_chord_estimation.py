@@ -134,6 +134,56 @@ def test_named_orchestral_stems_contribute_to_harmony_like_keys(family: str) -> 
         np.testing.assert_array_equal(old, new)
 
 
+@pytest.mark.parametrize("family", ["bass", "guitar", "strings", "brass", "woodwind", "keys"])
+@pytest.mark.parametrize("empty", [False, True])
+def test_inactive_stems_do_not_change_harmonic_route(family: str, empty: bool) -> None:
+    guitar = tone([60, 64, 67, 71])
+    expected = HarmonyAudio(guitar)
+    actual = HarmonyAudio(guitar)
+    expected.add("guitar", guitar)
+    actual.add("guitar", guitar)
+    actual.add(family, np.zeros(0 if empty else len(guitar)))
+    assert actual.pitched_stems == expected.pitched_stems == 1
+    assert actual.has_harmonic and not actual.has_bass
+    for old, new in zip(
+        expected.features(np.arange(9) / 4), actual.features(np.arange(9) / 4), strict=True
+    ):
+        np.testing.assert_array_equal(old, new)
+
+
+@pytest.mark.parametrize("family", ["strings", "brass"])
+def test_auto_silent_orchestral_stem_retains_guitar_chords(tmp_path: Path, family: str) -> None:
+    guitar = tmp_path / "guitar.wav"
+    silent = tmp_path / "silent.wav"
+    sf.write(guitar, tone([60, 64, 67, 71]), RATE, subtype="FLOAT")
+    sf.write(silent, np.zeros(RATE * 2), RATE, subtype="FLOAT")
+    sources = [
+        AudioAnalyzer(transcriber=GridTranscriber()).analyze(
+            guitar,
+            tmp_path / suffix,
+            backend="auto",
+            bpm=120,
+            first_downbeat=0,
+            steps_per_beat=4,
+            stems=stems,
+        )
+        for suffix, stems in (
+            ("control", {"guitar": guitar}),
+            ("inactive", {"guitar": guitar, family: silent}),
+        )
+    ]
+    control, inactive = sources
+    assert control["ensemble_chord_candidates"][0]["symbol"] == "Cmaj7"
+    assert inactive["ensemble_chord_candidates"] == control["ensemble_chord_candidates"]
+    assert inactive["tracks"][0]["sha256"] == control["tracks"][0]["sha256"]
+    assert not inactive["tracks"][1]["events"]
+    marks = [
+        ScoreMarkings(source, ScoreClock.from_source(source, len(source["timeline"]))).chords
+        for source in sources
+    ]
+    assert marks[0] == marks[1]
+
+
 def test_unsupported_bars_keep_legacy_candidates() -> None:
     old = {"bar": 2, "step": 0, "through_bar": 2, "symbol": "Cm"}
     source: dict[str, Any] = {

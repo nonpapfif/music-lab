@@ -8,10 +8,15 @@ import subprocess
 import wave
 import xml.etree.ElementTree as ET
 from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 from pypdf import PdfReader
+
+from arrangement.score.export import MACHINE_GUIDE_NOTICE
+from arrangement.score.markings import chord_chart
+from rearrange_studio.store import save
 
 from .song_agent_legacy_bundle import digest, read, write
 
@@ -92,6 +97,39 @@ def chord_table(rows: list[Record]) -> list[str]:
             for row in rows
         ],
     ]
+
+
+def source_for_delivery(source: Record, original: Path) -> Record:
+    """Resolve media references against the producer, not the copied manifest."""
+    resolved = deepcopy(source)
+    if resolved.get("mix_path"):
+        resolved["mix_path"] = str((original / resolved["mix_path"]).resolve(strict=True))
+    for track in resolved.get("tracks", []):
+        for field in ("path", "midi_path"):
+            if track.get(field):
+                track[field] = str((original / track[field]).resolve(strict=True))
+    return resolved
+
+
+def copy_arrangement(variant: Path, output: Path) -> Record:
+    """Copy a rendered variant without changing the resumable producer artifacts."""
+    source = source_for_delivery(read(variant / "source.json"), variant)
+    review = read(variant / "review.json")
+    review["source"] = source_for_delivery(review["source"], variant)
+    shutil.copytree(variant, output)
+    save(output / "source.json", source)
+    save(output / "review.json", review)
+    if not (output / "chord-chart.md").is_file():
+        (output / "chord-chart.md").write_text(chord_chart(source))
+    return source
+
+
+def proposed_cues_with_guide_notice(proposal: str) -> str:
+    """Keep independent live suggestions distinct from the generated practice audio."""
+    heading, _, rest = proposal.partition("\n")
+    if heading.startswith("# "):
+        return heading + "\n\n" + MACHINE_GUIDE_NOTICE + "\n" + rest
+    return MACHINE_GUIDE_NOTICE + "\n\n" + proposal
 
 
 def score_receipt(folder: Path) -> Record:
@@ -221,7 +259,11 @@ def export_mantra(config: Record, windows: list[Record], template: Path, folder:
 
 
 def publish_package(
-    run: Path, archive: Path, output: Path, mantra_template: Path | None = None
+    run: Path,
+    archive: Path,
+    output: Path,
+    mantra_template: Path | None = None,
+    proposed_cues: Path | None = None,
 ) -> None:
     config, records, draft = inspect_run(run)
     prior = prior_delivery(archive, config["audio"]["sha256"])
@@ -262,23 +304,25 @@ def publish_package(
         summary[key] = len(rows)
         section_lines += [f"## {key}", "", *section_table(rows), ""]
     (output / "section-map.md").write_text("\n".join(section_lines))
-    chord_lines = [
-        "# Chord chart",
-        "",
-        "Machine candidates; steps are zero-based on the saved grid.",
-        "",
-    ]
-    for name, key, title in (
-        ("arrangement", "arrangement_chord_candidates", "Model-assisted arrangement"),
-        ("harmony", "ensemble_chord_candidates", "Independent DSP"),
-    ):
-        rows = data[name].get(key, [])
-        summary[f"{name}_chords"] = len(rows)
-        chord_lines += [f"## {title}", "", *chord_table(rows), ""]
-    (output / "chord-chart.md").write_text("\n".join(chord_lines))
-    if data["arrangement"].get("review_path"):
-        variant = Path(data["arrangement"]["review_path"]).parent
-        shutil.copytree(variant, output / "arrangement")
+    arrangement = data["arrangement"]
+    ensemble = arrangement.get("arrangement_chord_candidates", [])
+    independent = data["harmony"].get("ensemble_chord_candidates", [])
+    summary["arrangement_chords"] = len(ensemble)
+    summary["harmony_chords"] = len(independent)
+    if arrangement.get("review_path"):
+        variant = Path(arrangement["review_path"]).parent
+        copy_arrangement(variant, output / "arrangement")
+        chart = (output / "arrangement/chord-chart.md").read_text()
+    else:
+        chart = "# Chord chart\n\nNo rendered score is available.\n"
+    chart += "\n## Independent DSP evidence (not score events)\n\n"
+    chart += "\n".join(chord_table(independent)) + "\n"
+    (output / "chord-chart.md").write_text(chart)
+    if proposed_cues is not None:
+        (output / "rehearsal-cues.md").write_text(
+            proposed_cues_with_guide_notice(proposed_cues.read_text())
+        )
+    if arrangement.get("review_path"):
         summary["scores"] = score_receipt(output / "arrangement")
         summary["decision_counts"] = dict(
             Counter(row["status"] for row in data["arrangement"]["decisions"])
@@ -407,9 +451,14 @@ def main() -> None:
     parser.add_argument("archive", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--mantra-template", type=Path)
+    parser.add_argument("--proposed-cues", type=Path)
     args = parser.parse_args()
     publish_package(
-        args.run.resolve(), args.archive.resolve(), args.output.resolve(), args.mantra_template
+        args.run.resolve(),
+        args.archive.resolve(),
+        args.output.resolve(),
+        args.mantra_template,
+        args.proposed_cues,
     )
 
 

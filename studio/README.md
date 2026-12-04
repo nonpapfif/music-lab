@@ -174,7 +174,13 @@ the estimated global key, and a smoothed chord sequence. The mix/single-stem and
 explicit DSP multiple pitched stem routes use separately selected decoder parameters.
 Other multiple pitched stem backends retain the note-grid harmony map pending validation.
 The estimates remain hypotheses;
-supplied chords and existing score key-spelling rules take precedence. See
+supplied chords and existing score key-spelling rules take precedence. The arrangement exports
+`chord-chart.md` from the same score markings as `cues.md`, with provenance for each event.
+The guide and practice files represent the machine allocation, not independently proposed
+live roles. A copied rehearsal package from `python -m research.rehearsal_package` resolves
+its source audio and MIDI references against the original saved variant without changing
+its resume state. Optional `--proposed-cues /path/to/proposal.md` labels a copied proposal
+with the machine-guide distinction. See
 [chord recognition accuracy](research/chord-accuracy.md) for the reproducible
 evaluation commands and data scope.
 

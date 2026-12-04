@@ -10,7 +10,7 @@ from arrangement.playability import (
     allocation_family,
     fret_assignment,
     fretting_fingers,
-    hand_split,
+    keyboard_shape,
     source_family,
 )
 from arrangement.score.clock import ScoreClock
@@ -132,7 +132,7 @@ def shape_for(notes: list[int], setup: InstrumentSetup, fixed: dict[int, int]) -
         if fingers is None:
             return None
         return {"string_fret": fingers}
-    hands = hand_split(notes, setup.level, fixed)
+    hands = keyboard_shape(notes, setup, fixed)
     return {"hands": hands} if hands is not None else None
 
 

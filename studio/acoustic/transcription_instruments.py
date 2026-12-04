@@ -16,6 +16,9 @@ SOURCE_FAMILIES = {
     "bowed strings": "strings",
     "wind": "woodwind",
 }
+HARMONY_SOURCE_FAMILIES = frozenset(
+    {"bass", "keys", "piano", "synth", "guitar", "other", "strings", "brass", "woodwind"}
+)
 source_name = instrument_labels.source_name
 
 

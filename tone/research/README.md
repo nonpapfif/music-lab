@@ -156,11 +156,16 @@ decrease in top-5 or increase in edited-axis seed MAE. Otherwise the factory
 default remains baseline and the frozen ranker is explicit opt-in.
 
 
-The completed independent 72-source, 216-query Round 3 result retained the baseline:
+The historical 72-source, 216-query Round 3 result retained the baseline:
 top-1 173/216 for both baseline and ranker (paired 95% interval -5.09 to +5.09
 percentage points); top-5 195/216 to 197/216 and edited-axis seed MAE 0.20840 to
 0.19859. The plain category route regressed to 159/216 top-1. The ranker therefore
 remains an explicit opt-in, not a changed default.
+
+The [re-audit](../../docs/accuracy-claims-corrections.md#pr-50) found that top-5
+(95% interval −3.2 to +5.1 pp) and seed MAE (delta −0.024 to +0.002) are not
+distinguishable from no change. One saved-column discrepancy for top-1 remains unresolved;
+patch disjointness was not rechecked. Queries are clustered by preset/source.
 
 ## Render-in-loop parameter recovery
 

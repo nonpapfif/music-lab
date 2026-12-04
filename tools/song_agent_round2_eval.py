@@ -639,6 +639,9 @@ def main() -> None:
     )
     parser.add_argument("--replay-run", type=Path)
     args = parser.parse_args()
+    for name in args.groups:
+        if name in ("refined", "replay", "dsp-harmony") and args.replay_run is None:
+            parser.error(f"--groups {name} requires --replay-run")
     args.output.mkdir(parents=True)
     results = []
     for name in args.groups:
@@ -647,8 +650,6 @@ def main() -> None:
         if name == "vocal":
             rows = vocal_tune(*inputs)
         elif name in ("refined", "replay", "dsp-harmony"):
-            if args.replay_run is None:
-                parser.error(f"--groups {name} requires --replay-run")
             if name == "dsp-harmony":
                 rows = [replay_dsp_harmony(args.replay_run, args.output)]
             else:

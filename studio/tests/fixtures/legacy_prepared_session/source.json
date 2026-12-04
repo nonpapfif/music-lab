@@ -1,0 +1,510 @@
+{
+  "title": "Clock",
+  "tempo": 120,
+  "beats_per_bar": 4,
+  "steps_per_beat": 4,
+  "timeline": [
+    {
+      "bar": 1,
+      "kind": "measure",
+      "start": 0.0,
+      "end": 2.0,
+      "beats": [
+        0,
+        0.5,
+        1.0,
+        1.5
+      ],
+      "cell_starts": [
+        0.0,
+        0.125,
+        0.25,
+        0.375,
+        0.5,
+        0.625,
+        0.75,
+        0.875,
+        1.0,
+        1.125,
+        1.25,
+        1.375,
+        1.5,
+        1.625,
+        1.75,
+        1.875
+      ]
+    }
+  ],
+  "sections": [],
+  "phrases": [
+    {
+      "id": "mix-1",
+      "bar": 1,
+      "role": "melody",
+      "level": 1,
+      "difficulty_evidence": {
+        "attacks": 1,
+        "attacks_per_second": 0.5,
+        "polyphony": 1,
+        "quick_register_shifts": 0,
+        "largest_pitch_jump": 0,
+        "offbeat_attacks": 0
+      },
+      "required": true,
+      "cells": [
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ]
+      ],
+      "confidence": 0.614,
+      "importance": 0.542,
+      "evidence": "unseparated_mix mix, 0.000-2.000s",
+      "instrument": "mix",
+      "continuations": [
+        [],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ],
+        [
+          57
+        ]
+      ],
+      "cell_states": [
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched",
+        "pitched"
+      ],
+      "effects": {
+        "delay_candidate_ms": null,
+        "matched_transient_pairs": 0,
+        "modulation": "undetermined",
+        "amplitude_modulation_hz": null,
+        "reverb": "undetermined",
+        "decay_20db_seconds": null,
+        "limitation": "Repeated performances can mimic echoes; tails and modulation are ambiguous."
+      },
+      "bar_rms_dbfs": -23.08,
+      "relative_bar_db": 0.0,
+      "base_role": "melody",
+      "ranking_evidence": {
+        "activity": 1.0,
+        "attacks": 1,
+        "contour_semitones": 0,
+        "similar_bars": [
+          1
+        ],
+        "similar_bar_count": 1,
+        "relative_bar_db": 0.0,
+        "duplicate_of": null
+      },
+      "review_required": false,
+      "review_cue": null
+    }
+  ],
+  "mix_path": "audio/mix.wav",
+  "duration_seconds": 2,
+  "mix_sha256": "68ee2934e53d66a01fc71cd00511d3f3b43d846f26151999dc976dc844384e11",
+  "tracks": [
+    {
+      "name": "mix",
+      "path": "audio/mix.wav",
+      "origin": "unseparated_mix",
+      "midi_path": "audio/mix-source.mid",
+      "midi_kind": "quantized_source_candidates",
+      "sha256": "68ee2934e53d66a01fc71cd00511d3f3b43d846f26151999dc976dc844384e11",
+      "bar_rms_dbfs": [
+        -23.08
+      ],
+      "events": [
+        {
+          "start": 0.0,
+          "end": 0.125,
+          "pitches": [
+            57
+          ],
+          "continued": [],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.125,
+          "end": 0.25,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.25,
+          "end": 0.375,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.375,
+          "end": 0.5,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.5,
+          "end": 0.625,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.625,
+          "end": 0.75,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.75,
+          "end": 0.875,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 0.875,
+          "end": 1.0,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.0,
+          "end": 1.125,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.125,
+          "end": 1.25,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.25,
+          "end": 1.375,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.375,
+          "end": 1.5,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.5,
+          "end": 1.625,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.625,
+          "end": 1.75,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.75,
+          "end": 1.875,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        },
+        {
+          "start": 1.875,
+          "end": 2.0,
+          "pitches": [
+            57
+          ],
+          "continued": [
+            57
+          ],
+          "method": "spectral_peaks",
+          "confidence": 0.614,
+          "mix_pitch_contrast_db": {
+            "57": 48.5
+          }
+        }
+      ],
+      "passage_effects": [
+        {
+          "bar": 1,
+          "start": 0.0,
+          "end": 2.0,
+          "measurements": {
+            "delay_candidate_ms": null,
+            "matched_transient_pairs": 0,
+            "modulation": "undetermined",
+            "amplitude_modulation_hz": null,
+            "reverb": "undetermined",
+            "decay_20db_seconds": null,
+            "limitation": "Repeated performances can mimic echoes; tails and modulation are ambiguous."
+          }
+        }
+      ],
+      "model_notes": [],
+      "spectral_candidates": [],
+      "grid_collisions": [],
+      "transcription_backend": "dsp",
+      "effects": {
+        "delay_candidate_ms": null,
+        "matched_transient_pairs": 0,
+        "modulation": "undetermined",
+        "amplitude_modulation_hz": null,
+        "reverb": "undetermined",
+        "decay_20db_seconds": null,
+        "limitation": "Repeated performances can mimic echoes; tails and modulation are ambiguous."
+      },
+      "mix_relative_rms_db": 0.0
+    }
+  ],
+  "stem_sum_residual_relative_db": null,
+  "analysis_sample_rate": 22050,
+  "requested_backend": "dsp",
+  "note_model_status": "dsp_requested",
+  "tempo_candidates": [],
+  "first_downbeat": {
+    "method": "user",
+    "seconds": 0
+  },
+  "tempo_source": "user",
+  "key_candidate": "A major",
+  "chord_candidates": [],
+  "uncertain_regions": [],
+  "section_basis": "fixture",
+  "limitations": [
+    "Meter phase is an accent-based candidate unless a first downbeat was supplied.",
+    "Attacks and continuations are proposals from grid pitch and waveform evidence.",
+    "Backing vocals require identifiable stem evidence; mix cannot establish voices."
+  ],
+  "recording_id": "68ee2934e53d66a01fc71cd00511d3f3b43d846f26151999dc976dc844384e11",
+  "timeline_revision": "b15612ffd76d58374b017958b9337a5e1e1075351f04058539c4d34d571ee70f",
+  "ensemble_chord_candidates": [],
+  "local_key_candidates": []
+}

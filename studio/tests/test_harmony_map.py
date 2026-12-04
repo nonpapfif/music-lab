@@ -107,9 +107,12 @@ def test_numbered_stems_use_only_their_own_bass_evidence() -> None:
         ("keys", "harpsichord"),
         ("synth", "synth-lead"),
         ("synth", "synth-pad"),
+        ("keys", "strings"),
+        ("keys", "brass"),
+        ("keys", "woodwind"),
     ],
 )
-def test_pitched_aliases_contribute_same_chords_and_local_key(canonical: str, alias: str) -> None:
+def test_pitched_stems_contribute_same_chords_and_local_key(canonical: str, alias: str) -> None:
     def progression(label: str) -> dict[str, Any]:
         source = vamp(36)
         source["tracks"] = [{"name": label, "events": []}]

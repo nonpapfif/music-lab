@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> int:
             print(safe_message(error), file=sys.stderr)
             return 1
 
+    from acoustic.transcription_instruments import validate_transcription_choices
+    from rearrange_studio.service import DEFAULT_STEPS_PER_BEAT
+
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     pipeline = sub.add_parser("run", help="Analyze a recording and render the first lineup")
@@ -28,7 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.add_argument("output", type=Path, help="Session library directory")
     pipeline.add_argument("--profile", default="six-piece")
     pipeline.add_argument("--first-downbeat", type=float, help="First downbeat in source seconds")
-    pipeline.add_argument("--steps-per-beat", type=int, choices=(1, 2, 4), default=4)
+    pipeline.add_argument(
+        "--steps-per-beat", type=int, choices=(1, 2, 4), default=DEFAULT_STEPS_PER_BEAT
+    )
     pipeline.add_argument("--bpm", type=float)
     pipeline.add_argument("--meter", type=int, default=4)
     pipeline.add_argument(
@@ -84,6 +89,14 @@ def main(argv: list[str] | None = None) -> int:
     for name, (_, help_text) in COMMANDS.items():
         sub.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
+    try:
+        validate_transcription_choices(
+            tsumugi_guitar=args.tsumugi_guitar,
+            guitar_palm_mute=args.guitar_palm_mute,
+            guitar_pull_off=args.guitar_pull_off,
+        )
+    except ValueError as exc:
+        pipeline.error(str(exc))
     from acoustic.file_identity import file_sha256
     from acoustic.transcription_instruments import sw_guitar_stems
     from audio_transcription import inspect_stems

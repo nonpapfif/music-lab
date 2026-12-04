@@ -12,7 +12,7 @@ import soundfile as sf
 
 from acoustic.file_identity import file_sha256
 from acoustic.guitar_mix_decoder import decode_guitar_mix
-from acoustic.note_model import MARGIN, OUTPUT_FRAMES, BasicPitch
+from acoustic.note_model import MARGIN, OUTPUT_FRAMES, BasicPitch, NoteSpan
 from acoustic.transcription import GridTranscriber
 from acoustic.transcription_instruments import SW_FIXED_ID, SW_FIXED_SHA256, sw_guitar_stems
 from audio_transcription import inspect_stems
@@ -166,7 +166,6 @@ def test_mixed_admission_is_captured_before_live_release_refinement(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from acoustic import note_release
-    from acoustic.note_model import NoteSpan
 
     model = object.__new__(BasicPitch)
     activity = np.zeros((80, 88))
@@ -229,9 +228,9 @@ def test_grid_transcriber_uses_context_only_for_guitar() -> None:
     assert piano["model_notes"] == []
 
 
-@pytest.mark.parametrize("verified", [False, True])
+@pytest.mark.parametrize(("verified", "tsumugi"), [(False, False), (True, False), (True, True)])
 def test_analyzer_routes_only_verified_separation_to_guitar_decoder(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verified: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verified: bool, tsumugi: bool
 ) -> None:
     from acoustic import analyzer
 
@@ -241,6 +240,10 @@ def test_analyzer_routes_only_verified_separation_to_guitar_decoder(
     monkeypatch.setattr(analyzer, "MODEL", checkpoint)
     monkeypatch.setattr(analyzer, "BasicPitch", Mock(return_value=model))
     monkeypatch.setattr(analyzer, "add_string_evidence", Mock())
+    monkeypatch.setattr(analyzer, "validate_part_assets", Mock())
+    monkeypatch.setattr(
+        analyzer, "transcribe_part", Mock(return_value=[NoteSpan(64, 0.1, 0.5, 0.8)])
+    )
     paths = {}
     tone = 0.05 * np.sin(np.arange(44100) * (2 * np.pi * 110 / 44100))
     for stem in ("mix", "guitar", "bass"):
@@ -248,7 +251,7 @@ def test_analyzer_routes_only_verified_separation_to_guitar_decoder(
         wave = tone * (2 if stem == "mix" else 1)
         sf.write(path, np.column_stack((wave, wave)), 44100)
         paths[stem] = path
-    provenance = {
+    provenance: dict[str, Any] = {
         "model": {"id": "bs-roformer-sw-fixed-installed", "sha256": SW_FIXED_SHA256},
         "source_audio_sha256": file_sha256(paths["mix"]),
         "stems": {"guitar": {"sha256": file_sha256(paths["guitar"])}},
@@ -261,11 +264,17 @@ def test_analyzer_routes_only_verified_separation_to_guitar_decoder(
         backend="auto",
         stems={name: paths[name] for name in ("guitar", "bass")},
         guitar_mix_provenance=provenance if verified else None,
+        tsumugi_guitar=tsumugi,
     )
     tracks = {track["name"]: track for track in source["tracks"]}
-    assert [note["pitch"] for note in tracks["guitar"]["model_notes"]] == ([40] if verified else [])
+    assert [note["pitch"] for note in tracks["guitar"]["model_notes"]] == (
+        [64] if tsumugi else [40] if verified else []
+    )
     assert tracks["bass"]["model_notes"] == []
-    assert tracks["guitar"].get("guitar_from_mix", False) is verified
+    assert tracks["guitar"].get("guitar_from_mix", False) is (verified and not tsumugi)
+    if tsumugi:
+        assert tracks["guitar"]["transcription_backend"] == "tsumugi_and_spectrum"
+        assert tracks["guitar"]["sha256"] == provenance["stems"]["guitar"]["sha256"]
     assert "guitar_from_mix" not in tracks["bass"]
 
 
@@ -410,3 +419,55 @@ def test_studio_cli_imports_verified_bundle(
     source = json.loads(Path(result["source"]).read_text())
     track = next(t for t in source["tracks"] if t["name"] == "lead-guitar-1")
     assert [note["pitch"] for note in track["model_notes"]] == [40]
+    assert track["guitar_from_mix"] is True
+
+    if producer == "direct" and companions == ["bass"]:
+        from rearrange_studio.service import AnalysisOptions, StudioService
+
+        monkeypatch.setattr(analyzer, "validate_part_assets", Mock())
+        monkeypatch.setattr(
+            analyzer, "transcribe_part", Mock(return_value=[NoteSpan(64, 0.1, 0.5, 0.8)])
+        )
+        assert (
+            main(
+                [
+                    "run",
+                    str(mix),
+                    str(tmp_path / "library"),
+                    "--backend",
+                    "auto",
+                    "--bpm",
+                    "120",
+                    "--first-downbeat",
+                    "0",
+                    "--stem-bundle",
+                    str(manifest),
+                    "--tsumugi-guitar",
+                ]
+            )
+            == 0
+        )
+        key = json.loads(capsys.readouterr().out)["session"]
+        service = StudioService(tmp_path / "library")
+        try:
+            state = service.detail(key)
+            changed = next(t for t in state["document"]["tracks"] if t["name"] == "lead-guitar-1")
+            assert changed["sha256"] == track["sha256"]
+            assert changed["transcription_backend"] == "tsumugi_and_spectrum"
+            assert "guitar_from_mix" not in changed
+            service.reanalyze(
+                key,
+                state["revision"],
+                AnalysisOptions("auto", bpm=120, first_downbeat=0, tsumugi_guitar=False),
+            ).future.result(timeout=30)
+            revised = service.detail(key)
+            restored = next(
+                t for t in revised["document"]["tracks"] if t["name"] == "lead-guitar-1"
+            )
+            assert revised["status"] == "ready", revised["error"]
+            assert changed["sha256"] == restored["sha256"]
+            assert restored["guitar_from_mix"] is True
+            assert restored["transcription_backend"] == "basic_pitch_onnx_and_spectrum"
+            assert revised["steps_per_beat"] == revised["document"]["steps_per_beat"] == 4
+        finally:
+            service.jobs.close()

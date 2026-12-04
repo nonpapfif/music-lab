@@ -22,6 +22,10 @@ from the same environment. To keep a separate runtime-only environment, set
 `UV_PROJECT_ENVIRONMENT` to a different path before syncing or running it.
 
 Pass the library directory as the second argument to `studio run` to create a new session there.
+New sessions use four grid steps per beat by default in both the CLI and Studio service.
+Reanalysis retains the effective saved grid unless a new value is explicitly selected;
+an active prepared clock takes precedence over older contradictory session metadata.
+For direct acoustic analysis and experiment compatibility, the lower-level default remains two.
 
 | Task | Command and details |
 | --- | --- |
@@ -47,6 +51,10 @@ For the five-piece band, pass `--profile band-live` to the Studio run. The alloc
 reserves core parts, then covers additional source notes using available guitar,
 piano or synth capacity. See the [arrangement engine](docs/arrangement-engine.md)
 for its limits, source coverage cues and the offline MIDI benchmark.
+To experiment with shared core keyboard layers and canonical keyboard/synth alias allocation,
+copy a profile and set `"share_keyboard_layers": true` at its top level.
+Pass the copied JSON path to `--profile`. No bundled profile enables it; the earlier frozen
+MIDI comparison did not pass the coverage gates. Use it for review only.
 
 For the independent key-accuracy research harness and external results, see
 [key accuracy](research/key-accuracy.md).
@@ -72,9 +80,11 @@ tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/
 for the held-out precision and abstention rates. No default output changes.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
-harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and
-release estimator remain the default: the selector improved the independent MiniFreak
-render benchmark but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
+harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder
+(#40 admission with #47 release tracking) remains the default. A research replay of
+pre-#40 admission improved the eight-clip macro onset metric but regressed pooled onset
+and final guide accuracy on all 32 Slakh stems in aggregate. The selector improved onset F1 on new MiniFreak patches
+playing the tuning phrase, mostly by removing false notes, but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)
 for the split, commands, measured limitations and review status.
 The [guitar mixture benchmark](research/guitar-mix-notes.md) measures those
 raw notes after default guitar separation on controlled, independently annotated
@@ -84,9 +94,12 @@ The [live-condition benchmark](research/live-transcription.md) adds paired room,
 spill and codec ablations, and replays aligned cached separator outputs.
 
 For other synth material, `--synth-pitch-combined` selects a separate calibrated
-waveform/neural timing and register combiner with clip-level abstention. The independent
-118-item guard confirmation improved onset F1 (0.491 to 0.589) and conditional register
-MAE (2.870 to 2.546 semitones). It remains opt-in pending broader real-song verification. See [general synth pitch accuracy](research/general-synth-pitch.md).
+waveform/neural timing and register combiner with clip-level abstention. The historical
+118-item confirmation (reused phrases/generator) improved onset F1 (0.491 to 0.589), mostly
+through deleting notes; the shared-reference register interval crosses zero. Both opt-ins
+retain their original calibrated admission seed. See
+[general synth pitch accuracy](research/general-synth-pitch.md) and the
+[December 4 claim corrections](../docs/accuracy-claims-corrections.md).
 
 Guitar TAB keeps the allocated pitches and ties, then selects a continuous legal string/fret
 path. Model-assisted guitar analysis also saves candidate string probabilities when the local

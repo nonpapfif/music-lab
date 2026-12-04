@@ -159,12 +159,15 @@ def test_unfolded_repeat_schedule_places_odd_passage_at_recorded_candidate() -> 
     )
 
 
-def test_beat_only_onsets_are_metrical_ticks_and_physical_seconds() -> None:
-    audio = np.zeros(round(4.4 * RATE))
-    beats = [0, 0.5, 1, 1.5, 2, 2.6, 3.2, 3.8]
+@pytest.mark.parametrize("count", [7, 8])
+def test_beat_only_onsets_are_metrical_ticks_and_physical_seconds(count: int) -> None:
+    beats = [0, 0.5, 1, 1.5, 2, 2.6, 3.2, 3.8][:count]
+    audio = np.zeros(round((beats[-1] + 0.6) * RATE))
     _, _, _, _, bars = recording_grid(audio, 120, 4, 0, 2, {"beat_times": beats})
     source = {"tempo": 120, "steps_per_beat": 2, "timeline": bars}
-    tracks = [({"id": "Guitar", "instrument": "guitar"}, [[[57], []] * 4] * 2)]
+    tracks = [
+        ({"id": "Guitar", "instrument": "guitar"}, [[[57], []] * len(bar["beats"]) for bar in bars])
+    ]
     song = mido.MidiFile(file=BytesIO(midi(120, tracks, source=source)))
     tick = 0
     onsets = []
@@ -172,7 +175,8 @@ def test_beat_only_onsets_are_metrical_ticks_and_physical_seconds() -> None:
         tick += message.time
         if message.type == "note_on":
             onsets.append(tick / song.ticks_per_beat)
-    assert onsets == list(range(8))
+    assert onsets == list(range(count))
+    assert tick == count * song.ticks_per_beat
     seconds = 0.0
     elapsed = []
     for message in song:
@@ -180,6 +184,13 @@ def test_beat_only_onsets_are_metrical_ticks_and_physical_seconds() -> None:
         if message.type == "note_on":
             elapsed.append(seconds)
     assert elapsed == pytest.approx(beats, abs=1e-6)
+    assert song.length == pytest.approx(beats[-1] + 0.6, abs=1e-6)
+    xml = ET.fromstring(score_xml("Rubato", 120, tracks, [], source))
+    last = xml.findall("part/measure")[-1]
+    assert sum(int(n.findtext("duration", "0")) for n in last.findall("note")) == (
+        (count - 4) * 9600
+    )
+    assert (last.get("implicit") == "yes") == (count == 7)
 
 
 @pytest.mark.parametrize("prepared, redundant", [(False, False), (True, False), (False, True)])

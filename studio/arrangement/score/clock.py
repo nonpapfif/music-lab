@@ -14,12 +14,16 @@ class ScoreClock:
     cell_lengths: tuple[tuple[float, ...], ...]
     meters: tuple[int, ...] = ()
     swings: tuple[float, ...] = ()
+    declared_measures: tuple[bool, ...] = ()
 
     def meter(self, index: int) -> int:
         return self.meters[index] if self.meters else self.beats
 
     def swing(self, index: int) -> float:
         return self.swings[index] if self.swings else 0.5
+
+    def declared(self, index: int) -> bool:
+        return bool(self.declared_measures and self.declared_measures[index])
 
     @property
     def seconds_per_bar(self) -> tuple[float, ...]:
@@ -37,6 +41,7 @@ class ScoreClock:
         durations = []
         meters = []
         swings = []
+        declared = []
         previous = None
         for number, item in enumerate(timeline, 1):
             if not isinstance(item, dict) or item.get("bar") != number:
@@ -45,6 +50,10 @@ class ScoreClock:
             ratio = bar_swing(item, steps)
             meters.append(meter)
             swings.append(ratio)
+            declared.append(
+                item.get("beat_clock") == "declared"
+                and item.get("kind") not in ("pickup", "preroll")
+            )
             start, end = item.get("start"), item.get("end")
             if not isinstance(start, (float, int)) or not isinstance(end, (float, int)):
                 raise TypeError(f"timeline bar {number}: expected numeric start/end seconds")
@@ -89,7 +98,7 @@ class ScoreClock:
                 )
             )
             previous = end
-        return cls(beats, steps, tuple(durations), tuple(meters), tuple(swings))
+        return cls(beats, steps, tuple(durations), tuple(meters), tuple(swings), tuple(declared))
 
     def microseconds_per_beat(self, index: int, cell: int = 0) -> int:
         tempo = round(self.cell_lengths[index][cell] * self.steps * 1_000_000)

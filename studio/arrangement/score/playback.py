@@ -53,7 +53,8 @@ def midi(
         meter = clock.meter(index)
         if index and meter != clock.meter(index - 1):
             meter_changes.append((len(boundaries) - 1, meter))
-        partial = len(lengths) < meter * clock.steps
+        # An authored incomplete measure still consists of complete declared beats.
+        partial = len(lengths) < meter * clock.steps and not clock.declared(index)
         partial_time = 0.0
         bar_start = boundaries[-1]
         for cell, duration in enumerate(lengths):

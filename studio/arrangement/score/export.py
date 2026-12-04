@@ -127,6 +127,13 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
                     "independent effects are not auditioned."
                 )
             continue
+        if row.get("shared_layers") and not row.get("layer_performance"):
+            note = "; independent effects are not auditioned" if fx else ""
+            lines.append(
+                f"- Bar {bar}: {who} — {row['source_instrument']} is layered on the same "
+                f"{instrument} staff and shares the current tone{note}."
+            )
+            continue
         if isinstance(fx, dict):
             for cue in by_part.get((who, bar), []):
                 effect, value, unit, device = cue.effect, cue.value, cue.unit, cue.device
@@ -157,7 +164,14 @@ def cue_sheet(source: Record, decisions: list[Record], cues: list[EffectCue] | N
     return "\n".join(lines) + "\n"
 
 
-def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path) -> list[Record]:
+def export(
+    source: Record,
+    tracks: Tracks,
+    decisions: list[Record],
+    output: Path,
+    *,
+    share_layers: bool = False,
+) -> list[Record]:
     part_dir = output / "parts"
     part_dir.mkdir(exist_ok=True)
     target = output / "score.musicxml"
@@ -176,6 +190,7 @@ def export(source: Record, tracks: Tracks, decisions: list[Record], output: Path
                     decisions,
                     source,
                     part_only=prefix.parent == part_dir,
+                    share_layers=share_layers,
                 )
                 target.write_bytes(xml)
                 target = prefix.with_suffix(".pdf")

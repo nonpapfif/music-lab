@@ -107,6 +107,7 @@ def _timing(
                 or a["kind"] != b["kind"]
                 or a.get("beats_per_bar", meter) != b.get("beats_per_bar", meter)
                 or a.get("swing", 0.5) != b.get("swing", 0.5)
+                or a.get("beat_clock") != b.get("beat_clock")
                 or abs(a["start"] - b["start"]) > 1 / RATE
                 or abs(a["end"] - b["end"]) > 1 / RATE
                 or len(a["cell_starts"]) != len(b["cell_starts"])

@@ -41,7 +41,10 @@ def midi(
     elapsed = 0.0
     mapped = bool(
         source
-        and any("beats_per_bar" in bar or "swing" in bar for bar in source.get("timeline", []))
+        and any(
+            "beats_per_bar" in bar or "swing" in bar or bar.get("beat_clock") == "declared"
+            for bar in source.get("timeline", [])
+        )
     )
     tempo_changes: list[tuple[int, int]] = []
     meter_changes: list[tuple[int, int]] = []

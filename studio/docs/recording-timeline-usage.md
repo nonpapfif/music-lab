@@ -55,7 +55,10 @@ See the [section benchmark](../research/structure-accuracy.md) for the validated
   its beat and subdivision starts. Add `source.trim_offset_seconds` to convert a prepared
   timestamp to the original timeline. A declared map optionally appears in
   `timeline.meter_map`. Affected bars carry `beats_per_bar` (quarter-note numerator) and/or
-  `swing` (long-eighth fraction). When these fields are absent, the top-level meter and
+  `swing` (long-eighth fraction). Explicit beat-time maps also mark the bars
+  `beat_clock: "declared"`, preserving musical MIDI tick positions even when no meter
+  change is given. The recording endpoint closes the final authored beat.
+  When the meter and swing fields are absent, the top-level meter and
   straight subdivisions apply. Bar IDs and cell starts remain the authoritative rendered clock.
 - A spectral section candidate can contain `evidence.repeat_group`,
   `evidence.functional_label` and `evidence.functional_model_sha256`. The repeat group

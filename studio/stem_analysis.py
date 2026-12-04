@@ -144,11 +144,13 @@ def validate_timeline(timeline: Record, duration: float) -> None:
             raise ValueError(f"{label} must start at {previous_end} seconds to cover the audio")
         local_meter = bar_meter(bar, meter)
         bar_swing(bar, steps)
+        if "beat_clock" in bar and bar["beat_clock"] != "declared":
+            raise ValueError(f"{label}.beat_clock must be declared when present")
         for key in ("beats", "cell_starts"):
             points = bar.get(key)
             if not isinstance(points, list) or not points:
                 raise ValueError(f"{label}.{key} must be a nonempty array")
-            if "beats_per_bar" in bar or "swing" in bar:
+            if "beats_per_bar" in bar or "swing" in bar or "beat_clock" in bar:
                 limit = local_meter if key == "beats" else local_meter * steps
                 if len(points) > limit:
                     raise ValueError(f"{label}.{key} exceeds the declared meter")

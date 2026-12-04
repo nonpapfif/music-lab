@@ -366,6 +366,8 @@ Use a new output directory. Verify that the run contains eleven amp folders,
 55 nominal composite renders, 165 nominal and corrected per-crop metric rows,
 and the three Nolly Crunch repeat comparisons. The run preserves the original
 manifest timing status, source hashes, AU readbacks and executable hashes.
+Before fitting, each amp grid is checked against both recorded editor snapshots
+and the catalog identity, including the distinct Tim Crunch channels.
 AU knob values use the previously established nominal displayed-scale mapping;
 QC output in dB and AU output in percent are not equivalent units.
 

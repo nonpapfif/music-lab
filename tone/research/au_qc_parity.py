@@ -12,7 +12,7 @@ import numpy as np
 from pedalboard import load_plugin  # type: ignore[attr-defined]
 from pedalboard.io import AudioFile
 
-from quad_cortex.reamp_dataset import DIGITAL_ROUTE, AudioAsset, ReampDataset, sha256
+from quad_cortex.reamp_dataset import DIGITAL_ROUTE, AudioAsset, ReampDataset, inside, sha256
 from research.qc_reamp_au import COMPONENTS, render
 from research.qc_reamp_metrics import (
     RATE,
@@ -36,6 +36,12 @@ NAMES = {name.lower().replace(" ", "-"): name for name in NOLLY} | {
     "cory-snob": "Cory Wong The Amp Snob",
     "cory-funk": "Cory Wong D.I. Funk Console",
 } | TIM_CATALOG_NAMES
+EDITOR_NAMES = NAMES | {
+    "tim-roses": "Tim Henson Acoustic",
+    "tim-cherubs-i": "Tim Henson Crunch Ch1",
+    "tim-cherubs-ii": "Tim Henson Crunch Ch2",
+    "tim-pink": "Tim Henson Lead",
+}
 BYPASS = {"Nolly": 298, "Cory Wong": 299, "Tim Henson": 228}
 CENTERS = np.geomspace(80, 12000, 25)
 CENTERS = np.sqrt(CENTERS[:-1] * CENTERS[1:])
@@ -145,6 +151,23 @@ def qc_rows(dataset: ReampDataset, family: str, point: str) -> dict[str, str]:
                or row.capture.get("catalog_plugin") != expected_plugin
                or row.input_id != key for row, key in zip(rows, INPUTS, strict=True))):
         raise ValueError(f"Unexpected QC identity: {family}-{point}")
+    expected_channel = {"Crunch Amp Ch1": "Channel I", "Crunch Amp Ch2": "Channel II"}.get(
+        blocks[0].name
+    )
+    if expected_channel is not None and FAMILIES[family][3] != expected_channel:
+        raise ValueError(f"Unexpected AU channel identity: {family}-{point}")
+    for row in rows:
+        path = inside(dataset.root, row.capture["readback_receipt"])
+        if sha256(path) != row.capture["readback_receipt_sha256"]:
+            raise ValueError(f"Readback receipt hash mismatch: {row.id}")
+        receipt = json.loads(path.read_text())
+        for snapshot in ("before", "after"):
+            observed = receipt.get(snapshot)
+            if (not isinstance(observed, list) or len(observed) != 1
+                or not isinstance(observed[0], dict)
+                or observed[0].get("name") != EDITOR_NAMES[family]
+                or row.capture.get(snapshot) != observed):
+                raise ValueError(f"Unexpected QC editor identity: {row.id}/{snapshot}")
     return dict(blocks[0].parameters)
 
 
@@ -176,6 +199,7 @@ def run_family(
     family: str, results: list[dict[str, Any]], corrections: dict[str, Any],
     repeats: list[dict[str, Any]],
 ) -> None:
+    params_by_point = {point: qc_rows(dataset, family, point) for point in POINTS}
     name = plugin_for(family)
     component = COMPONENTS / f"Archetype {name} X.component"
     info = plistlib.loads((component / "Contents/Info.plist").read_bytes())
@@ -196,7 +220,7 @@ def run_family(
         return wave[start:start + dataset.inputs[key].frames]
 
     def load_point(point: str, blend: int | None = None) -> dict[str, Audio]:
-        params = qc_rows(dataset, family, point)
+        params = params_by_point[point]
         if family.startswith("nolly-"):
             settings = au_request(NAMES[family], params, base)
         else:

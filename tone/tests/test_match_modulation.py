@@ -1,5 +1,6 @@
 import unittest
 from collections.abc import Mapping
+from dataclasses import fields
 from functools import lru_cache
 
 import numpy as np
@@ -192,6 +193,9 @@ class ModulationMetricTest(unittest.TestCase):
         bare = measure(synth(), RATE, SPANS)
         with self.assertRaises(ValueError):
             metric.score(bare)
+        # Measured but without a held note: the full modulation penalty applies.
+        empty = ModulatedPhrase(**{f.name: getattr(bare, f.name) for f in fields(bare)})
+        self.assertAlmostEqual(metric.score(empty), metric._spectral(empty) + 0.5)
 
     def test_zero_weight_keeps_spectral_score(self) -> None:
         metric = PerceptualMetric(

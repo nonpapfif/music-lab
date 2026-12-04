@@ -27,6 +27,61 @@ Reanalysis retains the effective saved grid unless a new value is explicitly sel
 an active prepared clock takes precedence over older contradictory session metadata.
 For direct acoustic analysis and experiment compatibility, the lower-level default remains two.
 
+### Declared meter changes and swing
+
+The existing uniform grid remains the default. Use a JSON meter map to override it when a
+reference score or musician supplies the meter or swing. For example:
+
+```json
+{
+  "changes": [
+    {"measure": 81, "beats": 7},
+    {"measure": 88, "beats": 8},
+    {"measure": 89, "beats": 4}
+  ],
+  "swing": 0.6666666666666666
+}
+```
+
+```sh
+uv run --locked --no-dev python -m studio run recording.flac runs \
+  --backend dsp --bpm 124 --first-downbeat 0.756 --meter-map meter-map.json
+uv run --locked --no-dev python -m recording_timeline runs/prepared \
+  --title Example --input recording.flac --bpm 124 --first-downbeat 0.756 \
+  --steps-per-beat 4 --meter-map meter-map.json
+```
+
+The declarations above illustrate the printed meter schedule of Lion on the Shore. The
+downbeat and constant-tempo alignment are **provisional**, not verified timestamps.
+
+- `changes` is optional. Entries use strictly increasing, one-based musical measure numbers
+  **from the first downbeat**; pickups and preroll do not consume a measure in the map.
+  Each entry supplies 1–16 quarter-note beats until the next change. Before the first entry,
+  `--meter` (4 by default) applies. Only quarter-note denominator meters are supported.
+- `beat_times` is an optional complete, strictly increasing list of quarter-note beat
+  starts in retained/prepared audio seconds, beginning at the first downbeat. Do not include
+  the terminal audio end. This replaces the estimated beat clock, not the source audio;
+  omitted BPM is derived from median beat spacing. An explicit first downbeat must agree.
+  A meter schedule without timestamps uses the existing beat tracker or supplied BPM/downbeat.
+- `swing` is optional, a long-eighth fraction from 0.5 (straight) to 0.8. For 2:1 swing use
+  2/3. The grid requires two or four steps per beat; the four-step grid divides each of the
+  long and short eighths into two equal cells. Use two steps for an eighth-note-only score.
+  The printed notes retain conventional rhythmic values and the score marks the swing ratio.
+- Studio keeps the declaration in the session. In the service API,
+  `AnalysisOptions(meter_map=...)` supplies or replaces it for import/reanalysis; omission
+  retains the saved map and `{}` clears it. To import a prepared manifest, declare the map
+  when preparing that manifest rather than supplying competing timing arguments at import.
+  The prepared clock and per-bar fields are authoritative until the session is reanalyzed.
+- The timeline's existing contiguous bar IDs still include any pickup/preroll. These IDs
+  remain the numbers used in score parts and rehearsal cues. A one-bar pickup therefore
+  places musical measure 81 at generated bar 82. Confirm the relation to the printed score
+  before performing.
+
+The bar-specific grid drives note quantization, phrase padding, arrangement, MIDI, guide audio,
+MusicXML (including TAB XML), staff PDFs and TAB PDFs. Mixed-meter PDFs use extra space for long
+measures. This is a **declared** meter/swing feature, not automatic meter-change or swing
+recognition, and it does not make unreviewed note candidates performance-ready.
+
 | Task | Command and details |
 | --- | --- |
 | Prepare the recording and timeline | `uv run --locked --no-dev python -m recording_timeline runs/example --title Example --input /path/to/mix.wav`. See [timeline setup and bundle format](docs/recording-timeline.md) for the timeline-only environment and optional extras. |

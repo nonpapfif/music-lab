@@ -39,10 +39,39 @@ def midi(
     tempo_us = round(60_000_000 / tempo)
     boundaries = [0]
     elapsed = 0.0
-    for lengths in clock.cell_lengths:
-        for duration in lengths:
-            elapsed += duration
-            boundaries.append(round(elapsed * ticks * 1_000_000 / tempo_us))
+    mapped = bool(
+        source
+        and any("beats_per_bar" in bar or "swing" in bar for bar in source.get("timeline", []))
+    )
+    tempo_changes: list[tuple[int, int]] = []
+    meter_changes: list[tuple[int, int]] = []
+    last_tempo = None
+    for index, lengths in enumerate(clock.cell_lengths):
+        meter = clock.meter(index)
+        if index and meter != clock.meter(index - 1):
+            meter_changes.append((len(boundaries) - 1, meter))
+        partial = len(lengths) < meter * clock.steps
+        partial_time = 0.0
+        bar_start = boundaries[-1]
+        for cell, duration in enumerate(lengths):
+            if mapped:
+                us = tempo_us if partial else clock.microseconds_per_beat(index, cell)
+                if us != last_tempo:
+                    tempo_changes.append((len(boundaries) - 1, us))
+                    last_tempo = us
+                if partial:
+                    partial_time += duration
+                    boundaries.append(
+                        max(
+                            boundaries[-1] + 1,
+                            bar_start + round(partial_time * ticks * 1_000_000 / tempo_us),
+                        )
+                    )
+                else:
+                    boundaries.append(boundaries[-1] + ticks // clock.steps)
+            else:
+                elapsed += duration
+                boundaries.append(round(elapsed * ticks * 1_000_000 / tempo_us))
     song = mido.MidiFile(type=1, ticks_per_beat=ticks)
     melodic_channels = [*range(9), *range(10, 16)]
     pitched_counts: dict[int, int] = {}
@@ -68,7 +97,9 @@ def midi(
         if port:
             track.append(mido.MetaMessage("midi_port", port=port))
         if index == 0:
-            track.append(mido.MetaMessage("time_signature", numerator=clock.beats, denominator=4))
+            track.append(
+                mido.MetaMessage("time_signature", numerator=clock.meter(0), denominator=4)
+            )
         scheduled: list[tuple[int, int, Any]] = []
         events = sounding_events(player, bars, decisions or [], clock)
         previous = None
@@ -100,7 +131,16 @@ def midi(
                 ]
             )
         if index == 0:
-            scheduled.append((0, 2, mido.MetaMessage("set_tempo", tempo=tempo_us)))
+            scheduled.extend(
+                (step, 1, mido.MetaMessage("time_signature", numerator=meter, denominator=4))
+                for step, meter in meter_changes
+            )
+            if mapped:
+                scheduled.extend(
+                    (step, 2, mido.MetaMessage("set_tempo", tempo=us)) for step, us in tempo_changes
+                )
+            else:
+                scheduled.append((0, 2, mido.MetaMessage("set_tempo", tempo=tempo_us)))
         scheduled.append((len(boundaries) - 1, 4, mido.MetaMessage("end_of_track")))
         append_timed(
             track,

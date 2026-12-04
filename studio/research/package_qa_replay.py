@@ -9,6 +9,7 @@ from pathlib import Path
 
 import mido
 import soundfile as sf
+from pypdf import PdfReader
 
 from arrangement.allocation import arrange
 from arrangement.domain import (
@@ -20,8 +21,10 @@ from arrangement.domain import (
 )
 from arrangement.engine import render_arrangement
 from arrangement.percussion_parts import performed_bars
+from arrangement.playability import keybed_fits
 from arrangement.score.export import MACHINE_GUIDE_NOTICE
 from arrangement.score.markings import publish_score_chart
+from arrangement.score.tablature import empty_tab_warning
 from research.rehearsal_package import (
     copy_arrangement,
     proposed_cues_with_guide_notice,
@@ -68,6 +71,7 @@ def span_stats(variant: Path, review: Record) -> Record:
     spans: list[int] = []
     violations = []
     outside = 0
+    keybed_violations = []
     for index, player in enumerate(performing_parts(review["profile"]), 1):
         if not any(name == player["id"] for name, _ in assigned):
             continue
@@ -107,6 +111,8 @@ def span_stats(variant: Path, review: Record) -> Record:
                 if span > setup.max_key_span:
                     violations.append([player["id"], bar, tick, pitches])
                 outside += int(any(not setup.low <= pitch <= setup.high for pitch in pitches))
+                if not keybed_fits(pitches, setup):
+                    keybed_violations.append([player["id"], bar, tick, pitches])
     grid = [
         (cell, assigned[player, bar])
         for (player, bar), row in performed_bars(review["decisions"]).items()
@@ -121,6 +127,9 @@ def span_stats(variant: Path, review: Record) -> Record:
         "xml_max_span": max(spans, default=0),
         "xml_outside_declared_range": outside,
         "xml_violations": violations,
+        "xml_outside_keybed": len(keybed_violations),
+        "xml_keybed_violations": keybed_violations,
+        "grid_outside_keybed": sum(not keybed_fits(cell, setup) for cell, setup in grid),
         "grid_over_span": sum(
             setup.max_key_span is not None and span > setup.max_key_span
             for span, (_, setup) in zip(grid_spans, grid, strict=True)
@@ -151,16 +160,39 @@ def verify_chart(folder: Path) -> int:
     return len(chart)
 
 
-def replay_variant(variant: Path, output: Path) -> Record:
+def missing_empty_tab_warning(variant: Path, review: Record) -> bool:
+    """An unchanged legacy allocation may still have outdated notation exports."""
+    for index, player in enumerate(performing_parts(review["profile"]), 1):
+        if player["instrument"] not in {"guitar", "bass"}:
+            continue
+        xml = variant / "parts" / f"P{index}.tab.musicxml"
+        root = ET.parse(xml).getroot()
+        warning = empty_tab_warning(root, player["instrument"])
+        if warning and (
+            warning not in [word.text for word in root.findall(".//direction-type/words")]
+            or warning not in (variant / "cues.md").read_text()
+            or not any(warning in text for text in review.get("warnings", []))
+            or any(
+                warning not in page.extract_text()
+                for page in PdfReader(xml.with_suffix(".pdf")).pages
+            )
+        ):
+            return True
+    return False
+
+
+def replay_variant(variant: Path, output: Path, *, source_override: Record | None = None) -> Record:
     review = read(variant / "review.json")
-    source = read(variant / "source.json")
+    source = read(variant / "source.json") if source_override is None else source_override
     profile = review["profile"]
     before = physical(review["decisions"])
     decisions = arrange(source, profile)
     after = physical(decisions)
     changed = [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
     original = span_stats(variant, review)
-    if changed:
+    warning_missing = missing_empty_tab_warning(variant, review)
+    rendered = bool(changed) or warning_missing or source_override is not None
+    if rendered:
         # Render from the identical saved analysis; do not rerun model inference.
         resolved = source_for_delivery(source, variant)
         report = render_arrangement(resolved, profile, output)
@@ -181,9 +213,13 @@ def replay_variant(variant: Path, output: Path) -> Record:
             "grid_over_span",
             "xml_outside_declared_range",
             "grid_outside_declared_range",
+            "xml_outside_keybed",
+            "grid_outside_keybed",
         )
     ):
         raise ValueError(f"MiniFreak is still outside the playable limits: {output}")
+    if missing_empty_tab_warning(output, report):
+        raise ValueError(f"Missing all-rest TAB warning: {output}")
     receipt = score_receipt(output)
     chart_rows = verify_chart(output)
     wav = sf.info(output / "guide.wav")
@@ -200,7 +236,8 @@ def replay_variant(variant: Path, output: Path) -> Record:
         "source_sha256": digest(variant / "source.json"),
         "review_sha256": digest(variant / "review.json"),
         "profile_sha256": digest(variant / "profile.json"),
-        "rendered": bool(changed),
+        "rendered": rendered,
+        "missing_empty_tab_warning_before": warning_missing,
         "changed_player_bars": sorted([list(key) for key in changed]),
         "before": original,
         "after": spans,

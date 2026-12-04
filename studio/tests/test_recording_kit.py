@@ -50,7 +50,7 @@ def fixture(root: Path) -> None:
         writer.writerow(["m01", "hw", "validation", "yes", "10", "fixture.mnfx"])
         writer.writerow(["m01", "v", "validation", "no", "0", ""])
     (root / "patches/fixture.mnfx").write_bytes(b"synthetic fixture patch")
-    sf.write(root / "captures/g01--di.wav", np.zeros(3 * 8000), 8000)
+    sf.write(root / "captures/g01--di.wav", np.zeros(4 * 8000), 8000)
     sf.write(root / "captures/m01--hw.wav", np.zeros(6 * 8000), 8000)
     # This deliberately unreadable item must never be parsed in the validation split.
     (root / "captures/g01--qc.wav").write_bytes(b"holdout")
@@ -151,3 +151,112 @@ def test_empty_confirmed_guitar_template_is_pending(tmp_path: Path) -> None:
     note = guitar_reference(label, 120, 4)[0]
     assert note["start"] == pytest.approx(1 / 3)
     assert note["end"] == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("duration", [6.0, 3.8])
+def test_wrong_bounce_interval_is_pending(tmp_path: Path, duration: float) -> None:
+    root = tmp_path / "kit"
+    fixture(root)
+    sf.write(root / "captures/g01--di.wav", np.zeros(round(duration * 8000)), 8000)
+    frozen = freeze(root, tmp_path / "run", "validation", ["default"])
+    assert [item["id"] for item in frozen["items"]] == ["m01--hw"]
+    issue = frozen["pending"][0]
+    assert issue["id"] == "g01--di"
+    assert f"Capture duration {duration:.3f} s; expected 4.000 s" in issue["reason"]
+    assert "exclude the count-in" in issue["reason"]
+
+
+def test_missing_optional_technique_and_bad_required_field(tmp_path: Path) -> None:
+    root = tmp_path / "kit"
+    fixture(root)
+    label = root / "labels/g01.csv"
+    label.write_text("beat,duration_beats,string,fret,technique\n0,1,6,0\n")
+    frozen = freeze(root, tmp_path / "valid", "validation", ["default"])
+    assert frozen["items"][0]["reference"][0]["kinds"] == []
+    label.write_text("beat,duration_beats,string,fret,technique\n0,1,6\n")
+    frozen = freeze(root, tmp_path / "invalid", "validation", ["default"])
+    assert [item["id"] for item in frozen["items"]] == ["m01--hw"]
+    assert frozen["pending"][0]["id"] == "g01--di"
+    assert "Invalid TAB event" in frozen["pending"][0]["reason"]
+
+
+def test_corrupt_midi_does_not_discard_guitar(tmp_path: Path) -> None:
+    root = tmp_path / "kit"
+    fixture(root)
+    (root / "midi/m01.mid").write_bytes(b"MThd\x00\x00\x00\x06\x00")
+    frozen = freeze(root, tmp_path / "run", "validation", ["default"])
+    assert [item["id"] for item in frozen["items"]] == ["g01--di"]
+    assert frozen["pending"][0]["id"] == "m01--hw"
+    assert "Invalid MIDI label" in frozen["pending"][0]["reason"]
+
+
+@pytest.mark.parametrize("source", ["kit", "metadata"])
+def test_unknown_split_rejected_before_any_capture_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    root = tmp_path / "kit"
+    fixture(root)
+    if source == "kit":
+        path = root / "kit.json"
+        spec = json.loads(path.read_text())
+        spec["takes"][-1]["conditions"]["v"] = "validaton"
+        path.write_text(json.dumps(spec))
+    else:
+        path = root / "capture-notes.csv"
+        path.write_text(path.read_text().replace("g01,qc,holdout", "g01,qc,holodut"))
+
+    def unexpected_read(*args: object, **kwargs: object) -> None:
+        pytest.fail("Split preflight must precede WAV inspection")
+
+    monkeypatch.setattr(sf, "info", unexpected_read)
+    with pytest.raises(ValueError, match="Unknown .* split"):
+        freeze(root, tmp_path / "run", "validation", ["default"])
+    assert not (tmp_path / "run").exists()
+
+
+def test_versioned_plan_reserves_whole_performance_and_pickup(tmp_path: Path) -> None:
+    root = tmp_path / "kit"
+    fixture(root)
+    path = root / "kit.json"
+    spec = json.loads(path.read_text())
+    spec.update(schema_version=1, reserved_pickups=["P5"])
+    take = spec["takes"][0]
+    take["pickup"] = "P5"
+    path.write_text(json.dumps(spec))
+    with pytest.raises(ValueError, match="complete performance in one split"):
+        freeze(root, tmp_path / "cross-split", "validation", ["default"])
+
+    metadata = root / "capture-notes.csv"
+    take["conditions"]["qc"] = "validation"
+    path.write_text(json.dumps(spec))
+    metadata.write_text(metadata.read_text().replace("g01,qc,holdout", "g01,qc,validation"))
+    with pytest.raises(ValueError, match="Reserved pickup"):
+        freeze(root, tmp_path / "pickup", "validation", ["default"])
+
+    take["pickup"] = "P1"
+    path.write_text(json.dumps(spec))
+    with metadata.open(newline="") as handle:
+        reader = csv.DictReader(handle)
+        rows = list(reader)
+        fields = [*(reader.fieldnames or []), "setup"]
+    rows[0]["setup"] = "P5"
+    with metadata.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(ValueError, match="Reserved pickup"):
+        freeze(root, tmp_path / "actual-pickup", "validation", ["default"])
+
+    take["conditions"] = {"di": "holdout", "qc": "holdout"}
+    path.write_text(json.dumps(spec))
+    metadata.write_text(
+        metadata.read_text()
+        .replace("g01,di,validation", "g01,di,holdout")
+        .replace("g01,qc,validation", "g01,qc,holdout")
+    )
+    # Both reserved WAVs and their shared label are deliberately malformed.
+    (root / "captures/g01--di.wav").write_bytes(b"holdout")
+    (root / "labels/g01.csv").write_text("holdout")
+    frozen = freeze(root, tmp_path / "run", "validation", ["default"])
+    assert [item["id"] for item in frozen["items"]] == ["m01--hw"]
+    assert "g01" not in (tmp_path / "run/FROZEN.json").read_text()

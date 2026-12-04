@@ -207,7 +207,9 @@ clicks and MIDI from `kit.json` in a fresh kit directory with the declared sourc
 they refuse to overwrite existing assets.
 
 Capture names are `captures/<id>--di.wav`, `--qc.wav`, `--hw.wav`, and `--v.wav`.
-The first sample is the excerpt's first beat after the count-in. The label file for a guitar
+The first sample is the excerpt's first beat after the count-in. The WAV must contain exactly
+the declared excerpt duration plus two seconds of tail, within ±50 ms. The scorer reports
+an incorrect bounce interval as pending instead of aligning it to predictions. The label file for a guitar
 take is `labels/<id>.csv`, one row per pitched note using zero-based quarter-note `beat`,
 `duration_beats`, string (1 high E through 6 low E), fret (0–21), and optional
 space-separated `technique`. Use fractional beat numbers for swing or subdivisions.
@@ -221,14 +223,21 @@ transport latency in milliseconds (zero after compensation), not patch attack ti
 A QC recording must reuse its confirmed DI, and matched hardware/V patch pairs use
 the same exported patch file under `patches/`.
 
-The default validation split skips the entire ZERO song and every 7F/7G QC capture.
+The default validation split reserves both DI and QC for all five guitar takes involving
+P5, ZERO or scenes 7F/7G (18 validation captures, 10 reserved). The versioned kit keeps
+each complete performance in one split and rejects validation using a declared or recorded
+reserved pickup. Record the actual DI pickup code in the metadata `setup` field.
+All allocation and metadata split names are checked before any WAV or label is read.
+Unversioned historical synthetic diagnostic fixtures retain their original split layout.
 The separately explicit `--split holdout` is reserved for later authorized confirmation.
 The command freezes audio/label/patch identities before inference, uses the same
 Studio default raw analysis and actual exported TAB path as real-gt, and optionally
 compares the ranker and combined synth decoder on each identical capture.
 It writes `FROZEN.json`, `PROVENANCE.json`, `REPORT.md`, `results.json` and per-item
 analysis/TAB receipts. Successful complete selected input exits 0; incomplete or failed
-items are listed and exit 2. The report compares one-to-one 50 ms onset and 50-cent pitch,
+items, including malformed TAB/MIDI or incorrect bounce lengths, are listed and exit 2
+while valid captures continue. An invalid split or split mismatch rejects the manifest
+before inference. The report compares one-to-one 50 ms onset and 50-cent pitch,
 max(50 ms, 20% duration) gate-offset, exact string/fret, printed palm-mute and technique
 reachability. The timing labels are the declared score/MIDI clock with a fixed
 recorded latency adjustment, not separately measured guitar acoustic attack or release.

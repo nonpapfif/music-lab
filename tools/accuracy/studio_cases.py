@@ -204,7 +204,8 @@ def invalid_keyboard_span(notes, setup_record):
         and setup_record[key].strip().casefold() in {"minifreak", "arturia minifreak"}
         for key in ("model", "equipment")
     )
-    return bool(notes and named_minifreak and max(notes) - min(notes) > 36)
+    # The 37-key MiniFreak starts on C and shifts only in whole octaves.
+    return bool(notes and named_minifreak and max(notes) > min(notes) // 12 * 12 + 36)
 
 
 def score_physical_violations(rows, profile):

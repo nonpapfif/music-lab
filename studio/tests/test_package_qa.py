@@ -5,6 +5,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import mido
+import pytest
 
 from arrangement.allocation import arrange, parts
 from arrangement.domain import InstrumentSetup, Record
@@ -14,6 +15,8 @@ from arrangement.score.clock import ScoreClock
 from arrangement.score.export import cue_sheet, score_xml
 from arrangement.score.markings import chord_chart
 from arrangement.score.performance import sounding_events
+from rearrange_studio.workflow import arrange as arrange_variant
+from research.package_qa_replay import verify_chart
 from research.rehearsal_package import copy_arrangement, proposed_cues_with_guide_notice
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,7 +107,7 @@ def test_span_only_limits_named_setup_and_shared_sounding_cells() -> None:
     assert anchor["cells"][2] == [45]
 
 
-def test_kanden_bar5_per_stem_chord_in_score_and_chart() -> None:
+def test_kanden_bar5_per_stem_chord_in_score_and_chart(tmp_path: Path) -> None:
     # The first ensemble event is bar 6; a qualifying guitar triad occurs in bar 5, step 12.
     source: Record = {
         "title": "Kanden QA excerpt",
@@ -122,7 +125,15 @@ def test_kanden_bar5_per_stem_chord_in_score_and_chart() -> None:
     chart = chord_chart(source)
     assert "| 5 | 12 | Abm | per-stem |" in chart
     assert "| 6 | 0 | Abm | ensemble |" in chart
-    assert "Bar 5: step 13: Abm (estimate)" in cue_sheet(source, [])
+    cues = cue_sheet(source, [])
+    assert "Bar 5: step 13: Abm (estimate)" in cues
+    (tmp_path / "cues.md").write_text(cues)
+    chart_path = tmp_path / "chord-chart.md"
+    chart_path.write_text(chart)
+    assert verify_chart(tmp_path) == 2
+    chart_path.write_text(chart.replace("| 5 | 12 | Abm | per-stem |\n", ""))
+    with pytest.raises(ValueError, match="Chart and score cues disagree"):
+        verify_chart(tmp_path)
     profile = keys_profile(synth=False)
     rows = arrange(source, profile)
     xml = ET.fromstring(
@@ -164,6 +175,19 @@ def test_zero_copied_manifest_resolves_original_media_and_preserves_resume(tmp_p
     assert json.loads(producer.read_text()) == source
     assert json.loads(review.read_text())["source"] == source
     assert (original / source["mix_path"]).resolve().is_file()
+    # Re-render the original session using the documented saved-variant workflow.
+    state = {
+        "source": "variant/source.json",
+        "revision": 1,
+        "analysis_id": "analysis",
+        "arrangements": [],
+    }
+    resumed = arrange_variant(original.parent, state, keys_profile(synth=False))
+    resumed_path = original.parent / resumed["source"]
+    resumed_source = json.loads(resumed_path.read_text())
+    assert (resumed_path.parent / resumed_source["mix_path"]).resolve() == audio / "mix.flac"
+    assert resumed["arrangements"][0]["analysis_id"] == "analysis"
+    assert json.loads(producer.read_text()) == source
 
 
 def test_sleepwalk_intro_machine_guide_notice(tmp_path: Path) -> None:

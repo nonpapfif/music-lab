@@ -134,12 +134,10 @@ class BasicPitch:
         guitar_from_mix: bool = False,
     ) -> list[NoteSpan]:
         activity, attacks, sample_step = self._activations(x)
+        # Instrument settings were selected before scoring held-out examples.
         if family == "guitar":
             settings = (0.47, 0.70, 7)
-        elif family == "brass" or (
-            family == "synth" and (self.synth_pitch_ranker or self.synth_pitch_combined)
-        ):
-            # Keep the admission distribution used to calibrate the opt-in pitch heads.
+        elif family in {"synth", "brass"}:
             settings = (0.20, 0.70, 10)
         elif family in {"other", "strings", "woodwind"}:
             settings = (0.15, 0.70, 15)

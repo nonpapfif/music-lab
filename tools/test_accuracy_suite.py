@@ -256,6 +256,66 @@ class RegressionGateTest(unittest.TestCase):
             changes = baseline_changes(*entries, root)
             self.assertEqual(changes["probe"]["receipt_successors"], new.receipt_successors)
 
+    def test_raw_bass_is_reported_but_only_folded_metrics_gate(self):
+        from accuracy_suite import RAW_BASS_DIAGNOSTICS, gated_metrics
+
+        rows = {
+            name: {"expected": 1.0, "actual": 0.0, "expected_n": 1, "actual_n": 1}
+            for name in RAW_BASS_DIAGNOSTICS
+        }
+        folded = "slakh/bass/folded_onset_f1"
+        rows[folded] = {"expected": 0.9, "actual": 0.8, "expected_n": 1, "actual_n": 1}
+        unrelated = "guitarset/guitar/onset_f1"
+        rows[unrelated] = dict(rows[folded])
+        self.assertEqual(set(gated_metrics("transcription-gt", rows)), {folded, unrelated})
+        self.assertEqual(gated_metrics("tsumugi", rows), rows)
+
+    def test_default_bass_folded_slice_scores_pitch_class_and_timing(self):
+        from accuracy.studio_cases import folded_raw_metrics
+
+        reference = [{"pitch": 52, "start": 0.1, "end": 0.8}]
+        estimate = [{"pitch": 40, "start": 0.1, "end": 0.8}]
+        metrics_module = types.ModuleType("research.transcription_gt.metrics")
+
+        def score(ref, est):
+            self.assertEqual(ref, [{"pitch": 4, "start": 0.1, "end": 0.8}])
+            if est:
+                self.assertEqual(est, ref)
+            value = dict.fromkeys(("precision", "recall", "f1"), float(bool(est)))
+            return {"onset": value, "offset": value}
+
+        metrics_module.score = score
+        with patch.dict(sys.modules, {metrics_module.__name__: metrics_module}):
+            expected = folded_raw_metrics(reference, estimate)
+            actual = folded_raw_metrics(reference, [])
+        self.assertEqual(
+            set(expected),
+            {
+                f"folded_{stage}_{key}"
+                for stage in ("onset", "offset")
+                for key in ("precision", "recall", "f1")
+            },
+        )
+        self.assertEqual(set(expected.values()), {1.0})
+        self.assertEqual(
+            len(
+                regressions(
+                    aggregate(
+                        [
+                            {
+                                "cohort": "slakh/bass",
+                                "id": "clip",
+                                "expected": expected,
+                                "actual": actual,
+                            }
+                        ]
+                    ),
+                    {},
+                )
+            ),
+            6,
+        )
+
     def test_bass_folded_metrics_detect_empty_estimate_with_valid_route(self):
         from accuracy.tsumugi_cases import folded_metrics, octave_fold, specialist_metrics
 

@@ -54,6 +54,20 @@ AREAS = {
     "tsumugi": ("studio", "tsumugi_cases", "tsumugi"),
 }
 HEAVY_AREAS = {"tsumugi"}
+# PR 71 outputs the sounding register while these historical Slakh labels are
+# octave-shifted. Keep their raw scores in the receipt/change report, but use
+# the independently frozen folded precision/recall/F1 as the accuracy gates.
+RAW_BASS_DIAGNOSTICS = {
+    f"slakh/bass/{stage}_{metric}"
+    for stage in ("onset", "offset")
+    for metric in ("precision", "recall", "f1")
+}
+
+
+def gated_metrics(area, metrics):
+    if area == "transcription-gt":
+        return {name: value for name, value in metrics.items() if name not in RAW_BASS_DIAGNOSTICS}
+    return metrics
 
 
 def require_heavy_lock(data):
@@ -123,7 +137,8 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         }
         if recorded != computed:
             raise ValueError("Recorded baseline summary does not match the frozen item metrics")
-    failures = regressions(metrics, entry["noise"] if entry else {})
+    gates = gated_metrics(area, metrics)
+    failures = regressions(gates, entry["noise"] if entry else {})
     invariants = (
         invariant_failures(area, rows) + new_coverage_failures(previous, rows) if refresh else []
     )
@@ -146,6 +161,11 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         "injected": inject,
         "seconds": time.monotonic() - start,
         "metrics": metrics,
+        **(
+            {"diagnostic_metrics": sorted(metrics.keys() - gates.keys())}
+            if metrics.keys() - gates.keys()
+            else {}
+        ),
         "items": rows,
         "failures": failures,
         "inputs": context.hashes,

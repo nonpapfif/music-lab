@@ -4,7 +4,7 @@
 
 The offline suite protects the frozen accuracy gains first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage also extends through PR #66, with reviewed compatibility receipts for PR #67 on master after #68. It measures current production code with the same
+revision in the lock. Coverage extends through PR #66, with reviewed compatibility receipts for PR #67 and the PR #71 bass decoder on master after #71. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -52,7 +52,7 @@ and external calibration models used. They are intentionally stored on the SSD.
 
 | Area | Full registered cases and evidence | Executed path |
 | --- | --- | --- |
-| transcription-gt | GuitarSet 80, Slakh guitar 50, bass 49, keys/organ 38; `transcription-gt/*-manifest.json` | Actual Basic Pitch CPU inference and raw one-to-one transcription scoring. Synth's post-PR #47 raw ground truth is covered below. |
+| transcription-gt | GuitarSet 80, Slakh guitar 50, bass 49, keys/organ 38; `transcription-gt/*-manifest.json` | Actual Basic Pitch CPU inference and one-to-one transcription scoring. Bass uses the additional octave-folded precision, recall and F1 floors; raw-label metrics remain historical diagnostics. Synth's post-PR #47 raw ground truth is covered below. |
 | score-loss | Grid4: 80 human GuitarSet, 20 Slakh guitar, 20 bass, 38 keys and 32 synth; explicit grid2: 80 GuitarSet. `score-loss/round2/review-fix`, `score-loss/re-review-final` | Re-arrange the hash-checked, already-transcribed source at the original grid using both stock profiles; score emitted guide MIDI and independently audit physical shapes. |
 | arrangement-cover | 24 Slakh passages; `score-loss/round2/review-fix/mixed-final` | Re-run the real difficulty-evidence, core-first coverage path. Score core/non-band matches, transitions, F1 and constraints. The updated baseline is after PR #46, not PR #38's superseded old-field result. |
 | tempo-key | 460 raw held-out clips (GTZAN 240, GuitarSet 120, GiantSteps 100), 10 frozen stem-evidence clips in eight configurations, 22 regional clips; `tempo-key/key-only` | Current global key candidate path, including abstention, exact and MIREX weighted scores. Full mode additionally replays the frozen stem and regional research configurations. PR #39 stopped the separate tempo experiments. |
@@ -106,6 +106,20 @@ schedule under `receipt_successors`; the adapter checks independently that only
 the documented global-fallback schedule and its score key signatures changed.
 The live replay also checks the original ensemble chord evidence.
 
+PR #71 changed the default bass decoder to 0.47/0.70/10 with octave
+collapse. The old 49-stem Slakh bass cohort now gates octave-folded
+precision, recall and F1 for onset and offset. The raw-label metrics
+are retained for historical inventory and diagnostic comparison, not
+interpreted as the sounding-pitch accuracy of the new decoder. The
+folded expectations are reconstructed from the original hash-pinned
+activations using PR #71's independent fixed candidate; 45 of 49 also
+exactly reproduce the PR #71 verified sounding-register predecessor.
+The remaining four retain folded scoring rather than a guessed octave.
+The saved song-agent live bundle bass note count successor is independently
+projected on the same source (21 → 8), so its count equality gate is not
+lowered. Tsumugi's on arm is unchanged; its paired gain is measured against
+the improved default and may legitimately decrease.
+
 The Slakh bass samples generally sound an octave below written MIDI labels.
 The bass stock raw Tsumugi onset/offset F1 remains zero on those labels, while
 the octave-folded gate preserves exact pitch-class and onset/offset timing
@@ -114,7 +128,7 @@ and labels modulo 12 without fitting a register shift to predictions, so a
 missing or wrong-note specialist output fails accuracy even if routing is
 correct. It does not establish octave accuracy.
 
-MiniFreak parameter recovery in the unmerged synth-search experiment, novel separation
+Adaptive MiniFreak matching and Mantra harmony opt-ins (#69/#70), fresh PR #68 guitar tone matching, novel separation
 outputs, matched plugin state generation, and real-world listening/hardware are not
 gated. #57 label/alias equivalence remains directly covered by the prior alias area.
 

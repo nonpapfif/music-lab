@@ -113,13 +113,14 @@ From `studio/`, install the [Python development dependencies](studio/usage.md#de
 and run `make check` for the offline tests and static checks.
 
 The optional [local accuracy suite](docs/accuracy-suite.md) measures the frozen December 3
-held-out cohorts against their recorded baselines. It uses the existing installed environments
+benchmark cohorts against their recorded baselines. These include reused test splits and
+training-overlapping data; see the [December 4 claim corrections](docs/accuracy-claims-corrections.md). It uses the existing installed environments
 and external SSD evidence, never downloads data or refits a model, and exits nonzero on a
 regression, missing input, or failed benchmark. Run from the root:
 
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
 python3 -B tools/accuracy_suite.py                 # deterministic fast subset
-python3 -B tools/accuracy_suite.py --full          # complete registered held-out cohorts
+python3 -B tools/accuracy_suite.py --full          # complete registered cohorts
 python3 -B tools/accuracy_suite.py --area synth-duration
 ```

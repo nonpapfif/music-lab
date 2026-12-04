@@ -59,3 +59,8 @@ within 50 ms and integer MIDI pitch (no offset requirement). Band-live evaluatio
 reports pitch-class matching because legal arrangements may change octave. Unknown residual
 estimates never receive exact-family credit. The benchmark checks physical staff attacks and
 guitar/piano core retention, not a human-performed live sound or actual rehearsals.
+
+**Correction (2026-12-04; [#54](../../../docs/accuracy-claims-corrections.md#pr-54)).** Actual
+model-separated mixed audio is synthetic Slakh virtual-instrument audio with simulated live
+conditions. No real backing vocals or human-performed recordings were tested. The 8/24 split checks
+hold; F1 claims were not re-run in the validity re-audit.

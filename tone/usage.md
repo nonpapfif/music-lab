@@ -57,10 +57,11 @@ improve, so this is an explicit option rather than a default change. The manifes
 `ranking_score` and `factory_ranking`; fine search, original `score`, its components and
 reload validation remain unchanged.
 
-The separated-reference experimental ranker is an explicit option. The independent
-216-query test tied the baseline in top-1 retrieval (173/216); top-5 increased
-from 195 to 197 and seed parameter MAE decreased from 0.20840 to 0.19859.
-The paired top-1 interval includes zero, so the baseline remains the default. Pass the raw `synth.wav`
+The separated-reference experimental ranker is an explicit option. The historical
+216-query test (72 presets) tied the baseline in top-1 retrieval (173/216);
+top-5 195 to 197 and seed MAE 0.20840 to 0.19859 are not distinguishable
+from no change. The paired re-audit found 11 top-1 gains and 11 losses, but a separate
+saved-column discrepancy is unresolved. The default-change gate failed. Pass the raw `synth.wav`
 as the reference and provide all nine other model outputs (the same native sample rate,
 stereo channels, sample count, timeline, and unchanged relative gains). Native Mega53
 44.1 kHz WAVs can be supplied directly; the matcher resamples all ten to the 48 kHz
@@ -172,6 +173,12 @@ An isolated 6 dB quiet reload remains nearly undetectable (99.747% to 99.949% si
 misses), and two unchanged partitions of one preset newly failed. The exact earlier Celestial
 ordered failure was not reproduced. The measured improvement is a reduction in partition
 sensitivity, not a proven reduction in the observed ordered failure rate.
+
+The [re-audit](../docs/accuracy-claims-corrections.md#pr-42) found all false failures
+on 34 variable presets (151 to 90 / 8,568 partitions), with five accounting for 54 of the
+61 removed failures. Four live rechecks passed unchanged reloads and detected roughly
+6 dB volume edits under both rules; none reproduced a false failure, so only the
+partition recompute supports the reduction.
 
 Use a new output directory when repeating a run. The reusable local cache keys raw renders by
 preset hash, edits, MIDI hash, plugin build, renderer revision, and render settings. The matcher

@@ -92,7 +92,8 @@ GuitarSet is human-performed acoustic guitar with hexaphonic-pickup-derived anno
 not a commercial electric guitar stem. Slakh is synthesized from MIDI and certain bass
 patches sound an octave below the original MIDI. These public corpora may overlap model
 training data; the tuning/test split is held out from **threshold selection**, not guaranteed
-held out from model training. Basic Pitch documents both GuitarSet and Slakh in training;
+held out from model training. Basic Pitch's [paper](https://arxiv.org/abs/2203.09893), Table 1, documents
+both GuitarSet and Slakh in training (GuitarSet approximately 90%; exact test membership unpublished);
 Tsumugi and MuScriptor both disclose Lakh MIDI training ancestry (Slakh's composition source).
 Exact membership in these held-out items is unknown, so the public-corpus results are retrospective.
 The controlled separated condition below retains the original
@@ -110,7 +111,10 @@ source. The new default audio transcription deliberately changes note candidates
 existing profiles' arrangement exports. The independent review confirmed fixed-source
 equivalence (26 byte-identical non-PDF artifacts and 10 PDFs with identical decoded page content);
 33 of 38 exports changed on the six-piece default audio run. The held-out note accuracy evidence
-supports this intentional decoder change, not an assertion of general arranged-score quality.
+supports guitar threshold changes, not an assertion of general synth or arranged-score quality.
+The original synth gain on Slakh did not transfer to content-new synth clips. The default
+synth admission is restored to pre-#40 thresholds, with #47 release refinement kept.
+The two calibrated pitch opt-ins retain #40 admission.
 
 Model eligibility and decoder selection both use transcription aliases, including lead-guitar,
 rhythm-guitar, synth-lead, synth-pad and cataloged keyboard labels. The arrangement family and
@@ -166,7 +170,7 @@ configuration or item order. Its cache verifies both the model hash and the inpu
 The independent review generated 20 new SoundFont performances after checkpoint publication,
 freezing labels and waveforms before inference, and separated ten mixtures made from the
 first performance of every patch. Macro onset+pitch / onset+offset F1, current Basic Pitch
-master `8dc32be` versus stock Tsumugi:
+master `8dc32be` (historical comparator, before the synth admission rollback) versus stock Tsumugi:
 
 | Condition | Clips | Basic Pitch | Tsumugi |
 | --- | ---: | ---: | ---: |
@@ -176,6 +180,21 @@ master `8dc32be` versus stock Tsumugi:
 | Separated piano/organ | 4 | 0.475/0.060 | 0.585/0.540 |
 | Isolated acoustic guitar | 4 | 0.924/0.502 | 1.000/1.000 |
 | SW-separated guitar | 2 | 0.796/0.515 | 0.910/0.868 |
+
+The [December 4 re-audit](../../../docs/accuracy-claims-corrections.md#pr-66) found a
+weaker historical Basic Pitch comparator for synth: raw decoder onset F1 falls from
+0.838 to 0.794 with #40 admission. Restoring admission and retaining #47 release refinement
+produces 0.841/0.311, against the historical Tsumugi 0.982/0.946. The new GM SoundFont
+render domain resembles Tsumugi's training-render domain. Reproduce the independent
+Basic Pitch check with the same frozen panel (new output file):
+
+```sh
+"$A/.venv/bin/python" -m research.transcription_gt.synth_default_panel \
+  "$E/review/7056648/fresh/frozen.json" /path/to/new-result.json
+```
+
+The historical tables retain their frozen numbers. No separated-panel rerun was done for
+the restored default.
 
 All four isolated synth patches improved on both metrics; one church-organ patch regressed
 in onset F1 (0.344 to 0.181). The new sequences reduce composition overlap risk but two
@@ -228,3 +247,8 @@ real-worker smoke tests exactly reproduce the stock benchmark candidate lists.
 MuScriptor remains research-only because its broader isolated results and duration
 tradeoffs do not support replacing the product choices. No default stem or note
 decoder is changed by the follow-up.
+
+**Correction (2026-12-04; [#40](../../../docs/accuracy-claims-corrections.md#pr-40),
+[#66](../../../docs/accuracy-claims-corrections.md#pr-66)).** GuitarSet local test items likely
+overlap Basic Pitch training; Slakh test membership is unresolved and one validation/test pair
+shares an MSD song. GuitarSet and Slakh test sets were reused across rounds.

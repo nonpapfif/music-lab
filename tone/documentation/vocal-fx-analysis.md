@@ -326,3 +326,8 @@ Tune on 10 of 24 untuned clips, and two of four earlier clean sustained-vowel si
 triggered Tune on untuned clips. The earlier vocadito_2 clips were not separated,
 so their false-positive rate after separation remains unverified. Treat a positive
 Tune result as a candidate to audition.
+
+**Correction (2026-12-04; [#62](../../docs/accuracy-claims-corrections.md#pr-62)).** The 72 held-out
+clips span eight singer-disjoint singers, 16 positives and 56 negatives. Recall is 5/16 (31%); zero
+false positives applies only to this small test. Attack MAE and exact schema-3 parity were not
+re-run here.

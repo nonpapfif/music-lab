@@ -199,3 +199,14 @@ The optional note model loads only for an eligible pitched track when the verifi
 and ONNX Runtime are available. `note_model_status` records whether DSP was requested, the
 track was ineligible, or the checkpoint or runtime was absent. A selected but corrupt model
 raises an error.
+
+**Correction (2026-12-04; [#67](../../docs/accuracy-claims-corrections.md#pr-67),
+[#66](../../docs/accuracy-claims-corrections.md#pr-66)).** At audited revision `009d491`, the
+facade defaulted to two steps and could reset a grid-4 session; named strings/brass were excluded
+from harmony. New CLI and facade imports now default to four steps, while the lower-level direct
+analysis API retains two. Omitted reanalysis options preserve the effective saved grid, including
+the active prepared timeline in older sessions with contradictory session metadata. Explicit
+changes create a new analysis revision. Incompatible Tsumugi guitar/technique CLI flags reject
+before import (2), and missing requested families in explicitly supplied stems reject before
+staging (1). Named strings, brass and woodwind contribute to harmony when active; silent and
+empty layers do not switch the spectral route.

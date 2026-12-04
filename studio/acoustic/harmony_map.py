@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from .transcription_instruments import source_family
+from .transcription_instruments import HARMONY_SOURCE_FAMILIES, source_family
 
 Record = dict[str, Any]
 Chroma = NDArray[np.float64]
@@ -92,7 +92,7 @@ def apply_harmony_map(
         for phrase in by_bar[number]:
             track_name = phrase.get("instrument")
             sound = family_for(track_name)
-            if sound not in {"bass", "keys", "piano", "synth", "guitar", "other", "mix"}:
+            if sound != "mix" and sound not in HARMONY_SOURCE_FAMILIES:
                 continue
             relative = phrase.get("relative_bar_db", 0.0)
             if relative < -38 or phrase.get("bar_rms_dbfs", 0.0) < -65:

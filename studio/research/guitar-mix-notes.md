@@ -105,3 +105,10 @@ The frozen sweep scores admission spans before the separately validated live-noi
 release refinement. Product verification checks those exact frozen spans, then scores
 both current master and contextual admission with the same release refinement enabled
 in product-summary.json.
+
+**Correction (2026-12-04; [#63](../../docs/accuracy-claims-corrections.md#pr-63),
+[#40](../../docs/accuracy-claims-corrections.md#pr-40)).** The 50 ms onset F1 0.444 to 0.671 partly
+reflects an onset tolerance edge. At 100 ms the gain is +0.057 (interval +0.016 to +0.093); P3 music
+gains are smaller and clean guitar also improves. The backing contains bass, vocals and drums;
+harder Slakh gains +0.055. EGSet12 tuning and P3 may share a performer (not verified). Human-focused
+is a second setting on the same 26 items. Basic Pitch likely trained on most GuitarSet audio.

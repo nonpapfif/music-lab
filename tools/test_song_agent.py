@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import song_agent as agent
+import song_agent_round2_eval as round2
 from song_agent_arrangement_eval import normalized_source
 
 
@@ -313,6 +314,86 @@ class EvidenceTest(unittest.TestCase):
                 with patch.object(sys, "argv", cli + ["--resume", *options]):
                     self.assertEqual(agent.main(), 0)
                 self.assertEqual(path.read_bytes(), snapshot)
+
+    def test_new_vocal_calibration_requires_schema_specific_flag(self):
+        run = self.root / "run"
+        cli = [
+            "song_agent.py", "run", str(self.audio), str(run),
+            "--artist-song", "test-song", "--title", "Test", "--kind", "studio",
+            "--version", "test", "--assets-root", str(self.root),
+        ]
+        calibration = self.root / "calibration.json"
+        for schema, flag, error_text in (
+            (4, "--vocal-calibration", "--vocal-tune-calibration"),
+            (3, "--vocal-tune-calibration", "schema-4"),
+            (2, "--vocal-calibration", "schema 3"),
+        ):
+            calibration.write_text(json.dumps({"schema": schema}))
+            stderr = StringIO()
+            with (
+                patch.object(sys, "argv", cli + [flag, str(calibration)]),
+                patch.object(agent.Pipeline, "run") as pipeline,
+                redirect_stderr(stderr),
+                self.assertRaises(SystemExit) as failure,
+            ):
+                agent.main()
+            self.assertEqual(failure.exception.code, 1)
+            self.assertIn(error_text, stderr.getvalue())
+            self.assertFalse(run.exists())
+            pipeline.assert_not_called()
+
+        for schema, flag in ((3, "--vocal-calibration"), (4, "--vocal-tune-calibration")):
+            calibration.write_text(json.dumps({"schema": schema}))
+            cli[3] = str(self.root / f"run-schema{schema}")
+            with (
+                patch.object(sys, "argv", cli + [flag, str(calibration)]),
+                patch.object(agent.Pipeline, "run", return_value={}),
+                patch.object(agent, "draft", return_value=run / "draft.md"),
+                redirect_stdout(StringIO()),
+            ):
+                self.assertEqual(agent.main(), 0)
+        # Preserve the immutable options of a previously admitted schema-4 run.
+        legacy_run = Path(cli[3])
+        config = agent.read(legacy_run / "run.json")
+        config["vocal_calibration"] = config.pop("vocal_tune_calibration")
+        (legacy_run / "run.json").write_text(json.dumps(config))
+        snapshot = (legacy_run / "run.json").read_bytes()
+        with (
+            patch.object(
+                sys, "argv", cli + ["--resume", "--vocal-calibration", str(calibration)]
+            ),
+            patch.object(agent.Pipeline, "run", return_value={}),
+            patch.object(agent, "draft", return_value=run / "draft.md"),
+            redirect_stdout(StringIO()),
+        ):
+            self.assertEqual(agent.main(), 0)
+        self.assertEqual((legacy_run / "run.json").read_bytes(), snapshot)
+
+    def test_round2_eval_rejects_missing_replay_before_creating_output(self):
+        out = self.root / "eval"
+        cli = [
+            "song_agent_round2_eval.py", "--round-root", str(self.root),
+            "--assets-root", str(self.root), "--output", str(out),
+            "--groups", "sections", "refined",
+        ]
+        with (
+            patch.object(sys, "argv", cli),
+            patch.object(round2, "sections", return_value={"id": "early"}) as sections,
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            round2.main()
+        self.assertEqual(failure.exception.code, 2)
+        self.assertFalse(out.exists())
+        sections.assert_not_called()
+        cli[cli.index("--groups") + 1:] = ["refined", "--replay-run", str(self.root)]
+        with (
+            patch.object(sys, "argv", cli),
+            patch.object(round2, "replay_saved", return_value=[{"id": "replay"}]),
+            redirect_stdout(StringIO()),
+        ):
+            round2.main()
+        self.assertEqual(agent.read(out / "summary.json"), {"items": [{"id": "replay"}]})
 
     def test_fallback_grid_is_not_a_musical_tempo_candidate(self):
         runner = self.runner()

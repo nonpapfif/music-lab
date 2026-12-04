@@ -151,3 +151,5 @@ respective commits to compare actual Studio chord/key output on clean and
 composite release-confirmation clips. The `transfer` stage runs only at the
 product commit and scores the original Slakh guitar proxy cohort against its
 cached master metrics.
+
+**Correction (2026-12-04; [#58](../../docs/accuracy-claims-corrections.md#pr-58), [#40](../../docs/accuracy-claims-corrections.md#pr-40)).** The human audio is GuitarSet acoustic, augmented with fixed-seed synthetic stationary noise and IR; not real concerts. Thirty composite clips scored 22.00% to 38.36%; no change for room-only, claps or speech babble. Final guard design followed earlier inspection of test/clean scores. Basic Pitch likely trained on most GuitarSet clips. Style-cluster t-interval +5.43 to +27.28 pp.

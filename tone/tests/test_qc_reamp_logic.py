@@ -10,6 +10,7 @@ from typing import Any
 
 from research.qc_reamp_logic import check_layout, peek_pcm24, recording
 from research.qc_reamp_logic_dataset import same_parameters
+from research.qc_reamp_run_stock import points
 
 
 class QcReampLogicTest(unittest.TestCase):
@@ -63,3 +64,13 @@ class QcReampLogicTest(unittest.TestCase):
                                         {"output": "0.0000000", "bright": "Off"}))
         self.assertFalse(same_parameters({"gain": "5.0"}, {"gain": "5.1"}))
         self.assertFalse(same_parameters({"bright": "Off"}, {"bright": "On"}))
+
+    def test_stock_grid_uses_the_named_channel_volume(self) -> None:
+        params = {key: "5" for key in ("volumenormal", "volumebright", "bass", "treble", "output")}
+        for model, axis in (("US Tweed Basslad Normal", "volumenormal"),
+                            ("Brit Plexi 100 Bright", "volumebright")):
+            grid = points(model, params)
+            self.assertEqual(len(grid), 5)
+            self.assertEqual(grid[0][1][0], f"{axis}=2.0")
+        with self.assertRaisesRegex(ValueError, "Drive or output control unavailable"):
+            points("Unknown amp", params)

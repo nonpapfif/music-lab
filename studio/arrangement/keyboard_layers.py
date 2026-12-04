@@ -2,7 +2,7 @@
 
 from arrangement.domain import InstrumentSetup, Performer, Record
 from arrangement.nonband_cover import note_events, reduce_into
-from arrangement.playability import Choice, transcription_family
+from arrangement.playability import Choice, measured_attack_rate_fits, transcription_family
 from arrangement.score.clock import ScoreClock
 
 KEYBOARD = {"keys", "synth"}
@@ -233,6 +233,12 @@ def refit_keyboard_rows(source: Record, roster: list[Performer], rows: list[Reco
         ):
             continue
         setup = setups[row["player"], row["_setup_index"]]
+        if phrase.get("musician_edited_steps") or (
+            isinstance(phrase.get("difficulty_evidence"), dict)
+            and not measured_attack_rate_fits(phrase, setup)
+        ):
+            # Keep the primary skill reduction of edited or measured too-fast phrases.
+            continue
         size = len(phrase["cells"])
         result = reduce_into(
             note_events(phrase), setup, None, size, sum(clock.cell_lengths[row["bar"] - 1])

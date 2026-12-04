@@ -278,3 +278,52 @@ Group A and B delivery callers must copy the canonical variant chart (or invoke
 a chart from ensemble candidates. The helper copies an existing canonical file verbatim.
 The optional Sleepwalk synth supplement is kept separate and unverified. See the new
 `summary.json` and each package's `qa-receipt.json`, `README.md`, and checksum catalog.
+
+## Rehearsal MiniFreak song suggestions
+
+`research.minifreak_song_suggestions` uses the saved recording and refined section evidence
+from the 14 December 5 rehearsal packages. It is an audition workflow, not a benchmark of
+ground-truth synth sources. It freezes the original and prepared source hashes, section map
+hashes, installed Mega-53 model identity and the exact prepared clock. A full-song separation
+retains named synth, digital piano, organ, piano, brass, strings, bowed strings, bells,
+grouped keys and bass/guitar/vocal/drum controls. The grouped keys output is a diagnostic,
+never treated as an independent synth.
+
+Run from `studio/` with the existing assets environment and a fresh external result root:
+
+```sh
+export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+py="$MCOPY_ASSETS_ROOT/.venv/bin/python"
+exp=/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions-new
+mkdir "$exp"
+"$py" -B -m research.minifreak_song_suggestions "$exp" --stage freeze \
+  --packages /Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages
+# Acquire and release the supervisor's sep.queue / sep.lock lease for each separate job.
+"$py" -B -m research.minifreak_song_suggestions "$exp" --stage separate --song vaundy-zero
+"$py" -B -m research.minifreak_song_suggestions "$exp" --stage prepare --song vaundy-zero
+# Copy the frozen factory-list.json and factory-hashes.json from the original
+# experiment, checking their source hashes. These are the recorded product-default bank.
+"$py" -B -m research.minifreak_song_suggestions "$exp" --stage match --song vaundy-zero \
+  --tone-python "$HOME/Music/music-lab/tone/.venv/bin/python"
+"$py" -B -m research.minifreak_song_suggestions "$exp" --stage evaluate --song vaundy-zero
+```
+
+The six-second windows are screened by RMS, mix-relative RMS and worst same-sample correlation
+with the named non-keyboard model outputs. These uncalibrated measures are warnings about
+quiet or overlapping signals, not a source-purity or presence classifier. Two exposures per
+song are selected before note inference or preset rendering, prioritizing existing song-note
+anchors when they pass the guard, then a named synth and different sections. The existing
+Basic Pitch ONNX synth decoder estimates a MIDI performance for each selected excerpt; sources
+may contain layering, bleed, reverb and bent pitches. Boundary-crossing notes are excluded.
+The MIDI uses 120 BPM solely as a time encoding. Neither the inferred pitches nor the
+section names are human ground truth.
+
+The matcher uses the unchanged default factory ranking and full refinement, then the explicit
+adaptive refinement with the same reference/MIDI, frozen product-default bank, and shared
+render cache for that section. The evaluation stage requires complete reloaded A/B receipts
+and verifies the recorded WAV and preset hashes. It reports the product score and descriptive
+mean 1/24-octave spectral transport from the fresh reloads. An edited patch is preferred only
+if the product reload evidence supports improvement and its transport beats the retrieval
+baseline. No metric is a perceptual preference or original patch identification. The exported
+files are new, byte-verified VST3 preset copies; acoustic instrument approximations and
+low-level or buried targets require musician review. No hardware or default changes are made.

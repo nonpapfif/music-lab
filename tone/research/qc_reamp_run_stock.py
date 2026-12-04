@@ -16,9 +16,14 @@ def label_id(label: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
 
 
-def points(parameters: dict[str, str]) -> list[tuple[str, tuple[str, ...]]]:
+def points(amp: str, parameters: dict[str, str]) -> list[tuple[str, tuple[str, ...]]]:
     # Gain takes priority where the separate master/volume controls power-stage level.
     axis = "gain" if "gain" in parameters else "volume" if "volume" in parameters else None
+    if axis is None:
+        for channel in ("normal", "bright"):
+            name = f"volume{channel}"
+            if amp.lower().endswith(f" {channel}") and name in parameters:
+                axis = name
     if not axis or "output" not in parameters:
         raise ValueError(f"Drive or output control unavailable: {parameters}")
     tone = "bass" in parameters and "treble" in parameters
@@ -45,7 +50,7 @@ def run(root: Path, amp: str, cab: str, repeat: bool, catalog_cab: str | None = 
     neutral = json.loads((resume / "stock-neutral-cab-proven.json").read_text())
     if not same_parameters(neutral["parameters"], fixed_cab["parameters"]):
         raise ValueError("Cab does not match the fixed neutral microphone/filter settings")
-    grid = points(initial["parameters"])
+    grid = points(amp, initial["parameters"])
     if repeat:
         grid.append(("mid-repeat", next(fields for point, fields in grid if point == "mid")))
     (selection / "plan.json").write_text(json.dumps({

@@ -4,10 +4,10 @@ The following qualifications supersede the scope of the original accuracy-round 
 Original measurements, the original text in PR bodies, locked baseline numbers and frozen receipts retain
 their original meaning and are not rewritten. The source audits are read-only local reports under
 `/Volumes/external/music/experiments/accuracy-20261203/`: `validity-audit-1/AUDIT.md`,
-`validity-audit-2/AUDIT.md`, `validity-audit-3/AUDIT.md` and
-`integration-audit-2/AUDIT.md`. The validity audits checked master `009d491` and used
-their respective findings/probe files. This is a correction of evidence scope, not a new
-full benchmark or listening validation.
+`validity-audit-2/AUDIT.md`, `validity-audit-2b/AUDIT.md`, `validity-audit-3/AUDIT.md`
+and `integration-audit-2/AUDIT.md`. The initial validity audits checked master `009d491`;
+the completed tone audit (2b) replayed master `3406099`. Each used its own findings/probe files.
+This is a correction of evidence scope, not a new full benchmark or listening validation.
 
 
 ## PR #38
@@ -62,6 +62,21 @@ five presets account for 54/61 removed failures; nine improve, one worsens, 84 t
 reduction interval is 18–113. Four fresh live reloads passed both rules and about 6 dB volume edits
 failed both; they do not independently reproduce the false-failure reduction or establish
 sensitivity to smaller edits.
+
+## PR #43
+
+**Source:** `validity-audit-2b/AUDIT.md`.
+
+The PR originally mixed editions of the Mantra experiment. Use the revised high-shelf-corrected
+calibration consistently: nine-effect macro-F1 0.236 → 0.685 on 168 renders of four sustained-vowel
+recordings; delay MAE 58.77 → 19.80 ms (32 positives); RT60 MAE 1.509 → 0.509 s (24 positives);
+and separated macro-F1 0.221 → 0.462 (25 clips, two singers), not 0.229 → 0.495. The revised
+eight-clip listening-model comparison is 0.163 versus analyzer 0.385, not 0.607; one exemplar
+changed and the model answered 55/72 questions. This is a replay of saved model answers,
+not human listening. The singer and audio split holds, but settings repeat across tune and test,
+including all harmony challenge recipes. The 31/64 → 55/64 and 15/32 → 27/32 harmony joint counts
+support transfer to new voices at those settings, not novel recipes. The Major-mode regression
+remains material.
 
 ## PR #45
 
@@ -262,19 +277,30 @@ strings/brass still do not feed harmony. These limitations remain open.
 
 ## PR #68
 
-**Source:** `integration-audit-2/AUDIT.md`.
+**Source:** `integration-audit-2/AUDIT.md`, `validity-audit-2b/AUDIT.md`.
 
 The documented valid QC sheet route works, but --qc-sheet is checked only after search and four WAV
 writes. A bad path or missing block exits 1 with no match.json, and a retry needs a fresh folder.
 Use explicit 10/6 position/distance steps: build-cabs defaults 5/3 give a grid that failed the 1 dB
 validation (1.35 dB). Other invalid file/time/cab/model inputs may traceback; nonpositive grid steps
-are unchecked. Profile-distance evidence is not dial recovery or QC hardware parity;
-validity-audit-2 did not rerun the headline.
+are unchecked. Profile-distance evidence is not dial recovery or QC hardware parity.
+
+The completed tone audit reproduced the fixed H1 profile improvement 0.183214 → 0.128232.
+The six actual separated H1 references improve from 0.163643 to 0.134127 (lower is better;
+five of six improve), evaluated against their clean counterparts. The PR's 0.244 → 0.195
+is incorrectly labeled as separated: it is the H2 result, 0.243894 → 0.194459 on 14 clean
+extended-family plugin renders. Log-mel is a secondary spectral metric withheld from search
+and selection, not independent listening evidence. H1 reuses #55 references and results.
+The H1 same-probe truth-render distance worsens 0.196868 → 0.213397; the QC 24 rows are two
+input-level treatments of the same 12 captures. No perceptual or hardware-chain improvement
+is established.
 
 
 ## Unresolved verification
 
-Validity audit 2 is partial. It did not re-audit #43, #44, #55 or #68 accuracy headlines
-(including split independence and the guitar inverse-matching proxy objective).
-The integration audit checked #68 operational behavior only; it did not compare human
-listening or QC hardware equivalence. No new separation or heavy-model run is implied.
+Validity audit 2 was partial. The completed `validity-audit-2b/AUDIT.md` re-audited
+#43, #44, #51, #55, #62 and #68. It verified the named #44, #51, #55 and #62 headlines
+with the scope and split limitations documented there; the #43 and #68 corrections above
+use its revised evidence. Its product and metric replays do not establish human listening
+quality, unseen effect recipes or QC hardware equivalence. No new separation or
+heavy-model run is implied.

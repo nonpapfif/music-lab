@@ -346,3 +346,47 @@ per-capture hardware readbacks. The eight 7A reference scenes have acoustic scor
 Switch-class, native-proxy name, single-mic and conditional nominal dial comparisons are
 not proof of device, effect algorithm or dial equivalence. Per-item results are in
 `tone-items.csv` and `tone-comparison.json`; `TONE-RESULTS.md` aggregates complete pairs.
+
+
+## Archetype AU versus QC PCOM amp-only parity
+
+Run on macOS with the installed, licensed Nolly X, Cory Wong X and Tim Henson X
+Audio Units. This research-only command reads the verified digital reamp data
+and renders the exact composite stimulus offline. It does not call the QC
+capture helpers or require the connected device.
+
+```sh
+experiment=/Volumes/external/music/experiments/accuracy-20261203
+UV_PROJECT_ENVIRONMENT="$experiment/au-qc-parity/venv" uv sync --locked --offline --group measurements
+"$experiment/au-qc-parity/venv/bin/python" -m research.au_qc_parity \
+  "$experiment/qc-reamp" "$experiment/au-qc-parity/new-run"
+```
+
+Use a new output directory. Verify that the run contains eleven amp folders,
+55 nominal composite renders, 165 nominal and corrected per-crop metric rows,
+and the three Nolly Crunch repeat comparisons. The run preserves the original
+manifest timing status, source hashes, AU readbacks and executable hashes.
+AU knob values use the previously established nominal displayed-scale mapping;
+QC output in dB and AU output in percent are not equivalent units.
+
+Each amp uses low, mid and dark for the fixed 24-band post-EQ fit, with high and
+bright held out. The Tim Roses blend selection (0, 50 or 100 percent) uses only
+training guitar crops. The original 50-percent baseline remains separate.
+The per-amp correction is saved before loading the held-out waveforms.
+This is a retrospective split of previously inspected recordings, not a
+blind new recording experiment.
+
+The scoring uses positive RMS matching and positive cross-correlation within
+96 samples of the prior bypass lag, not a run-wide sample-exact claim.
+It measures 24 log-frequency bands from 80 Hz to 12 kHz, short-time RMS
+envelope, crest, null depth and per-level 110 Hz harmonic ratios.
+The QC mid-to-off-centre edges provide local knob-step baselines. The sole
+repeat is from the Nolly Crunch midpoint; do not assume an amp-specific repeat
+floor for the other ten amps.
+Use the fixed `screen` function for held-out thresholds; passing is only a
+coarse spectral/dynamics or waveform screening result, not human listening
+or equivalence of cabinets, effects, gain controls or other recordings.
+
+```sh
+python -m unittest tests.test_au_qc_parity -v
+```

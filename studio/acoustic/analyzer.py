@@ -21,7 +21,7 @@ from .key_estimation import estimate_key
 from .media import EvidenceTrack, SeparationStrategy, _digest, archive, decode, select_strategy
 from .nonband import NONBAND_CORE_RATIOS, attribute_notes, residual_notes
 from .note_model import MODEL, BasicPitch, NoteSpan
-from .rhythm import _grid, source_timeline
+from .rhythm import recording_grid
 from .section_features import key_section_ranges
 from .source_evidence import SourceEvidence, track_evidence
 from .source_midi import SourceMidiWriter
@@ -63,6 +63,7 @@ class AudioAnalyzer:
         tsumugi_guitar: bool = False,
         tsumugi_synth: bool | None = None,
         tsumugi_keys: bool = False,
+        meter_map: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if backend not in {"auto", "dsp", "demucs", "demucs-6s"}:
             raise ValueError("backend must be auto, dsp, demucs or demucs-6s")
@@ -114,10 +115,11 @@ class AudioAnalyzer:
         mix_digest = _digest(mix_path)
         seconds = len(mix) / RATE
         if prepared_reference is None:
-            tempo, beats, candidates, clock, downbeat = _grid(
-                mix, bpm, beats_per_bar, first_downbeat
+            tempo, candidates, clock, downbeat, timeline = recording_grid(
+                mix, bpm, beats_per_bar, first_downbeat, steps_per_beat, meter_map
             )
-            timeline = source_timeline(mix, beats, tempo, beats_per_bar, downbeat, steps_per_beat)
+        elif meter_map:
+            raise ValueError("Use the prepared clock or a new meter map, not both")
         else:
             if mix_digest != prepared_reference["audio"]["sha256"]:
                 raise ValueError("The staged audio differs from the prepared reference")

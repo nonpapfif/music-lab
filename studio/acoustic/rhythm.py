@@ -6,6 +6,7 @@ import numpy as np
 from scipy import signal
 
 from .clock_features import HOP, RATE, Audio, _onsets
+from .meter_map import subdivision_phase, validate_meter_map
 
 
 def _fractional_lag(ac: Audio, k: int) -> float:
@@ -207,15 +208,38 @@ def source_timeline(
     meter: int,
     info: dict[str, Any],
     steps_per_beat: int = 2,
+    meter_map: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     spacing = 60 / tempo
     seconds = len(x) / RATE
+    validate_meter_map(meter_map, steps_per_beat)
+    mapping = meter_map or {}
+    changes = {row["measure"]: row["beats"] for row in mapping.get("changes", [])}
+    meter = changes.get(1, meter)
+    ratio = mapping.get("swing", 0.5)
+
+    def metadata() -> dict[str, Any]:
+        return {
+            **({"beats_per_bar": meter} if changes else {}),
+            **({"swing": ratio} if ratio > 0.5 else {}),
+        }
+
     anchor = beats[0]
     timeline: list[dict[str, Any]] = []
     if anchor > 0:
         boundaries = sorted(t for t in np.arange(anchor, 0, -spacing * meter) if t > 0.00001)
         for start, end in zip([0.0, *boundaries[:-1]], boundaries):
             kind = "preroll" if end <= info["first_activity_seconds"] + 0.015 else "pickup"
+            cells = _prefix_grid(start, end, spacing / steps_per_beat)
+            if ratio > 0.5:
+                # Align swung pickup cells backward from the known downbeat.
+                cells = [float(start)]
+                for beat in reversed(range(1, int(np.ceil((end - start) / spacing)) + 1)):
+                    base = end - beat * spacing
+                    for j in range(steps_per_beat):
+                        t = base + spacing * subdivision_phase(j, steps_per_beat, ratio)
+                        if start + 1e-7 < t < end - 1e-7:
+                            cells.append(float(t))
             timeline.append(
                 {
                     "bar": len(timeline) + 1,
@@ -223,11 +247,15 @@ def source_timeline(
                     "start": float(start),
                     "end": float(end),
                     "beats": _prefix_grid(start, end, spacing),
-                    "cell_starts": _prefix_grid(start, end, spacing / steps_per_beat),
+                    "cell_starts": cells,
+                    **metadata(),
                 }
             )
     intervals = np.diff(beats)
-    for i in range(0, len(beats), meter):
+    i = 0
+    measure = 1
+    while i < len(beats):
+        meter = changes.get(measure, meter)
         end = beats[i + meter] if i + meter < len(beats) else seconds
         starts: list[float] = []
         local = beats[i : i + meter]
@@ -237,7 +265,11 @@ def source_timeline(
             )
             starts.append(t)
             for subdivision in range(1, steps_per_beat):
-                cell = t + step * subdivision / steps_per_beat
+                cell = (
+                    t + step * subdivision / steps_per_beat
+                    if ratio == 0.5
+                    else t + step * subdivision_phase(subdivision, steps_per_beat, ratio)
+                )
                 if cell < end - 1e-7:
                     starts.append(float(cell))
         timeline.append(
@@ -248,6 +280,46 @@ def source_timeline(
                 "end": end,
                 "beats": local,
                 "cell_starts": starts,
+                **metadata(),
             }
         )
+        i += meter
+        measure += 1
+    if changes and max(changes) >= measure:
+        raise ValueError("Meter change lies beyond the recording's last measure")
     return timeline
+
+
+def recording_grid(
+    x: Audio,
+    bpm: float | None,
+    meter: int,
+    first_downbeat: float | None,
+    steps: int,
+    meter_map: dict[str, Any] | None = None,
+) -> tuple[float, list[dict[str, float]], str, dict[str, Any], list[dict[str, Any]]]:
+    validate_meter_map(meter_map, steps)
+    mapping = meter_map or {}
+    initial_meter = next(
+        (row["beats"] for row in mapping.get("changes", []) if row["measure"] == 1), meter
+    )
+    if "beat_times" in mapping:
+        beats = mapping["beat_times"]
+        seconds = len(x) / RATE
+        if beats[-1] >= seconds or (
+            first_downbeat is not None and abs(first_downbeat - beats[0]) > 1 / RATE
+        ):
+            raise ValueError("Meter-map beats must fit audio and agree with first_downbeat")
+        median_spacing = float(np.median(np.diff(beats)))
+        if seconds - beats[-1] > 2 * median_spacing:
+            raise ValueError("Meter-map beat_times must cover the recording to its final beat")
+        tempo = bpm or float(60 / median_spacing)
+        if not 4 <= tempo <= 300:
+            raise ValueError("Meter-map tempo must be in 4..300 BPM")
+        downbeat = downbeat_candidate(x, _onsets(x), 60 / tempo, initial_meter, beats[0])
+        candidates: list[dict[str, float]] = []
+        clock = "user"
+    else:
+        tempo, beats, candidates, clock, downbeat = _grid(x, bpm, initial_meter, first_downbeat)
+    bars = source_timeline(x, beats, tempo, meter, downbeat, steps, meter_map)
+    return tempo, candidates, clock, downbeat, bars

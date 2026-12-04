@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
 from arrangement.bass_fingering import assign_bass_positions
-from arrangement.domain import Cells, Performer, Record, grid, performing_parts, validate
+from arrangement.domain import Cells, Performer, Record, bar_size, grid, performing_parts, validate
 from arrangement.guitar_fingering import assign_guitar_positions
 from arrangement.guitar_voicing import split_guitar_voices
 from arrangement.keyboard_layers import layer_options, refit_keyboard_rows, share_keyboard_layers
@@ -303,12 +303,11 @@ def arrange(source: Record, profile: Record) -> list[Record]:
 def parts(
     source: Record, profile: Record, decisions: list[Record]
 ) -> Iterator[tuple[Record, list[Cells]]]:
-    beats, steps = grid(source)
     count = max(max(p["bar"] for p in source["phrases"]), len(source.get("timeline", [])))
     by_player = performed_bars(decisions)
     for player in performing_parts(profile):
         bars = []
         for bar in range(1, count + 1):
             row = by_player.get((player["id"], bar))
-            bars.append(row["cells"] if row else [[] for _ in range(beats * steps)])
+            bars.append(row["cells"] if row else [[] for _ in range(bar_size(source, bar))])
         yield player, bars

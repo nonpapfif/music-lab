@@ -16,7 +16,9 @@ Trim arguments use seconds on the original. The manual downbeat and all timeline
 seconds on the prepared audio. Omit the BPM or downbeat to retain the existing automatic
 candidates and uncertainty. Supplying both trim limits records a caller-selected boundary.
 Trim bounds align to source samples, and the manifest retains the requested bounds.
-Boundary selection does not imply listening review. Preparation retains the original -4 dB gain,
+Boundary selection does not imply listening review. To declare changing quarter-note meters,
+exact beat timestamps or swing, see [the meter map](../README.md#declared-meter-changes-and-swing)
+and pass `--meter-map` with a JSON file. Preparation retains the original -4 dB gain,
 44.1 kHz stereo FLAC, and whole-file validity checks.
 
 For a selected YouTube video, add `--extra youtube` to both uv commands in the subshell and
@@ -51,7 +53,10 @@ See the [section benchmark](../research/structure-accuracy.md) for the validated
 - `timeline` stores `coordinate_system: "prepared-audio-seconds"`, tempo and its source and
   candidates, meter, downbeat evidence, and the bars and section candidates. Each bar has
   its beat and subdivision starts. Add `source.trim_offset_seconds` to convert a prepared
-  timestamp to the original timeline.
+  timestamp to the original timeline. A declared map optionally appears in
+  `timeline.meter_map`. Affected bars carry `beats_per_bar` (quarter-note numerator) and/or
+  `swing` (long-eighth fraction). When these fields are absent, the top-level meter and
+  straight subdivisions apply. Bar IDs and cell starts remain the authoritative rendered clock.
 - A spectral section candidate can contain `evidence.repeat_group`,
   `evidence.functional_label` and `evidence.functional_model_sha256`. The repeat group
   identifies related passages within the recording. A null role is unconfirmed, and all

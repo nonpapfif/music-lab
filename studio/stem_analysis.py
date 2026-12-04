@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from acoustic.meter_map import bar_meter, bar_swing, validate_meter_map
+
 Record = dict[str, Any]
 SAMPLE_RATE = 44_100
 TIME_TOLERANCE = 2 / SAMPLE_RATE
@@ -122,6 +124,7 @@ def validate_timeline(timeline: Record, duration: float) -> None:
     steps = timeline.get("steps_per_beat")
     if type(steps) is not int or steps not in (1, 2, 4):
         raise ValueError("timeline.steps_per_beat must be 1, 2 or 4")
+    validate_meter_map(timeline.get("meter_map"), steps)
     downbeat = record(timeline.get("first_downbeat"), "timeline.first_downbeat")
     if not 0 <= number(downbeat.get("seconds"), "timeline.first_downbeat.seconds") < duration:
         raise ValueError("timeline.first_downbeat.seconds must be within the prepared audio")
@@ -139,10 +142,16 @@ def validate_timeline(timeline: Record, duration: float) -> None:
         start, end = interval(bar, label, duration)
         if abs(start - previous_end) > TIME_TOLERANCE:
             raise ValueError(f"{label} must start at {previous_end} seconds to cover the audio")
+        local_meter = bar_meter(bar, meter)
+        bar_swing(bar, steps)
         for key in ("beats", "cell_starts"):
             points = bar.get(key)
             if not isinstance(points, list) or not points:
                 raise ValueError(f"{label}.{key} must be a nonempty array")
+            if "beats_per_bar" in bar or "swing" in bar:
+                limit = local_meter if key == "beats" else local_meter * steps
+                if len(points) > limit:
+                    raise ValueError(f"{label}.{key} exceeds the declared meter")
             previous_point = start
             for value_at in points:
                 point = number(value_at, f"{label}.{key}")

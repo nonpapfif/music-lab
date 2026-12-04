@@ -234,6 +234,20 @@ def score_xml(
         )
     systems_per_page = 1 if len(tracks) >= 5 else 2 if len(tracks) > 1 else 4
     bars_per_system = 3 if clock.steps > 1 else 4
+    # Keep the old system breaks on uniform clocks. A long meter needs more
+    # horizontal space than one ordinary bar even when its cell count is valid.
+    breaks: dict[int, str] = {}
+    system = count = beat_count = 0
+    for i in range(len(clock.cell_lengths)):
+        meter = clock.meter(i)
+        if count and (
+            count >= bars_per_system or beat_count + meter > bars_per_system * clock.beats
+        ):
+            system += 1
+            breaks[i + 1] = "new-page" if system % systems_per_page == 0 else "new-system"
+            count = beat_count = 0
+        count += 1
+        beat_count += meter
     assignments = performed_bars(decisions)
     covers: dict[tuple[str, int], list[Record]] = {}
     layers: dict[tuple[str, int], list[Record]] = {}
@@ -325,11 +339,12 @@ def score_xml(
         flats = False
         for number, bar in enumerate(bars, 1):
             measure = ET.SubElement(part, "measure", number=str(number))
-            if number > 1 and (number - 1) % bars_per_system == 0:
-                page_break = (number - 1) % (bars_per_system * systems_per_page) == 0
-                ET.SubElement(measure, "print", {"new-page" if page_break else "new-system": "yes"})
+            if number in breaks:
+                ET.SubElement(measure, "print", {breaks[number]: "yes"})
             key_change = not drum_only and number in marks.key_changes
-            if number == 1 or key_change:
+            meter = clock.meter(number - 1)
+            time_change = number == 1 or meter != clock.meter(number - 2)
+            if time_change or key_change:
                 attrs = ET.SubElement(measure, "attributes")
                 if number == 1:
                     element(attrs, "divisions", divisions)
@@ -341,10 +356,11 @@ def score_xml(
                         key = ET.SubElement(attrs, "key")
                         element(key, "fifths", signature[0])
                         element(key, "mode", signature[1])
-            if number == 1:
+            if time_change:
                 time = ET.SubElement(attrs, "time")
-                element(time, "beats", clock.beats)
+                element(time, "beats", meter)
                 element(time, "beat-type", 4)
+            if number == 1:
                 if grand:
                     element(attrs, "staves", 2)
                 clef = ET.SubElement(attrs, "clef", {"number": "1"} if grand else {})
@@ -359,7 +375,7 @@ def score_xml(
                     element(lower_clef, "line", 4)
             times = clock.cell_lengths[number - 1]
             durations = [divisions // clock.steps] * len(times)
-            partial = len(times) < clock.beats * clock.steps
+            partial = len(times) < meter * clock.steps
             if partial:
                 cumulative = 0.0
                 boundary = 0
@@ -388,6 +404,14 @@ def score_xml(
                         if beat:
                             element(sound, "offset", sum(durations[:beat]))
                         last_tempo = us
+            ratio = clock.swing(number - 1)
+            if (number == 1 and ratio > 0.5) or (number > 1 and ratio != clock.swing(number - 2)):
+                annotate(
+                    measure,
+                    f"Swing eighths ({ratio / (1 - ratio):.2g}:1)"
+                    if ratio > 0.5
+                    else "Straight eighths",
+                )
             if index == 1:
                 labels = markers.get(number, [])
                 if labels:

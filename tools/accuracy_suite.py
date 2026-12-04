@@ -16,6 +16,7 @@ from accuracy.refresh import (
     adopt_refresh,
     invariant_failures,
     master_entry,
+    new_coverage_failures,
     receipt_items,
     validate_inventory,
 )
@@ -42,16 +43,60 @@ AREAS = {
     "synth-tone": ("tone", "tone_cases", "synth_tone"),
     "song-agent": ("studio", "song_cases", "song_agent"),
     "alias-equivalence": ("studio", "alias_cases", "aliases"),
+    "structure": ("studio", "structure_cases", "structure"),
+    "nonband-audio": ("studio", "nonband_audio_cases", "nonband_audio"),
+    "live-release": ("studio", "live_release_cases", "live_release"),
+    "guitar-technique": ("studio", "guitar_technique_cases", "guitar_technique"),
+    "synth-pitch": ("studio", "synth_pitch_cases", "synth_pitch"),
+    "guitar-mix": ("studio", "guitar_mix_cases", "guitar_mix"),
+    "live-separation": ("studio", "live_separation_cases", "live_separation"),
+    "guitar-tone": ("tone", "guitar_tone_cases", "guitar_tone"),
+    "tsumugi": ("studio", "tsumugi_cases", "tsumugi"),
+}
+HEAVY_AREAS = {"tsumugi"}
+# PR 71 outputs the sounding register while these historical Slakh labels are
+# octave-shifted. Keep their raw scores in the receipt/change report, but use
+# the independently frozen folded precision/recall/F1 as the accuracy gates.
+RAW_BASS_DIAGNOSTICS = {
+    f"slakh/bass/{stage}_{metric}"
+    for stage in ("onset", "offset")
+    for metric in ("precision", "recall", "f1")
 }
 
 
+def gated_metrics(area, metrics):
+    if area == "transcription-gt":
+        return {name: value for name, value in metrics.items() if name not in RAW_BASS_DIAGNOSTICS}
+    return metrics
+
+
+def require_heavy_lock(data):
+    owner = data / "sep.lock/owner"
+    fields = owner.read_text().split() if owner.is_file() else []
+    if ROOT.name not in fields or "PID" not in fields:
+        raise ValueError("Heavy area requires the caller's exclusive sep.lock")
+    try:
+        pid = int(fields[fields.index("PID") + 1])
+        if pid <= 0:
+            raise ValueError
+        os.kill(pid, 0)
+    except (IndexError, ValueError, OSError) as error:
+        raise ValueError("Heavy lock owner is not live; report stale lock to supervisor") from error
+
+
 def worker(area, data, assets, output, full, inject, inventory, refresh=False):
+    if area in HEAVY_AREAS and not inventory:
+        require_heavy_lock(data)
     if refresh and not full:
         raise ValueError("Baseline refresh must run the entire frozen cohort")
     lock = None
     previous = None
+    entry = None
     if not inventory:
-        entry = load(LOCK)["areas"][area]
+        entry = load(LOCK)["areas"].get(area)
+        if entry is None and not refresh:
+            raise ValueError(f"No adopted baseline for {area}; review and refresh first")
+    if entry is not None:
         path = data / entry["inventory"]
         if digest(path) != entry["sha256"]:
             raise ValueError(f"Frozen inventory changed: {path}")
@@ -73,7 +118,8 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         return 0
     if refresh:
         fresh = context.inventory()
-        validate_inventory(previous, fresh)
+        if previous is not None:
+            validate_inventory(previous, fresh)
         write(output / "inventory.json", fresh)
         context.frozen = fresh
     start = time.monotonic()
@@ -91,10 +137,20 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         }
         if recorded != computed:
             raise ValueError("Recorded baseline summary does not match the frozen item metrics")
-    failures = regressions(metrics, entry["noise"])
-    invariants = invariant_failures(area, rows) if refresh else []
+    gates = gated_metrics(area, metrics)
+    failures = regressions(gates, entry["noise"] if entry else {})
+    invariants = (
+        invariant_failures(area, rows) + new_coverage_failures(previous, rows) if refresh else []
+    )
     versions = {}
-    for package in ("numpy", "scipy", "mir_eval", "onnxruntime", "pedalboard", "librosa"):
+    for package in (
+        "numpy",
+        "scipy",
+        "mir_eval",
+        "onnxruntime",
+        "pedalboard",
+        "librosa",
+    ):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
@@ -105,6 +161,11 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         "injected": inject,
         "seconds": time.monotonic() - start,
         "metrics": metrics,
+        **(
+            {"diagnostic_metrics": sorted(metrics.keys() - gates.keys())}
+            if metrics.keys() - gates.keys()
+            else {}
+        ),
         "items": rows,
         "failures": failures,
         "inputs": context.hashes,
@@ -165,12 +226,21 @@ def run(args):
             ["git", "rev-parse", "origin/master"], cwd=ROOT, text=True
         ).strip()
         subprocess.run(
-            ["git", "merge-base", "--is-ancestor", master, overall["git"]], cwd=ROOT, check=True
+            ["git", "merge-base", "--is-ancestor", master, overall["git"]],
+            cwd=ROOT,
+            check=True,
         )
         overall["refresh_master"] = master
+        if HEAVY_AREAS.intersection(freeze["areas"]) and not args.heavy:
+            raise ValueError("Registered heavy coverage requires --heavy for complete refresh")
         write(output / "previous-lock.json", freeze)
     start = time.monotonic()
-    for area in dict.fromkeys(args.area or AREAS):
+    selected = list(dict.fromkeys(args.area or [a for a in AREAS if a not in HEAVY_AREAS]))
+    if args.heavy and not args.area:
+        selected = [*sorted(HEAVY_AREAS), *selected]
+    for area in selected:
+        if area in HEAVY_AREAS and not args.inventory:
+            require_heavy_lock(data)
         component = AREAS[area][0]
         python = (
             assets / ".venv/bin/python"
@@ -191,6 +261,11 @@ def run(args):
                     str(ROOT / component),
                     str(ROOT / "tools"),
                     str(data / "transcription-gt/metric-env/lib/python3.12/site-packages"),
+                    *(
+                        [str(data / "separation-sdr/eval-venv/lib/python3.12/site-packages")]
+                        if area == "live-separation"
+                        else []
+                    ),
                 ]
             ),
             NUMBA_CACHE_DIR=str(cache / "numba"),
@@ -257,8 +332,11 @@ def run(args):
             "baseline_source_commit": overall["git"],
             "model_sha256": overall["model_sha256"],
             "areas": {
-                area: master_entry(area, data, output / area, master, freeze["areas"][area])
-                for area in AREAS
+                **{area: entry for area, entry in freeze["areas"].items() if area not in selected},
+                **{
+                    area: master_entry(area, data, output / area, master, freeze["areas"].get(area))
+                    for area in selected
+                },
             },
         }
         if (
@@ -277,6 +355,7 @@ def run(args):
                 LOCK,
                 overall["baseline_sha256"],
                 accept=getattr(args, "accept_eligibility_changes", False),
+                accept_value_decreases=getattr(args, "accept_value_decreases", False),
             )
         )
         if not overall["refresh_adopted"]:
@@ -307,6 +386,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="All listed frozen test cases")
     parser.add_argument("--area", choices=AREAS, action="append", help="Run specific areas")
+    parser.add_argument(
+        "--heavy",
+        action="store_true",
+        help="Include Tsumugi specialists (full only; caller must hold sep.lock)",
+    )
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument(
         "--assets",
@@ -314,7 +398,9 @@ def main():
         default=Path(os.environ.get("MCOPY_ASSETS_ROOT", "~/Music/music-lab/studio")).expanduser(),
     )
     parser.add_argument(
-        "--inject", action="store_true", help="Deliberate regression probe; never an acceptance run"
+        "--inject",
+        action="store_true",
+        help="Deliberate regression probe; never an acceptance run",
     )
     parser.add_argument(
         "--refresh-baseline",
@@ -326,16 +412,27 @@ def main():
         action="store_true",
         help="Explicitly accept reviewed changes in which full cases score conditional metrics",
     )
+    parser.add_argument(
+        "--accept-value-decreases",
+        action="store_true",
+        help="Explicitly accept reviewed decreases in fast or full aggregate values",
+    )
     parser.add_argument("--inventory", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker", choices=AREAS, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.heavy and not (args.full or args.refresh_baseline):
+        parser.error("--heavy requires --full or --refresh-baseline")
+    if not args.worker and args.area and HEAVY_AREAS.intersection(args.area) and not args.heavy:
+        parser.error("Heavy areas require --heavy")
     if args.refresh_baseline and (args.inject or args.inventory or args.area):
         parser.error(
             "--refresh-baseline requires all areas and no injection or inventory-only mode"
         )
     if args.accept_eligibility_changes and (not args.refresh_baseline or args.worker):
         parser.error("--accept-eligibility-changes requires a parent baseline refresh")
+    if args.accept_value_decreases and (not args.refresh_baseline or args.worker):
+        parser.error("--accept-value-decreases requires a parent baseline refresh")
     if args.worker:
         return worker(
             args.worker,

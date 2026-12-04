@@ -4,7 +4,7 @@
 
 The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. It measures current production code with the same
+revision in the lock. Coverage extends through PR #66, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures on master after #74. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 
@@ -15,6 +15,8 @@ export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
 python3 -B tools/accuracy_suite.py
 python3 -B tools/accuracy_suite.py --full
 python3 -B tools/accuracy_suite.py --area vocal-fx --area guitar-fx
+# Only after acquiring the shared heavy-model lock:
+python3 -B tools/accuracy_suite.py --full --heavy --area tsumugi
 ```
 
 The root command (Python 3.11+) invokes the installed Studio and Tone Python
@@ -22,7 +24,11 @@ The root command (Python 3.11+) invokes the installed Studio and Tone Python
 checkout's code. Studio's frozen metric dependency is `mir_eval==0.8.2` from
 the existing `transcription-gt/metric-env`. No environment sync, installation,
 network API, download, device operation, or new separation inference is performed.
-All runs use new SSD output directories; prior runs are read-only.
+All runs use new SSD output directories; prior runs are read-only. Ordinary fast/full runs never load Tsumugi. The optional
+heavy area requires an exclusive shared sep.lock owned by the invoking checkout.
+The owner line must contain the invoking checkout's directory name, a literal
+`PID` field, and a live owner PID. Use that checkout name in the queue.
+Do not run it while another heavy job is reserved or active.
 
 `--full` uses every case in the registered full test partitions below. Fast mode
 chooses the first three cases per cohort after sorting SHA-256 of the case ID,
@@ -46,7 +52,7 @@ and external calibration models used. They are intentionally stored on the SSD.
 
 | Area | Full registered cases and evidence | Executed path |
 | --- | --- | --- |
-| transcription-gt | GuitarSet 80, Slakh guitar 50, bass 49, keys/organ 38; `transcription-gt/*-manifest.json` | Actual Basic Pitch CPU inference and raw one-to-one transcription scoring. Synth's post-PR #47 raw ground truth is covered below. |
+| transcription-gt | GuitarSet 80, Slakh guitar 50, bass 49, keys/organ 38; `transcription-gt/*-manifest.json` | Actual Basic Pitch CPU inference and one-to-one transcription scoring. Bass uses the additional octave-folded precision, recall and F1 floors; raw-label metrics remain historical diagnostics. Synth's post-PR #47 raw ground truth is covered below. |
 | score-loss | Grid4: 80 human GuitarSet, 20 Slakh guitar, 20 bass, 38 keys and 32 synth; explicit grid2: 80 GuitarSet. `score-loss/round2/review-fix`, `score-loss/re-review-final` | Re-arrange the hash-checked, already-transcribed source at the original grid using both stock profiles; score emitted guide MIDI and independently audit physical shapes. |
 | arrangement-cover | 24 Slakh passages; `score-loss/round2/review-fix/mixed-final` | Re-run the real difficulty-evidence, core-first coverage path. Score core/non-band matches, transitions, F1 and constraints. The updated baseline is after PR #46, not PR #38's superseded old-field result. |
 | tempo-key | 460 raw benchmark clips (GTZAN 240, GuitarSet 120, GiantSteps 100), 10 frozen stem-evidence clips in eight configurations, 22 regional clips; `tempo-key/key-only` | Current global key candidate path, including abstention, exact and MIREX weighted scores. Full mode additionally replays the frozen stem and regional research configurations. PR #39 stopped the separate tempo experiments. |
@@ -68,32 +74,75 @@ historical tuning alternatives, unrelated research-only diagnostic refits, unmer
 specialist follow-ups, or archived reserved data. It does not validate new
 separator outputs, new AU/VST renders, human listening, or hardware behavior.
 
-### Coverage gaps for merged PRs #51–63
+### Extended merged coverage (#51–66)
 
-Passing the suite does not certify every merged accuracy gain. In particular,
-the default-on gains from #53 sections, #54 bleed suppression, #58 live guitar
-release refinement, and #61 strict palm mute are not yet directly gated.
-The listed opt-in routes from #51–63 are not yet gated either. The independent
-final review disabled the four default paths and the applicable existing gates
-still passed. Those gates protect the registered clean-recording and arrangement
-metrics from side effects, not the specific gains measured by the newer
-benchmarks.
+The following adapters exercise the production path with fixed predecessor
+receipts. The thresholds are the predecessor values plus the existing 1e-9
+numeric floor, not new fits. All new outputs are written in the current run.
+The full cohorts and score definitions are recorded in
+`accuracy-suite/revision4/REPORT.md` on the SSD.
 
-| Merged area | Activation | Suite coverage |
+| Area | Registered replay | Coverage boundary |
 | --- | --- | --- |
-| #51 guitar FX detail | Opt-in | None for the new detailed analyzer. The existing version-2 analyzer remains covered. |
-| #52, #60 synth combiner | Opt-in | None. No adapter passes the option. |
-| #53 sections | Default on recordings of 60 s or more | None. No section metric; the frozen clips are shorter than the trigger. |
-| #54 non-band audio | Default | Partial. Slakh auto4 chords and song-agent non-band F1 (.244625) gate the residual-other decoder. The bleed gate and the nonband-audio benchmark itself are not gated. |
-| #55 guitar tone matcher | Opt-in tool | None. |
-| #56, #61 technique marks | Strict palm mute defaults on dedicated direct guitar; broader palm mute and pull-off are opt-in | None for marking accuracy. Only string/fret validity is checked. |
-| #58 live release | Default, guarded | Clean guitar no-regression checks only. The live-condition benchmark is not registered. |
-| #59 live separation | Opt-in | None. The suite runs no separator. |
-| #62 Tune refinement | Opt-in | None for the refinement. The schema-3 vocal analyzer remains covered. |
-| #63 separated-guitar decoder | Opt-in | None. |
+| structure | 84 human-annotated full recordings in Harmonix, Isophonics, RWC and SALAMI; paired boundary F (0.5 and 3 s), repetition and functional-role metrics. Two saved key-window regressions. | Current analyzer section entry vs legacy section candidates; no new source acquisition. |
+| nonband-audio | 24 residual, 24 dedicated, 24 combined fixed Slakh live excerpts; raw exact/estimate counts, core matches, performed pitch classes, physical violations; bleed removals against reference attacks. | Residual off uses old 0.29/0.52/7 decoder; named routes compare with residual. No separator inference. |
+| live-release | 30 GuitarSet performances by five conditions (150); 60 direct analyzer/score key-schedule replays. | Capture identical admitted pitches/onsets/confidences, score release refinement; clean, room and bleed remain negative controls. |
+| guitar-technique | Strict and broader palm mute, opt-in pull-off, IDMT controls, P2 exercise and scope gates. Actual GridTranscriber and TAB score writer with the frozen note and string evidence; dedicated direct option routing also checked through AudioAnalyzer. | P2 long positives are full-only. Use fixed SHA-order 120 of 405 ordinary IDMT controls per technique to fit runtime. All positive cohorts retained. The earlier broader AG-PT split has no pinned strict-default score, so that cohort gates the written marks but not a fabricated gain. Ordinary picked scales retain their recorded false-mark count, not a precision claim. |
+| synth-pitch | Opt-in ranker, guarded combined decoder, conditional register MAE, actual raw CLI mode receipts. Fresh guarded Slakh pad must abstain. | Re-infer saved source clips; historic guard diagnostics are distinguished from independent fresh confirmation. Fixed SHA-order half of each inherited Round 3 stress condition in each route (21 of 42). |
+| guitar-mix | All 26 independent Guitar-TECHS mixtures; actual raw stem transcription from verified SW Fixed bundles vs the same bundle with provenance routing off. | No stem-audio modification or new separator. |
+| live-separation | 24 Round 2 and 32 Round 2c fixed live excerpts; source and component hash checks; actual product blend with saved extractor output, score median 1-s SDR and whole-excerpt SI-SDR plus unchanged guitar hash. | Score the float64 blend at the predecessor stage and verify serialized float32 samples. No separator inference; not a fresh separator quality test. |
+| vocal-fx / tune-separated | 72 original separated phrases; product schema-4 Tune-only calibration vs schema-3, presence, attack MAE, non-Tune parity. | No new AU render or separation; strong-correction suggestion only. |
+| guitar-fx / detail | All 920 original fixed feature rows and 347 real IDMT/EGFX/Marshall rows. Re-evaluate current v2/detail models; numeric MAE, class/presence and coverage. | Primary features are supplied from frozen original feature receipts; real-recording feature extraction is current. |
+| guitar-tone | 18 saved Nolly matched and seed renders plus 12 saved QC transfer captures. Re-execute search proposal/choice on recorded scalar losses; score persisted matched audio by current profile/log-mel distances. | Candidate WAVs for all 36 proposals were not retained, so candidate loss extraction from fresh audio is not gated. No plugin or hardware access. |
+| synth-tone / round3-route | Execute actual separated matcher ranking stage on one frozen query's pair matrix with option on/off. Verify route, config, scores and winner. | Render boundary is stubbed with frozen pair rows; no plugin opened. |
+| song-agent / round2 | Current section, synth-ranker/combined, vocal Tune, DSP/harmony and refined-section direct replay; saved live bundle notes/arrangement route; evidence hash seals and no-recompute resume. | Fresh Nolly/MiniFreak matcher renders and fresh separator parity explicitly ungated. Their render variation and runtime prevent a clean deterministic offline oracle. Saved tone evidence seals are gated, not fresh end-to-end matcher parity. |
+| tsumugi (heavy) | Stock bias 0.0 Slakh bass (49), synth (32) and keys/organ (38); actual specialist routes vs current Basic Pitch. | Full only, explicit `--heavy`, under caller-owned `sep.lock`. Preserve raw MIDI scores; bass additionally gates octave-folded onset and offset F1 and paired gains. The raw bass zero is a label-register artifact, not evidence of model failure. |
 
-The #57 alias correction is directly covered by alias-equivalence. Registering
-the uncovered default and opt-in frozen benchmarks is separate follow-up work.
+PR #67 intentionally restored the global key outside regional key windows. The
+structure auto key-window and 14 of 60 live-release key schedules have reviewed
+successor receipts; DSP and the other 46 schedules are unchanged. Both historical
+receipts and successors are hash-pinned. The refresh report lists every changed
+schedule under `receipt_successors`; the adapter checks independently that only
+the documented global-fallback schedule and its score key signatures changed.
+The live replay also checks the original ensemble chord evidence. PR #74
+subsequently merges enharmonic estimated key regions into one printed
+signature; all 60 schedules were reprojected and eight changed, with the
+same global/regional evidence and unchanged structure window fixtures.
+Both prior successor receipts and the newly reviewed successor are pinned.
+
+PR #71 changed the default bass decoder to 0.47/0.70/10 with octave
+collapse. The old 49-stem Slakh bass cohort now gates octave-folded
+precision, recall and F1 for onset and offset. The raw-label metrics
+are retained for historical inventory and diagnostic comparison, not
+interpreted as the sounding-pitch accuracy of the new decoder. The
+folded expectations are reconstructed from the original hash-pinned
+activations using PR #71's independent fixed candidate; 45 of 49 also
+exactly reproduce the PR #71 verified sounding-register predecessor.
+The remaining four retain folded scoring rather than a guessed octave.
+The saved song-agent live bundle bass note count successor is independently
+projected on the same source (21 → 8), so its count equality gate is not
+lowered. Tsumugi's on arm is unchanged; its paired gain is measured against
+the improved default and may legitimately decrease.
+
+The Slakh bass samples generally sound an octave below written MIDI labels.
+The bass stock raw Tsumugi onset/offset F1 remains zero on those labels, while
+the octave-folded gate preserves exact pitch-class and onset/offset timing
+(50 ms, 50 cents, release max 50 ms or 20% of duration). It folds both arms
+and labels modulo 12 without fitting a register shift to predictions, so a
+missing or wrong-note specialist output fails accuracy even if routing is
+correct. It does not establish octave accuracy.
+
+Adaptive MiniFreak matching, Mantra harmony, and keyboard-layer sharing opt-ins (#69/#70/#73), fresh PR #68 guitar tone matching, novel separation
+outputs, matched plugin state generation, and real-world listening/hardware are not
+gated. #57 label/alias equivalence remains directly covered by the prior alias area.
+
+The extra fast selection also respects SHA order, not measured performance. The
+section area uses one per corpus, residual uses three (the original frozen ablation
+already contains a removal), release uses three per condition, technique uses one per
+shorter positive cohort and two ordinary controls, synth pitch uses one per selected
+cohort, guitar tone uses one per saved-render domain. The named-family routes,
+key-window/key-schedule replays, long P2 scores and ordinary exercise controls are
+full-only. The report records runtime-driven reductions and observed paired intervals.
 
 The original verified 78cdb90 branch ran all 13 areas in fast mode in 262 seconds
 (307 grouped cases; 36.5 seconds for the alias guard). The original 12-area
@@ -211,27 +260,39 @@ First fetch and rebase the suite branch onto the reviewed master. From that clea
 checkout, run:
 
 ```sh
-python3 -B tools/accuracy_suite.py --refresh-baseline
+python3 -B tools/accuracy_suite.py --refresh-baseline --heavy
 ```
 
 This is a deliberate full measurement, **not** an acceptance run or a way to
-silence regressions. The command captures the local `origin/master` revision and
+silence regressions. With registered heavy coverage, refresh requires `--heavy` and the active caller-owned lock. The heavy worker runs first; release the lock as soon as its recorded exit is published before ordinary areas continue. Ordinary fast/full remain lock-free.
+
+The command captures the local `origin/master` revision and
 executing suite commit; it refuses a dirty checkout or a master not in the branch
 history. It revalidates every previously frozen file, fast/full case and historical metric,
-allows explicitly added cohorts/metrics, and measures the current production path
+allows explicitly added cohorts/metrics and reviewed successor receipts without
+removing historical files, and measures the current production path
 on all full cases. It refuses broken alias equality, integration parity, and
 physical artifact validity. Each area's complete result and fresh inventory are
 written to a new SSD run; the previous lock, candidate lock, all changed
 fast/full metric values and counts, and changed individual full-case metric
-values are saved alongside the summary. Eligibility is compared against the
+values are saved alongside the summary. Reviewed successor receipts list the
+old/new hashes, reason and exact per-case diffs in `baseline-changes.json`. Eligibility is compared against the
 previously adopted full receipt, not the historical prediction. Even a
 full-only swap with identical counts and means is listed by case ID and
 metric in `baseline-changes.json`. By default any changed eligibility
 rejects the refresh and leaves the previous lock byte-identical.
 After reviewing each changed case, explicitly rerun with
-`--refresh-baseline --accept-eligibility-changes` to allow adoption;
-the summary records the accepted changes. Only after every area completes
-and this check passes does the command atomically replace the tracked lock. Existing noise
+`--refresh-baseline --heavy --accept-eligibility-changes` to allow adoption. The summary
+records the accepted changes. Aggregate value decreases in either fast or full mode
+also reject adoption by default. The summary distinguishes decreased/increased
+aggregate and individual values. After review, `--accept-value-decreases` is the
+explicit override for aggregate decreases. The candidate aggregates are independently
+recomputed from the full case receipt so stale summaries cannot hide a decrease. Only after every requested area completes and these checks pass does the command
+copy the inventory and result to immutable
+`accuracy-suite/baselines/<suite-source-commit-7>/<area>/`, verify each digest and
+atomically replace the tracked lock. Never overwrite a conflicting permanent folder.
+Historical locks referring to runs remain readable. Once no lock refers to an old
+suite run, that run folder is disposable; baselines are permanent. Existing noise
 tolerances cannot widen. Newly covered deterministic endpoints use the same
 1e-9 floor; no population spread is treated as noise.
 
@@ -249,6 +310,8 @@ revision. Do not adopt results of an unreviewed product branch.
 ```sh
 python3 -B -m unittest discover -s tools -p test_accuracy_suite.py -v
 python3 -B tools/accuracy_suite.py --inject
+# Under the caller-owned heavy-model lock:
+python3 -B tools/accuracy_suite.py --full --heavy --area tsumugi --inject
 ```
 
 The second command is a deliberate failure probe, never an acceptance run.
@@ -259,11 +322,11 @@ rules-only guitar FX, old reload test, old factory ranking, and damaged
 standalone song-agent key evidence, historical non-band accuracy, and 99th-fret
 bass shapes with unchanged MIDI pitches). Only new run artifacts can be written.
 The alias mutation drops one formerly matching raw track projection.
-
 At audited revision `009d491`, the parent returned 1 even if an injection was missed.
 The current parent distinguishes a caught regression from a missed injection or failed
 worker. Inspect each area's `exit_code` and metric-failure receipt in `summary.json`.
-Each area must publish a metric failure (exit 1); a successful mutation,
+Each selected area must publish a metric failure (exit 1); the optional Tsumugi
+probe has no fast cases and omits the specialist route on the full partition. A successful mutation,
 input error, or missing receipt is not proof of sensitivity.
 The parent exits 1 only if every requested injection produces a metric failure receipt,
 and exits 2 if any injection is missed or lacks that evidence.

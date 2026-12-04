@@ -139,3 +139,23 @@ retrospective progression refits gain +1.0, +10.7 and +18.8 pp on majmin; they d
 weights on unseen songs. On the player-split rows oracle majority-chord majmin is 36.20%, candidate
 43.40%; constant tonic root is 38.89% vs master 28.53%. The DSP multi-stem result uses 24 Slakh
 tracks with MIDI-derived labels.
+
+## Root evidence and change positions (2026-12-04)
+
+`research/chord_roots.py` reuses the chords-2 caches without reanalysis. It fits a
+transposition-tied root classifier (`acoustic/chord_roots.py`). The classifier reads spectral
+and transcribed-note chroma and bass, plus their 1-, 3- and 8-beat context means.
+
+Selection runs per progression-disjoint GuitarSet fold on train and tune data only. The options
+are root weight, switch cost, key weight, regional key prior and a per-item harmonic-rhythm
+phase prior. Actions are `verify`, `select` and `test`. `test` refuses to run without
+`FROZEN.sha256` in the output folder.
+
+Frozen held-out result, shipped marks as baseline:
+
+- Pooled auto: root +3.05 pp [+1.53, +4.68], majmin +2.24 pp [+1.11, +3.66].
+- Normal 4-step product grid: root +6.7 pp, majmin +4.4 pp.
+- AAM published mix: root +6.7 pp, majmin +3.7 pp.
+- One fold failed the frozen no-regression gate: fold 2 DSP root -0.59 pp [-1.02, -0.24].
+
+The default is unchanged. This round provides a research harness and root evidence library, without a product caller.

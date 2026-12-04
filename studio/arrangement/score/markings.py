@@ -1,9 +1,11 @@
 """Ground rehearsal markings in supplied score data or labeled acoustic estimates."""
 
+import json
 import re
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 
 from arrangement.domain import Record, label
 from arrangement.score.clock import ScoreClock
@@ -20,6 +22,7 @@ class ChordMark:
     step: int
     symbol: str
     estimated: bool
+    provenance: str
 
 
 def key_signature(name: str) -> tuple[int, str] | None:
@@ -162,7 +165,7 @@ class ScoreMarkings:
             ):
                 raise ValueError("Each supplied chord needs a valid bar, grid step and symbol")
             by_bar.add(bar)
-            self.chords[bar].append(ChordMark(step, chord["symbol"], False))
+            self.chords[bar].append(ChordMark(step, chord["symbol"], False, "supplied"))
 
         spellings: dict[int, dict[int, str]] = {}
         active: dict[int, str] = {}
@@ -179,7 +182,7 @@ class ScoreMarkings:
                 continue
             original = chord["symbol"]
             symbol = _spell_chord(original, spellings.get(bar, {}))
-            self.chords[bar].append(ChordMark(step, symbol, True))
+            self.chords[bar].append(ChordMark(step, symbol, True, "ensemble"))
             by_bar.update(range(bar, end + 1))
             prior = continuations.get((bar, step))
             if prior is None or end >= prior[0]:
@@ -197,7 +200,7 @@ class ScoreMarkings:
                 continue
             symbol = _spell_chord(original, spellings[bar])
             if symbol != _spell_chord(original, spellings[bar - 1]):
-                self.chords[bar].insert(0, ChordMark(0, symbol, True))
+                self.chords[bar].insert(0, ChordMark(0, symbol, True, "ensemble (key respelling)"))
 
         # Per-stem triads can be passing notes. Print only unambiguous runs of at least a beat.
         if not source.get("chord_candidates"):
@@ -232,7 +235,7 @@ class ScoreMarkings:
                 i += 1
             if i - start >= clock.steps and bar not in by_bar:
                 symbol = _spell_chord(next(iter(symbols)), spellings[bar])
-                self.chords[bar].append(ChordMark(step, symbol, True))
+                self.chords[bar].append(ChordMark(step, symbol, True, "per-stem"))
 
     def key_label(self, bar: int) -> str | None:
         if bar not in self.key_changes:
@@ -243,3 +246,33 @@ class ScoreMarkings:
         if not self.key_estimated:
             return "Key: " + key
         return "Estimated key: " + key
+
+
+def chord_chart(source: Record) -> str:
+    count = max(len(source.get("timeline", [])), max(p["bar"] for p in source["phrases"]))
+    marks = ScoreMarkings(source, ScoreClock.from_source(source, count))
+    lines = [
+        "# Chord chart",
+        "",
+        (
+            "Score-facing events, matching the score and machine cues. Grid steps are zero-based "
+            "(cue steps are one-based). Estimates are not confirmed chords. "
+            "A missing event does not establish a chord or its duration."
+        ),
+        "",
+        "| Start bar | Grid step (zero-based) | Chord | Provenance |",
+        "| --- | --- | --- | --- |",
+    ]
+    for bar in sorted(marks.chords):
+        for chord in marks.chords[bar]:
+            lines.append(f"| {bar} | {chord.step} | {chord.symbol} | {chord.provenance} |")
+    return "\n".join(lines) + "\n"
+
+
+def publish_score_chart(variant: Path, target: Path) -> None:
+    """Publish the producer's score-facing chart; reconstruct only for legacy variants."""
+    canonical = variant / "chord-chart.md"
+    if canonical.is_file():
+        target.write_bytes(canonical.read_bytes())
+    else:
+        target.write_text(chord_chart(json.loads((variant / "source.json").read_text())))

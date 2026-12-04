@@ -34,8 +34,24 @@ def test_guitar_thresholds_do_not_change_other_families() -> None:
     baseline = model.predict(x)
     assert [n.pitch for n in baseline] == [40, 45]
     assert [n.pitch for n in model.predict(x, family="guitar")] == [45]
-    for family in ("bass", "keys", "vocals"):
+    assert [n.pitch for n in model.predict(x, family="bass")] == [45]
+    for family in ("keys", "vocals"):
         assert model.predict(x, family=family) == baseline
+
+
+def test_bass_keeps_the_strongest_of_simultaneous_octaves() -> None:
+    model = fake_model()
+    activity, attacks = model.session.run.return_value
+    activity.fill(0)
+    attacks.fill(0)
+    # A1 fundamental with a weaker octave and a stronger separate fifth at the same onset.
+    activity[0, MARGIN + 1 : MARGIN + 18, 12] = 0.9
+    activity[0, MARGIN + 1 : MARGIN + 18, 24] = 0.6
+    activity[0, MARGIN + 1 : MARGIN + 18, 19] = 0.7
+    attacks[0, MARGIN + 1, (12, 19, 24)] = 0.8
+    x = np.zeros(22050)
+    assert sorted(n.pitch for n in model.predict(x)) == [33, 40, 45]
+    assert sorted(n.pitch for n in model.predict(x, family="bass")) == [33, 40]
 
 
 def test_guitar_note_splits_require_stronger_attack() -> None:

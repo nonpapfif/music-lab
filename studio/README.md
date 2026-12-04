@@ -59,6 +59,17 @@ The [ground-truth transcription benchmark](research/transcription_gt/README.md) 
 raw note candidates against public annotated audio/MIDI on separate tuning and test splits.
 The [non-band audio benchmark](research/nonband_audio/README.md) evaluates residual note
 recovery and family attribution on the same frozen separated mixtures through band-live.
+The [backing-vocal harmony benchmark](research/vocal-harmony.md) evaluates experimental
+multivoice note and Mantra-setting candidates against annotated choir and AU renders.
+It improved held-out clean float-pitch note F1 and interval estimates, but separated
+rounded-MIDI/offset accuracy and single-stem Mantra recovery regressed.
+It remains separate from the default transcription route.
+
+`python -m acoustic.mantra_harmony LEAD BACKING OUT.json --key ROOT [--key-mode minor]` is an
+opt-in Mantra harmony-candidate report for separate lead and backing vocal stems. It uses the
+frozen A1 decoder and emits Mantra fields only when its confidence passes a threshold fixed on
+tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/vocal-harmony-2.md)
+for the held-out precision and abstention rates. No default output changes.
 
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
 harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder and

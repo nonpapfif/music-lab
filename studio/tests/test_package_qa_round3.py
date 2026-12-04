@@ -19,9 +19,11 @@ from research.package_qa_round3 import (
     DANCE,
     KICK,
     LION_CHANGES,
+    SLEEPWALK_ZIP,
     canonical_index,
     latest_packages,
     ordered_kick_sections,
+    sleepwalk_zip,
     verify_meter_delivery,
 )
 from research.song_agent_legacy_bundle import digest, write
@@ -104,6 +106,20 @@ def test_canonical_catalog_uses_latest_whole_delivery(tmp_path: Path) -> None:
     assert f"fixed/{KICK}/README.md" in text
     assert "old/lion/README.md" in text
     assert f"new/{DANCE}/machine-allocation/cues.md" in text
+
+
+def test_sleepwalk_archive_contains_only_the_selected_delivery(tmp_path: Path) -> None:
+    prior = tmp_path / "old/sleepwalk"
+    selected = tmp_path / "new/sleepwalk"
+    for folder, text in ((prior, "old"), (selected, "new")):
+        folder.mkdir(parents=True)
+        (folder / "README.md").write_text(text)
+    result = sleepwalk_zip(tmp_path, selected)
+    assert result == {"files": 1, "sha256": digest(tmp_path / f"{SLEEPWALK_ZIP}.zip")}
+    canonical_index(tmp_path / "PACKAGES.md", {"sleepwalk": selected})
+    assert (
+        f"[Sleepwalk corrected ZIP]({SLEEPWALK_ZIP}.zip)" in (tmp_path / "PACKAGES.md").read_text()
+    )
 
 
 def test_kick_prior_chorus_candidates_become_neutral_without_changing_clock() -> None:

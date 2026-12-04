@@ -1,12 +1,14 @@
 """Publish a new canonical rehearsal catalog from the recorded QA round-two deliveries."""
 
 import argparse
+import hashlib
 import importlib.util
 import os
 import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import mido
@@ -29,6 +31,7 @@ LION_CHANGES = [(1, 4), (114, 7), (121, 8), (122, 4)]
 SWING_WORDS = "Swing eighths (2:1)"
 GROUP_A_CHECKLIST = "\ud569\uc8fc-\ud655\uc778\ud45c.md"
 VARIANTS = ("arrangement", "synth-candidate-unverified", "machine-allocation")
+SLEEPWALK_ZIP = "sleepwalk-rehearsal-package-qa-corrected"
 
 
 def latest_packages(*roots: Path) -> dict[str, Path]:
@@ -71,7 +74,34 @@ def canonical_index(output: Path, packages: dict[str, Path]) -> None:
             if (folder / variant).is_dir()
         ]
         lines.append(f"| {slug} | [Open]({entry}) | {' · '.join(alternatives) or '—'} |")
+    if (output.parent / f"{SLEEPWALK_ZIP}.zip").is_file():
+        lines += ["", f"[Sleepwalk corrected ZIP]({SLEEPWALK_ZIP}.zip)"]
     output.write_text("\n".join(lines) + "\n")
+
+
+def sleepwalk_zip(output: Path, package: Path) -> Record:
+    archive = Path(
+        shutil.make_archive(
+            str(output / SLEEPWALK_ZIP), "zip", root_dir=package.parent, base_dir=package.name
+        )
+    )
+    expected = {
+        str(p.relative_to(package.parent)): digest(p) for p in package.rglob("*") if p.is_file()
+    }
+    actual = {}
+    with zipfile.ZipFile(archive) as bundle:
+        for item in bundle.infolist():
+            if not item.is_dir():
+                with bundle.open(item) as stream:
+                    checksum = hashlib.sha256()
+                    while block := stream.read(1024 * 1024):
+                        checksum.update(block)
+                    actual[item.filename] = checksum.hexdigest()
+    if actual != expected:
+        raise ValueError("Sleepwalk ZIP differs from the published package")
+    hash_value = digest(archive)
+    archive.with_suffix(".zip.sha256").write_text(f"{hash_value}  {archive.name}\n")
+    return {"files": len(expected), "sha256": hash_value}
 
 
 def ordered_kick_sections(source: Record) -> Record:
@@ -394,6 +424,7 @@ def main() -> None:
             result[slug] = publish_package(base, slug, old, destination, lion)
             delivered[slug] = destination
             print(f"Republished {slug}", flush=True)
+    write(output / "sleepwalk-zip-check.json", sleepwalk_zip(output, delivered[SLEEPWALK]))
     canonical_index(output / "PACKAGES.md", delivered)
     write(output / "summary.json", result)
     write(output / "canonical.json", {slug: str(folder) for slug, folder in delivered.items()})

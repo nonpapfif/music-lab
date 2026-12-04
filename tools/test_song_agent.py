@@ -75,6 +75,40 @@ class EvidenceTest(unittest.TestCase):
         self.assertIsNone(agent.section_model_hash(data["sections"]))
         self.assertNotIn("repeat group", agent.claim_lines("sections", data)[2])
 
+    def test_refined_sections_reuses_declared_meter_map(self):
+        runner = self.runner()
+        mapping = {"changes": [{"measure": 2, "beats": 7}], "swing": 2 / 3}
+        timeline = {
+            "beats_per_bar": 4, "steps_per_beat": 4, "tempo": 120,
+            "tempo_source": "user", "first_downbeat": {"method": "user", "seconds": 0},
+            "meter_map": mapping, "bars": [{"bar": 1, "beats_per_bar": 4}],
+            "sections": [], "section_basis": "test", "section_evidence_sha256": "a" * 64,
+        }
+        recording = {
+            "audio": {"sha256": agent.digest(self.audio)}, "audio_path": str(self.audio),
+            "recording_id": agent.digest(self.audio), "title": "Test song",
+            "source": {"gain_db": 0, "identity_basis": "prepared-sha256",
+                       "trim_offset_seconds": 0, "trim_end_seconds": 5.5},
+            "timeline": timeline, "timeline_revision": "b" * 64,
+        }
+        runner.results["recording"] = {"data": recording}
+        runner.results["dsp"] = {"data": {"manifest_path": str(self.root / "dsp.json")}}
+        receipt = self.root / "receipt.json"
+        agent.save(receipt, recording)
+        calls = []
+
+        def command(work, component, args):
+            calls.append(args)
+            if args[1] == "recording_timeline":
+                self.assertEqual(agent.read(Path(args[args.index("--meter-map") + 1])), mapping)
+            return receipt
+
+        with patch.object(runner, "command", side_effect=command):
+            data, files, _ = runner.refined_sections(self.root)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(data["prior_timeline_revision"], recording["timeline_revision"])
+        self.assertIn(self.root / "meter-map.json", files)
+
     def key_report(self, candidate):
         return {
             "key_candidate": candidate,

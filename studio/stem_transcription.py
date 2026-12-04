@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from acoustic.arrangement_source import build_source
+from acoustic.meter_map import bar_meter, bar_swing
 from acoustic.note_model import SHA256, BasicPitch
 from acoustic.source_midi import SourceMidiWriter
 from acoustic.transcription import GridTranscriber
@@ -54,7 +55,9 @@ def grid(timeline: dict[str, Any], duration: float) -> tuple[list[dict[str, Any]
             or not 0 <= start < end <= duration + 1e-7
         ):
             raise ValueError(f"Timeline bar {index} does not follow the prepared audio clock")
-        for field, limit in (("beats", meter), ("cell_starts", meter * steps)):
+        local_meter = bar_meter(bar, meter)
+        bar_swing(bar, steps)
+        for field, limit in (("beats", local_meter), ("cell_starts", local_meter * steps)):
             values = bar.get(field)
             if not isinstance(values, list) or not 0 < len(values) <= limit:
                 raise ValueError(f"Invalid timeline bar {index} {field}")

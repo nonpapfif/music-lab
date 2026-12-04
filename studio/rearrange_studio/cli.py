@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     pipeline.add_argument("--bpm", type=float)
     pipeline.add_argument("--meter", type=int, default=4)
+    pipeline.add_argument("--meter-map", type=Path, help="JSON meter changes, beat times or swing")
     pipeline.add_argument(
         "--backend", choices=("dsp", "auto", "demucs", "demucs-6s"), default="auto"
     )
@@ -175,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
                     tsumugi_guitar=args.tsumugi_guitar,
                     tsumugi_synth=args.tsumugi_synth,
                     tsumugi_keys=args.tsumugi_keys,
+                    meter_map=read(args.meter_map) if args.meter_map else None,
                 ),
             )
         key = job.key

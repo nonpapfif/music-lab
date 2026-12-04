@@ -16,7 +16,10 @@ from acoustic.meter_map import validate_meter_map
 from acoustic.note_grid import NearestNoteGrid
 from acoustic.note_model import NoteSpan
 from acoustic.rhythm import recording_grid
+from acoustic.transcription import GridTranscriber
 from arrangement.score.clock import ScoreClock
+from arrangement.score.notation import score_xml
+from arrangement.score.playback import midi
 from rearrange_studio.service import AnalysisOptions, ArrangementRequest, Recording, StudioService
 from rearrange_studio.workflow import presets, reviewed_source
 from recording_timeline.bundle import prepare
@@ -44,6 +47,43 @@ def test_swing_cells_quantize_note_spans_and_keep_quarter_beats(steps: int) -> N
     model = NearestNoteGrid([t for b in bars for t in b["cell_starts"]], bars[-1]["end"], [span])
     assert model.cells[bars[1]["cell_starts"][steps // 2]].attacks == {60}
     assert model.cells[2.5].scores == {}
+
+
+def test_model_offbeat_survives_written_eighth_and_midi_playback() -> None:
+    audio = np.zeros(2 * RATE)
+    _, _, _, _, bars = recording_grid(
+        audio, 120, 4, 0, 2, {"beat_times": [0, 0.5, 1, 1.5], "swing": 2 / 3}
+    )
+
+    class FixedNotes:
+        def predict(self, x: np.ndarray) -> list[NoteSpan]:
+            return [NoteSpan(57, 1 / 3, 0.5, 1.0)]
+
+    result = GridTranscriber(FixedNotes()).transcribe("guitar", "user_supplied", audio, bars, 4, 2)
+    phrase = result["phrases"][0]
+    assert phrase["cells"][:3] == [[], [57], []]
+    assert [event["start"] for event in result["events"]] == [0.3333]
+    source = {
+        "title": "Offbeat",
+        "tempo": 120,
+        "timeline": bars,
+        "steps_per_beat": 2,
+        "phrases": [phrase],
+    }
+    tracks = [({"id": "Guitar", "instrument": "guitar"}, [phrase["cells"]])]
+    xml = ET.fromstring(score_xml("Offbeat", 120, tracks, [], source))
+    pitched = xml.find(".//note[pitch]")
+    assert pitched is not None
+    assert pitched.findtext("type") == "eighth"
+    assert pitched.findtext("duration") == "4800"
+    guide = mido.MidiFile(file=BytesIO(midi(120, tracks, source=source)))
+    elapsed = 0.0
+    times = []
+    for message in guide:
+        elapsed += message.time
+        if message.type in {"note_on", "note_off"}:
+            times.append(elapsed)
+    assert times == pytest.approx([1 / 3, 0.5], abs=1e-6)
 
 
 @pytest.mark.parametrize(

@@ -79,3 +79,26 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
 - Read-only visual inspection of the user’s 16-page guitar TAB PDF (SHA-256 `40fec1e96e1f06e7a864d87a6971e55dc48d254edb479ba9489a8f7d6e6a850f`), pages 1, 7, 8, confirms a swing marking, printed m.81–87 7/4, m.88 8/4 and return to common time. The generated uniform 4/4 grid cannot reproduce this. Printed bars have not been mapped to recording timestamps; correct the meter and swing before performance.
 - Files: `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/thornapple-lion-on-the-shore/package/README.md`, `comparison.json`, `section-map.md`, `chord-chart.md`, `listen-check.ko.pdf`, `arrangement/`, and `tone/`; original sealed evidence index `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/thornapple-lion-on-the-shore/package/evidence-index.json`. Shared comparison report: `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/REPORT.md`.
 - Confidence: high in file identity and counts, uncalibrated and provisional for musical labels, note events, fingering and tone. Reviewer: independent reviewer and user pending; no human listening, QC/MIDI hardware control, or device/preset changes.
+
+## Declared rhythm-clock validation — 2026-12-05
+
+- Analyst: Codex, local Studio DSP replay and score-artifact verification. Reused the previous
+  read-only reference TAB evidence (swing, printed m.81–87 = 7/4, m.88 = 8/4, return to 4/4)
+  and the same retained recording and four stems. The reference SHA-256 is unchanged; all
+  staged stem hashes match the rehearsal input manifest.
+- Declared quarter-note tempo 124 BPM and 2:1 swing, with the previous unverified 0.756 s
+  first-downbeat candidate as the caller's anchor. The new 171-bar grid includes one pickup.
+  Musical m.81–87 become timeline bars 82–88 (start candidate 155.595 s), m.88 becomes
+  bar 89 (179.304 s), and m.89 becomes bar 90 (183.175 s). These timestamps are conditional
+  on the anchor and constant tempo; printed-measure alignment to the audio is still unreviewed.
+- The new MusicXML, staff PDF and guitar/bass TAB encode the declared signatures and
+  "Swing eighths (2:1)". Nonimplicit measure/voice durations were checked; the MIDI and WAV
+  guides agree in length within 0.021 ms. Full staff PDF meter changes are visible on pages
+  28 and 35, and TAB meter cues on pages 11 and 12. Some crowded notation/cues remain.
+- Evidence: `/Volumes/external/music/experiments/accuracy-20261203/meter-swing/REPORT.md`,
+  `lion-map.json` and `lion-verification.json` in that directory. Separate validation
+  session: `lion-library/1f9e60e8c18446739f1c7735e64a6cf7/41200fe7b8704523a82e3b21a3ba6190/`.
+  The previous rehearsal package and original audio remain untouched.
+- Confidence: high in transfer of the declared map to artifacts; unconfirmed in onset,
+  meter-boundary alignment, notes, fingering or swing ratio of the actual performance.
+  Reviewer: independent reviewer and user pending; no human listening or hardware validation.

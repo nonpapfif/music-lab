@@ -11,10 +11,11 @@ from typing import Any
 
 from acoustic.clock_features import RATE, _db
 from acoustic.recording_manifest import timeline_hash
-from acoustic.rhythm import recording_grid
+from acoustic.rhythm import recording_grid, source_timeline
 from acoustic.section_features import key_section_ranges
 
 from .audio import decode_reference, download_youtube, file_hash, inspect_audio, render_reference
+from .live_clock import live_grid
 from .sections import estimate_sections
 
 
@@ -76,6 +77,7 @@ def _timing(
     section_evidence: Path | None,
     sha256: str,
     meter_map: dict[str, Any] | None = None,
+    live_clock: str | None,
 ) -> dict[str, Any]:
     if bpm is not None and not 4 <= bpm <= 300:
         raise ValueError("bpm must be in 4..300")
@@ -86,9 +88,17 @@ def _timing(
     if first_downbeat is not None and not 0 <= first_downbeat < duration:
         raise ValueError("first_downbeat must be a finite prepared timestamp before the end")
     samples = decode_reference(target)
-    tempo, candidates, tempo_source, downbeat, bars = recording_grid(
-        samples, bpm, meter, first_downbeat, steps, meter_map
-    )
+    if live_clock not in (None, "auto", "onset", "beat-this"):
+        raise ValueError("Unsupported live grid method")
+    if live_clock is not None and bpm is None and first_downbeat is None and meter_map is None:
+        tempo, beats, candidates, tempo_source, downbeat = live_grid(
+            samples, target, meter, live_clock
+        )
+        bars = source_timeline(samples, beats, tempo, meter, downbeat, steps)
+    else:
+        tempo, candidates, tempo_source, downbeat, bars = recording_grid(
+            samples, bpm, meter, first_downbeat, steps, meter_map
+        )
     bars[-1]["end"] = duration
     bars[-1]["cell_starts"] = [t for t in bars[-1]["cell_starts"] if t < duration]
     energies = [_db(samples[round(b["start"] * RATE) : round(b["end"] * RATE)]) for b in bars]
@@ -153,6 +163,7 @@ def prepare(
     section_evidence: Path | None = None,
     legacy_measurements: bool = False,
     meter_map: dict[str, Any] | None = None,
+    live_clock: str | None = None,
 ) -> dict[str, Any]:
     """Create an immutable reference bundle at a new directory."""
     if (original is None) == (url is None):
@@ -213,6 +224,7 @@ def prepare(
             section_evidence=section_evidence,
             sha256=digest,
             meter_map=meter_map,
+            live_clock=live_clock,
         )
         if legacy_measurements:
             from .measurements import features

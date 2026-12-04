@@ -390,3 +390,21 @@ or equivalence of cabinets, effects, gain controls or other recordings.
 ```sh
 python -m unittest tests.test_au_qc_parity -v
 ```
+
+
+The December 5 retrospective run is stored in
+`/Volumes/external/music/experiments/accuracy-20261203/au-qc-parity/REPORT.md`.
+Across 44 held-out guitar crops, mean spectral MAE was 0.3672 dB nominal and
+0.1254 dB with fixed correction; the mean improved for every amp. Nine amps
+met the guitar-only spectral/step/envelope criteria nominally. Tim Acoustic
+also met those criteria with Blend 0% (without post-EQ); Nolly Crunch did not.
+All eleven failed the complete screen, which includes per-level harmonic
+ratios. Do not treat AU output as equivalent QC ground truth.
+
+The research correction table in `au_qc_parity_corrections.json` contains
+training-only fitted gains, the selected Tim Blend, exact stimulus and
+manifest hashes, training crop identities, AU version and executable hashes.
+It is not enabled by any product path. Use `apply_eq` only for explicit
+offline experiments matching that provenance; the complete parity gate
+failed even with the fitted corrections. No hardware transfer or human
+listening validation was performed.

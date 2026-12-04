@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import unittest
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from research.au_qc_parity import (
+    CENTERS,
     INPUTS,
+    NAMES,
     TEST,
     TRAIN,
     apply_eq,
@@ -81,3 +85,25 @@ class AuQcParityTest(unittest.TestCase):
         self.assertFalse(screen(rows, "nominal")["coarse_pass"])
         with self.assertRaises(ValueError):
             screen(rows[:-1], "nominal")
+
+    def test_committed_correction_table(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "research/au_qc_parity_corrections.json"
+        table = json.loads(path.read_text())
+        self.assertEqual(table["schema_version"], 1)
+        self.assertEqual(set(table["amps"]), set(NAMES))
+        self.assertEqual(len(table["qc_manifest_sha256"]), 64)
+        self.assertEqual(len(table["composite_sha256"]), 64)
+        for family, fit in table["amps"].items():
+            self.assertEqual(fit["amp"], NAMES[family])
+            self.assertEqual(tuple(fit["train_points"]), TRAIN)
+            self.assertEqual(tuple(fit["test_points"]), TEST)
+            self.assertEqual(len(fit["eq_gain_db"]), 24)
+            self.assertTrue(np.isfinite(fit["eq_gain_db"]).all())
+            np.testing.assert_allclose(fit["eq_centers_hz"], CENTERS)
+            self.assertEqual(len(fit["plugin_executable_sha256"]), 64)
+            receipts = fit["training_guitar_receipts"]
+            self.assertEqual(len(receipts), 6)
+            self.assertEqual({(r["point"], r["input"]) for r in receipts},
+                             {(p, key) for p in TRAIN for key in INPUTS[:2]})
+            self.assertTrue(all(len(r["qc_sha256"]) == 64 for r in receipts))
+            self.assertIn(fit["blend"], (0, 50, 100) if family == "tim-roses" else (None,))

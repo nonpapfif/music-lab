@@ -51,7 +51,9 @@ against the known reproductions and the no-override control. Repeat
 `--variant-fixture /path/to/variant` to include saved compatibility reproductions.
 
 The third QA publication uses a single new index instead of combining links from
-historical catalogs. From `studio/`:
+historical catalogs. The selected delivery list is
+[`package-qa-fixes-3/PACKAGES.md`](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md).
+From `studio/`:
 
 ```sh
 .venv/bin/python -m research.package_qa_round3 \

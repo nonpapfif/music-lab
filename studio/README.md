@@ -83,6 +83,12 @@ pinned TabCNN checkpoint and its CPU runtime are available. DSP-only, older scor
 and unsupported audio formats preserve the original admitted fingering. See
 [the GuitarSet string/fret benchmark](research/tab-strings.md) for the split and reproduction.
 
+Bass TAB (four-string standard tuning) keeps the allocated pitches and ties, then chooses a
+string/fret path that stays within a one-finger-per-fret hand position and avoids open strings
+where a fretted note is near. On held-out human IDMT bass lines, exact string+fret accuracy on
+matched notes rose from 0.577 to 0.716 through the full Studio path. See
+[the bass TAB benchmark](research/bass-tab.md).
+
 On a model-assisted standalone guitar recording explicitly supplied as a guitar stem
 with the same decoded samples as the reference, Studio can add strict palm-mute
 cues by default. Experimental pull-off cues require explicit `--guitar-pull-off`

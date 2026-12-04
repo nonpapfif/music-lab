@@ -38,7 +38,15 @@ def receipt(path: Path) -> Record:
     return {"path": str(path), "sha256": digest(path)}
 
 
-def stage(archive: Path, audio: Path, output: Path, title: str, version: str, url: str) -> None:
+def stage(
+    archive: Path,
+    audio: Path,
+    output: Path,
+    title: str,
+    version: str,
+    url: str,
+    bpm: float | None = None,
+) -> None:
     source_path = archive / "source.json"
     source = read(source_path)
     source_hash = digest(audio)
@@ -78,6 +86,7 @@ def stage(archive: Path, audio: Path, output: Path, title: str, version: str, ur
             str(adoption),
             "--steps-per-beat",
             "4",
+            *(["--bpm", str(bpm)] if bpm is not None else []),
         ],
         check=True,
     )
@@ -193,8 +202,9 @@ def main() -> None:
     parser.add_argument("--title", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--url", required=True)
+    parser.add_argument("--bpm", type=float, help="Independently confirmed tempo")
     args = parser.parse_args()
-    stage(args.archive, args.audio, args.output, args.title, args.version, args.url)
+    stage(args.archive, args.audio, args.output, args.title, args.version, args.url, args.bpm)
 
 
 if __name__ == "__main__":

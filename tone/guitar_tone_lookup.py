@@ -49,13 +49,16 @@ def _capture_rows(manifest: Path, reference: Audio,
                 raise ValueError(f"Too short after latency adjustment: {row.id}")
             chain = [{"name": block.name, "parameters": dict(block.parameters)}
                      for block in row.blocks]
+            context = dict(row.capture)
+            if dataset.timing_calibration is not None:
+                context["timing_calibration"] = dataset.timing_calibration
             yield {"device": chain[0]["name"], "settings": chain[0]["parameters"],
                    "ordered_blocks": chain, "path": str(row.audio.path),
                    "sha256": row.audio.sha256, "start_s": start/RATE, "duration_s": n/RATE,
                    "basis": "Verified QC reamp and readback; no knob interpolation",
                    "di": row.input_id, "render_id": row.id,
                    "input_sha256": dataset.inputs[row.input_id].sha256,
-                   "capture_context": row.capture}, audio[:, start:start+n]
+                   "capture_context": context}, audio[:, start:start+n]
         return
     if data.get("schema") != 1:
         raise ValueError("Expected QC capture manifest schema 1 or verified reamp schema_version 1")

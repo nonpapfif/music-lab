@@ -297,3 +297,14 @@ stages exact copies of prior local stems. It validates input identity, each
 model job and raw-manifest identity, delivered FLAC SHA-256 and sample clock,
 then measures the delivered-layer map and validates the new v1 bundle.
 These runs reuse earlier separations; they are not fresh live-profile validation.
+
+**Correction (2026-12-04; [#45](accuracy-claims-corrections.md#pr-45),
+[#64](accuracy-claims-corrections.md#pr-64), [#66](accuracy-claims-corrections.md#pr-66)).** Parity
+means equality to standalone CLIs, not accuracy; their benchmark and provenance caveats carry over.
+The later audit did not rerun fresh full-song separation or verify canonical notes in synthesis
+context. At audited revision `009d491`, a Tsumugi guitar run on a verified SW bundle could
+carry an incorrect `guitar_from_mix: true` marker. New Studio analyses mark only the actual
+verified Basic Pitch route; the song agent still does not pass the Tsumugi flags.
+The evaluation CLI now rejects an omitted `--replay-run` before creating the destination.
+A supplied nonexistent run path can still fail after output creation, so verify that the run
+contains its `run.json` manifest and use a fresh destination after such a failed attempt.

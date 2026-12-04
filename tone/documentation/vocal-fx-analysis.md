@@ -164,6 +164,18 @@ It rejects other tools and missing clip IDs. Scores compare the listening model,
 baseline and frozen calibrated estimator on the identical sample. Unknown answers are counted
 as abstentions, not correct answers. Numeric listening errors use only answered labelled targets.
 
+**Correction (2026-12-04; [#43](../../docs/accuracy-claims-corrections.md#pr-43)).**
+The original PR mixed two experiment editions. The revised run has effect macro-F1
+0.236 to 0.685 on 168 renders from four sustained-vowel recordings, delay MAE
+58.77 to 19.80 ms (32 positives), RT60 MAE 1.509 to 0.509 s (24 positives),
+and separated macro-F1 0.221 to 0.462 (25 clips from two singers). The revised
+listening-model versus analyzer comparison is 0.163 versus 0.385 on eight clips
+(one exemplar changed; 55 of 72 model questions answered). An unanswered positive
+counts as a miss. These are saved model answers, not human listening. The singer
+split holds, but settings repeat across tune and test, including every harmony
+challenge recipe. The harmony accuracy gain therefore measures new-voice transfer
+at the tested settings.
+
 ## Verification
 
 ```sh
@@ -326,3 +338,8 @@ Tune on 10 of 24 untuned clips, and two of four earlier clean sustained-vowel si
 triggered Tune on untuned clips. The earlier vocadito_2 clips were not separated,
 so their false-positive rate after separation remains unverified. Treat a positive
 Tune result as a candidate to audition.
+
+**Correction (2026-12-04; [#62](../../docs/accuracy-claims-corrections.md#pr-62)).** The 72 held-out
+clips span eight singer-disjoint singers, 16 positives and 56 negatives. Recall is 5/16 (31%); zero
+false positives applies only to this small test. Attack MAE and exact schema-3 parity were not
+re-run here.

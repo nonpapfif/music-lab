@@ -78,7 +78,10 @@ def performed_bars(decisions: list[Record]) -> dict[tuple[str, int], Record]:
         if row.get("cover_performance"):
             by_part[key] = {**row, **row["cover_performance"]}
             continue
-        if row.get("shared_cover"):
+        if row.get("layer_performance"):
+            by_part[key] = {**row, **row["layer_performance"]}
+            continue
+        if row.get("shared_cover") or row.get("shared_layers"):
             continue
         if key not in by_part or not row.get("shared_percussion"):
             by_part[key] = row

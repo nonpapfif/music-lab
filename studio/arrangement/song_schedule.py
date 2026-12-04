@@ -1,6 +1,7 @@
 """Whole-song binary optimization for performers with multiple instrument setups."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
@@ -17,16 +18,29 @@ class Candidate:
     phrase_index: int
     bar: int
     choice: Choice
+    host: int | None = None
 
 
 def schedule(
-    phrases: list[Record], options: list[list[Choice]], roster: list[Performer]
+    phrases: list[Record],
+    options: list[list[Choice]],
+    roster: list[Performer],
+    layers: Sequence[tuple[int, Choice, Choice]] = (),
 ) -> list[Choice | None]:
+    """Select one setup per phrase; a layer counts only if its keyboard host is selected.
+
+    Layers are optional second keyboard parts on an already selected host staff. They are
+    reported as unselected here and admitted by the physical layer-sharing pass.
+    """
     candidates = [
         Candidate(i, phrases[i]["bar"], choice)
         for i, group in enumerate(options)
         for choice in group
     ]
+    hosts = {id(c.choice): i for i, c in enumerate(candidates)}
+    candidates.extend(
+        Candidate(i, phrases[i]["bar"], layer, hosts[id(host)]) for i, host, layer in layers
+    )
     chosen: list[Choice | None] = [None] * len(phrases)
     if not candidates:
         return chosen
@@ -36,6 +50,9 @@ def schedule(
     for i, entry in enumerate(candidates):
         choice, bar = entry.choice, entry.bar
         exclusive["phrase", entry.phrase_index].append(i)
+        if entry.host is not None:
+            exclusive["layer", choice.player, bar].append(i)
+            continue
         exclusive["player", choice.player, bar].append(i)
         if choice.setup.equipment:
             exclusive["gear", choice.setup.equipment, bar].append(i)
@@ -58,9 +75,17 @@ def schedule(
     columns = [col for group in groups for col in group]
     coefficients = [1] * len(columns)
     ceilings = [1] * len(groups)
+    for i, entry in enumerate(candidates):
+        if entry.host is not None:
+            row_numbers.extend([len(ceilings)] * 2)
+            columns.extend([i, entry.host])
+            coefficients.extend([1, -1])
+            ceilings.append(0)
     # A link pays only if both adjacent bars retain the same role, owner and instrument.
     assignments: dict[tuple[int, str, str, str], list[int]] = defaultdict(list)
     for idx, candidate in enumerate(candidates):
+        if candidate.host is not None:
+            continue
         role = phrases[candidate.phrase_index]["role"]
         assignments[
             candidate.bar, role, candidate.choice.player, candidate.choice.setup.instrument
@@ -111,6 +136,6 @@ def schedule(
         constraints.append(LinearConstraint(weights.reshape(1, -1), best - 1e-7, np.inf))
     assert solution.x is not None
     for selected, candidate in zip(solution.x, candidates):
-        if selected > 0.5:
+        if selected > 0.5 and candidate.host is None:
             chosen[candidate.phrase_index] = candidate.choice
     return chosen

@@ -167,3 +167,8 @@ recomputes the old note-duration global fallback for sources without local regio
 rather than reading the current analyzer's global field. To reproduce the historical
 regional comparison, run with a new output root linked to the same datasets and copied
 frozen key and regional locks; do not reuse stale regional result rows.
+
+**Correction (2026-12-04; [#39](../../docs/accuracy-claims-corrections.md#pr-39)).** All 30
+GuitarSet test compositions occur in training. The three-corpus weighted macro 71.18% includes 77.0%
+GuitarSet; the other two yield 68.26%. GTZAN has six within-test duplicates and GiantSteps+ is EDM
+only.

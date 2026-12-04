@@ -55,6 +55,13 @@ The standalone Basic Pitch and DSP transcription manifests retain their
 independent raw and quantized candidate evidence. For the final rehearsal
 package, the agent calls the normal `studio run --backend auto --profile
 band-live` path with `--stem-bundle` and the exact recording manifest.
+Recognized synth stems use Studio's automatic Tsumugi route when its assets
+are available, unless an explicit Basic Pitch synth pitch option is selected.
+The arrangement command uses the optional heavy-model lock in this case and
+records any actual Tsumugi checkpoint identities alongside its source evidence.
+New song-agent runs freeze the optional Tsumugi checkpoint identity in their
+configuration; old configurations and runs without the checkpoint retain
+Basic Pitch. The standalone Basic Pitch note stage retains its explicit method.
 This preserves the separation model and guitar output hashes rather than
 treating the stems as unclassified uploads. Studio's own model-assisted grid, score-loss mitigations and
 non-band coverage are therefore used when available rather than substituting
@@ -304,7 +311,9 @@ means equality to standalone CLIs, not accuracy; their benchmark and provenance 
 The later audit did not rerun fresh full-song separation or verify canonical notes in synthesis
 context. At audited revision `009d491`, a Tsumugi guitar run on a verified SW bundle could
 carry an incorrect `guitar_from_mix: true` marker. New Studio analyses mark only the actual
-verified Basic Pitch route; the song agent still does not pass the Tsumugi flags.
+verified Basic Pitch route. The song agent does not pass specialist guitar or
+keys flags; its model-assisted arrangement now inherits the measured Studio
+synth default.
 The evaluation CLI now rejects an omitted `--replay-run` before creating the destination.
 A supplied nonexistent run path can still fail after output creation, so verify that the run
 contains its `run.json` manifest and use a fresh destination after such a failed attempt.

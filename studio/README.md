@@ -79,9 +79,20 @@ frozen A1 decoder and emits Mantra fields only when its confidence passes a thre
 tuning singers; otherwise it abstains. See [Mantra harmony candidates](research/vocal-harmony-2.md)
 for the held-out precision and abstention rates. No default output changes.
 
+New model-assisted Studio sessions automatically use the installed Tsumugi keyboard
+worker on recognized synth stems. The prospective four-engine panel improved macro
+onset/offset F1 from 0.618/0.270 to 0.772/0.570 on 80 clean clips and from
+0.350/0.133 to 0.452/0.299 on 40 Mega-53 separated clips; every prespecified
+class noninferiority gate passed. See the [synth default panel](research/synth-panel.md)
+for the synthetic data scope and uncertainty. Ordinary keys and guitar retain Basic Pitch.
+Use `--no-tsumugi-synth` to select the existing Basic Pitch synth decoder (#40
+admission and #47 release). DSP, explicit decoder choices and pre-existing saved
+session choices are preserved. If the optional Tsumugi assets are absent, automatic
+selection retains the available Basic Pitch/DSP route; explicit Tsumugi requests
+and failed workers report errors.
+
 For an identified MiniFreak synth stem, `--synth-pitch-ranker` opts into an experimental
-harmonic-layer and register hypothesis selector. The regular Basic Pitch synth decoder
-(#40 admission with #47 release tracking) remains the default. A research replay of
+Basic Pitch harmonic-layer and register hypothesis selector. A research replay of
 pre-#40 admission improved the eight-clip macro onset metric but regressed pooled onset
 and final guide accuracy on all 32 Slakh stems in aggregate. The selector improved onset F1 on new MiniFreak patches
 playing the tuning phrase, mostly by removing false notes, but not Slakh register accuracy. See [synth pitch accuracy](research/synth-pitch.md)

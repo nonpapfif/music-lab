@@ -23,6 +23,11 @@ def main() -> None:
     parser.add_argument("--start", type=float, help="Trim start in original recording seconds")
     parser.add_argument("--end", type=float, help="Trim end in original recording seconds")
     parser.add_argument("--bpm", type=float)
+    parser.add_argument(
+        "--live-grid",
+        choices=("auto", "onset", "beat-this"),
+        help="Select a live recording beat tracker; explicit BPM/downbeat overrides take priority",
+    )
     parser.add_argument("--meter", type=int, default=4, help="Beats per bar")
     parser.add_argument("--meter-map", type=Path, help="JSON meter changes, beat times or swing")
     parser.add_argument("--first-downbeat", type=float, help="Downbeat in prepared audio seconds")
@@ -52,6 +57,7 @@ def main() -> None:
             section_evidence=args.section_evidence,
             legacy_measurements=args.legacy_measurements,
             meter_map=json.loads(args.meter_map.read_text()) if args.meter_map else None,
+            live_clock=args.live_grid,
         )
     except (
         OSError,

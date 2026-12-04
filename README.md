@@ -54,6 +54,7 @@ python3 tools/song_agent.py run /path/to/recording.flac /path/to/new-run \
 Resume with the same arguments and `--resume`. Read the newest `drafts/*/draft.md`
 and its evidence index. Missing capabilities and unresolved values remain unconfirmed.
 For live recordings, select `--kind live`; the live separation profile is required.
+New live runs also select the [live timeline clock](studio/docs/recording-timeline-usage.md#live-recording-clock).
 The calling agent may order the evidence using the saved synthesis prompt. It cannot add
 musical values through the synthesis interface.
 

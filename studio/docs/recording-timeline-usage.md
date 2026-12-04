@@ -47,7 +47,9 @@ export MCOPY_BEAT_PYTHON=/path/to/beat-runtime/bin/python
 
 Auto uses the model when its runtime and checkpoint are installed; otherwise,
 or when the estimated beat/downbeat sequence does not support the requested
-meter, it attempts the robust multiband onset tracker. Both are candidates.
+meter, it attempts the robust multiband onset tracker. Model candidates
+also abstain if any individual beat interval exceeds 15 seconds (4 BPM),
+preventing a missed phrase break from overflowing the MIDI tempo field. Both are candidates.
 If the robust tracker abstains, the predecessor estimator remains available,
 including the explicitly labeled 120 BPM fallback display grid. The model
 only runs with an existing local checkpoint of the validated SHA-256; an

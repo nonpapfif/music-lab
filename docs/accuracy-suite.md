@@ -16,7 +16,7 @@ python3 -B tools/accuracy_suite.py
 python3 -B tools/accuracy_suite.py --full
 python3 -B tools/accuracy_suite.py --area vocal-fx --area guitar-fx
 # Only after acquiring the shared heavy-model lock:
-python3 -B tools/accuracy_suite.py --full --heavy --area tsumugi
+python3 -B tools/accuracy_suite.py --full --heavy --area tsumugi --area synth-panel
 ```
 
 The root command (Python 3.11+) invokes the installed Studio and Tone Python
@@ -24,8 +24,8 @@ The root command (Python 3.11+) invokes the installed Studio and Tone Python
 checkout's code. Studio's frozen metric dependency is `mir_eval==0.8.2` from
 the existing `transcription-gt/metric-env`. No environment sync, installation,
 network API, download, device operation, or new separation inference is performed.
-All runs use new SSD output directories; prior runs are read-only. Ordinary fast/full runs never load Tsumugi. The optional
-heavy area requires an exclusive shared sep.lock owned by the invoking checkout.
+All runs use new SSD output directories; prior runs are read-only. Ordinary fast/full runs never load Tsumugi. Both optional
+heavy areas require an exclusive shared sep.lock owned by the invoking checkout.
 The owner line must contain the invoking checkout's directory name, a literal
 `PID` field, and a live owner PID. Use that checkout name in the queue.
 Do not run it while another heavy job is reserved or active.
@@ -64,7 +64,7 @@ and external calibration models used. They are intentionally stored on the SSD.
 | minifreak-match | 96 selected presets, 94 eligible measured reload pools; `minifreak-match/test-6db*` | Run the actual production RMS validation calculation on every real five-vs-five relabeling (23,688 per endpoint) and true edit group. No fresh plugin render or hardware validation. |
 | synth-tone | Historical 58 clean, 33 mix, 33 separated queries; fresh 64 clean, 18 mix, 18 separated; Round 2 243 and Round 3 216 separated queries; `synth-tone/cached`, `data-5.1.2`, `round2/test`, `round3/test` | Fresh mixed audio measures the production shared ranking, and the actual opt-in separated runtime ranks the frozen feature matrix. Full also re-extracts historical and fresh audio features and rebuilds both separated pair matrices from the saved stem batches. |
 | song-agent | 4 keys, 5 notes, 8 vocal FX, 2 arrangements; `song-agent/parity-tempo-source-b74d608`, original source stems | Actual integrated pipeline and ordinary standalone CLI on the same prepared clock. Exact parity, ground-truth accuracy, and physical violation counts. |
-| alias-equivalence | 19 canonical and alias labels from the transcription map and stem bundle docs; `accuracy-suite/alias-fixture` | Run normal Studio CLI with one hash-pinned two-second GuitarSet excerpt and fixed companion stem, profiles and clock. Compare raw notes, harmonic evidence, source program/events, allocation, guide MIDI, score and TAB; exercise estimate-only bleed suppression and playable technique. |
+| alias-equivalence | 19 canonical and alias labels from the transcription map and stem bundle docs; `accuracy-suite/alias-fixture` | Run normal Studio CLI with one hash-pinned two-second GuitarSet excerpt and fixed companion stem, profiles and clock. Compare raw notes, harmonic evidence, source program/events, allocation, guide MIDI, score and TAB; exercise estimate-only bleed suppression and playable technique. Retain Basic Pitch via `--no-tsumugi-synth` for this historical synth alias cohort after PR #77; the heavy synth-panel area separately exercises automatic Tsumugi aliases. |
 
 All published label caveats still apply: Slakh uses rendered MIDI, not annotated
 human synth performances; the GuitarSet and Guitar-TECHS training-overlap notes
@@ -97,6 +97,16 @@ The full cohorts and score definitions are recorded in
 | synth-tone / round3-route | Execute actual separated matcher ranking stage on one frozen query's pair matrix with option on/off. Verify route, config, scores and winner. | Render boundary is stubbed with frozen pair rows; no plugin opened. |
 | song-agent / round2 | Current section, synth-ranker/combined, vocal Tune, DSP/harmony and refined-section direct replay; saved live bundle notes/arrangement route; evidence hash seals and no-recompute resume. | Fresh Nolly/MiniFreak matcher renders and fresh separator parity explicitly ungated. Their render variation and runtime prevent a clean deterministic offline oracle. Saved tone evidence seals are gated, not fresh end-to-end matcher parity. |
 | tsumugi (heavy) | Stock bias 0.0 Slakh bass (49), synth (32) and keys/organ (38); actual specialist routes vs current Basic Pitch. | Full only, explicit `--heavy`, under caller-owned `sep.lock`. Preserve raw MIDI scores; bass additionally gates octave-folded onset and offset F1 and paired gains. The raw bass zero is a label-register artifact, not evidence of model failure. |
+| synth-panel (heavy, PR #77) | All 80 clean and 40 previously separated MIDI-labelled synth clips in `synth-panel`, plus five canonical/alias route checks. | Full only, explicit `--heavy`. Fresh Basic Pitch and automatic `AudioAnalyzer` Tsumugi inference on the frozen waveforms; gate onset and onset+offset precision, recall, F1, paired gains and actual worker/source/checkpoint identity. Reuse the saved separator outputs. Alias checks compare normalized source and source MIDI on one deterministically selected clean clip. |
+
+The synth panel retains the prospective PR #77 test-only split across four render
+engines, five intended patch classes and 40 patch clusters. Its ground truth is
+MIDI key gates, and its separated condition uses previously saved Mega-53 synth
+windows. See [the PR #77 panel protocol](../studio/research/synth-panel.md).
+The Basic Pitch-only synth-duration and opt-in ranker/combined cohorts retain the
+decoder and clock against which their original metrics were measured. PR #76's
+recording kit supplies capture and scoring utilities; no user-confirmed new
+recording labels are added to this lock.
 
 PR #67 intentionally restored the global key outside regional key windows. The
 structure auto key-window and 14 of 60 live-release key schedules have reviewed
@@ -264,7 +274,7 @@ python3 -B tools/accuracy_suite.py --refresh-baseline --heavy
 ```
 
 This is a deliberate full measurement, **not** an acceptance run or a way to
-silence regressions. With registered heavy coverage, refresh requires `--heavy` and the active caller-owned lock. The heavy worker runs first; release the lock as soon as its recorded exit is published before ordinary areas continue. Ordinary fast/full remain lock-free.
+silence regressions. With registered heavy coverage, refresh requires `--heavy` and the active caller-owned lock. Both heavy workers run first in sorted area order; release the lock as soon as the last recorded heavy exit (`tsumugi: exit ...`) is published before ordinary areas continue. Ordinary fast/full remain lock-free.
 
 The command captures the local `origin/master` revision and
 executing suite commit; it refuses a dirty checkout or a master not in the branch
@@ -311,7 +321,7 @@ revision. Do not adopt results of an unreviewed product branch.
 python3 -B -m unittest discover -s tools -p test_accuracy_suite.py -v
 python3 -B tools/accuracy_suite.py --inject
 # Under the caller-owned heavy-model lock:
-python3 -B tools/accuracy_suite.py --full --heavy --area tsumugi --inject
+python3 -B tools/accuracy_suite.py --full --heavy --area tsumugi --area synth-panel --inject
 ```
 
 The second command is a deliberate failure probe, never an acceptance run.
@@ -325,8 +335,10 @@ The alias mutation drops one formerly matching raw track projection.
 At audited revision `009d491`, the parent returned 1 even if an injection was missed.
 The current parent distinguishes a caught regression from a missed injection or failed
 worker. Inspect each area's `exit_code` and metric-failure receipt in `summary.json`.
-Each selected area must publish a metric failure (exit 1); the optional Tsumugi
-probe has no fast cases and omits the specialist route on the full partition. A successful mutation,
+Each selected area must publish a metric failure (exit 1); both optional heavy
+probes have no fast cases. The Tsumugi probe omits the specialist route on the full
+partition, and the synth-panel probe explicitly selects Basic Pitch analysis in
+place of the automatic specialist. A successful mutation,
 input error, or missing receipt is not proof of sensitivity.
 The parent exits 1 only if every requested injection produces a metric failure receipt,
 and exits 2 if any injection is missed or lacks that evidence.

@@ -123,6 +123,8 @@ regression, missing input, or failed benchmark. Run from the root:
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
 python3 -B tools/accuracy_suite.py                 # deterministic fast subset
-python3 -B tools/accuracy_suite.py --full          # complete registered cohorts
+python3 -B tools/accuracy_suite.py --full          # complete ordinary cohorts
 python3 -B tools/accuracy_suite.py --area synth-duration
+# Under the shared heavy-model lock, include optional specialist and synth-panel cohorts:
+python3 -B tools/accuracy_suite.py --full --heavy
 ```

@@ -110,7 +110,8 @@ class AuQcParityTest(unittest.TestCase):
                       output="-0.0000014", presence="5.0000000", treble="5.0000000")
         block = dict(name="Crunch Amp Ch1", parameters=params)
         asset = dict(path="placeholder.wav", sha256="0" * 64,
-                     sample_rate=48000, channels=1, frames=1)
+                     sample_rate=48000, channels=1, frames=1,
+                     logic_source_sha256="a" * 64, logic_start_frame=0)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for before, after in ((2, 2), (1, 2), (2, 1), (1, 1)):
@@ -120,6 +121,8 @@ class AuQcParityTest(unittest.TestCase):
                         cortex_control_version="4.1.0", master=50, route=DIGITAL_ROUTE,
                         raw_stereo="raw.wav", raw_stereo_sha256="0" * 64,
                         crop_start_frame=0, channel_reduction="identical_left",
+                        source_input_sha256="0" * 64, source_sha256="a" * 64,
+                        duration_frames=1,
                         latency_frames=68, catalog_plugin="Archetype: Tim Henson X",
                         before=[dict(name=f"Tim Henson Crunch Ch{before}", parameters=params)],
                         after=[dict(name=f"Tim Henson Crunch Ch{after}", parameters=params)],

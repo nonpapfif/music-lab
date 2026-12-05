@@ -238,11 +238,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/alias-equivalence/result.json",
-        "sha256": "64958b30fc9557d1660f9da240a770d3040744180e7f58b57a45015955638a7c"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/alias-equivalence/result.json",
+        "sha256": "7cab731fa67ae653aa3e107fa67fa9fa5b035c70e489bb7a41c9cd26b1abd5a5"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/alias-equivalence/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/alias-equivalence/inventory.json",
       "noise": {
         "guitar/bleed": 1e-09,
         "guitar/decisions": 1e-09,
@@ -354,11 +354,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/arrangement-cover/result.json",
-        "sha256": "eec106b96753532eeade06411d692224c7ca4a4af46f55f371876bca7c47d772"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/arrangement-cover/result.json",
+        "sha256": "684e95bfc7fee05fb1baece5ef1e955b4ccab7051a9572b7a1a298784fbc4002"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/arrangement-cover/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/arrangement-cover/inventory.json",
       "noise": {
         "band-live/core/50ms_matches": 1e-09,
         "band-live/core/exact_f1": 1e-09,
@@ -642,11 +642,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/chords/result.json",
-        "sha256": "789a71b9f1015ca6d93908a5ba67e747e73b345171474ca369185330bec5511c"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/chords/result.json",
+        "sha256": "94eabbd30ef76da59a44be9feee74b1941b75e30529de1edbe35729eae3a83f4"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/chords/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/chords/inventory.json",
       "noise": {
         "guitar-auto4/majmin": 1e-09,
         "guitar-auto4/root": 1e-09,
@@ -6898,11 +6898,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/guitar-fx/result.json",
-        "sha256": "e31f4b1df983d93795d5df29bbd1b657bdfc8d7496c96a33c6d566f6a3913648"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-fx/result.json",
+        "sha256": "7b668970f8e128bfe84779590f0bd75127ff1a698a38e9f8af7328a562423b6b"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/guitar-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-fx/inventory.json",
       "noise": {
         "au/balanced/presence_compression": 1e-09,
         "au/balanced/presence_delay": 1e-09,
@@ -7820,11 +7820,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/guitar-mix/result.json",
-        "sha256": "c0c37a255ccf360cbc982c4ee15a5dc33e01a3b06275985b2b8f18e47995a1e8"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-mix/result.json",
+        "sha256": "910591287ad35abb8558050c90ad2642000928009d449a467b9ec2cf1f482f7f"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/guitar-mix/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-mix/inventory.json",
       "noise": {
         "techs-mirror/gain/offset_f1": 1e-09,
         "techs-mirror/gain/onset_f1": 1e-09,
@@ -8834,11 +8834,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/guitar-technique/result.json",
-        "sha256": "32df74b3b9b13eda9ae43e98f577188cc22d1b63244f41eb23d30ed6a78b8f4f"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-technique/result.json",
+        "sha256": "053374842a1f49f0cc72fba9197111335545810aab42aaadf2106b33b54a35bb"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/guitar-technique/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-technique/inventory.json",
       "noise": {
         "actual-route/route_equal": 1e-09,
         "broader/agpt/on/negative_fn": 1e-09,
@@ -9189,11 +9189,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/guitar-tone/result.json",
-        "sha256": "4760e8576dbe2ab2720811bb5cc74f1f945aa2679307d0f492393b184053e745"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/guitar-tone/result.json",
+        "sha256": "ec303d83346c81aa25932b28b906ed80da6b8672764d0413ee124bde403c5d95"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/guitar-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/guitar-tone/inventory.json",
       "noise": {
         "qc-transfer/gain/negative_logmel_db": 1e-09,
         "qc-transfer/gain/negative_profile_distance": 1e-09,
@@ -9488,11 +9488,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/live-release/result.json",
-        "sha256": "a1d0799390d1e438e654f773fb079f09590bc9843c83e66cb2f79dbac317c482"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/live-release/result.json",
+        "sha256": "440be87c5429e37997e3c462ab95a344348aaf66f4dc1ef322912ffaeca7f8e2"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/live-release/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/live-release/inventory.json",
       "noise": {
         "guitarset/bleed/gain/offset_f1": 1e-09,
         "guitarset/bleed/gain/onset_f1": 1e-09,
@@ -9664,11 +9664,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/live-separation/result.json",
-        "sha256": "8c5083b2cf6508f75ba9667bd56fb995184079aa6b5af5afdad56678c5ed4153"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/live-separation/result.json",
+        "sha256": "381a0b88a365091d1b2cc11d052e724a45823c0610e76b7f32705f050101819a"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/live-separation/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/live-separation/inventory.json",
       "noise": {
         "round2/no-synth/gain/sdr_db": 1e-09,
         "round2/no-synth/gain/si_sdr_db": 1e-09,
@@ -9776,11 +9776,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/minifreak-match/result.json",
-        "sha256": "432a40a5eead0169b80c1eb385e06232d96b61967365609c4b2fafe2e5ce404f"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/minifreak-match/result.json",
+        "sha256": "3a65def09f71d0c7268c1bcc49fa5ee3c4fd2694e3a6b61d76df4821beb813e1"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/minifreak-match/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/minifreak-match/inventory.json",
       "noise": {
         "real-reload-partitions/eligible": 1e-09,
         "real-reload-partitions/negative_false_failure": 1e-09,
@@ -9960,11 +9960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/nonband-audio/result.json",
-        "sha256": "62bc629de188d84a154d558c8bf917aed8fc466a128e341042e737c88eeb6e9f"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/nonband-audio/result.json",
+        "sha256": "c127c7f326df10e827a6963f36af7bc06b49be5a7531b25079b7f89f4ca20ed7"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/nonband-audio/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/nonband-audio/inventory.json",
       "noise": {
         "combined/test/gain/core_raw_matches": 1e-09,
         "combined/test/gain/negative_estimates": 1e-09,
@@ -10246,11 +10246,11 @@
             },
             "synth/band-live/attack_group_onset": {
               "n": 3,
-              "value": 0.4362666666666667
+              "value": 0.4351333333333333
             },
             "synth/band-live/chord_jaccard": {
               "n": 2,
-              "value": 0.5208333333333334
+              "value": 0.4638888888888889
             },
             "synth/band-live/physical_violations": {
               "n": 3,
@@ -10258,23 +10258,23 @@
             },
             "synth/band-live/pitch_class_onset": {
               "n": 3,
-              "value": 0.3208666666666667
+              "value": 0.3093
             },
             "synth/band-live/pitch_onset": {
               "n": 3,
-              "value": 0.1544
+              "value": 0.15946666666666667
             },
             "synth/band-live/pitch_onset_offset": {
               "n": 3,
-              "value": 0.023518863369887576
+              "value": 0.023931623931623933
             },
             "synth/six-piece/attack_group_onset": {
               "n": 3,
-              "value": 0.3867333333333333
+              "value": 0.38816666666666666
             },
             "synth/six-piece/chord_jaccard": {
               "n": 2,
-              "value": 0.6375
+              "value": 0.6083333333333333
             },
             "synth/six-piece/physical_violations": {
               "n": 3,
@@ -10282,15 +10282,15 @@
             },
             "synth/six-piece/pitch_class_onset": {
               "n": 3,
-              "value": 0.2894
+              "value": 0.2949333333333333
             },
             "synth/six-piece/pitch_onset": {
               "n": 3,
-              "value": 0.117
+              "value": 0.12996666666666667
             },
             "synth/six-piece/pitch_onset_offset": {
               "n": 3,
-              "value": 0.03104685196188464
+              "value": 0.038047138047138045
             }
           }
         },
@@ -10539,11 +10539,11 @@
             },
             "synth/band-live/attack_group_onset": {
               "n": 32,
-              "value": 0.3830375
+              "value": 0.382146875
             },
             "synth/band-live/chord_jaccard": {
               "n": 9,
-              "value": 0.5987373737373737
+              "value": 0.5873456790123457
             },
             "synth/band-live/physical_violations": {
               "n": 32,
@@ -10551,23 +10551,23 @@
             },
             "synth/band-live/pitch_class_onset": {
               "n": 32,
-              "value": 0.3224
+              "value": 0.321328125
             },
             "synth/band-live/pitch_onset": {
               "n": 32,
-              "value": 0.16858125
+              "value": 0.17115
             },
             "synth/band-live/pitch_onset_offset": {
               "n": 32,
-              "value": 0.02748503349084989
+              "value": 0.027647881365272315
             },
             "synth/six-piece/attack_group_onset": {
               "n": 32,
-              "value": 0.3793
+              "value": 0.378871875
             },
             "synth/six-piece/chord_jaccard": {
               "n": 9,
-              "value": 0.6246632996632996
+              "value": 0.6194444444444445
             },
             "synth/six-piece/physical_violations": {
               "n": 32,
@@ -10575,25 +10575,25 @@
             },
             "synth/six-piece/pitch_class_onset": {
               "n": 32,
-              "value": 0.313503125
+              "value": 0.314396875
             },
             "synth/six-piece/pitch_onset": {
               "n": 32,
-              "value": 0.16188125
+              "value": 0.165396875
             },
             "synth/six-piece/pitch_onset_offset": {
               "n": 32,
-              "value": 0.024440950604859908
+              "value": 0.02527508140702429
             }
           }
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/score-loss/result.json",
-        "sha256": "db4891875f8ff986a8e84b609524ac26bb69b18e61385a0a58a01226bfe8b789"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/score-loss/result.json",
+        "sha256": "fd0421e314deaf1aeba66deb9062781c02703b1b180206c0f75cf83f18c090f8"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/score-loss/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/score-loss/inventory.json",
       "noise": {
         "bass/band-live/attack_group_onset": 1e-09,
         "bass/band-live/chord_jaccard": 1e-09,
@@ -11257,11 +11257,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/song-agent/result.json",
-        "sha256": "27ff78751826df1ab6fb8f7b4b2de1e104b40dd6935a12f3446bb62904225ab6"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/song-agent/result.json",
+        "sha256": "3dbe8c9d8f034439f51e3288dac7dc529a519573821f772efb808002c1b9cff8"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/song-agent/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/song-agent/inventory.json",
       "noise": {
         "arrangement/core/f1": 1e-09,
         "arrangement/nonband/f1": 1e-09,
@@ -11694,11 +11694,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/structure/result.json",
-        "sha256": "1349d3c383b30d93251e48300557207fa2a20cc95a450aff2aca07284298c95e"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/structure/result.json",
+        "sha256": "bc4018b06ca49d9afdf319ffe649557c1b2a6b0e90f4a5bb2d12fa074867ec79"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/structure/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/structure/inventory.json",
       "noise": {
         "harmonix/gain/boundary_0.5_f": 1e-09,
         "harmonix/gain/boundary_3.0_f": 1e-09,
@@ -11756,15 +11756,15 @@
             },
             "lead/band-live/guide_midi/offset_f1": {
               "n": 3,
-              "value": 0.13097614295219084
+              "value": 0.13184349763297132
             },
             "lead/band-live/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.20609447771124417
+              "value": 0.2069618490671122
             },
             "lead/band-live/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.29216490465494593
+              "value": 0.294028332018518
             },
             "lead/band-live/raw/duration_mae": {
               "n": 3,
@@ -11784,19 +11784,19 @@
             },
             "lead/six-piece/guide_midi/duration_mae": {
               "n": 3,
-              "value": -0.26247246141493186
+              "value": -0.26415515203993184
             },
             "lead/six-piece/guide_midi/offset_f1": {
               "n": 3,
-              "value": 0.13086009597637505
+              "value": 0.13191564770512137
             },
             "lead/six-piece/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.2042377260981912
+              "value": 0.20811625022151337
             },
             "lead/six-piece/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.2921649046549459
+              "value": 0.3004723826044351
             },
             "lead/six-piece/raw/duration_mae": {
               "n": 3,
@@ -11816,7 +11816,7 @@
             },
             "pad/band-live/guide_midi/duration_mae": {
               "n": 3,
-              "value": -1.697211770977512
+              "value": -1.7273471895729982
             },
             "pad/band-live/guide_midi/offset_f1": {
               "n": 3,
@@ -11824,11 +11824,11 @@
             },
             "pad/band-live/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.16231884057971013
+              "value": 0.15342995169082124
             },
             "pad/band-live/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.16154074837188295
+              "value": 0.16674902380880757
             },
             "pad/band-live/raw/duration_mae": {
               "n": 3,
@@ -11852,15 +11852,15 @@
             },
             "pad/six-piece/guide_midi/offset_f1": {
               "n": 3,
-              "value": 0.03678678678678678
+              "value": 0.03654970760233918
             },
             "pad/six-piece/guide_midi/onset_f1": {
               "n": 3,
-              "value": 0.17322424465281608
+              "value": 0.17227592791502566
             },
             "pad/six-piece/guide_midi/sustain_iou": {
               "n": 3,
-              "value": 0.2381577511209807
+              "value": 0.2462857476345365
             },
             "pad/six-piece/raw/duration_mae": {
               "n": 3,
@@ -11885,19 +11885,19 @@
           "metrics": {
             "lead/band-live/guide_midi/duration_mae": {
               "n": 9,
-              "value": -0.5058787934150595
+              "value": -0.5210385943535237
             },
             "lead/band-live/guide_midi/offset_f1": {
               "n": 11,
-              "value": 0.08109271049192676
+              "value": 0.08322977042047593
             },
             "lead/band-live/guide_midi/onset_f1": {
               "n": 11,
-              "value": 0.17293490792460076
+              "value": 0.17682232462164899
             },
             "lead/band-live/guide_midi/sustain_iou": {
               "n": 11,
-              "value": 0.20802604680346273
+              "value": 0.21275956366983412
             },
             "lead/band-live/raw/duration_mae": {
               "n": 10,
@@ -11917,19 +11917,19 @@
             },
             "lead/six-piece/guide_midi/duration_mae": {
               "n": 9,
-              "value": -0.4560994640265566
+              "value": -0.4718201618400209
             },
             "lead/six-piece/guide_midi/offset_f1": {
               "n": 11,
-              "value": 0.07984894010458306
+              "value": 0.08203732650075929
             },
             "lead/six-piece/guide_midi/onset_f1": {
               "n": 11,
-              "value": 0.1669739756664954
+              "value": 0.1716826158455766
             },
             "lead/six-piece/guide_midi/sustain_iou": {
               "n": 11,
-              "value": 0.20420916446837234
+              "value": 0.21070014967635747
             },
             "lead/six-piece/raw/duration_mae": {
               "n": 10,
@@ -11949,7 +11949,7 @@
             },
             "pad/band-live/guide_midi/duration_mae": {
               "n": 15,
-              "value": -1.2529922534287172
+              "value": -1.2590193371478144
             },
             "pad/band-live/guide_midi/offset_f1": {
               "n": 21,
@@ -11957,11 +11957,11 @@
             },
             "pad/band-live/guide_midi/onset_f1": {
               "n": 21,
-              "value": 0.18298361161373633
+              "value": 0.18171377034389505
             },
             "pad/band-live/guide_midi/sustain_iou": {
               "n": 21,
-              "value": 0.3038541973807786
+              "value": 0.30459823672891073
             },
             "pad/band-live/raw/duration_mae": {
               "n": 17,
@@ -11985,15 +11985,15 @@
             },
             "pad/six-piece/guide_midi/offset_f1": {
               "n": 21,
-              "value": 0.02793531002339804
+              "value": 0.027935240092403234
             },
             "pad/six-piece/guide_midi/onset_f1": {
               "n": 21,
-              "value": 0.19107690206299854
+              "value": 0.19126917150562966
             },
             "pad/six-piece/guide_midi/sustain_iou": {
               "n": 21,
-              "value": 0.3180318858282886
+              "value": 0.31952418030467805
             },
             "pad/six-piece/raw/duration_mae": {
               "n": 17,
@@ -12015,11 +12015,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/synth-duration/result.json",
-        "sha256": "a2ad7f0809f34cb76ba081e9b0a51736139af5701ecbe57921ebdb1b5b1e92e0"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-duration/result.json",
+        "sha256": "24a6be87e338723efdf4955b1016f93ee6e2e67799a7863c775de2c94925648e"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/synth-duration/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-duration/inventory.json",
       "noise": {
         "lead/band-live/guide_midi/duration_mae": 1e-09,
         "lead/band-live/guide_midi/offset_f1": 1e-09,
@@ -12056,6 +12056,989 @@
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
       "sha256": "28fd6ef6a51d93a8bc1b65caa10548a249d68206f0c40d2dad99bcf7f3290647"
+    },
+    "synth-panel": {
+      "baseline": {
+        "fast": {
+          "cases": 0,
+          "metrics": {}
+        },
+        "full": {
+          "cases": 125,
+          "metrics": {
+            "automatic-alias/parity": {
+              "n": 5,
+              "value": 1.0
+            },
+            "automatic-alias/route_equal": {
+              "n": 5,
+              "value": 1.0
+            },
+            "clean/bass/gain/offset_f1": {
+              "n": 16,
+              "value": 0.3893692410057962
+            },
+            "clean/bass/gain/offset_precision": {
+              "n": 16,
+              "value": 0.4366904231199717
+            },
+            "clean/bass/gain/offset_recall": {
+              "n": 16,
+              "value": 0.2809003088414853
+            },
+            "clean/bass/gain/onset_f1": {
+              "n": 16,
+              "value": 0.1740242062683831
+            },
+            "clean/bass/gain/onset_precision": {
+              "n": 16,
+              "value": 0.2443951227323748
+            },
+            "clean/bass/gain/onset_recall": {
+              "n": 16,
+              "value": 0.01846803625296272
+            },
+            "clean/bass/off/offset_f1": {
+              "n": 16,
+              "value": 0.23417727062211077
+            },
+            "clean/bass/off/offset_precision": {
+              "n": 16,
+              "value": 0.18546866778911922
+            },
+            "clean/bass/off/offset_recall": {
+              "n": 16,
+              "value": 0.3440996911585147
+            },
+            "clean/bass/off/onset_f1": {
+              "n": 16,
+              "value": 0.44952230535952387
+            },
+            "clean/bass/off/onset_precision": {
+              "n": 16,
+              "value": 0.37776396817671615
+            },
+            "clean/bass/off/onset_recall": {
+              "n": 16,
+              "value": 0.6065319637470373
+            },
+            "clean/bass/on/offset_f1": {
+              "n": 16,
+              "value": 0.623546511627907
+            },
+            "clean/bass/on/offset_precision": {
+              "n": 16,
+              "value": 0.6221590909090909
+            },
+            "clean/bass/on/offset_recall": {
+              "n": 16,
+              "value": 0.625
+            },
+            "clean/bass/on/onset_f1": {
+              "n": 16,
+              "value": 0.623546511627907
+            },
+            "clean/bass/on/onset_precision": {
+              "n": 16,
+              "value": 0.6221590909090909
+            },
+            "clean/bass/on/onset_recall": {
+              "n": 16,
+              "value": 0.625
+            },
+            "clean/bass/route_equal": {
+              "n": 16,
+              "value": 1.0
+            },
+            "clean/keys/gain/offset_f1": {
+              "n": 16,
+              "value": 0.5451068215393996
+            },
+            "clean/keys/gain/offset_precision": {
+              "n": 16,
+              "value": 0.5320302090149421
+            },
+            "clean/keys/gain/offset_recall": {
+              "n": 16,
+              "value": 0.5697631008307655
+            },
+            "clean/keys/gain/onset_f1": {
+              "n": 16,
+              "value": 0.07953370366856233
+            },
+            "clean/keys/gain/onset_precision": {
+              "n": 16,
+              "value": 0.10106343280809227
+            },
+            "clean/keys/gain/onset_recall": {
+              "n": 16,
+              "value": 0.04595766359321259
+            },
+            "clean/keys/off/offset_f1": {
+              "n": 16,
+              "value": 0.09615536692605907
+            },
+            "clean/keys/off/offset_precision": {
+              "n": 16,
+              "value": 0.08777196584375377
+            },
+            "clean/keys/off/offset_recall": {
+              "n": 16,
+              "value": 0.10946302198551075
+            },
+            "clean/keys/off/onset_f1": {
+              "n": 16,
+              "value": 0.7554390076907733
+            },
+            "clean/keys/off/onset_precision": {
+              "n": 16,
+              "value": 0.7104625421475655
+            },
+            "clean/keys/off/onset_recall": {
+              "n": 16,
+              "value": 0.8290423364067874
+            },
+            "clean/keys/on/offset_f1": {
+              "n": 16,
+              "value": 0.6412621884654586
+            },
+            "clean/keys/on/offset_precision": {
+              "n": 16,
+              "value": 0.6198021748586959
+            },
+            "clean/keys/on/offset_recall": {
+              "n": 16,
+              "value": 0.6792261228162763
+            },
+            "clean/keys/on/onset_f1": {
+              "n": 16,
+              "value": 0.8349727113593357
+            },
+            "clean/keys/on/onset_precision": {
+              "n": 16,
+              "value": 0.8115259749556578
+            },
+            "clean/keys/on/onset_recall": {
+              "n": 16,
+              "value": 0.875
+            },
+            "clean/keys/route_equal": {
+              "n": 16,
+              "value": 1.0
+            },
+            "clean/lead/gain/offset_f1": {
+              "n": 16,
+              "value": 0.11898938782625118
+            },
+            "clean/lead/gain/offset_precision": {
+              "n": 16,
+              "value": 0.13563497689625104
+            },
+            "clean/lead/gain/offset_recall": {
+              "n": 16,
+              "value": 0.06611083435090284
+            },
+            "clean/lead/gain/onset_f1": {
+              "n": 16,
+              "value": 0.06294719195589553
+            },
+            "clean/lead/gain/onset_precision": {
+              "n": 16,
+              "value": 0.07519154228085634
+            },
+            "clean/lead/gain/onset_recall": {
+              "n": 16,
+              "value": 0.019822303921568626
+            },
+            "clean/lead/off/offset_f1": {
+              "n": 16,
+              "value": 0.6003538120809732
+            },
+            "clean/lead/off/offset_precision": {
+              "n": 16,
+              "value": 0.5534235286557267
+            },
+            "clean/lead/off/offset_recall": {
+              "n": 16,
+              "value": 0.7073266656490972
+            },
+            "clean/lead/off/onset_f1": {
+              "n": 16,
+              "value": 0.6980077416362331
+            },
+            "clean/lead/off/onset_precision": {
+              "n": 16,
+              "value": 0.6400555735114558
+            },
+            "clean/lead/off/onset_recall": {
+              "n": 16,
+              "value": 0.8551776960784314
+            },
+            "clean/lead/on/offset_f1": {
+              "n": 16,
+              "value": 0.7193431999072243
+            },
+            "clean/lead/on/offset_precision": {
+              "n": 16,
+              "value": 0.6890585055519778
+            },
+            "clean/lead/on/offset_recall": {
+              "n": 16,
+              "value": 0.7734375
+            },
+            "clean/lead/on/onset_f1": {
+              "n": 16,
+              "value": 0.7609549335921287
+            },
+            "clean/lead/on/onset_precision": {
+              "n": 16,
+              "value": 0.7152471157923121
+            },
+            "clean/lead/on/onset_recall": {
+              "n": 16,
+              "value": 0.875
+            },
+            "clean/lead/route_equal": {
+              "n": 16,
+              "value": 1.0
+            },
+            "clean/pad/gain/offset_f1": {
+              "n": 16,
+              "value": 0.3356729135193933
+            },
+            "clean/pad/gain/offset_precision": {
+              "n": 16,
+              "value": 0.3269669169195098
+            },
+            "clean/pad/gain/offset_recall": {
+              "n": 16,
+              "value": 0.3095808705183705
+            },
+            "clean/pad/gain/onset_f1": {
+              "n": 16,
+              "value": 0.25425318091601284
+            },
+            "clean/pad/gain/onset_precision": {
+              "n": 16,
+              "value": 0.2200630711200564
+            },
+            "clean/pad/gain/onset_recall": {
+              "n": 16,
+              "value": 0.22855001358290833
+            },
+            "clean/pad/off/offset_f1": {
+              "n": 16,
+              "value": 0.3392869939615698
+            },
+            "clean/pad/off/offset_precision": {
+              "n": 16,
+              "value": 0.33692016751952897
+            },
+            "clean/pad/off/offset_recall": {
+              "n": 16,
+              "value": 0.3792611263006
+            },
+            "clean/pad/off/onset_f1": {
+              "n": 16,
+              "value": 0.5389026229606438
+            },
+            "clean/pad/off/onset_precision": {
+              "n": 16,
+              "value": 0.5735625754104856
+            },
+            "clean/pad/off/onset_recall": {
+              "n": 16,
+              "value": 0.5710053652487863
+            },
+            "clean/pad/on/offset_f1": {
+              "n": 16,
+              "value": 0.6749599074809631
+            },
+            "clean/pad/on/offset_precision": {
+              "n": 16,
+              "value": 0.6638870844390388
+            },
+            "clean/pad/on/offset_recall": {
+              "n": 16,
+              "value": 0.6888419968189705
+            },
+            "clean/pad/on/onset_f1": {
+              "n": 16,
+              "value": 0.7931558038766567
+            },
+            "clean/pad/on/onset_precision": {
+              "n": 16,
+              "value": 0.793625646530542
+            },
+            "clean/pad/on/onset_recall": {
+              "n": 16,
+              "value": 0.7995553788316946
+            },
+            "clean/pad/route_equal": {
+              "n": 16,
+              "value": 1.0
+            },
+            "clean/pluck/gain/offset_f1": {
+              "n": 16,
+              "value": 0.11128473009565333
+            },
+            "clean/pluck/gain/offset_precision": {
+              "n": 16,
+              "value": 0.13910623688935433
+            },
+            "clean/pluck/gain/offset_recall": {
+              "n": 16,
+              "value": 0.07265647638365692
+            },
+            "clean/pluck/gain/onset_f1": {
+              "n": 16,
+              "value": 0.1977944226507345
+            },
+            "clean/pluck/gain/onset_precision": {
+              "n": 16,
+              "value": 0.08433140276163371
+            },
+            "clean/pluck/gain/onset_recall": {
+              "n": 16,
+              "value": 0.14019187025485735
+            },
+            "clean/pluck/off/offset_f1": {
+              "n": 16,
+              "value": 0.08065292656756072
+            },
+            "clean/pluck/off/offset_precision": {
+              "n": 16,
+              "value": 0.06609996299950811
+            },
+            "clean/pluck/off/offset_recall": {
+              "n": 16,
+              "value": 0.11238350658876174
+            },
+            "clean/pluck/off/onset_f1": {
+              "n": 16,
+              "value": 0.6482217489973717
+            },
+            "clean/pluck/off/onset_precision": {
+              "n": 16,
+              "value": 0.7787317517669154
+            },
+            "clean/pluck/off/onset_recall": {
+              "n": 16,
+              "value": 0.7589313868822383
+            },
+            "clean/pluck/on/offset_f1": {
+              "n": 16,
+              "value": 0.19193765666321405
+            },
+            "clean/pluck/on/offset_precision": {
+              "n": 16,
+              "value": 0.20520619988886243
+            },
+            "clean/pluck/on/offset_recall": {
+              "n": 16,
+              "value": 0.18503998297241867
+            },
+            "clean/pluck/on/onset_f1": {
+              "n": 16,
+              "value": 0.8460161716481062
+            },
+            "clean/pluck/on/onset_precision": {
+              "n": 16,
+              "value": 0.8630631545285491
+            },
+            "clean/pluck/on/onset_recall": {
+              "n": 16,
+              "value": 0.8991232571370956
+            },
+            "clean/pluck/route_equal": {
+              "n": 16,
+              "value": 1.0
+            },
+            "separated/bass/gain/offset_f1": {
+              "n": 8,
+              "value": 0.19468768517065754
+            },
+            "separated/bass/gain/offset_precision": {
+              "n": 8,
+              "value": 0.15079600185803582
+            },
+            "separated/bass/gain/offset_recall": {
+              "n": 8,
+              "value": 0.25293774852598383
+            },
+            "separated/bass/gain/onset_f1": {
+              "n": 8,
+              "value": 0.07818484444327745
+            },
+            "separated/bass/gain/onset_precision": {
+              "n": 8,
+              "value": 0.06548941197307499
+            },
+            "separated/bass/gain/onset_recall": {
+              "n": 8,
+              "value": 0.04272504456327986
+            },
+            "separated/bass/off/offset_f1": {
+              "n": 8,
+              "value": 0.13218675024036322
+            },
+            "separated/bass/off/offset_precision": {
+              "n": 8,
+              "value": 0.08958285914582517
+            },
+            "separated/bass/off/offset_recall": {
+              "n": 8,
+              "value": 0.2611648155765803
+            },
+            "separated/bass/off/onset_f1": {
+              "n": 8,
+              "value": 0.27909270749890863
+            },
+            "separated/bass/off/onset_precision": {
+              "n": 8,
+              "value": 0.19825998474507173
+            },
+            "separated/bass/off/onset_recall": {
+              "n": 8,
+              "value": 0.5156082887700535
+            },
+            "separated/bass/on/offset_f1": {
+              "n": 8,
+              "value": 0.3268744354110208
+            },
+            "separated/bass/on/offset_precision": {
+              "n": 8,
+              "value": 0.240378861003861
+            },
+            "separated/bass/on/offset_recall": {
+              "n": 8,
+              "value": 0.5141025641025642
+            },
+            "separated/bass/on/onset_f1": {
+              "n": 8,
+              "value": 0.3572775519421861
+            },
+            "separated/bass/on/onset_precision": {
+              "n": 8,
+              "value": 0.26374939671814673
+            },
+            "separated/bass/on/onset_recall": {
+              "n": 8,
+              "value": 0.5583333333333333
+            },
+            "separated/bass/route_equal": {
+              "n": 8,
+              "value": 1.0
+            },
+            "separated/keys/gain/offset_f1": {
+              "n": 8,
+              "value": 0.25483060700461924
+            },
+            "separated/keys/gain/offset_precision": {
+              "n": 8,
+              "value": 0.20436656263227157
+            },
+            "separated/keys/gain/offset_recall": {
+              "n": 8,
+              "value": 0.3521792675091026
+            },
+            "separated/keys/gain/onset_f1": {
+              "n": 8,
+              "value": 0.09260141881955769
+            },
+            "separated/keys/gain/onset_precision": {
+              "n": 8,
+              "value": 0.061103191243773954
+            },
+            "separated/keys/gain/onset_recall": {
+              "n": 8,
+              "value": 0.1637274792200619
+            },
+            "separated/keys/off/offset_f1": {
+              "n": 8,
+              "value": 0.043864364028964466
+            },
+            "separated/keys/off/offset_precision": {
+              "n": 8,
+              "value": 0.03313390313390313
+            },
+            "separated/keys/off/offset_recall": {
+              "n": 8,
+              "value": 0.06552405615374131
+            },
+            "separated/keys/off/onset_f1": {
+              "n": 8,
+              "value": 0.4642862454701253
+            },
+            "separated/keys/off/onset_precision": {
+              "n": 8,
+              "value": 0.3795645228945451
+            },
+            "separated/keys/off/onset_recall": {
+              "n": 8,
+              "value": 0.6203889852749633
+            },
+            "separated/keys/on/offset_f1": {
+              "n": 8,
+              "value": 0.2986949710335837
+            },
+            "separated/keys/on/offset_precision": {
+              "n": 8,
+              "value": 0.2375004657661747
+            },
+            "separated/keys/on/offset_recall": {
+              "n": 8,
+              "value": 0.4177033236628439
+            },
+            "separated/keys/on/onset_f1": {
+              "n": 8,
+              "value": 0.556887664289683
+            },
+            "separated/keys/on/onset_precision": {
+              "n": 8,
+              "value": 0.44066771413831907
+            },
+            "separated/keys/on/onset_recall": {
+              "n": 8,
+              "value": 0.7841164644950253
+            },
+            "separated/keys/route_equal": {
+              "n": 8,
+              "value": 1.0
+            },
+            "separated/lead/gain/offset_f1": {
+              "n": 8,
+              "value": 0.13710058316059218
+            },
+            "separated/lead/gain/offset_precision": {
+              "n": 8,
+              "value": 0.07885670851282171
+            },
+            "separated/lead/gain/offset_recall": {
+              "n": 8,
+              "value": 0.2751441256327092
+            },
+            "separated/lead/gain/onset_f1": {
+              "n": 8,
+              "value": 0.06862641608503793
+            },
+            "separated/lead/gain/onset_precision": {
+              "n": 8,
+              "value": 0.02922295419939355
+            },
+            "separated/lead/gain/onset_recall": {
+              "n": 8,
+              "value": 0.1388362143102855
+            },
+            "separated/lead/off/offset_f1": {
+              "n": 8,
+              "value": 0.2927152003042596
+            },
+            "separated/lead/off/offset_precision": {
+              "n": 8,
+              "value": 0.22752581192041416
+            },
+            "separated/lead/off/offset_recall": {
+              "n": 8,
+              "value": 0.45371616848493784
+            },
+            "separated/lead/off/onset_f1": {
+              "n": 8,
+              "value": 0.3963079226596595
+            },
+            "separated/lead/off/onset_precision": {
+              "n": 8,
+              "value": 0.29971182145936487
+            },
+            "separated/lead/off/onset_recall": {
+              "n": 8,
+              "value": 0.6814762856897145
+            },
+            "separated/lead/on/offset_f1": {
+              "n": 8,
+              "value": 0.42981578346485183
+            },
+            "separated/lead/on/offset_precision": {
+              "n": 8,
+              "value": 0.3063825204332359
+            },
+            "separated/lead/on/offset_recall": {
+              "n": 8,
+              "value": 0.7288602941176471
+            },
+            "separated/lead/on/onset_f1": {
+              "n": 8,
+              "value": 0.4649343387446974
+            },
+            "separated/lead/on/onset_precision": {
+              "n": 8,
+              "value": 0.3289347756587584
+            },
+            "separated/lead/on/onset_recall": {
+              "n": 8,
+              "value": 0.8203125
+            },
+            "separated/lead/route_equal": {
+              "n": 8,
+              "value": 1.0
+            },
+            "separated/pad/gain/offset_f1": {
+              "n": 8,
+              "value": 0.23937819278412403
+            },
+            "separated/pad/gain/offset_precision": {
+              "n": 8,
+              "value": 0.16282036293898589
+            },
+            "separated/pad/gain/offset_recall": {
+              "n": 8,
+              "value": 0.34298687423687424
+            },
+            "separated/pad/gain/onset_f1": {
+              "n": 8,
+              "value": 0.17320451121189642
+            },
+            "separated/pad/gain/onset_precision": {
+              "n": 8,
+              "value": 0.10567369054084964
+            },
+            "separated/pad/gain/onset_recall": {
+              "n": 8,
+              "value": 0.2200854700854701
+            },
+            "separated/pad/off/offset_f1": {
+              "n": 8,
+              "value": 0.17393983579366232
+            },
+            "separated/pad/off/offset_precision": {
+              "n": 8,
+              "value": 0.15169771702027052
+            },
+            "separated/pad/off/offset_recall": {
+              "n": 8,
+              "value": 0.2693070818070818
+            },
+            "separated/pad/off/onset_f1": {
+              "n": 8,
+              "value": 0.2908483708038326
+            },
+            "separated/pad/off/onset_precision": {
+              "n": 8,
+              "value": 0.24848183530585266
+            },
+            "separated/pad/off/onset_recall": {
+              "n": 8,
+              "value": 0.4642666361416361
+            },
+            "separated/pad/on/offset_f1": {
+              "n": 8,
+              "value": 0.4133180285777863
+            },
+            "separated/pad/on/offset_precision": {
+              "n": 8,
+              "value": 0.3145180799592564
+            },
+            "separated/pad/on/offset_recall": {
+              "n": 8,
+              "value": 0.6122939560439561
+            },
+            "separated/pad/on/onset_f1": {
+              "n": 8,
+              "value": 0.46405288201572903
+            },
+            "separated/pad/on/onset_precision": {
+              "n": 8,
+              "value": 0.3541555258467023
+            },
+            "separated/pad/on/onset_recall": {
+              "n": 8,
+              "value": 0.6843521062271062
+            },
+            "separated/pad/route_equal": {
+              "n": 8,
+              "value": 1.0
+            },
+            "separated/pluck/gain/offset_f1": {
+              "n": 8,
+              "value": 0.004057380509202296
+            },
+            "separated/pluck/gain/offset_precision": {
+              "n": 8,
+              "value": 0.00494338370168935
+            },
+            "separated/pluck/gain/offset_recall": {
+              "n": 8,
+              "value": 0.003101851851851853
+            },
+            "separated/pluck/gain/onset_f1": {
+              "n": 8,
+              "value": 0.09811335934808879
+            },
+            "separated/pluck/gain/onset_precision": {
+              "n": 8,
+              "value": 0.07181734957350172
+            },
+            "separated/pluck/gain/onset_recall": {
+              "n": 8,
+              "value": 0.11446120689655172
+            },
+            "separated/pluck/off/offset_f1": {
+              "n": 8,
+              "value": 0.020350535540408957
+            },
+            "separated/pluck/off/offset_precision": {
+              "n": 8,
+              "value": 0.017877906976744184
+            },
+            "separated/pluck/off/offset_recall": {
+              "n": 8,
+              "value": 0.02388888888888889
+            },
+            "separated/pluck/off/onset_f1": {
+              "n": 8,
+              "value": 0.32025211236158163
+            },
+            "separated/pluck/off/onset_precision": {
+              "n": 8,
+              "value": 0.2911145138880228
+            },
+            "separated/pluck/off/onset_recall": {
+              "n": 8,
+              "value": 0.4079653575989783
+            },
+            "separated/pluck/on/offset_f1": {
+              "n": 8,
+              "value": 0.024407916049611254
+            },
+            "separated/pluck/on/offset_precision": {
+              "n": 8,
+              "value": 0.022821290678433536
+            },
+            "separated/pluck/on/offset_recall": {
+              "n": 8,
+              "value": 0.026990740740740742
+            },
+            "separated/pluck/on/onset_f1": {
+              "n": 8,
+              "value": 0.4183654717096704
+            },
+            "separated/pluck/on/onset_precision": {
+              "n": 8,
+              "value": 0.3629318634615245
+            },
+            "separated/pluck/on/onset_recall": {
+              "n": 8,
+              "value": 0.52242656449553
+            },
+            "separated/pluck/route_equal": {
+              "n": 8,
+              "value": 1.0
+            }
+          }
+        }
+      },
+      "current_receipt": {
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-panel/result.json",
+        "sha256": "70633ab2691950a79216f0c4f38ed3b712f167017ec6d90b63580e2fc45468c8"
+      },
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-panel/inventory.json",
+      "noise": {
+        "automatic-alias/parity": 1e-09,
+        "automatic-alias/route_equal": 1e-09,
+        "clean/bass/gain/offset_f1": 1e-09,
+        "clean/bass/gain/offset_precision": 1e-09,
+        "clean/bass/gain/offset_recall": 1e-09,
+        "clean/bass/gain/onset_f1": 1e-09,
+        "clean/bass/gain/onset_precision": 1e-09,
+        "clean/bass/gain/onset_recall": 1e-09,
+        "clean/bass/off/offset_f1": 1e-09,
+        "clean/bass/off/offset_precision": 1e-09,
+        "clean/bass/off/offset_recall": 1e-09,
+        "clean/bass/off/onset_f1": 1e-09,
+        "clean/bass/off/onset_precision": 1e-09,
+        "clean/bass/off/onset_recall": 1e-09,
+        "clean/bass/on/offset_f1": 1e-09,
+        "clean/bass/on/offset_precision": 1e-09,
+        "clean/bass/on/offset_recall": 1e-09,
+        "clean/bass/on/onset_f1": 1e-09,
+        "clean/bass/on/onset_precision": 1e-09,
+        "clean/bass/on/onset_recall": 1e-09,
+        "clean/bass/route_equal": 1e-09,
+        "clean/keys/gain/offset_f1": 1e-09,
+        "clean/keys/gain/offset_precision": 1e-09,
+        "clean/keys/gain/offset_recall": 1e-09,
+        "clean/keys/gain/onset_f1": 1e-09,
+        "clean/keys/gain/onset_precision": 1e-09,
+        "clean/keys/gain/onset_recall": 1e-09,
+        "clean/keys/off/offset_f1": 1e-09,
+        "clean/keys/off/offset_precision": 1e-09,
+        "clean/keys/off/offset_recall": 1e-09,
+        "clean/keys/off/onset_f1": 1e-09,
+        "clean/keys/off/onset_precision": 1e-09,
+        "clean/keys/off/onset_recall": 1e-09,
+        "clean/keys/on/offset_f1": 1e-09,
+        "clean/keys/on/offset_precision": 1e-09,
+        "clean/keys/on/offset_recall": 1e-09,
+        "clean/keys/on/onset_f1": 1e-09,
+        "clean/keys/on/onset_precision": 1e-09,
+        "clean/keys/on/onset_recall": 1e-09,
+        "clean/keys/route_equal": 1e-09,
+        "clean/lead/gain/offset_f1": 1e-09,
+        "clean/lead/gain/offset_precision": 1e-09,
+        "clean/lead/gain/offset_recall": 1e-09,
+        "clean/lead/gain/onset_f1": 1e-09,
+        "clean/lead/gain/onset_precision": 1e-09,
+        "clean/lead/gain/onset_recall": 1e-09,
+        "clean/lead/off/offset_f1": 1e-09,
+        "clean/lead/off/offset_precision": 1e-09,
+        "clean/lead/off/offset_recall": 1e-09,
+        "clean/lead/off/onset_f1": 1e-09,
+        "clean/lead/off/onset_precision": 1e-09,
+        "clean/lead/off/onset_recall": 1e-09,
+        "clean/lead/on/offset_f1": 1e-09,
+        "clean/lead/on/offset_precision": 1e-09,
+        "clean/lead/on/offset_recall": 1e-09,
+        "clean/lead/on/onset_f1": 1e-09,
+        "clean/lead/on/onset_precision": 1e-09,
+        "clean/lead/on/onset_recall": 1e-09,
+        "clean/lead/route_equal": 1e-09,
+        "clean/pad/gain/offset_f1": 1e-09,
+        "clean/pad/gain/offset_precision": 1e-09,
+        "clean/pad/gain/offset_recall": 1e-09,
+        "clean/pad/gain/onset_f1": 1e-09,
+        "clean/pad/gain/onset_precision": 1e-09,
+        "clean/pad/gain/onset_recall": 1e-09,
+        "clean/pad/off/offset_f1": 1e-09,
+        "clean/pad/off/offset_precision": 1e-09,
+        "clean/pad/off/offset_recall": 1e-09,
+        "clean/pad/off/onset_f1": 1e-09,
+        "clean/pad/off/onset_precision": 1e-09,
+        "clean/pad/off/onset_recall": 1e-09,
+        "clean/pad/on/offset_f1": 1e-09,
+        "clean/pad/on/offset_precision": 1e-09,
+        "clean/pad/on/offset_recall": 1e-09,
+        "clean/pad/on/onset_f1": 1e-09,
+        "clean/pad/on/onset_precision": 1e-09,
+        "clean/pad/on/onset_recall": 1e-09,
+        "clean/pad/route_equal": 1e-09,
+        "clean/pluck/gain/offset_f1": 1e-09,
+        "clean/pluck/gain/offset_precision": 1e-09,
+        "clean/pluck/gain/offset_recall": 1e-09,
+        "clean/pluck/gain/onset_f1": 1e-09,
+        "clean/pluck/gain/onset_precision": 1e-09,
+        "clean/pluck/gain/onset_recall": 1e-09,
+        "clean/pluck/off/offset_f1": 1e-09,
+        "clean/pluck/off/offset_precision": 1e-09,
+        "clean/pluck/off/offset_recall": 1e-09,
+        "clean/pluck/off/onset_f1": 1e-09,
+        "clean/pluck/off/onset_precision": 1e-09,
+        "clean/pluck/off/onset_recall": 1e-09,
+        "clean/pluck/on/offset_f1": 1e-09,
+        "clean/pluck/on/offset_precision": 1e-09,
+        "clean/pluck/on/offset_recall": 1e-09,
+        "clean/pluck/on/onset_f1": 1e-09,
+        "clean/pluck/on/onset_precision": 1e-09,
+        "clean/pluck/on/onset_recall": 1e-09,
+        "clean/pluck/route_equal": 1e-09,
+        "separated/bass/gain/offset_f1": 1e-09,
+        "separated/bass/gain/offset_precision": 1e-09,
+        "separated/bass/gain/offset_recall": 1e-09,
+        "separated/bass/gain/onset_f1": 1e-09,
+        "separated/bass/gain/onset_precision": 1e-09,
+        "separated/bass/gain/onset_recall": 1e-09,
+        "separated/bass/off/offset_f1": 1e-09,
+        "separated/bass/off/offset_precision": 1e-09,
+        "separated/bass/off/offset_recall": 1e-09,
+        "separated/bass/off/onset_f1": 1e-09,
+        "separated/bass/off/onset_precision": 1e-09,
+        "separated/bass/off/onset_recall": 1e-09,
+        "separated/bass/on/offset_f1": 1e-09,
+        "separated/bass/on/offset_precision": 1e-09,
+        "separated/bass/on/offset_recall": 1e-09,
+        "separated/bass/on/onset_f1": 1e-09,
+        "separated/bass/on/onset_precision": 1e-09,
+        "separated/bass/on/onset_recall": 1e-09,
+        "separated/bass/route_equal": 1e-09,
+        "separated/keys/gain/offset_f1": 1e-09,
+        "separated/keys/gain/offset_precision": 1e-09,
+        "separated/keys/gain/offset_recall": 1e-09,
+        "separated/keys/gain/onset_f1": 1e-09,
+        "separated/keys/gain/onset_precision": 1e-09,
+        "separated/keys/gain/onset_recall": 1e-09,
+        "separated/keys/off/offset_f1": 1e-09,
+        "separated/keys/off/offset_precision": 1e-09,
+        "separated/keys/off/offset_recall": 1e-09,
+        "separated/keys/off/onset_f1": 1e-09,
+        "separated/keys/off/onset_precision": 1e-09,
+        "separated/keys/off/onset_recall": 1e-09,
+        "separated/keys/on/offset_f1": 1e-09,
+        "separated/keys/on/offset_precision": 1e-09,
+        "separated/keys/on/offset_recall": 1e-09,
+        "separated/keys/on/onset_f1": 1e-09,
+        "separated/keys/on/onset_precision": 1e-09,
+        "separated/keys/on/onset_recall": 1e-09,
+        "separated/keys/route_equal": 1e-09,
+        "separated/lead/gain/offset_f1": 1e-09,
+        "separated/lead/gain/offset_precision": 1e-09,
+        "separated/lead/gain/offset_recall": 1e-09,
+        "separated/lead/gain/onset_f1": 1e-09,
+        "separated/lead/gain/onset_precision": 1e-09,
+        "separated/lead/gain/onset_recall": 1e-09,
+        "separated/lead/off/offset_f1": 1e-09,
+        "separated/lead/off/offset_precision": 1e-09,
+        "separated/lead/off/offset_recall": 1e-09,
+        "separated/lead/off/onset_f1": 1e-09,
+        "separated/lead/off/onset_precision": 1e-09,
+        "separated/lead/off/onset_recall": 1e-09,
+        "separated/lead/on/offset_f1": 1e-09,
+        "separated/lead/on/offset_precision": 1e-09,
+        "separated/lead/on/offset_recall": 1e-09,
+        "separated/lead/on/onset_f1": 1e-09,
+        "separated/lead/on/onset_precision": 1e-09,
+        "separated/lead/on/onset_recall": 1e-09,
+        "separated/lead/route_equal": 1e-09,
+        "separated/pad/gain/offset_f1": 1e-09,
+        "separated/pad/gain/offset_precision": 1e-09,
+        "separated/pad/gain/offset_recall": 1e-09,
+        "separated/pad/gain/onset_f1": 1e-09,
+        "separated/pad/gain/onset_precision": 1e-09,
+        "separated/pad/gain/onset_recall": 1e-09,
+        "separated/pad/off/offset_f1": 1e-09,
+        "separated/pad/off/offset_precision": 1e-09,
+        "separated/pad/off/offset_recall": 1e-09,
+        "separated/pad/off/onset_f1": 1e-09,
+        "separated/pad/off/onset_precision": 1e-09,
+        "separated/pad/off/onset_recall": 1e-09,
+        "separated/pad/on/offset_f1": 1e-09,
+        "separated/pad/on/offset_precision": 1e-09,
+        "separated/pad/on/offset_recall": 1e-09,
+        "separated/pad/on/onset_f1": 1e-09,
+        "separated/pad/on/onset_precision": 1e-09,
+        "separated/pad/on/onset_recall": 1e-09,
+        "separated/pad/route_equal": 1e-09,
+        "separated/pluck/gain/offset_f1": 1e-09,
+        "separated/pluck/gain/offset_precision": 1e-09,
+        "separated/pluck/gain/offset_recall": 1e-09,
+        "separated/pluck/gain/onset_f1": 1e-09,
+        "separated/pluck/gain/onset_precision": 1e-09,
+        "separated/pluck/gain/onset_recall": 1e-09,
+        "separated/pluck/off/offset_f1": 1e-09,
+        "separated/pluck/off/offset_precision": 1e-09,
+        "separated/pluck/off/offset_recall": 1e-09,
+        "separated/pluck/off/onset_f1": 1e-09,
+        "separated/pluck/off/onset_precision": 1e-09,
+        "separated/pluck/off/onset_recall": 1e-09,
+        "separated/pluck/on/offset_f1": 1e-09,
+        "separated/pluck/on/offset_precision": 1e-09,
+        "separated/pluck/on/offset_recall": 1e-09,
+        "separated/pluck/on/onset_f1": 1e-09,
+        "separated/pluck/on/onset_precision": 1e-09,
+        "separated/pluck/on/onset_recall": 1e-09,
+        "separated/pluck/route_equal": 1e-09
+      },
+      "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
+      "sha256": "088e07ede9465ff57668d2f4fcb927e7bea2642ca0b2a8c0903394a399c476a1"
     },
     "synth-pitch": {
       "baseline": {
@@ -13191,11 +14174,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/synth-pitch/result.json",
-        "sha256": "28652670b5b3891ea5bf65f0cc98ea72b21d1f16000dfdc8b3bb9451f74a02b8"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-pitch/result.json",
+        "sha256": "0c38b34f547b47e5032860dbd164bf9252fbcc459b23a76b553ae85a5c75bf27"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/synth-pitch/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-pitch/inventory.json",
       "noise": {
         "combined/cli-route/notes_equal": 1e-09,
         "combined/cli-route/route_equal": 1e-09,
@@ -14158,11 +15141,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/synth-tone/result.json",
-        "sha256": "80ca8a75139249d792aa3a945cb651701ec990c6f7e4028362670357ecefe565"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/synth-tone/result.json",
+        "sha256": "c66d885ace41ca904c5a4e284c1e8055ef65548ff5b541368b2f86cba92dead3"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/synth-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/synth-tone/inventory.json",
       "noise": {
         "fresh/baseline/clean_mfcc_l1": 1e-09,
         "fresh/baseline/clean_spectral_distance": 1e-09,
@@ -14977,11 +15960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/tab-strings/result.json",
-        "sha256": "0dae85aae661f68dff8e4347ab5e0587b39ba59b146801e75493246361ba0ee2"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/tab-strings/result.json",
+        "sha256": "5ffde1de904013c2caa972f30748ed9efe62e8b39e458ee5e369314bb64b3d49"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/tab-strings/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/tab-strings/inventory.json",
       "noise": {
         "eg-grid2/egset12/band-live/conditional_exact": 1e-09,
         "eg-grid2/egset12/band-live/negative_fret_mae": 1e-09,
@@ -15189,11 +16172,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/tempo-key/result.json",
-        "sha256": "83e21921f471231a8a15e8df0c073c1c0afa34e93921fdea2674d5167ccc357a"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/tempo-key/result.json",
+        "sha256": "1af53e7f742106461a63a3844f7388a994094bf6cd8a3500528cbe39b175eb8d"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/tempo-key/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/tempo-key/inventory.json",
       "noise": {
         "giantsteps/exact": 1e-09,
         "giantsteps/weighted": 1e-09,
@@ -15473,11 +16456,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/transcription-gt/result.json",
-        "sha256": "5853eb4c329cf8cfea7e025a1d2be65bb6e5002af5bc4ffeb81f06ad34c94a98"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/transcription-gt/result.json",
+        "sha256": "00055bb3f9dd41a6240c7c8baffee475bcb4db0c5fe6c9ef256e0eaf792df4d3"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/transcription-gt/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/transcription-gt/inventory.json",
       "noise": {
         "guitarset/guitar/offset_f1": 1e-09,
         "guitarset/guitar/offset_precision": 1e-09,
@@ -15642,15 +16625,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "be7ddcc845edede2c8fc5847629d7de94a861f70",
-        "inference_source_commit": "6fd7bd64a00022a1dbda28ec1bbc9a0a3a244239",
-        "model_free_replay": "accuracy-suite/revision4/master74/model-free-heavy-replay/replayed-heavy-notes.json",
-        "model_free_replay_sha256": "199eb4bdeb70ebb46711cd09320afca22e676890f40c122907ede26b455bc2b7",
-        "path": "accuracy-suite/baselines/769d7e6/tsumugi/result.json",
-        "revalidated_master": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "sha256": "1b716985ef43e9f4d9555284d7c01b75e84597f2d2161961fbcd187decefc828"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/tsumugi/result.json",
+        "sha256": "c97c4dd21a0af3c842e23933121be70a7459c8a978006bae1a3a9819df9e244b"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/tsumugi/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/tsumugi/inventory.json",
       "noise": {
         "bass/gain/folded_offset_f1": 1e-09,
         "bass/gain/folded_onset_f1": 1e-09,
@@ -17803,11 +18782,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-        "path": "accuracy-suite/baselines/769d7e6/vocal-fx/result.json",
-        "sha256": "c607e3a6f166ba179eba46df3185ca120faa1d0bfc91b7a54858b9daf1ae7592"
+        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+        "path": "accuracy-suite/baselines/c6d344a/vocal-fx/result.json",
+        "sha256": "2f94da6326954cfb63b20c4f4be88d0642a14d3733200b8857ac4289bf2f3001"
       },
-      "inventory": "accuracy-suite/baselines/769d7e6/vocal-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/vocal-fx/inventory.json",
       "noise": {
         "fresh-full/joint_harmony": 1e-09,
         "fresh-separated/joint_harmony": 1e-09,
@@ -18092,8 +19071,8 @@
     }
   },
   "assets": "/Users/elsholtzia/Music/music-lab/studio",
-  "baseline_commit": "4d44e87c9c7a32947f09286a4bed344effc879fa",
-  "baseline_source_commit": "769d7e6d9526438eb6b818d918e5d903f88bb24a",
+  "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
+  "baseline_source_commit": "c6d344aad53d9e26836b55f71100a7d7c99fbe55",
   "data": "/Volumes/external/music/experiments/accuracy-20261203",
   "model_sha256": {
     "/Users/elsholtzia/Music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",

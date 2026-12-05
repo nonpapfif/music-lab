@@ -285,6 +285,74 @@ confirmed standard-8 MIDI addressing and scene selection using a one-off sender.
 and its first actual save/reload still require supervised hardware validation; sound and level
 remain unverified.
 
+## Recorded Quad Cortex reamp lookup
+
+The read-only dataset loader in `quad_cortex/reamp_dataset.py` returns captured
+audio for an exact played waveform and complete block readback. It does not model
+the device or process arbitrary new DI. It verifies WAV metadata and SHA-256 on
+read, and requires a matching receipt, safe standard-8 slot (8A onward), firmware,
+Cortex Control version, calibrated latency, and master 50 for fresh measured
+entries. The legacy manifest route defaults to In 1 -> Out 3. A separate manifest
+may explicitly use USB 5 -> USB 3/4; its raw stereo recording and exact mono crop
+must also match the receipt. Missing or ambiguous parameter combinations are not
+interpolated. Historical complete-preset recordings are excluded from candidate
+and exact lookup and require explicit test-only access.
+An optional manifest timing-calibration receipt carries run-wide repeat status
+into lookup results. A baseline delay does not establish sample-exact alignment
+for every take when a later repeat shifts.
+
+Prepare a new external experiment directory with the original DI exports and the
+read-only Bank 7 evidence:
+
+```sh
+experiment=/path/to/new-experiment
+mkdir -p "$experiment"
+python -m research.qc_reamp_prepare "$experiment" \
+  --di "$HOME/Music/Logic/Miyavi Tele DI - Reamp WAV" \
+  --historical "/path/to/out3-no-utility-2026-11-29.iwVHfy"
+python -m unittest tests.test_qc_reamp_dataset tests.test_qc_reamp_metrics -v
+```
+
+The preparation command copies the source files and verifies hashes and native
+48 kHz mono samples. It emits the 20-stock-amp and 15-ported-amp measurement
+plan, nine input variants, an initially empty fresh measurement manifest, and a
+separate historical test-only manifest. It does not touch the device and cannot
+establish parameter or sound equivalence. The offline AU render entry point is
+`python -m research.qc_reamp_au MANIFEST REQUEST OUTPUT.wav`; it checks
+every requested parameter and records all AU parameters before and after rendering.
+The comparison utilities in `research/qc_reamp_metrics.py` measure bypass delay
+and gain, level-matched log-band differences, short-time RMS envelope error and
+single-tone harmonic distortion. See the external experiment report before using
+the dataset.
+
+The research-only Logic sweep modules use the external experiment's calibrated
+project copy and prepared source, the live unsaved 9A scratch grid, and its held
+`qc.lock`. They require an operator to verify routing, project and audio device
+setup first. They do not recall or save presets. `qc_reamp_logic.py` records one
+guarded take; `qc_reamp_run_nolly.py` and `qc_reamp_run_pcom.py` run explicit
+amp-only comparison grids. `qc_reamp_run_stock.py` records an inspected amp and
+cab with full ordered before/after readbacks and fixed microphone/filter settings.
+They require the front Logic window's AXDocument to resolve to the supplied
+project path, not just match its title. If the document readback is unavailable,
+recording is refused. They stop on unexpected UI state, clipping, silence, or
+readback mismatch. An uncertain Record action triggers a fresh document and
+transport check before attempting Stop. PCOM calls require the exact family,
+editor name, catalog plugin and AU amp/channel mapping. Digital dataset rows
+bind the selected input hash, composite source hash, crop and duration to their
+hashed receipts. Comparisons validate AU input, output hash and native mono
+frame count before publishing. Lookup and comparison context retain run-wide
+timing calibration and the latency reference rather than claiming per-take
+delay measurements. Evidence and failures remain in the experiment directory.
+
+```python
+from pathlib import Path
+from quad_cortex.reamp_dataset import ReampDataset
+
+bank = ReampDataset(Path("/path/to/dataset-v1/manifest.json"))
+for row in bank.candidates("P1-8s", "Brit 2203"):
+    audio = bank.read(row.id)  # raw 48 kHz mono; no normalization
+```
+
 ## Guitar stem effect candidates
 
 Analyze a mono or stereo guitar estimate locally using the existing Tone runtime.

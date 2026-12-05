@@ -128,3 +128,15 @@ Times and instrument labels are Gemini's estimates from the stereo mix. The temp
   identities; low/unconfirmed for synth presence, exact pitch and preset.
   Reviewer: pending independent review and user listening. No hardware or
   preset application.
+
+## Section-specific MiniFreak auditions (2026-12-05)
+
+- Same retained recording SHA-256 `6def03831350bd964f865ac963306e0fe0f5d6b77b86534a5f09656e3fb1c452`; prepared audio `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/romantic-punch-sleepwalk/song-agent-default/recording/20261204T155107143959/bundle/audio.flac` (SHA-256 `40a2e78f28ed6f577e316623ad1d39ded3aa8937e070cca7d5083ba5643d9c5d`).
+- Analyst: Codex local automated evidence; full-song Mega-53 named output separation (model SHA-256 `fdc3451adf207dec813102f3e213c4031870eb2c9939eab6c36d33256ff250b5`); exact prepared clock and raw output hashes checked. Basic Pitch estimated MIDI, not a verified performance.
+- Screen: 34/38 fixed six-second named synth windows rejected for low level or same-sample overlap with a non-keyboard model output. This does not establish source absence or purity.
+- [Selection and source receipts](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/romantic-punch-sleepwalk/screen.json); [Korean audition list](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/romantic-punch-sleepwalk/LISTEN-KO.md); [round report](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/REPORT.md).
+- Default full matcher and the PR69 opt-in adaptive mode use the same estimated phrase and frozen default factory bank; failed/unrun modes retained as unavailable. Machine metrics are distance to estimated audio, not original-patch truth.
+- Prepared 42–48 s, Verse candidate, Mega label synth, -42.2 dBFS (-29.6 dB relative), 24 estimated note spans: full=complete, adaptive=complete. Audition starting point: Default (Template, retrieval), spectral transport 0.315 octaves; [new preset copy](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/romantic-punch-sleepwalk/patches/section-01-retrieval.vstpreset).
+- Prepared 150–156 s, Solo candidate, Mega label piano, -24.6 dBFS (-8.5 dB relative), 24 estimated note spans: full=complete, adaptive=complete. Audition starting point: Planar Picks (Keys, full), spectral transport 0.676 octaves; [new preset copy](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/romantic-punch-sleepwalk/patches/section-02-full.vstpreset).
+- [Reload and candidate hashes](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/romantic-punch-sleepwalk/evaluation.json).
+- Confidence: low for actual source/patch identity; machine audition candidates only. Reviewer and human listening pending, no hardware import/transfer or existing preset change.

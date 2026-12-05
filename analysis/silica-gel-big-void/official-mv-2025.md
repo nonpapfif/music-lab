@@ -28,3 +28,12 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 - Package: [rehearsal](/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/silica-gel-big-void/rehearsal); [evidence](/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/silica-gel-big-void/rehearsal/evidence.md).
 - Stage results: arrangement=complete; dsp=complete; guitar_fx=complete; guitar_tone=complete; harmony=complete; key=complete; notes=complete; recording=complete; refined_sections=complete; sections=complete; separation=complete; synth_tone=unconfirmed; vocal_fx=complete.
 - Open questions: source musical boundaries, beat and chord labels, separated instrument presence/bleed, pitch and fingering accuracy, live switching and tone fit. See the package checklist.
+
+## Section-specific MiniFreak auditions (2026-12-05)
+
+- Same retained recording SHA-256 `4ce73a785b91128061e715d579699456f5878a2b22985092df80d20e0b11bcf0`; prepared audio `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/silica-gel-big-void/song-agent/recording/20261204T180810085713/bundle/audio.flac` (SHA-256 `fa70b1da54d85851bea55b2ce89a58effbad3dc483911770ce429f662b9d9419`).
+- Analyst: Codex local automated evidence; full-song Mega-53 named output separation (model SHA-256 `fdc3451adf207dec813102f3e213c4031870eb2c9939eab6c36d33256ff250b5`); exact prepared clock and raw output hashes checked. Basic Pitch estimated MIDI, not a verified performance.
+- Screen: 14/39 fixed six-second named synth windows rejected for low level or same-sample overlap with a non-keyboard model output. This does not establish source absence or purity.
+- [Selection and source receipts](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/silica-gel-big-void/screen.json); [Korean audition list](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/silica-gel-big-void/LISTEN-KO.md); [round report](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/REPORT.md).
+- Matcher not run due to coordinator wrap-up; no patch is provided. Prepared candidate windows only: 0–6 s (piano); 4–10 s (synth).
+- Confidence: low for actual source/patch identity; machine audition candidates only. Reviewer and human listening pending, no hardware import/transfer or existing preset change.

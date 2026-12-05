@@ -69,9 +69,11 @@ def clear_routes(raw: dict[str, float]) -> dict[str, float]:
     return {key: 0.5 for slot in (1, 2) for key in lfo_route_keys(slot) if key in raw}
 
 
-def target_edits(info: PatchInspection, index: int, kind: str) -> dict[str, Any]:
+def target_edits(
+    info: PatchInspection, index: int, kind: str, *, seed: int = SEED
+) -> dict[str, Any]:
     """Reproducible LFO truth; the measured target audio is never consulted."""
-    rng = random.Random(SEED + index)
+    rng = random.Random(seed + index)
     raw = info.raw_values
     edits = clear_routes(raw)
     truth: dict[str, Any] = {"kind": kind}
@@ -146,7 +148,7 @@ def select(root: Path, prior: Path) -> None:
     )
 
 
-def build(root: Path, shard: int = 0, shards: int = 1) -> None:
+def build(root: Path, shard: int = 0, shards: int = 1, *, seed: int = SEED) -> None:
     selection = root / "identity"
     split = json.loads((root / "split.json").read_text())
     if split["selection_sha256"] != sha(selection / "selection.json"):
@@ -192,7 +194,12 @@ def build(root: Path, shard: int = 0, shards: int = 1) -> None:
                     plan = (
                         {"truth": {}, "edits": {}}
                         if kind == "factory"
-                        else target_edits(renderer.inspect(path), int(item["id"]), item["group"])
+                        else target_edits(
+                            renderer.inspect(path),
+                            int(item.get("recipe_index", item["id"])),
+                            item["group"],
+                            seed=seed,
+                        )
                     )
                     if kind == "target" and item["group"] == "lfo" and not plan["edits"]:
                         raise ValueError("No effective requested edit")

@@ -122,3 +122,15 @@ The prior Mantra set has 4 section presets under `~/Music/mantra-rehearsal-6song
   Exact timings, actual pitches, fingering, and swing ratio of the performance still
   require review. Reviewer: independent review correction pending acceptance and
   user listening; no human listening or hardware validation.
+
+## Section-specific MiniFreak auditions (2026-12-05)
+
+- Same retained recording SHA-256 `8597aa33c5bbab01ee5930b8ad5143345d771a19a4d8730e4afd078e83c63199`; prepared audio `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/thornapple-lion-on-the-shore/input-bundle/recording/audio.flac` (SHA-256 `8597aa33c5bbab01ee5930b8ad5143345d771a19a4d8730e4afd078e83c63199`).
+- Analyst: Codex local automated evidence; full-song Mega-53 named output separation (model SHA-256 `fdc3451adf207dec813102f3e213c4031870eb2c9939eab6c36d33256ff250b5`); exact prepared clock and raw output hashes checked. Basic Pitch estimated MIDI, not a verified performance.
+- Screen: 49/56 fixed six-second named synth windows rejected for low level or same-sample overlap with a non-keyboard model output. This does not establish source absence or purity.
+- [Selection and source receipts](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/thornapple-lion-on-the-shore/screen.json); [Korean audition list](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/thornapple-lion-on-the-shore/LISTEN-KO.md); [round report](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/REPORT.md).
+- Default full matcher and the PR69 opt-in adaptive mode use the same estimated phrase and frozen default factory bank; failed/unrun modes retained as unavailable. Machine metrics are distance to estimated audio, not original-patch truth.
+- Prepared 12–18 s, Intro candidate, Mega label synth, -36.9 dBFS (-20.6 dB relative), 8 estimated note spans: full=complete, adaptive=complete. Audition starting point: Ember Organ (Organ, adaptive), spectral transport 0.019 octaves; [new preset copy](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/thornapple-lion-on-the-shore/patches/section-01-adaptive.vstpreset).
+- Prepared 264–270 s, Verse candidate, Mega label synth, -34.3 dBFS (-19.5 dB relative), 58 estimated note spans: full=complete, adaptive=complete. Audition starting point: Twoism (Keys, adaptive), spectral transport 0.093 octaves; [new preset copy](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/thornapple-lion-on-the-shore/patches/section-02-adaptive.vstpreset).
+- [Reload and candidate hashes](/Volumes/external/music/experiments/accuracy-20261203/minifreak-suggestions/thornapple-lion-on-the-shore/evaluation.json).
+- Confidence: low for actual source/patch identity; machine audition candidates only. Reviewer and human listening pending, no hardware import/transfer or existing preset change.

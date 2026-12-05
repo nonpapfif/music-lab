@@ -198,6 +198,16 @@ def invalid_string_shape(notes, pairs, tuning, cap):
     )
 
 
+def invalid_keyboard_span(notes, setup_record):
+    named_minifreak = any(
+        isinstance(setup_record.get(key), str)
+        and setup_record[key].strip().casefold() in {"minifreak", "arturia minifreak"}
+        for key in ("model", "equipment")
+    )
+    # The 37-key MiniFreak starts on C and shifts only in whole octaves.
+    return bool(notes and named_minifreak and max(notes) > min(notes) // 12 * 12 + 36)
+
+
 def score_physical_violations(rows, profile):
     from itertools import pairwise
 
@@ -216,6 +226,8 @@ def score_physical_violations(rows, profile):
         if len(choices) != 1:
             raise ValueError("Ambiguous stock-profile setup in performed score")
         setup = choices[0]
+        raw = records[row["player"]]
+        setup_record = {**raw, **([{}, *raw.get("alternates", [])][setup.index])}
         for notes, shape in zip(row["cells"], row["technique"], strict=True):
             if not notes:
                 continue
@@ -224,6 +236,7 @@ def score_physical_violations(rows, profile):
             )
             if setup.instrument in ("keys", "synth"):
                 hands = shape["hands"]
+                invalid |= invalid_keyboard_span(notes, setup_record)
                 invalid |= sorted(n for hand in hands for n in hand) != sorted(notes)
                 invalid |= any(
                     len(h) > 5 or (h and max(h) - min(h) > (9 if setup.level < 3 else 12))
@@ -234,8 +247,6 @@ def score_physical_violations(rows, profile):
                     (64, 59, 55, 50, 45, 40) if setup.instrument == "guitar" else (43, 38, 33, 28)
                 )
                 pairs = shape["string_fret"]
-                raw = records[row["player"]]
-                setup_record = {**raw, **([{}, *raw.get("alternates", [])][setup.index])}
                 cap = (
                     21
                     if setup.instrument == "guitar"

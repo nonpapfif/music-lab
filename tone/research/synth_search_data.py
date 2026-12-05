@@ -203,19 +203,25 @@ def build(root: Path) -> None:
             print(item["id"], item["split"], item["name"], result.get("error", "ok"), flush=True)
 
 
-def prepare(root: Path, prior: Path) -> None:
+def prepare(
+    root: Path,
+    prior: Path,
+    *,
+    tracks: tuple[str, str] = ("Track02003", "Track02061"),
+    seed: int = SEED,
+) -> None:
     model = json.loads((prior / "synth-tone/round2/tune/batch-00/job.json").read_text())
     dataset = prior / "separation-sdr/datasets/slakh-test-excerpts"
     items = [json.loads(p.read_text()) for p in sorted((root / "renders").glob("*/item.json"))]
     split = json.loads((root / "split.json").read_text())
     if len(items) != len(split["sources"]):
         raise ValueError("Render dataset incomplete")
-    for name, track in (("tune", "Track02003"), ("test", "Track02061")):
+    for name, track in zip(("tune", "test"), tracks, strict=True):
         out = root / name
         out.mkdir(exist_ok=False)
         files = [dataset / track / f"{stem}.wav" for stem in ("guitar", "bass", "drums")]
         bed = sum(read_wav(path, RATE)[0] for path in files)
-        rng = np.random.default_rng(SEED + int(name == "test"))
+        rng = np.random.default_rng(seed + int(name == "test"))
         rows, jobs = [], []
         accepted = [r for r in items if r["split"] == name and "error" not in r]
         if len(accepted) < (10 if name == "tune" else 20):

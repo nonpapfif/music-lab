@@ -49,13 +49,16 @@ def _capture_rows(manifest: Path, reference: Audio,
                 raise ValueError(f"Too short after latency adjustment: {row.id}")
             chain = [{"name": block.name, "parameters": dict(block.parameters)}
                      for block in row.blocks]
+            context = dict(row.capture)
+            if dataset.timing_calibration is not None:
+                context["timing_calibration"] = dataset.timing_calibration
             yield {"device": chain[0]["name"], "settings": chain[0]["parameters"],
                    "ordered_blocks": chain, "path": str(row.audio.path),
                    "sha256": row.audio.sha256, "start_s": start/RATE, "duration_s": n/RATE,
                    "basis": "Verified QC reamp and readback; no knob interpolation",
                    "di": row.input_id, "render_id": row.id,
                    "input_sha256": dataset.inputs[row.input_id].sha256,
-                   "capture_context": row.capture}, audio[:, start:start+n]
+                   "capture_context": context}, audio[:, start:start+n]
         return
     if data.get("schema") != 1:
         raise ValueError("Expected QC capture manifest schema 1 or verified reamp schema_version 1")
@@ -87,7 +90,8 @@ def rank_captures(reference: Audio, manifest: Path, weights: tuple[float, ...],
     """Score actual captured audio at recorded settings, not sheet-based tone tags."""
     if limit < 1:
         raise ValueError("Limit must be positive")
-    known = {r["name"]: r for r in load_catalog() if r["kind"] in ("device", "plugin")}
+    catalog = [r for r in load_catalog() if r["kind"] in ("device", "plugin")]
+    known = {r["name"]: r for r in catalog}
     target = profile(reference)
     rankings: list[tuple[float, dict[str, Any]]] = []
     best_score = float("inf")
@@ -97,10 +101,20 @@ def rank_captures(reference: Audio, manifest: Path, weights: tuple[float, ...],
         names = [x["name"] for x in row.get("ordered_blocks", [])] or [block]
         if any(name not in known for name in names):
             raise ValueError(f"Unknown QC catalog block in {names}")
+        context = row.get("capture_context")
+        plugin = context.get("catalog_plugin") if "render_id" in row and isinstance(
+            context, dict
+        ) else None
+        device = known[block]
+        if plugin is not None:
+            matches = [r for r in catalog if r["name"] == block and r["required_plugin"] == plugin]
+            if len(matches) != 1:
+                raise ValueError(f"Unverified QC plugin identity: {block}, {plugin}")
+            device = matches[0]
         audio = normalize(output_channels(samples, reference), .1)
         score = distance(target, profile(audio), weights)
         rankings.append((score, row | {"loss": score,
-                                       "required_plugin": known[block]["required_plugin"]}))
+                                       "required_plugin": device["required_plugin"]}))
         if score < best_score:
             best_score, best_audio = score, audio
     if best_audio is None:

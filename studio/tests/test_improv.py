@@ -1,9 +1,15 @@
+import json
+import threading
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
 
+from improv.serve import make_server
 from improv.song import backing, bar_time, build
 from improv.theory import (
     OPEN,
@@ -266,3 +272,34 @@ def test_backdoor_needs_major_third() -> None:
 
 def test_dim_triad_target_has_no_detours() -> None:
     assert detours("D#m7", "Ddim", 2, 0.5) == []
+
+
+@pytest.fixture
+def server(tmp_path: Path) -> Iterator[str]:
+    audio = tmp_path / "full.flac"
+    audio.write_bytes(bytes(range(40)))
+    (tmp_path / "map.json").write_text("{}")
+    srv = make_server(tmp_path, audio, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+def test_serve_range(server: str) -> None:
+    with urllib.request.urlopen(
+        urllib.request.Request(server + "/audio/full", headers={"Range": "bytes=2-5"})
+    ) as r:
+        assert (r.status, r.read()) == (206, bytes([2, 3, 4, 5]))
+
+
+def test_serve_boxes_and_anchors(server: str) -> None:
+    def post(path: str, body: object) -> int:
+        req = urllib.request.Request(server + path, json.dumps(body).encode())
+        try:
+            return urllib.request.urlopen(req).status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    assert post("/boxes", {"0": 1}) == 200
+    assert json.load(urllib.request.urlopen(server + "/boxes.json")) == {"0": 1}
+    assert post("/anchors", [[1, 0.5]]) == 400

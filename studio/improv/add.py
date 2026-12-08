@@ -111,10 +111,11 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
 
     def align() -> None:
         drums, sr = sf.read(paths()["drums"], dtype="float32")
+        bass = sf.read(paths()["bass"], dtype="float32")[0]
         ref = reference(artist, title)
         mix = sf.read(bundle / "audio.flac", dtype="float32")[0]
         result, report = sync(
-            drums, mix, sr, json.loads(chart.read_text()), ref["length"] if ref else None
+            drums, mix, sr, json.loads(chart.read_text()), ref["length"] if ref else None, bass
         )
         anchors.write_text(json.dumps(result))
         (home / "sync-report.json").write_text(json.dumps(report, indent=2))

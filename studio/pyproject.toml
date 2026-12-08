@@ -29,7 +29,7 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 include-package-data = false
 py-modules = ["homr_offline", "score_pdf", "stem_analysis"]
-packages = ["acoustic", "recording_timeline", "stem_separation"]
+packages = ["acoustic", "recording_timeline", "stem_separation", "improv"]
 
 [tool.setuptools.package-data]
 stem_separation = ["config/*.json", "config/*.patch", "config/separation-environments/*.txt"]

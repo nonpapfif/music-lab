@@ -1,0 +1,268 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from improv.song import backing, bar_time, build
+from improv.theory import (
+    OPEN,
+    block_path,
+    boxes,
+    chord_scale,
+    detours,
+    parse,
+    positions,
+    scale,
+)
+
+SYMBOLS = ["G#m7", "B7(9)", "A#m7(b5)", "D#7(#9)", "C#m7(9)", "EM7", "Fm7(b5)", "B/D#"]
+SYMBOLS += ["G#m7(11)", "B7(9,13)/D#", "D#7(#9,b13)", "Badd9", "Ddim", "C7(#9)", "G7(b5)", "F#/A#"]
+LEVEL = {"diatonic": 1, "relative": 1, "secondary": 2, "ii-V": 2}
+LEVEL |= {"tritone": 3, "backdoor": 3, "side-slip": 4, "fourths": 4}
+
+
+def pcs(*names: int) -> frozenset[int]:
+    return frozenset(names)
+
+
+@pytest.mark.parametrize("symbol", [*SYMBOLS, "Ebmaj7", "F#7"])
+def test_parse_accepts_score_spellings(symbol: str) -> None:
+    assert parse(symbol) is not None
+
+
+def test_no_chord_is_none() -> None:
+    assert parse("N.C.") is None
+
+
+@pytest.mark.parametrize(
+    ("symbol", "has", "lacks"),
+    [
+        ("G#m(M7)", pcs(8, 11, 3, 7), pcs(6)),
+        ("B7(9,13)", pcs(11, 3, 9, 1, 8), pcs()),
+        ("D#7(#9,b13)", pcs(3, 7, 1, 6, 11), pcs(10)),
+        ("Badd9", pcs(11, 3, 6, 1), pcs(9)),
+    ],
+)
+def test_parse_extensions(symbol: str, has: frozenset[int], lacks: frozenset[int]) -> None:
+    chord = parse(symbol)
+    assert chord is not None and has <= chord.pcs and not lacks & chord.pcs
+
+
+@pytest.mark.parametrize(
+    ("symbol", "root", "bass", "has", "guide"),
+    [
+        ("F#7", 6, 6, pcs(6, 10, 1, 4), pcs(10, 4)),
+        ("G#m7", 8, 8, pcs(8, 11, 3, 6), pcs(11, 6)),
+        ("B/D#", 11, 3, pcs(11, 3, 6), pcs(3, 11)),
+        ("A#m7(b5)", 10, 10, pcs(4), pcs(1, 8)),
+        ("EM7", 4, 4, pcs(3), pcs(8, 3)),
+    ],
+)
+def test_parse_chord(
+    symbol: str, root: int, bass: int, has: frozenset[int], guide: frozenset[int]
+) -> None:
+    chord = parse(symbol)
+    assert chord is not None
+    assert (chord.root, chord.bass, chord.guide) == (root, bass, guide)
+    assert has <= chord.pcs
+
+
+def test_scales() -> None:
+    assert scale("G#m") == pcs(8, 10, 11, 1, 3, 4, 6)
+    assert {7} <= chord_scale("G#m", "D#7") and 6 not in chord_scale("G#m", "D#7")
+
+
+def test_boxes() -> None:
+    found = boxes("G#m")
+    assert len(found) == 5 and boxes("B") == found
+    assert min(f for s, f in found[0] if s == 0) == 4
+    for box in found:
+        assert {(OPEN[s] + f) % 12 for s, f in box} == pcs(8, 11, 1, 3, 6)
+        assert all(0 <= f <= 21 for _, f in box)
+        assert max(f for _, f in box) - min(f for _, f in box) <= 4
+
+
+def test_positions() -> None:
+    assert positions(pcs(0), 0, 3) == [(1, 3), (4, 1)]
+    assert positions(pcs(4), 0, 0) == [(0, 0), (5, 0)]
+    assert max(OPEN[s] + f for s, f in positions(frozenset(range(12)), 0, 21)) == 85
+
+
+def test_block_path_keeps_one_box() -> None:
+    chords = ["G#m7", "EM7", "F#7", "B7(9)", "G#m7", "EM7", "F#7", "G#m7"]
+    assert block_path("G#m", 4, chords) == [0] * 8
+
+
+@pytest.mark.parametrize(
+    ("method", "current", "target", "beats", "expected"),
+    [
+        ("relative", "F#7", "G#m7", 4, ["Bmaj7"]),
+        ("secondary", "Bmaj7", "C#m7", 4, ["G#7"]),
+        ("ii-V", "F#7", "C#m7", 4, ["D#m7(b5)", "G#7"]),
+        ("tritone", "F#7", "B", 4, ["C7"]),
+        ("backdoor", "F#7", "Bmaj7", 4, ["Em7", "A7"]),
+        ("side-slip", "F#7", "C#m7", 4, ["Dm7"]),
+        ("fourths", "G#m7", "B", 4, ["C#7", "F#7"]),
+        ("fourths", "G#m7", "B", 8, ["D#7", "G#7", "C#7", "F#7"]),
+        ("ii-V", "C#m7", "D#7(#9)", 4, ["Fm7", "A#7"]),
+        ("diatonic", "A#m7(b5)", "D#7", 2, ["Gm7(b5)"]),
+        ("diatonic", "EM7", "F#7", 2, ["A#m7(b5)"]),
+        ("diatonic", "G#m7", "C#7(9)", 2, ["Fm7(b5)"]),
+        ("relative", "B7", "Fm7(b5)", 2, ["G#m"]),
+        ("relative", "EM7", "A#m7(b5)", 2, ["C#m"]),
+        ("side-slip", "Fm7(b5)", "EM7", 2, ["Fmaj7"]),
+        ("side-slip", "F#7", "B", 2, ["Cmaj7"]),
+    ],
+)
+def test_detour_methods(
+    method: str, current: str, target: str, beats: int, expected: list[str]
+) -> None:
+    found = [d for d in detours(current, target, beats, 0.5) if d.method == method]
+    assert [c for c, _ in found[0].chords] == expected
+    assert found[0].level == LEVEL[method] and sum(b for _, b in found[0].chords) == beats
+
+
+def test_tritone_shares_guide_tones() -> None:
+    c7, f7 = parse("C7"), parse("F#7")
+    assert c7 is not None and f7 is not None
+    assert c7.guide == f7.guide == pcs(10, 4)
+
+
+@pytest.mark.parametrize(("spb", "beats", "least"), [(0.5, 8, 2), (0.4, 8, 4), (0.4, 4, 4)])
+def test_detour_lengths_follow_tempo(spb: float, beats: int, least: int) -> None:
+    found = detours("G#m7", "B", beats, spb)
+    assert found and all(b >= least for d in found for _, b in d.chords)
+    assert (spb, beats) != (0.4, 4) or "fourths" not in {d.method for d in found}
+
+
+def test_detours_are_ranked_deterministically() -> None:
+    first = detours("F#7", "B", 8, 0.5)
+    assert first == detours("F#7", "B", 8, 0.5)
+    assert [d.score for d in first] == sorted((d.score for d in first), reverse=True)
+
+
+CHART = {
+    "meter": 4,
+    "tempo": 120,
+    "bars": [
+        {"m": 12, "section": "A", "key": "G#m", "chords": [["G#m7", 1], ["EM7", 3]]},
+        {"m": 13, "section": "A", "key": "G#m", "chords": [["F#7", 1]]},
+        {"m": 14, "section": "A", "key": "G#m", "chords": []},
+        {"m": 15, "section": "A", "key": "G#m", "chords": [["G#m7", 1]]},
+    ],
+}
+ANCHORS = [[1, 0.0], [5, 8.0]]
+
+
+@pytest.mark.parametrize(("bar", "seconds"), [(1, 0.0), (2, 2.0), (3, 4.0), (4, 6.0)])
+def test_bar_time_interpolates_and_extrapolates(bar: int, seconds: float) -> None:
+    assert bar_time([[1, 0.0], [3, 4.0]], bar) == seconds
+
+
+def test_backing_sums_all_but_guitar(tmp_path: Path) -> None:
+    stems = {"guitar": [0.5, 0.5, 0.5], "bass": [0.25, 0.0, -0.25], "drums": [0.125, 0.25, 0.5]}
+    paths = {}
+    for name, data in stems.items():
+        paths[name] = tmp_path / f"{name}.wav"
+        sf.write(paths[name], np.array(data), 8000, subtype="DOUBLE")
+    backing(paths, tmp_path / "out.wav")
+    data, _ = sf.read(tmp_path / "out.wav")
+    assert data.tolist() == [0.375, 0.25, 0.25]
+
+
+def test_build_map() -> None:
+    result = build(CHART, ANCHORS, home=4)
+    starts = [(b["m"], b["start"]) for b in result["bars"]]
+    assert starts == [(12, 0.0), (13, 2.0), (14, 4.0), (15, 6.0)]
+    chords = result["chords"]
+    assert [(c["symbol"], c["start"], c["end"]) for c in chords] == [
+        ("G#m7", 0.0, 1.0),
+        ("EM7", 1.0, 2.0),
+        ("F#7", 2.0, 6.0),
+        ("G#m7", 6.0, 8.0),
+    ]
+    assert [c["landing"] for c in chords] == [8, 10, 11, None]
+    for c in chords:
+        assert c["key"] == "G#m" and c["box"] == 0
+        assert set(c["scale"]) == set(chord_scale(c["key"], c["symbol"]))
+        chord = parse(c["symbol"])
+        assert chord is not None
+        assert c["tones"] and {(OPEN[s] + f) % 12 for s, f in c["tones"]} <= chord.pcs
+    assert set(chords[2]["detours"]) == {1, 2, 3, 4}
+    for level, found in chords[2]["detours"].items():
+        assert found and {d["level"] for d in found} == {level}
+
+
+def test_chord_scale_keeps_out_of_key_chord_tones() -> None:
+    assert {6, 7} <= chord_scale("G#m", "D#7(#9)")
+
+
+def test_detours_skip_the_current_chord() -> None:
+    found = detours("D#7(#9)", "G#m7", 2, 0.58)
+    assert all([c for c, _ in d.chords] != ["D#7"] for d in found)
+
+
+def test_diatonic_uses_target_mode() -> None:
+    found = [d for d in detours("F#7", "G#m7", 4, 0.5) if d.method == "diatonic"]
+    assert [c for c, _ in found[0].chords] == ["Emaj7"]
+
+
+@pytest.mark.parametrize(
+    ("symbol", "third", "guide"),
+    [("D#7(#9)", 7, pcs(7, 1)), ("D#7(#9,b13)", 7, pcs(7, 1)), ("C7(#9)", 4, pcs(4, 10))],
+)
+def test_third_comes_from_base_quality(symbol: str, third: int, guide: frozenset[int]) -> None:
+    chord = parse(symbol)
+    assert chord is not None and chord.third == third and chord.guide == guide
+
+
+def test_float_beats_match_whole_beats() -> None:
+    def shape(beats: float) -> set[tuple[str, tuple[str, ...]]]:
+        found = detours("D#7", "G#m7", beats, 0.5825)
+        return {(d.method, tuple(c for c, _ in d.chords)) for d in found}
+
+    expected = {("tritone", ("A7",)), ("side-slip", ("Am7",)), ("relative", ("Bmaj7",))}
+    assert shape(1.9999999999999993) == shape(2)
+    assert expected | {("diatonic", ("Emaj7",))} <= shape(2)
+
+
+def test_relative_clash_ignores_current_chord_tones() -> None:
+    found = [d for d in detours("EM7", "B", 2, 0.5) if d.method == "relative"]
+    assert found[0].score == 1.25
+
+
+def test_boxes_window_reaches_one_fret_below() -> None:
+    assert boxes("G#m")[1] == [
+        (0, 7),
+        (0, 9),
+        (1, 6),
+        (1, 9),
+        (2, 6),
+        (2, 9),
+        (3, 6),
+        (3, 8),
+        (4, 7),
+        (4, 9),
+        (5, 7),
+        (5, 9),
+    ]
+
+
+def test_diatonic_stays_in_given_key() -> None:
+    found = [d for d in detours("D#7", "C#m7", 2, 0.5, key="G#m") if d.method == "diatonic"]
+    assert [c for c, _ in found[0].chords] == ["G#m7"]
+
+
+def test_chord_scale_removes_only_needed_neighbours() -> None:
+    assert chord_scale("G#m", "Bm7") == pcs(1, 2, 4, 6, 8, 9, 11)
+    assert chord_scale("G#m", "B7") == pcs(1, 3, 4, 6, 8, 9, 11)
+    assert 8 in chord_scale("G#m", "A")
+
+
+def test_backdoor_needs_major_third() -> None:
+    assert "backdoor" not in {d.method for d in detours("G#m7", "C#m7", 4, 0.5)}
+
+
+def test_dim_triad_target_has_no_detours() -> None:
+    assert detours("D#m7", "Ddim", 2, 0.5) == []

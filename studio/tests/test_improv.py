@@ -1,3 +1,4 @@
+import io
 import json
 import threading
 import urllib.error
@@ -443,3 +444,30 @@ def test_serve_nobass_mix(server: str, tmp_path: Path) -> None:
     with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": "bytes=2-5"})) as r:
         assert (r.status, r.read()) == (206, bytes([2, 3, 4, 5]))
     assert json.load(urllib.request.urlopen(server + "/s/artist~v1/song.json"))["nobass"] is True
+
+
+def test_serve_clip(server: str, tmp_path: Path) -> None:
+    sig = np.zeros((44100 * 4, 2), dtype=np.float32)
+    sig[44100] = 0.9
+    sf.write(tmp_path / "artist" / "v1" / "backing.flac", sig, 44100)
+    url = server + "/s/artist~v1/clip?mix=backing&start=0.5&end=2.5"
+    with urllib.request.urlopen(url) as r:
+        assert r.headers["Content-Type"] == "audio/wav"
+        data, rate = sf.read(io.BytesIO(r.read()))
+    assert rate == 44100 and data.shape == (88200, 2)
+    assert abs(int(np.argmax(np.abs(data[:, 0]))) - 22050) <= 1
+    with urllib.request.urlopen(url + "&speed=0.5") as r:
+        slow, _ = sf.read(io.BytesIO(r.read()))
+    assert abs(len(slow) - 2 * 88200) <= 441
+    base = server + "/s/artist~v1/clip?"
+    for bad in (
+        "mix=backing&start=0.5&end=2.5&speed=0.4",
+        "mix=backing&start=0.5&end=2.5&speed=nan",
+        "mix=backing&start=0.5&end=2.5&speed=x",
+        "mix=no&start=0.5&end=2.5",
+        "mix=backing&start=x&end=2.5",
+        "mix=backing&start=0.5&end=1000",
+    ):
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(base + bad)
+        assert err.value.code == 400

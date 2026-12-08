@@ -9,6 +9,9 @@ FRETS = 22
 SHAPE = {"": [0, 4, 7], "maj": [0, 4, 7], "m": [0, 3, 7], "-": [0, 3, 7], "dim": [0, 3, 6]}
 SHAPE |= {"7": [0, 4, 7, 10], "m7": [0, 3, 7, 10], "M7": [0, 4, 7, 11], "maj7": [0, 4, 7, 11]}
 SHAPE["add9"] = [0, 2, 4, 7]
+SHAPE |= {"aug": [0, 4, 8], "sus4": [0, 5, 7], "sus2": [0, 2, 7], "7sus4": [0, 5, 7, 10]}
+SHAPE["omit3"] = [0, 7]
+SHAPE |= {"6": [0, 4, 7, 9], "m6": [0, 3, 7, 9], "dim7": [0, 3, 6, 9]}
 ALTER = {"9": 2, "b9": 1, "#9": 3, "11": 5, "#11": 6, "13": 9, "b5": 6, "#5": 8, "b13": 8, "M7": 11}
 MAJOR = ((2, "m7"), (4, "m7"), (5, "maj7"), (7, "7"), (9, "m7"), (11, "m7(b5)"))
 MIXO = ((2, "m7"), (4, "m7(b5)"), (5, "maj7"), (7, "m7"), (9, "m7"), (10, "maj7"))
@@ -32,12 +35,13 @@ def need(symbol: str) -> Chord:
         raise ValueError(f"Unknown chord symbol: {symbol}")
     name, form, inner, bass = m.groups()
     ivs = set(SHAPE[form])
-    third = min(ivs & {3, 4})
+    third = min(ivs & {3, 4} or ivs & {5} or ivs & {2} or {7})
     for a in filter(None, (inner or "").split(",")):
         ivs -= {10} if a == "M7" else {7} if a in ("b5", "#5", "b13") else set()
         ivs.add(ALTER[a])
     root = pc(name)
-    guide = {third} | ((ivs & {10, 11}) or {0})
+    seventh = ivs & {10, 11} or ({9} if {3, 6, 9} <= ivs else set())
+    guide = {third} | (seventh or {0})
     pcs, tones = (frozenset((root + i) % 12 for i in x) for x in (ivs, guide))
     return Chord(root, pc(bass) if bass else root, (root + third) % 12, pcs, tones)
 
@@ -78,9 +82,10 @@ def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
     chord = need(symbol)
     found: dict[tuple[str, tuple[int | None, ...]], None] = {}
     r, ivs = chord.root, {(p - chord.root) % 12: p for p in chord.pcs}
-    third = next(ivs[i] for i in (4, 3) if i in ivs)
+    third = next(ivs[i] for i in (4, 3, 5, 2, 7) if i in ivs)
     fifth = next(ivs[i] for i in (7, 6, 8) if i in ivs)
-    sev = next((ivs[i] for i in (10, 11) if i in ivs), None)
+    sevths = (10, 11) + ((9,) if {3, 6, 9} <= set(ivs) else ())
+    sev = next((ivs[i] for i in sevths if i in ivs), None)
 
     def add(family: str, strings: tuple[int, ...], allowed: list, want: set[int]) -> None:
         for lo in range(1, 20):
@@ -122,6 +127,9 @@ def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = O
     cov = [{(o + f) % 12 for o in open for f in range(min(fs), max(fs) + 1)} for fs in frets]
     k, path = min(range(5), key=lambda j: abs(min(frets[j]) - home)), []
     for symbol in chords:
+        if symbol == "N.C.":
+            path.append(k)
+            continue
         guide = need(symbol).guide
         if not guide <= cov[k]:
             k = min((j for j in range(5) if guide <= cov[j]), key=lambda j: abs(j - k), default=k)
@@ -132,16 +140,17 @@ def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = O
 def walk(current: str, target: str, beats: float, level: int, key: str) -> list[tuple[int, float]]:
     c, r = need(current), need(target).root
     fifth = next(p for i in (7, 6, 8) if (p := (c.root + i) % 12) in c.pcs)
-    n = max(1, round(beats))
+    n = max(1, int(round(beats, 6)))
+    last = round(beats - n + 1, 6)
     pat = ((c.bass, c.third, fifth, c.third) * n)[:n]
     above = min(scale(key) - {r}, key=lambda p: (p - r) % 12)
     tail: dict[int, list[tuple[int, float]]] = {
-        1: [(pat[-1], 1)],
-        2: [((r + 7) % 12, 1)],
-        3: [((r - 1) % 12, 1)],
+        1: [(pat[-1], last)],
+        2: [((r + 7) % 12, last)],
+        3: [((r - 1) % 12, last)],
     }
-    tail[4] = [(above, 0.5), ((r - 1) % 12, 0.5)]
-    return [(p, 1) for p in pat[:-1]] + tail[level] if n > 1 else [(pat[0], 1)]
+    tail[4] = [(above, last / 2), ((r - 1) % 12, last / 2)]
+    return [(p, 1) for p in pat[:-1]] + tail[level] if n > 1 else [(pat[0], last)]
 
 
 def fill(current: str, target: str, key: str, start: int) -> list[tuple[int, float]]:
@@ -172,7 +181,7 @@ def detours(current: str, target: str, beats: float, spb: float, key: str = "") 
     cur, tgt = need(current), need(target)
     t, minor = tgt.root, (tgt.third - tgt.root) % 12 == 3
     half = minor and (t + 6) % 12 in tgt.pcs
-    if half and len(tgt.pcs) == 3:
+    if (half and len(tgt.pcs) == 3) or tgt.third == (t + 7) % 12:
         return []
     dom = not minor and (t + 10) % 12 in tgt.pcs
     minlen = 4 if 2 * spb < 0.9 else 2

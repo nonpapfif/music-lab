@@ -1,14 +1,22 @@
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
+from improv.add import STEPS, add
 from improv.serve import make_server
-from improv.song import backing, build
+from improv.song import backing, write_map
 
 p = argparse.ArgumentParser(prog="improv")
 subs = p.add_subparsers(dest="command", required=True)
 cmd = subs.add_parser("build")
+new = subs.add_parser("add")
+new.add_argument("url")
+new.add_argument("--slug", required=True)
+new.add_argument("--title", required=True)
+new.add_argument("--artist", required=True)
+new.add_argument("--root", type=Path, default=Path("/Volumes/external/music/improv"))
+new.add_argument("--version", default="official audio")
+new.add_argument("--until", choices=STEPS, default=STEPS[-1])
 web = subs.add_parser("serve")
 web.add_argument("root", type=Path)
 web.add_argument("--port", type=int, default=8461)
@@ -21,11 +29,10 @@ a = p.parse_args()
 if a.command == "serve":
     make_server(a.root, a.port, a.host).serve_forever()
     raise SystemExit
-raw, anchors = a.chart.read_bytes(), json.loads(a.anchors.read_text())
-source = {"path": str(a.chart), "sha256": hashlib.sha256(raw).hexdigest()}
-result = build(json.loads(raw), anchors, a.home) | {"source": source, "anchors": anchors}
-a.out.mkdir(parents=True, exist_ok=True)
-(a.out / "map.json").write_text(json.dumps(result | {"status": "unconfirmed"}, indent=2))
+if a.command == "add":
+    add(a.url, a.root / a.slug, a.title, a.artist, a.version, a.until)
+    raise SystemExit
+write_map(a.chart, json.loads(a.anchors.read_text()), a.out, a.home)
 if a.stems:
     stems = json.loads(a.stems.read_text())["stems"]
     backing({k: a.stems.parent / v["path"] for k, v in stems.items()}, a.out / "backing.flac")

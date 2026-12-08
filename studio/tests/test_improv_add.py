@@ -1,0 +1,134 @@
+from itertools import pairwise
+
+import numpy as np
+import pytest
+
+from improv.song import bar_time, build
+from improv.sync import sync
+from improv.theory import chord_scale, detours, fill, grips, need, walk
+
+SR = 44100
+
+
+def click_track(bar_starts: list[float], meters: dict[int, int] | None = None) -> np.ndarray:
+    rng = np.random.default_rng(1)
+    out = np.zeros(int((bar_starts[-1] + 3) * SR))
+    t = np.arange(int(0.08 * SR)) / SR
+    kick = np.sin(2 * np.pi * 60 * t) * np.exp(-t * 40)
+    snare = rng.standard_normal(len(t)) * np.exp(-t * 50)
+    pattern = [(kick, 1.0), (snare, 0.5), (kick, 0.7), (snare, 0.5)]
+    for bar, (a, b) in enumerate(pairwise(bar_starts)):
+        beats = (meters or {}).get(bar, 4)
+        for n, (hit, gain) in enumerate(pattern[:beats]):
+            i = int((a + n * (b - a) / beats) * SR)
+            out[i : i + len(t)] += hit * gain
+    i = int(bar_starts[-1] * SR)
+    out[i : i + len(t)] += kick
+    return out
+
+
+def chart(bars: int, tempo: float, sections: list[str]) -> dict:
+    keys = {"key": "C", "chords": [["C", 1]]}
+    return {
+        "meter": 4,
+        "tempo": tempo,
+        "bars": [{"m": n + 1, "section": sections[n]} | keys for n in range(bars)],
+    }
+
+
+def test_sync_finds_tempo_and_downbeat() -> None:
+    starts = [1.3 + 2.0 * n for n in range(17)]
+    drums = click_track(starts)
+    anchors, report = sync(drums, drums, SR, chart(16, 118.0, ["A"] * 16))
+    assert report["tempo"] == pytest.approx(120, abs=0.3)
+    assert anchors[0][0] == 1 and anchors[-1][0] == 17
+    assert anchors[0][1] == pytest.approx(1.3, abs=0.02)
+    assert anchors[-1][1] == pytest.approx(starts[-1], abs=0.02)
+    assert report["section_anchors"] is False
+
+
+def test_sync_adds_section_anchors_on_tempo_change() -> None:
+    starts = [1.0 + 2.0 * n for n in range(9)]
+    starts += [starts[-1] + 1.97 * (n + 1) for n in range(8)]
+    drums = click_track(starts)
+    anchors, report = sync(drums, drums, SR, chart(16, 120.0, ["A"] * 8 + ["B"] * 8))
+    assert report["section_anchors"] is True
+    assert bar_time(anchors, 9) == pytest.approx(starts[8], abs=0.04)
+    assert bar_time(anchors, 17) == pytest.approx(starts[-1], abs=0.06)
+
+
+def test_sync_with_irregular_bar_meter() -> None:
+    bars = chart(8, 120.0, ["A"] * 8)
+    bars["bars"][3]["meter"] = 3
+    starts = [0.5, 2.5, 4.5, 6.5, 8.0, 10.0, 12.0, 14.0, 16.0]
+    drums = click_track(starts, {3: 3})
+    anchors, _ = sync(drums, drums, SR, bars)
+    assert [s for _, s in anchors] == pytest.approx(starts, abs=0.03)
+
+
+def test_build_uses_per_bar_meter() -> None:
+    bars = chart(3, 120.0, ["A"] * 3)
+    bars["bars"][1] |= {"meter": 3, "chords": [["C", 1], ["G", 3]]}
+    anchors = [[n + 1, s] for n, s in enumerate([0.0, 2.0, 3.5, 5.5])]
+    rows = build(bars, anchors)["chords"]
+    assert [round(r["start"], 3) for r in rows] == [0.0, 2.0, 3.0, 3.5]
+    assert [round(r["end"], 3) for r in rows] == [2.0, 3.0, 3.5, 5.5]
+
+
+NEW_SYMBOLS = {
+    "Aaug": ({9, 1, 5}, 1, {1, 9}),
+    "A#aug": ({10, 2, 6}, 2, {2, 10}),
+    "F#7sus4": ({6, 11, 1, 4}, 11, {11, 4}),
+    "Cb7(b5)": ({11, 3, 5, 9}, 3, {3, 9}),
+    "Ab7(b5)": ({8, 0, 2, 6}, 0, {0, 6}),
+    "Gbm7/Cb": ({6, 9, 1, 4}, 9, {9, 4}),
+    "Em7(b5)/A": ({4, 7, 10, 2}, 7, {7, 2}),
+    "Csus4": ({0, 5, 7}, 5, {5, 0}),
+    "Csus2": ({0, 2, 7}, 2, {2, 0}),
+    "C6": ({0, 4, 7, 9}, 4, {4, 0}),
+    "Cm6": ({0, 3, 7, 9}, 3, {3, 0}),
+    "Cdim7": ({0, 3, 6, 9}, 3, {3, 9}),
+    "C7(b9)": ({0, 4, 7, 10, 1}, 4, {4, 10}),
+    "Cadd9": ({0, 2, 4, 7}, 4, {4, 0}),
+    "Bomit3": ({11, 6}, 6, {6, 11}),
+    "Bbomit3": ({10, 5}, 5, {5, 10}),
+    "Caug": ({0, 4, 8}, 4, {4, 0}),
+    "Absus4": ({8, 1, 3}, 1, {1, 8}),
+    "Cdim": ({0, 3, 6}, 3, {3, 0}),
+    "Gm(b5)": ({7, 10, 1}, 10, {10, 7}),
+    "D#m7(b5)": ({3, 6, 9, 1}, 6, {6, 1}),
+    "G#/C": ({8, 0, 3}, 0, {0, 8}),
+    "Gb/Ab": ({6, 10, 1}, 10, {10, 6}),
+}
+
+
+@pytest.mark.parametrize("symbol", NEW_SYMBOLS)
+def test_parse_extended_symbols(symbol: str) -> None:
+    pcs, third, guide = NEW_SYMBOLS[symbol]
+    chord = need(symbol)
+    assert chord.pcs == pcs and chord.third == third and chord.guide == guide
+
+
+def test_build_handles_no_chord_and_half_beats() -> None:
+    bars = chart(3, 120.0, ["A"] * 3)
+    bars["bars"][0]["chords"] = [["C", 1], ["N.C.", 3.5]]
+    bars["bars"][1]["chords"] = [["Comit3", 1], ["G", 2.5]]
+    rows = build(bars, [[1, 0.0], [4, 6.0]])["chords"]
+    assert [r["symbol"] for r in rows] == ["C", "N.C.", "Comit3", "G", "C"]
+    assert (
+        rows[1]["scale"] == [] and rows[1]["detours"][1] == [] and rows[1]["bass"]["fill"] is None
+    )
+    assert rows[0]["landing"] == need("Comit3").third and rows[1]["landing"] == need("Comit3").third
+    assert rows[2]["detours"][1] == [] and rows[2]["end"] == pytest.approx(2.75)
+    assert sum(b for *_, b in rows[3]["bass"]["walk"][2]) == pytest.approx(2.5)
+    for level in (1, 2, 3, 4):
+        assert sum(b for _, b in walk("C", "G", 4.5, level, "C")) == pytest.approx(4.5)
+        assert sum(b for _, b in walk("C", "G", 0.5, level, "C")) == pytest.approx(0.5)
+
+
+def test_extended_symbols_in_every_function() -> None:
+    names = [*NEW_SYMBOLS, "G#m7", "C#m7(9)"]
+    for a, b in zip(names, names[1:] + names[:1]):
+        assert grips(a, "G#m") is not None and chord_scale("G#m", a)
+        assert walk(a, b, 4, 2, "G#m") and fill(a, b, "G#m", 0)
+        assert detours(a, b, 4, 0.5, "G#m") is not None

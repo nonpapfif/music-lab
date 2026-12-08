@@ -4,6 +4,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ from improv.theory import (
     detours,
     fill,
     grips,
+    group,
     need,
     parse,
     place,
@@ -493,3 +495,36 @@ def test_serve_speed_audio(server: str, tmp_path: Path) -> None:
         with pytest.raises(urllib.error.HTTPError) as err:
             urllib.request.urlopen(server + "/s/artist~v1/audio/backing?speed=" + bad)
         assert err.value.code == 400
+
+
+DESCENT: list[tuple[str, float]] = [("Fm7/Bb", 1), ("Em7/A", 1), ("Abm7", 1), ("G7", 1)]
+
+
+def test_group_line_moves_by_semitones() -> None:
+    found = group(DESCENT, "Db", "GbM7")
+    pcs = [p for p, _ in found["line"]]
+    assert [o for _, o in found["line"]] == [0, 1, 2, 3]
+    moves = [min((b - a) % 12, (a - b) % 12) for a, b in pairwise(pcs)]
+    assert max(moves) <= 2
+    assert found["land"] in need("GbM7").guide
+    assert found["safe"]
+
+
+def test_group_single_chord_and_no_target() -> None:
+    found = group([("Fm7", 4)], "Db", None)
+    assert set(found["anchors"]) == set(need("Fm7").pcs)
+    assert found["land"] is None and found["line"][0][1] == 0
+
+
+def test_group_skips_no_chord() -> None:
+    found = group([("N.C.", 2), ("G7", 2)], "C", "C")
+    assert found["line"] == [(need("G7").third, 2)] and set(found["anchors"]) <= set(found["safe"])
+
+
+def test_build_groups_restart_at_sections() -> None:
+    bars = [*CHART["bars"][:3], CHART["bars"][3] | {"section": "B"}]  # type: ignore[index]
+    chart = CHART | {"bars": bars}
+    groups = build(chart, ANCHORS)["groups"]
+    assert [g["bars"] for g in groups["2"]] == [[12, 13], [14, 14], [15, 15]]
+    assert len(groups["1"]) == 4 and len(groups["4"]) == 2
+    assert groups["2"][0]["line"][0][1] == 0.0 and groups["2"][0]["end"] == 4.0

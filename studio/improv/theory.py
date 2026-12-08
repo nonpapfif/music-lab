@@ -1,6 +1,6 @@
 import re
 from collections import namedtuple
-from itertools import permutations
+from itertools import permutations, product
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 OPEN = (40, 45, 50, 55, 59, 64)
@@ -66,6 +66,45 @@ def boxes(key: str) -> list[list[tuple[int, int]]]:
     spans = [range(lo - 1, lo + 4) for lo in ((d - OPEN[0]) % 12 or 12 for d in degrees)]
     cols = [[[g for g in sp if (o + g) % 12 in degrees][:2] for o in OPEN] for sp in spans]
     return [[(s, f) for s, fs in enumerate(col) for f in fs] for col in cols]
+
+
+def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
+    chord = need(symbol)
+    found: dict[tuple[str, tuple[int | None, ...]], None] = {}
+    r, ivs = chord.root, {(p - chord.root) % 12: p for p in chord.pcs}
+    third = next(ivs[i] for i in (4, 3) if i in ivs)
+    fifth = next(ivs[i] for i in (7, 6, 8) if i in ivs)
+    sev = next((ivs[i] for i in (10, 11) if i in ivs), None)
+
+    def add(family: str, strings: tuple[int, ...], allowed: list, want: set[int]) -> None:
+        for lo in range(1, 20):
+            opts = [
+                [f for f in (0, *range(lo, lo + 3)) if (OPEN[s] + f) % 12 in a]
+                for s, a in zip(strings, allowed)
+            ]
+            for frets in product(*opts):
+                if (
+                    len(want) == len(strings)
+                    and {(OPEN[s] + f) % 12 for s, f in zip(strings, frets)} == want
+                ):
+                    played = dict(zip(strings, frets))
+                    found[family, tuple(played.get(s) for s in range(6))] = None
+
+    for tri in [(3, 4, 5), (2, 3, 4)]:
+        add("triad", tri, [{r, third, fifth}] * 3, {r, third, fifth})
+    if sev is not None:
+        core, minor = {r, third, fifth, sev}, third == (r + 3) % 12
+        steps = [2, 5] if minor else [1, 2, 3, 8, 9] if sev == (r + 10) % 12 else [2]
+        tones = [t for i in steps if (t := (r + i) % 12) in chord_scale(key, symbol)]
+        for strings in [(2, 3, 4, 5), (1, 2, 3, 4)]:
+            add("drop2", strings, [core] * 4, core)
+            for t, base in product(tones, (r, fifth)):
+                want = {third, sev, t, base}
+                add("funk", strings, [want] * 4, want)
+        for s, (a, b) in product((0, 1), ((1, 2), (1, 3), (2, 3))):
+            for x, y in ((third, sev), (sev, third)):
+                add("shell", (s, s + a, s + b), [{r}, {x}, {y}], {r, third, sev})
+    return list(found)
 
 
 def block_path(key: str, home: int, chords: list[str]) -> list[int]:

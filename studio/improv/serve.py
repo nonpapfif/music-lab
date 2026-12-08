@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import imageio_ffmpeg
 
-from improv.song import build
+from improv.song import build, seekable
 
 TYPES = {
     ".html": "text/html",
@@ -58,6 +58,7 @@ def stretched(src: Path, folder: Path, mix: str, speed: float) -> Path:
             subprocess.run(
                 [imageio_ffmpeg.get_ffmpeg_exe(), *args], capture_output=True, check=True
             )
+            seekable(tmp)
             os.replace(tmp, out)
         finally:
             tmp.unlink(missing_ok=True)
@@ -79,8 +80,9 @@ def clip(path: Path, stamp: int, start: float, end: float, speed: float) -> byte
 
 
 def mixes(folder: Path, meta: dict[str, str]) -> dict[str, Path]:
+    full = folder / "full.flac"
     return {
-        "full": Path(meta["audio"]),
+        "full": full if full.is_file() else Path(meta["audio"]),
         "backing": folder / "backing.flac",
         "backing-nobass": folder / "backing-nobass.flac",
     }

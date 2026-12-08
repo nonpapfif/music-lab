@@ -32,14 +32,15 @@ MAX_CLIP = 120
 STRETCH = threading.Lock()
 
 
-def stretched(src: Path, folder: Path, mix: str, speed: float) -> Path:
-    out = folder / ".speed" / f"{mix}-{speed:g}.flac"
+def stretched(src: Path, folder: Path, mix: str, speed: float, kind: str = "flac") -> Path:
+    out = folder / ".speed" / f"{mix}-{speed:g}.{kind}"
     with STRETCH:
         if out.is_file() and out.stat().st_mtime_ns >= src.stat().st_mtime_ns:
             return out
         out.parent.mkdir(exist_ok=True)
         tmp = out.with_name(f".{os.getpid()}-{threading.get_ident()}-{out.name}")
         tempo = f"atempo={speed}" if speed >= 0.5 else f"atempo=0.5,atempo={speed / 0.5}"
+        tempo = tempo if speed != 1 else "anull"
         args = [
             "-v",
             "error",
@@ -51,14 +52,15 @@ def stretched(src: Path, folder: Path, mix: str, speed: float) -> Path:
             "-sample_fmt",
             "s16",
             "-f",
-            "flac",
+            kind,
             str(tmp),
         ]
         try:
             subprocess.run(
                 [imageio_ffmpeg.get_ffmpeg_exe(), *args], capture_output=True, check=True
             )
-            seekable(tmp)
+            if kind == "flac":
+                seekable(tmp)
             os.replace(tmp, out)
         finally:
             tmp.unlink(missing_ok=True)
@@ -172,15 +174,15 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 return self.reply(404)
             if not file.is_file():
                 return self.reply(200 if file.name == "boxes.json" else 404)
-            if route and route[2].startswith("audio/") and "speed" in query:
+            if route and route[2].startswith("audio/") and ("speed" in query or "fmt" in query):
                 try:
-                    speed = float(query["speed"][0])
+                    speed, kind = float(query.get("speed", ["1"])[0]), query.get("fmt", ["flac"])[0]
                 except ValueError:
                     return self.reply(400)
-                if not 0.25 <= speed <= 1:
+                if not 0.25 <= speed <= 1 or kind not in ("flac", "wav"):
                     return self.reply(400)
-                if speed != 1:
-                    file = stretched(file, folder, route[2][6:], speed)
+                if speed != 1 or kind != "flac":
+                    file = stretched(file, folder, route[2][6:], speed, kind)
             size = file.stat().st_size
             span = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
             lo, hi = (int(span[1] or 0), int(span[2] or size - 1)) if span else (0, size - 1)

@@ -78,15 +78,15 @@ svg{display:block;width:100%;height:auto}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 body{background:#0e0d0c;margin:0}
-[data-md=c] .pr,[data-md=p] .pc{display:none}.pc{display:grid;gap:10px}
+[data-md=c] .pr,[data-md=p] .pc{display:none}.pc{display:grid;gap:6px;padding:10px 16px}.pc .neckhead{margin:0}
 .sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
-.carv{position:relative;height:520px;overflow:hidden}.car{position:absolute;left:40%;top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
-.cc{flex:none;width:360px;display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
-.cc .sy{font-size:84px;font-weight:700;line-height:1}.cc svg{width:320px}
-.cc[data-d="-1"]{opacity:.25;transform:translateX(110px) scale(.4)}.cc[data-d="0"]{opacity:1;transform:none}
-.cc[data-d="1"]{opacity:.7;transform:translateX(-60px) scale(.55)}.cc[data-d="2"]{opacity:.4;transform:translateX(-170px) scale(.4)}.cc[data-d="3"]{opacity:.2;transform:translateX(-300px) scale(.32)}
-#cbeats{margin:0 0 0 calc(40% - 160px);width:320px}#cbeats i{height:10px;border-radius:5px}
-.map{display:grid;gap:6px}.map.open{max-height:460px;overflow:auto}.map:not(.open) .mr:not(:has(.cur)){display:none}
+.carv{--k:.7;position:relative;height:calc(470px*var(--k));overflow:hidden}.dv{--k:.38}.car{position:absolute;left:40%;top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
+.cc{flex:none;width:calc(360px*var(--k));display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
+.cc .sy{font-size:calc(84px*var(--k));font-weight:700;line-height:1}.cc svg{width:calc(320px*var(--k))}.ot .sy,.ot svg{opacity:.45}.ot small{font-size:10px;color:var(--ink4);text-transform:uppercase;letter-spacing:.1em}
+.cc[data-d="-1"]{opacity:.25;transform:translateX(calc(110px*var(--k))) scale(.4)}.cc[data-d="0"]{opacity:1;transform:none}
+.cc[data-d="1"]{opacity:.7;transform:translateX(calc(-60px*var(--k))) scale(.55)}.cc[data-d="2"]{opacity:.4;transform:translateX(calc(-170px*var(--k))) scale(.4)}.cc[data-d="3"]{opacity:.2;transform:translateX(calc(-300px*var(--k))) scale(.32)}
+#cbeats{margin:0 0 0 calc(40% - 112px);width:224px}#cbeats i{height:10px;border-radius:5px}
+.map{display:grid;gap:6px}.map.open{max-height:460px;overflow:auto}.map:not(.open){display:none}
 .mr{display:flex;gap:10px}.mr>.lbl{flex:none;width:72px;padding-top:6px;white-space:nowrap}.mb{display:flex;flex-wrap:wrap;gap:4px;flex:1}
 .bc{cursor:pointer;display:grid;gap:2px;padding:4px 6px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
 .bc.cur{background:var(--tube-dim);box-shadow:inset 0 0 0 1.5px var(--tube)}
@@ -127,7 +127,8 @@ body{background:#0e0d0c;margin:0}
   <div class="panel pc" id="chp">
     <div class="neckhead" id="chhead"><span class="lbl">Chords</span></div>
     <div class="carv"><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
-    <span class="lbl">All chords</span><div class="cards" id="all"></div>
+    <div class="neckhead"><span class="lbl">Detour</span><div class="seg" id="clv"></div></div><div class="carv dv"><div class="car" id="dcar"></div></div>
+    <div class="neckhead"><span class="lbl">All chords</span><div class="seg" id="ax"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="cards hid" id="all"></div>
     <div class="neckhead"><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div>
     <div class="map" id="map"></div>
   </div>
@@ -158,7 +159,7 @@ const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={},SK,SQ,UQ,AQ;
+let DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={},SK,SQ,UQ,AQ;
 const FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
@@ -172,7 +173,7 @@ async function loadMap(){D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.le
  $('song').textContent=D.source.path.split('/').slice(-2)[0];$('status').textContent=D.status+' · '+D.anchors.length+' anchors';
  $('nbar').textContent=B.length;$('dur').textContent=fmt(au.duration||END);
  $('marks').innerHTML=B.map((b,i)=>i&&b.section==B[i-1].section&&b.pass==B[i-1].pass?'':`<span class="mk" style="left:${b.start/(au.duration||END)*100}%">${b.section=='Lead-in'?'':b.section}</span>`).join('');
- Object.keys(memo).forEach(k=>delete memo[k]);SK=0}
+ Object.keys(memo).forEach(k=>delete memo[k]);SK=DK=0}
 function neck(c,bx,gp,gh,soon,dg){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP+(5-s)*G,xf=f=>f?L+(f-.5)*FW:L-14;let h='';
  h+=`<rect x="${L}" y="${TOP-8}" width="${FW*F}" height="${G*5+16}" rx="4" fill="#2b1d15"/>`;
  h+=`<rect x="${L+(bx.lo-1)*FW}" y="${TOP-10}" width="${FW*(bx.hi-bx.lo+1)}" height="${G*5+20}" rx="6" fill="rgba(239,232,218,.05)" stroke="rgba(239,232,218,.2)"/>`;
@@ -258,18 +259,21 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  if(au.paused)stopPad();
  if($('app').dataset.md=='c')chords(i,bi,c);
  if(loopOn&&ok&&!au.paused&&t>=barEnd(lb))seek(B[la].start)}
-const chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
-function chords(i,bi,c){const k=[moveOn,fixed,fam,C.length,END].join();
+const slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl','clv'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==level))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
+function chords(i,bi,c){const k=[moveOn,fixed,fam,C.length,END].join(),kd=k+level;
  if(k!=SK){SK=k;let p;SQ=C.map((x,j)=>p=pick(rank(x,boxOf(j),p)));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>pick(rank(C[j],boxOf(j),null)));
   $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}"><span class="sy">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
   $('all').innerHTML=UQ.map((j,n)=>`<div class="card" data-s="${C[j].symbol}" data-t="${C[j].start}"><span class="sy">${C[j].symbol}</span>${dia(AQ[n])}</div>`).join('');
   let g,h='';B.forEach((b,m)=>{if(b.section+b.pass!=g){h+=(g?'</div></div>':'')+`<div class="mr"><span class="lbl">${b.section} · ${b.pass}</span><div class="mb">`;g=b.section+b.pass}
    const j0=idx(C,b.start+1e-6);h+=`<div class="bc" data-b="${m}" data-t="${b.start}"><small>${b.m}</small><div class="bk">`+C.slice(j0,idx(C,barEnd(m)-1e-6)+1).map((x,o)=>`<span>${x.symbol}${dia(SQ[j0+o])}</span>`).join('')+'</div></div>'});
   $('map').innerHTML=h+'</div></div>'}
- if(chg('ci',[k,i])){[...$('car').children].forEach(e=>e.dataset.d=e.dataset.j-i);$('car').style.transform=`translateX(${-(i+.5)*360}px)`;[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
+ if(kd!=DK){DK=kd;let p;DQ=C.flatMap((x,j)=>{const d=dt(x),s=x.end-x.start,tb=d?d.chords.reduce((a,z)=>a+z[1],0):0;let a=x.start;return d?d.chords.map(([y,n])=>{const g=pick(rank({grips:D.grip_bank[y]??[]},boxOf(j),p))??SQ[j],e=a+s*n/tb,z={start:a,sym:y,g,o:0};a=e;p=g;return z}):[{start:x.start,sym:x.symbol,g:p=SQ[j],o:1}]});
+  $('dcar').innerHTML=DQ.map((x,j)=>`<div class="cc${x.o?' ot':''}" data-j="${j}"><span class="sy">${x.sym}</span>${dia(x.g)}${x.o?'<small>chart</small>':''}</div>`).join('')}
+ if(chg('ci',[k,i])){slide('car',i);[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
+ const di=idx(DQ,au.currentTime);if(chg('di',[kd,di]))slide('dcar',di);
  if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');const m=$('map');if(m.classList.contains('open'))m.scrollTop=e.offsetTop-m.offsetTop-m.clientHeight/2}}
 function setBox(k){fixed=k;saveBox()}
-segs('mode',b=>{$('app').dataset.md=b.dataset.md;const bc=document.querySelector('.boxctl');b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+segs('mode',b=>{$('app').dataset.md=b.dataset.md;const bc=document.querySelector('.boxctl');b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};$('clv').innerHTML=$('lvl').innerHTML;['lvl','clv'].forEach(id=>segs(id,b=>{level=+b.dataset.l;sync()}));segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
 const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`Taps ${taps.length} · Save`;

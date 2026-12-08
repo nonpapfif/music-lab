@@ -2,7 +2,7 @@ from pathlib import Path
 
 import soundfile as sf
 
-from improv.theory import block_path, boxes, chord_scale, detours, need, positions
+from improv.theory import block_path, boxes, chord_scale, detours, grips, need, positions
 
 
 def bar_time(anchors: list[list[float]], bar: float) -> float:
@@ -39,6 +39,7 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
             "scale": sorted(chord_scale(key, symbol)),
             "box": path[i],
             "tones": positions(need(symbol).pcs, min(frets), max(frets)),
+            "grips": [{"family": f, "frets": list(g)} for f, g in grips(symbol, key)],
             "detours": {n: [d._asdict() for d in opts if d.level == n] for n in (1, 2, 3, 4)},
         }
         chords.append(row)

@@ -17,6 +17,8 @@ from improv.theory import (
     boxes,
     chord_scale,
     detours,
+    grips,
+    need,
     parse,
     positions,
     scale,
@@ -303,3 +305,27 @@ def test_serve_boxes_and_anchors(server: str) -> None:
     assert post("/boxes", {"0": 1}) == 200
     assert json.load(urllib.request.urlopen(server + "/boxes.json")) == {"0": 1}
     assert post("/anchors", [[1, 0.5]]) == 400
+
+
+@pytest.mark.parametrize("symbol", ["G#m7", "D#7"])
+def test_grips_families_and_rules(symbol: str) -> None:
+    found = grips(symbol, "G#m")
+    assert {family for family, _ in found} == {"triad", "drop2", "funk", "shell"}
+    chord, allowed = need(symbol), chord_scale("G#m", symbol)
+    third = next(p for p in ((chord.root + 4) % 12, (chord.root + 3) % 12) if p in chord.pcs)
+    for family, frets in found:
+        played = [(s, f) for s, f in enumerate(frets) if f is not None]
+        fretted = [f for _, f in played if f]
+        pitch = {(OPEN[s] + f) % 12 for s, f in played}
+        strings = [s for s, _ in played]
+        assert len(frets) == 6 and max(fretted, default=0) <= 21
+        assert max(fretted, default=0) - min(fretted, default=0) <= 2
+        assert third in pitch
+        assert pitch <= allowed
+        assert family == "shell" or strings == list(range(strings[0], strings[-1] + 1))
+
+
+def test_grips_known_triad_and_deterministic() -> None:
+    found = grips("B", "G#m")
+    assert ("triad", (None, None, None, 4, 4, 2)) in found
+    assert found == grips("B", "G#m") and len(found) == len(set(found))

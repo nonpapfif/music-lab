@@ -68,6 +68,14 @@ svg{display:block;width:100%;height:auto}
 .keys{color:var(--ink4);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}.keys kbd{font:inherit;color:var(--ink3);padding:1px 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line2);margin-right:4px}
 @media (max-width:640px){.stage{grid-template-columns:1fr}.next{padding-left:0;box-shadow:none}.now .chord{font-size:64px}}
 @media (prefers-reduced-motion:reduce){.seg button,.play{transition:none}}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.card{all:unset;cursor:pointer;display:grid;gap:2px;justify-items:center;padding:6px 10px;border-radius:8px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font-size:11px;color:var(--ink3)}
+.card:hover{box-shadow:inset 0 0 0 1px var(--line2)}.card.cur{box-shadow:inset 0 0 0 1.5px var(--tube)}.card.pin{box-shadow:inset 0 0 0 1.5px var(--pearl)}
+.card svg{width:64px}.card b{font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:10px;color:var(--ink2)}
+.gridrow{display:flex;align-items:center;gap:14px;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;flex:1;min-width:320px}
+.grid i{height:26px;border-radius:5px;background:var(--grille);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600;color:var(--tube)}
+.grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 body{background:#0e0d0c;margin:0}
 </style></head><body>
@@ -89,8 +97,10 @@ body{background:#0e0d0c;margin:0}
   <div class="panel neck">
     <div class="neckhead"><div class="boxctl"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="from" id="from"></span></div>
       <div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i style="box-shadow:inset 0 0 0 2px var(--pearl)"></i>Landing</span>
-      <div class="seg" id="view"><button data-v="chart" class="on">Chart</button><button data-v="detour">Detour</button></div></div></div>
+      <div class="seg" id="view"><button data-v="chart" class="on">Line</button><button data-v="comp">Comp</button><button data-v="detour">Detour</button></div></div></div>
+    <div class="cards hid" id="cards"></div>
     <svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg>
+    <div class="gridrow hid" id="gridwrap"><span class="lbl">Rhythm</span><div class="seg" id="preset"><button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button></div><div class="grid" id="grid"></div></div>
   </div>
   <div class="panel lanes">
     <div class="lanehead"><span class="lbl">Chart and detour</span>
@@ -125,7 +135,8 @@ const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='chart',loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv;
+let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='chart',loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,pin=null,rh='bk',chosen={};
+const RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
 const boxAt=bi=>plan[Math.max(...Object.keys(plan).map(Number).filter(k=>k<=bi))];
@@ -139,22 +150,43 @@ async function loadMap(){D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.le
  $('nbar').textContent=B.length;$('dur').textContent=fmt(au.duration||END);
  $('marks').innerHTML=B.map((b,i)=>i&&b.section==B[i-1].section&&b.pass==B[i-1].pass?'':`<span class="mk" style="left:${b.start/(au.duration||END)*100}%">${b.section=='Lead-in'?'':b.section}</span>`).join('');
  Object.keys(memo).forEach(k=>delete memo[k])}
-function neck(c,bx){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP+(5-s)*G,xf=f=>f?L+(f-.5)*FW:L-14;let h='';
+function neck(c,bx,gp,gh){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP+(5-s)*G,xf=f=>f?L+(f-.5)*FW:L-14;let h='';
  h+=`<rect x="${L}" y="${TOP-8}" width="${FW*F}" height="${G*5+16}" rx="4" fill="#2b1d15"/>`;
  h+=`<rect x="${L+(bx.lo-1)*FW}" y="${TOP-10}" width="${FW*(bx.hi-bx.lo+1)}" height="${G*5+20}" rx="6" fill="rgba(239,232,218,.05)" stroke="rgba(239,232,218,.2)"/>`;
- [3,5,7,9,15,17,19,21].forEach(f=>h+=`<circle cx="${xf(f)}" cy="${TOP+G*2.5}" r="4.5" fill="rgba(239,232,218,.13)"/>`);[1.5,3.5].forEach(k=>h+=`<circle cx="${xf(12)}" cy="${TOP+G*k}" r="4.5" fill="rgba(239,232,218,.13)"/>`);
- for(let f=0;f<=F;f++)h+=`<line x1="${L+f*FW}" x2="${L+f*FW}" y1="${TOP-8}" y2="${TOP+G*5+8}" stroke="${f?'#8b867f':'#efe8da'}" stroke-width="${f?1.5:5}" opacity="${f?.55:.9}"/>`+(f?`<text x="${xf(f)}" y="${TOP+G*5+28}" text-anchor="middle" font-size="11" fill="rgba(244,240,233,${f>=bx.lo&&f<=bx.hi?.85:[3,5,7,9,12,15,17,19,21].includes(f)?.45:.22})" font-family="Barlow">${f}</text>`:'');
+ [3,5,7,9,15,17,19,21].forEach(f=>h+=`<circle cx="${xf(f)}" cy="${TOP+G*2.5}" r="4.5" fill="rgba(239,232,218,.32)"/>`);[1.5,3.5].forEach(k=>h+=`<circle cx="${xf(12)}" cy="${TOP+G*k}" r="4.5" fill="rgba(239,232,218,.32)"/>`);
+ for(let f=0;f<=F;f++)h+=`<line x1="${L+f*FW}" x2="${L+f*FW}" y1="${TOP-8}" y2="${TOP+G*5+8}" stroke="${f?'#8b867f':'#efe8da'}" stroke-width="${f?1.5:5}" opacity="${f?.55:.9}"/>`+(f?`<text x="${xf(f)}" y="${TOP+G*5+28}" text-anchor="middle" font-size="11" font-weight="${f>=bx.lo&&f<=bx.hi||![3,5,7,9,12,15,17,19,21].includes(f)?400:600}" fill="rgba(244,240,233,${f>=bx.lo&&f<=bx.hi?.85:[3,5,7,9,12,15,17,19,21].includes(f)?.75:.22})" font-family="Barlow">${f}</text>`:'');
  for(let s=0;s<6;s++)h+=`<line x1="${L-22}" x2="${L+FW*F}" y1="${y(s)}" y2="${y(s)}" stroke="#c9c2b6" stroke-width="${1+(5-s)*.35}" opacity=".7"/>`;
+ const k=BOX.indexOf(bx),nb=[BOX[k-1],BOX[k+1]].filter(Boolean),sty=f=>{const n=nb.find(x=>f>=x.lo&&f<=x.hi);if(!n)return;const l=f<bx.lo,d=l?bx.lo-f:f-bx.hi,far=l?bx.lo-n.lo:n.hi-bx.hi,t=far>1?(d-1)/(far-1):0;return[.35-.2*t,8-2*t]};
  const d=dt(c),det=view=='detour'&&d,ct=(det?parse(d.chords[0][0]):parse(c.symbol)).pcs,sc=new Set(c.scale),land=c.landing;
  for(let s=0;s<6;s++)for(let f=0;f<=F;f++){const p=(OPEN[s]+f)%12,cx=xf(f),cy=y(s);
-  if(f<bx.lo||f>bx.hi){if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="9" fill="rgba(150,170,190,.06)"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-size="9.5" font-weight="500" fill="rgba(170,190,210,.2)" font-family="Barlow">${N[p]}</text>`;
-   else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="4.5" fill="none" stroke="rgba(150,170,190,.1)" stroke-width="1.2"/>`;
-   if(p===land)h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="rgba(170,190,210,.12)" stroke-width="1.2"/>`;continue}
+  if(f<bx.lo||f>bx.hi){const z=sty(f);if(!z)continue;const[o,r]=z;
+   if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(150,170,190,${o*.3})"/><text x="${cx}" y="${cy+3.2}" text-anchor="middle" font-size="${r+.5}" font-weight="500" fill="rgba(170,190,210,${o})" font-family="Barlow">${N[p]}</text>`;
+   else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="${r*.5}" fill="none" stroke="rgba(150,170,190,${o*.6})" stroke-width="1.2"/>`;
+   if(p===land)h+=`<circle cx="${cx}" cy="${cy}" r="${r+3}" fill="none" stroke="rgba(170,190,210,${o*.6})" stroke-width="1.2"/>`;continue}
+  if(view=='comp')continue;
   if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="10.5" fill="${det?'#131211':'#f0a03c'}" stroke="#f0a03c" stroke-width="${det?2:0}"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${det?'#f0a03c':'#1a1206'}" font-family="Barlow">${N[p]}</text>`;
   else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="6.5" fill="#2b1d15" stroke="#8b867f" stroke-width="1.5"/>`;
   if(p===land)h+=`<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#efe8da" stroke-width="2"><animate attributeName="r" values="13;16;13" dur="1.16s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.45;1" dur="1.16s" repeatCount="indefinite"/></circle>`}
  ['E','B','G','D','A','E'].forEach((n,i)=>h+=`<text x="${L-32}" y="${TOP+i*G+4}" text-anchor="middle" font-size="11" fill="rgba(244,240,233,.4)" font-family="Barlow">${n}</text>`);
+ if(gp){const on=gp.frets.map((f,s)=>[s,f]).filter(([,f])=>f!=null),fr=on.map(x=>x[1]).filter(f=>f>0),mx=fr.length?xf(fr.reduce((a,b)=>a+b)/fr.length):xf(0);
+  h+=`<line x1="${mx}" x2="${mx}" y1="${y(on[on.length-1][0])}" y2="${y(on[0][0])}" stroke="rgba(240,160,60,.55)" stroke-width="1.5"/>`;
+  gp.frets.forEach((f,s)=>{const cx=xf(f),cy=y(s);
+   if(f==null)h+=`<text x="${xf(0)}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="600" fill="rgba(244,240,233,.5)" font-family="Barlow">x</text>`;
+   else if(!f)h+=`<circle cx="${xf(0)}" cy="${cy}" r="6" fill="none" stroke="#f0a03c" stroke-width="2"/>`;
+   else{if(gh)h+=`<circle cx="${xf(Math.min(f+1,21))}" cy="${cy}" r="11" fill="rgba(240,160,60,.14)" stroke="rgba(240,160,60,.45)" stroke-dasharray="3 3"/>`;
+    h+=`<circle cx="${cx}" cy="${cy}" r="13" fill="#f0a03c"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1a1206" font-family="Barlow">${N[(OPEN[s]+f)%12]}</text>`}})}
  return h}
+const mean=g=>{const f=g.frets.filter(x=>x>0);return f.length?f.reduce((a,b)=>a+b)/f.length:0},
+ vl=(g,p)=>p?g.frets.reduce((a,f,k)=>a+(f!=null&&p.frets[k]!=null?Math.abs(f-p.frets[k]):0),0):0,
+ rank=(c,bx,prev)=>c.grips.map(g=>[g,Math.round(Math.abs(mean(g)-(bx.lo+bx.hi)/2)),vl(g,prev)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]),
+ boxOf=j=>BOX[boxAt(idx(B,C[j].start+1e-6))],
+ alts=(r,cur)=>{const seen=new Set([cur.family]),a=r.filter(g=>g!=cur&&!seen.has(g.family)&&seen.add(g.family));return[...a,...r.filter(g=>g!=cur&&!a.includes(g))].slice(0,3)};
+function dia(g){const pl=g.frets.filter(f=>f>0),lo=pl.length?Math.min(...pl):1,b=lo>2?lo:1;let h=`<svg viewBox="0 0 64 74">`;
+ for(let r=0;r<=4;r++)h+=`<line x1="10" x2="50" y1="${18+r*13}" y2="${18+r*13}" stroke="#8b867f" stroke-width="${r||b>1?1:3}" opacity=".7"/>`;
+ g.frets.forEach((f,k)=>{const x=10+k*8;h+=`<line x1="${x}" x2="${x}" y1="18" y2="70" stroke="#c9c2b6" stroke-width="1" opacity=".6"/>`;
+  if(f==null)h+=`<text x="${x}" y="13" text-anchor="middle" font-size="9" fill="rgba(244,240,233,.5)">x</text>`;else if(!f)h+=`<circle cx="${x}" cy="9" r="2.6" fill="none" stroke="#f0a03c"/>`;
+  else h+=`<circle cx="${x}" cy="${18+(f-b+.5)*13}" r="3.6" fill="#f0a03c"/>`});
+ return h+(b>1?`<text x="62" y="29" text-anchor="end" font-size="9" fill="rgba(244,240,233,.5)">${b}</text>`:'')+'</svg>'}
 function dt(c){const d=c.detours[level];return d&&d.length?d[0]:null}
 function stopPad(){if(padv){const[g,os]=padv,n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.05);os.forEach(o=>o.stop(n+.06));padv=null}}
 function pad(seq){stopPad();ctx??=new AudioContext();const n=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter(),os=[],dur=seq.reduce((a,x)=>a+x[1],0);let st=n;
@@ -185,12 +217,19 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  const ks=Object.keys(plan).map(Number).sort((a,b)=>a-b),from=Math.max(...ks.filter(k=>k<=bi));$('from').innerHTML=`frets ${bx.lo}–${bx.hi} · set at bar <b>${B[from].m}</b>`;
  const st=[p,...ks.filter(k=>k>p&&k<pe)];
  put('boxrow',[p,bi,JSON.stringify(plan)],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
- put('neck',[i,bk,view,level],neck(c,bx));
- if(i!=lastI){lastI=i;if(!au.paused&&padOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
+ const comp=view=='comp';['cards','gridwrap'].forEach(x=>$(x).classList.toggle('hid',!comp));
+ let gp=null,gh=null,rk=[];
+ if(comp){if(i!=lastI)pin=null;rk=rank(c,boxOf(i),chosen[i-1]);gp=pin!=null?c.grips[pin]:rk[0];chosen[i]=gp;
+  if(i+1<C.length&&t>=c.end-bd/16)gh=rank(C[i+1],boxOf(i+1),gp)[0];
+  put('cards',[i,pin,bk,rk.indexOf(gp)],[gp,...alts(rk,gp)].map((g,j)=>`<button class="card ${j?'':'cur'} ${j&&c.grips.indexOf(g)==pin?'pin':''}" data-g="${j?c.grips.indexOf(g):-1}">${dia(g)}<b>${g.family}</b><span>${g.frets.map(f=>f??'x').join(' ')}</span></button>`).join(''));
+  const R=RH[rh],st=Math.min(15,Math.floor((t-b.start)/bd*16));
+  put('grid',[rh,st],Array.from({length:16},(_,k)=>`<i class="${R.hit.includes(k)?'hit':''} ${k==st?'cur':''}">${R.mute.includes(k)?'x':''}</i>`).join(''))}
+ put('neck',[i,bk,view,level,comp&&c.grips.indexOf(gp),gh&&1],neck(c,bx,gp,gh));
+ if(i!=lastI){lastI=i;pin=null;if(!au.paused&&padOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
  if(au.paused)stopPad();
  if(loopOn&&ok&&!au.paused&&t>=barEnd(lb))seek(B[la].start)}
 function setBox(k){const bi=idx(B,au.currentTime);plan[bi]=k;Object.keys(plan).map(Number).sort((a,b)=>a-b).reduce((q,x)=>{if(x&&plan[x]===q)delete plan[x];return plan[x]??q},undefined);post('/boxes',plan)}
-segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-g]');if(g)pin=+g.dataset.g<0?null:+g.dataset.g};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
 const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`Taps ${taps.length} · Save`;
@@ -198,7 +237,7 @@ $('play').onclick=toggle;
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.currentTime);
  if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){$('lvl').querySelector(`[data-l="${k}"]`).click()}
- else if(k=='b')setBox((boxAt(bi)+1)%BOX.length);else if(k=='d')$('view').querySelector(`[data-v="${view=='chart'?'detour':'chart'}"]`).click();
+ else if(k=='b')setBox((boxAt(bi)+1)%BOX.length);else if(k=='d'){const vs=['chart','comp','detour'];$('view').querySelector(`[data-v="${vs[(vs.indexOf(view)+1)%3]}"]`).click()}
  else if(k=='[')la=bi;else if(k==']')lb=bi;else if(k=='l')loopOn=!loopOn;
  else if(k=='t'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});

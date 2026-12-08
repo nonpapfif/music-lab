@@ -105,7 +105,7 @@ body{background:#0e0d0c;margin:0}
       <div class="ctl"><span class="lbl">Loop</span><div class="seg" id="loop"><button data-o="1" id="looplbl"></button><button data-o="0" class="on">Off</button></div></div>
       <div class="ctl"><span class="lbl">Speed</span><div class="seg" id="speed"><button data-s=".5">50%</button><button data-s=".7">70%</button><button data-s=".85">85%</button><button data-s="1" class="on">100%</button></div></div>
       <div class="ctl"><span class="lbl">Mix</span><div class="seg" id="mix"><button data-m="full">Full</button><button data-m="backing" class="on">No guitar</button></div></div>
-      <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1" class="on">On</button><button data-p="0">Off</button></div></div>
+      <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1">On</button><button data-p="0" class="on">Off</button></div></div>
       <div class="time"><b id="clock">0:00.0</b> / <span id="dur"></span></div>
     </div>
     <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>D</kbd>neck view</span><span><kbd>B</kbd>next box from this bar</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>T</kbd>tap</span></div>
@@ -125,7 +125,7 @@ const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='chart',loopOn=false,la=null,lb=null,padOn=true,lastI=-1,ctx,padv;
+let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='chart',loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv;
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
 const boxAt=bi=>plan[Math.max(...Object.keys(plan).map(Number).filter(k=>k<=bi))];
@@ -157,10 +157,10 @@ function neck(c,bx){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP+(5-s)*G,xf
  return h}
 function dt(c){const d=c.detours[level];return d&&d.length?d[0]:null}
 function stopPad(){if(padv){const[g,os]=padv,n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.05);os.forEach(o=>o.stop(n+.06));padv=null}}
-function pad(sym,dur){stopPad();ctx??=new AudioContext();const n=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter(),os=[];
+function pad(seq){stopPad();ctx??=new AudioContext();const n=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter(),os=[],dur=seq.reduce((a,x)=>a+x[1],0);let st=n;
  f.type='lowpass';f.frequency.value=1200;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.05,n+.1);g.gain.setValueAtTime(.05,n+Math.max(.1,dur-.15));g.gain.linearRampToValueAtTime(0,n+dur);
  f.connect(g).connect(ctx.destination);
- [...parse(sym).pcs].forEach(p=>[-6,6].forEach((c,j)=>{const o=ctx.createOscillator();o.type=j?'sine':'triangle';o.detune.value=c;o.frequency.value=440*2**((55+(p+5)%12-69)/12);o.connect(f);o.start(n);o.stop(n+dur);os.push(o)}));
+ seq.forEach(([sym,d])=>{[...parse(sym).pcs].forEach(p=>[-6,6].forEach((c,j)=>{const o=ctx.createOscillator();o.type=j?'sine':'triangle';o.detune.value=c;o.frequency.value=440*2**((55+(p+5)%12-69)/12);o.connect(f);o.start(st);o.stop(st+d);os.push(o)}));st+=d});
  padv=[g,os]}
 function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t),b=B[bi],p=Math.floor(bi/8)*8,pe=Math.min(p+8,B.length),T0=B[p].start,T1=barEnd(pe-1),W=T1-T0,pct=x=>((x-T0)/W*100)+'%';
  const bd=barEnd(bi)-b.start,spb=bd/METER,w=x=>`left:calc(${pct(Math.max(x.start,T0))} + 1px);width:calc(${(Math.min(x.end,T1)-Math.max(x.start,T0))/W*100}% - 2px)`;
@@ -186,7 +186,7 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  const st=[p,...ks.filter(k=>k>p&&k<pe)];
  put('boxrow',[p,bi,JSON.stringify(plan)],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
  put('neck',[i,bk,view,level],neck(c,bx));
- if(i!=lastI){lastI=i;if(!au.paused&&padOn&&d)pad(d.chords[0][0],(c.end-c.start)/au.playbackRate)}
+ if(i!=lastI){lastI=i;if(!au.paused&&padOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
  if(au.paused)stopPad();
  if(loopOn&&ok&&!au.paused&&t>=barEnd(lb))seek(B[la].start)}
 function setBox(k){const bi=idx(B,au.currentTime);plan[bi]=k;Object.keys(plan).map(Number).sort((a,b)=>a-b).reduce((q,x)=>{if(x&&plan[x]===q)delete plan[x];return plan[x]??q},undefined);post('/boxes',plan)}

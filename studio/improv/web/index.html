@@ -137,7 +137,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 #chart .blk{container-type:inline-size}#chart .blk span{font-size:min(1em,calc(100cqw*1.7/var(--n)))}
 @container (max-width:64px){#chart .blk span{font-family:'Barlow Condensed',sans-serif;font-size:min(13px,calc((100cqw + 6px)*2.1/var(--n)));margin:0 -3px}}
 .blk[data-t]{cursor:pointer}.blk[data-t]:hover{filter:brightness(1.4)}
-@media (max-width:700px),(max-height:500px){.nrow .nk{flex:1 0 100%}}
+@media (max-width:700px),(max-height:500px){.nrow .nk{flex:1 0 100%}.amp{display:block}.amp>:is(.panel,.why){margin-top:8px}.transport{position:sticky;z-index:5;bottom:calc(var(--h) + 16px + env(safe-area-inset-bottom) - var(--th,0px))}}
 </style></head><body>
 <div class="amp" id="app" data-md="p">
   <audio id="au" preload="auto"></audio>
@@ -342,7 +342,7 @@ function chords(i,bi,c,t){const b=B[bi],bd=barEnd(bi)-b.start,spb=bd/BPB,bt=Math
  put('bn',bt,Array.from({length:BPB},(_,j)=>`<span class="${j==bt?'on':''}">${j+1}</span>`).join(''));$('bm').textContent=`Bar ${b.m} · beat ${bt+1}`;put('cgrid',[rh,sx],cells(sx));$('chg').innerHTML=`change in <b>${Math.max(1,Math.ceil((c.end-t)/spb-1e-6))}</b> → ${nx.symbol}`;
  if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');const m=$('map');if(m.classList.contains('open'))m.scrollTop=e.offsetTop-m.offsetTop-m.clientHeight/2}}
 function zoom(d){Z=d?Math.min(1.6,Math.max(.6,Math.round((Z+d)*10)/10)):1;fit();$('zv').textContent=Math.round(Z*100)+'%';localStorage.setItem('zoom',Z)}
-let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(1.76,Math.max(.88,Math.min(innerWidth/1455,innerHeight/1040)));$('app').style.zoom=Z*A;$('app').style.setProperty('--z',Z*A)};addEventListener('resize',()=>{fit();delete memo.ci;delete memo.di});zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
+let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(1.76,Math.max(.88,Math.min(innerWidth/1455,innerHeight/1040)));$('app').style.zoom=Z*A;$('app').style.setProperty('--z',Z*A)};new ResizeObserver(([e])=>$('app').style.setProperty('--th',e.target.offsetHeight+'px')).observe(document.querySelector('.transport'));addEventListener('resize',()=>{fit();delete memo.ci;delete memo.di});zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
 function setIns(k,init){if(!init)ST[INS]={fixed,move:moveOn,on:ONB};INS=k;I=T[k];LV=LVS[k];fixed=Math.min(ST[k].fixed,BX[k].length-1);ONB=(ST[k].on??[fixed]).filter(x=>x<BX[k].length);ONB.length||(ONB=[fixed]);ONB.includes(fixed)||(fixed=ONB[0]);moveOn=ST[k].move;BOX=BX[k];autoPlan();localStorage.setItem('ins',k);$('app').dataset.ins=k;
  $('ins').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.i==k));$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));
  ['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.lastChild.textContent=LV[x.dataset.l]));

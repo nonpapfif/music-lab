@@ -25,7 +25,7 @@ background:var(--tolex);color:var(--ink1);border-radius:var(--radius,12px);paddi
 .now .chord{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:72px;line-height:.95;letter-spacing:-.02em;margin:4px 0 8px}
 .notes{display:flex;gap:6px;flex-wrap:wrap}
 .notes span{min-width:30px;padding:4px 6px;border-radius:6px;text-align:center;font-weight:500;font-size:13px;color:var(--ink3);background:var(--grille)}
-.notes span.ct{color:#1a1206;background:var(--tube);font-weight:600}
+.notes span.ct{color:#1a1206;background:var(--tube);font-weight:600}.notes span.nw{color:#8fb0c8;background:none;box-shadow:inset 0 0 0 1.5px rgba(143,176,200,.6)}
 .next{display:grid;grid-template-rows:auto auto auto 1fr;gap:8px;padding-left:24px;box-shadow:-1px 0 0 var(--line)}
 .next .chord{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:48px;line-height:1;color:var(--ink4)}
 .beats{display:flex;gap:6px}.beats i{flex:1;height:8px;border-radius:4px;background:var(--grille)}.beats i.on{background:rgba(240,160,60,.7)}
@@ -163,9 +163,9 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="carv dv gonly"><div class="vz"><span id="dm"></span><div class="pb"><i id="dp"></i></div></div><div class="car" id="dcar"></div></div>
   </div>
   <div class="panel neck pr">
-    <div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbp"><div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i class="lg"></i>Landing</span></div>
+    <div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbp"><div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i class="lg"></i>Landing</span><span id="lgnow" hidden><i style="box-shadow:inset 0 0 0 1.5px #8fb0c8"></i>Current chord</span></div>
       <div class="boxctl"><span class="lbl">Group</span><div class="seg" id="grp"><button data-g="0">Off</button><button data-g="0.5">½ bar</button><button data-g="1">1 bar</button><button data-g="2">2 bars</button><button data-g="4">4 bars</button></div></div>
-      <div class="boxctl" id="boxc"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div></div></div></div>
+      <div class="boxctl" id="boxc"><span class="lbl"><span class="pr">Box</span><span class="pc">Position</span></span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div></div></div></div>
     <div class="nk" id="nk"><svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div>
   </div>
   <div class="panel pc" id="nkp"><div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbc"></div></div><div class="nrow"><div class="nk" id="cnk"><svg id="cneck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div><div class="cards" id="cards"></div></div></div>
@@ -242,7 +242,8 @@ function neck(c,bx,gp,gh,soon,dg,line,bw,VW){const L=44,F=I.f,FW=(VW-8-L)/F,TOP=
   if(!line)continue;
   if(p===land)h+=ping(cx,cy,11,'#efe8da',1);
   if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="10.5" fill="${det?'#131211':'#f0a03c'}" stroke="#f0a03c" stroke-width="${det?2:0}"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${det?'#f0a03c':'#1a1206'}" font-family="Barlow">${N[p]}</text>`;
-  else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="6.5" fill="#2b1d15" stroke="#8b867f" stroke-width="1.5"/>`}
+  else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="6.5" fill="#2b1d15" stroke="#8b867f" stroke-width="1.5"/>`;
+  else if(c.now?.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="9" fill="#131211" stroke="#8fb0c8" stroke-width="1.5"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#8fb0c8" font-family="Barlow">${N[p]}</text>`}
  I.lab.forEach((n,i)=>h+=`<text x="${L-32}" y="${TOP+i*G+4}" text-anchor="middle" font-size="11" fill="rgba(244,240,233,.4)" font-family="Barlow">${n}</text>`);
  if(dg)dg.frets.forEach((f,s)=>{if(f==null)return;const cx=xf(f),cy=y(s);h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="#131211" stroke="#f0a03c" stroke-opacity=".8" stroke-width="2" stroke-dasharray="4 2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10" font-weight="600" fill="#f0a03c" font-family="Barlow">${N[(I.open[s]+f)%12]}</text>`});
  if(gh)gh.frets.forEach((f,s)=>{if(f==null)return;const cx=xf(f),cy=y(s),cf=gp&&gp.frets[s],a=soon?.7:.4;
@@ -286,13 +287,13 @@ function pad(seq){stopPad();ctx??=new AudioContext();const n=ctx.currentTime,g=c
  f.connect(g).connect(ctx.destination);
  seq.forEach(([sym,d])=>{const q=parse(sym),sv=[...q.pcs].find(x=>[10,11].includes((x-q.root+12)%12));[q.third,sv??q.root].forEach(p=>[-6,6].forEach((c,j)=>{const o=ctx.createOscillator();o.type=j?'sine':'triangle';o.detune.value=c;o.frequency.value=440*2**((55+(p+5)%12-69)/12);o.connect(f);o.start(st);o.stop(st+d);os.push(o)}));st+=d});
  padv=[g,os]}
-function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t),b=B[bi],gs=grp!='0'&&D.groups?.[grp],gi=gs?idx(gs,t):-1,G=gs&&gs[gi],gl=G&&G.line.findLast(x=>x[1]<=t),gc=G&&{...c,scale:G.safe,landing:gl?gl[0]:null,anch:G.anchors,detours:{}},p=Math.floor(bi/8)*8,pe=Math.min(p+8,B.length),T0=B[p].start,T1=barEnd(pe-1),W=T1-T0,pct=x=>((x-T0)/W*100)+'%';
+function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t),b=B[bi],gs=grp!='0'&&D.groups?.[grp],gi=gs?idx(gs,t):-1,G=gs&&gs[gi],gl=G&&G.line.findLast(x=>x[1]<=t),gc=G&&{...c,now:parse(c.symbol).pcs,scale:G.safe,landing:gl?gl[0]:null,anch:G.anchors,detours:{}},p=Math.floor(bi/8)*8,pe=Math.min(p+8,B.length),T0=B[p].start,T1=barEnd(pe-1),W=T1-T0,pct=x=>((x-T0)/W*100)+'%';
  const bd=barEnd(bi)-b.start,spb=bd/METER,w=x=>`left:calc(${pct(Math.max(x.start,T0))} + 1px);width:calc(${(Math.min(x.end,T1)-Math.max(x.start,T0))/W*100}% - 2px)`;
  const vis=C.map((x,j)=>[x,j]).filter(([x])=>x.end>T0&&x.start<T1);
  if(chg('spell',fl(c.key))){N.splice(0,12,...(fl(c.key)?NF:NS));Object.keys(memo).forEach(m=>m!='spell'&&delete memo[m])}
  $('key').textContent=c.key;$('sec').textContent=$('csec').textContent=lab(b.section);$('bar').textContent=b.m;$('tempo').textContent=Math.round(240/bd);
  $('now').textContent=c.symbol;$('next').textContent=nx.symbol;
- const ct=G?new Set(G.anchors):parse(c.symbol).pcs;$('notes').innerHTML=[...(G?G.safe:c.scale)].sort((a,b)=>(a-pc(c.key)+12)%12-(b-pc(c.key)+12)%12).map(q=>`<span class="${ct.has(q)?'ct':''}">${N[q]}</span>`).join('');
+ const ct=G?new Set(G.anchors):parse(c.symbol).pcs,cn=G?[...gc.now].filter(q=>!G.safe.includes(q)):[];$('notes').innerHTML=[...(G?G.safe:c.scale),...cn].sort((a,b)=>(a-pc(c.key)+12)%12-(b-pc(c.key)+12)%12).map(q=>`<span class="${ct.has(q)?'ct':cn.includes(q)?'nw':''}">${N[q]}</span>`).join('');
  const n=Math.max(1,Math.round((c.end-c.start)/spb)),k=Math.min(n,Math.floor((t-c.start)/spb)+1);$('beats').innerHTML=$('cbeats').innerHTML=Array.from({length:n},(_,j)=>`<i class="${j<k?'on':''}"></i>`).join('');
  const ld=G?G.land:c.landing;$('landpc').textContent=ld==null?'–':N[ld];$('landtxt').textContent=G?'guide tone of next group':`3rd of ${nx.symbol}`;
  put('ruler',p,B.slice(p,pe).map((x,j)=>`<span class="${j?'':'sec'}" style="left:${pct(x.start)};width:${(barEnd(p+j)-x.start)/W*100}%">${j?x.m:lab(x.section)+' · '+x.m}</span>`).join(''));
@@ -309,7 +310,7 @@ function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,
  $('boxsel').querySelectorAll('button').forEach(x=>{const j=+x.dataset.b;x.onclick=()=>setBox(j);x.classList.toggle('on',ONB.includes(j));x.classList.toggle('cur',j==bk);x.classList.toggle('nx',j==NB)});
  const st=[p,...Array.from({length:pe-p-1},(_,j)=>p+j+1).filter(k=>boxAt(k)!=boxAt(k-1))],nm=moveOn?B.findIndex((x,k)=>k>bi&&boxAt(k)!=bk):-1;NB=nm>0?boxAt(nm):-1;
  put('boxrow',[p,bi,moveOn,fixed],'<span class="lbl tag">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
- $('grprow').classList.toggle('hid',!G);G&&put('grprow',[p,grp,gi],'<span class="lbl tag">Group</span>'+gs.filter(g=>g.end>T0&&g.start<T1).map(g=>`<div class="bx ${g==G?'cur':''}" data-t="${g.start}" style="left:calc(${pct(Math.max(g.start,T0))} + 1px);width:calc(${(Math.min(g.end,T1)-Math.max(g.start,T0))/W*100}% - 2px)">${g.line.map(([q])=>N[q]).filter((q,j,l)=>q!=l[j-1]).join(' → ')}${g.land!=null&&g.land!=g.line.at(-1)?.[0]?` <b>→ ${N[g.land]}</b>`:''}</div>`).join(''));
+ $('grprow').classList.toggle('hid',!G);$('lgnow').hidden=!G;G&&put('grprow',[p,grp,gi],'<span class="lbl tag">Group</span>'+gs.filter(g=>g.end>T0&&g.start<T1).map(g=>`<div class="bx ${g==G?'cur':''}" data-t="${g.start}" style="left:calc(${pct(Math.max(g.start,T0))} + 1px);width:calc(${(Math.min(g.end,T1)-Math.max(g.start,T0))/W*100}% - 2px)">${g.line.map(([q])=>N[q]).filter((q,j,l)=>q!=l[j-1]).join(' → ')}${g.land!=null&&g.land!=g.line.at(-1)?.[0]?` <b>→ ${N[g.land]}</b>`:''}</div>`).join(''));
  pan('',bk,bx);
  $('why').classList.toggle('hid',!detOn);{const d=dt(c);put('dmeth',[detOn,level,i,INS],!detOn?'':I.b?LV[level]+' walk':d?MT[d.method][0].toUpperCase()+MT[d.method].slice(1):'')}$('dtp').classList.toggle('off',!detOn);
  const nw2=cv('neck');put('neck',[i,bk,NB,level,detOn,INS,G?gi+','+gl?.[0]:0,I.b&&detOn&&stepOf(c,t),nw2],neck(gc||c,bx,null,null,0,null,1,I.b&&detOn?bwalk(c,nx,t,bx):null,nw2));

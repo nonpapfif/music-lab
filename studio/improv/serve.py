@@ -1,9 +1,16 @@
+import io
 import json
+import math
 import re
+import subprocess
+import wave
 from datetime import UTC, datetime
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import imageio_ffmpeg
 
 from improv.song import build
 
@@ -17,7 +24,31 @@ TYPES = {
     ".otf": "font/otf",
     ".svg": "image/svg+xml",
     ".atex": "text/plain; charset=utf-8",
+    ".wav": "audio/wav",
 }
+MAX_CLIP = 120
+
+
+@lru_cache(maxsize=8)
+def clip(path: Path, stamp: int, start: float, end: float, speed: float) -> bytes:
+    args = ["-v", "error", "-ss", str(start), "-t", str(end - start + 1), "-i", str(path)]
+    args += ["-af", f"atempo={speed}"] if speed != 1 else []
+    args += ["-t", str((end - start) / speed), "-ar", "44100", "-ac", "2", "-f", "s16le", "-"]
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), *args]
+    pcm = subprocess.run(cmd, capture_output=True, check=True).stdout
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setparams((2, 2, 44100, 0, "NONE", "not compressed"))
+        wav.writeframes(pcm)
+    return out.getvalue()
+
+
+def mixes(folder: Path, meta: dict[str, str]) -> dict[str, Path]:
+    return {
+        "full": Path(meta["audio"]),
+        "backing": folder / "backing.flac",
+        "backing-nobass": folder / "backing-nobass.flac",
+    }
 
 
 def scan(root: Path) -> dict[str, tuple[Path, dict[str, str]]]:
@@ -45,8 +76,30 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
             self.end_headers()
             self.wfile.write(body)
 
+        def send_clip(
+            self, folder: Path, meta: dict[str, str], query: dict[str, list[str]]
+        ) -> None:
+            try:
+                start, end = float(query["start"][0]), float(query["end"][0])
+                speed = float(query.get("speed", ["1"])[0])
+                file = mixes(folder, meta)[query["mix"][0]]
+            except (KeyError, ValueError):
+                return self.reply(400)
+            if not (
+                math.isfinite(end)
+                and 0 <= start
+                and 0.1 <= end - start <= MAX_CLIP
+                and 0.5 <= speed <= 1
+            ):
+                return self.reply(400)
+            if not file.is_file():
+                return self.reply(404)
+            body = clip(file, file.stat().st_mtime_ns, start, end, speed)
+            self.reply(200, body, ".wav")
+
         def do_GET(self) -> None:
-            path = self.path.split("?")[0]
+            url = urlsplit(self.path)
+            path = url.path
             if path == "/songs":
                 keys = ("title", "artist", "version")
                 rows = [{"id": i} | {k: m[k] for k in keys} for i, (_, m) in scan(root).items()]
@@ -56,6 +109,9 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 r"/s/([^/]+)/(map\.json|boxes\.json|song\.json|score\.atex|audio/full|audio/backing(?:-nobass)?)",
                 path,
             )
+            wav = re.fullmatch(r"/s/([^/]+)/clip", path)
+            if wav and (entry := scan(root).get(wav[1])):
+                return self.send_clip(*entry, parse_qs(url.query))
             if path == "/":
                 file = web
             elif path.startswith("/vendor/"):
@@ -72,11 +128,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                             | {"audio": None, "nobass": (folder / "backing-nobass.flac").is_file()}
                         ).encode(),
                     )
-                files = {
-                    "audio/full": Path(meta["audio"]),
-                    "audio/backing": folder / "backing.flac",
-                    "audio/backing-nobass": folder / "backing-nobass.flac",
-                }
+                files = {f"audio/{k}": v for k, v in mixes(folder, meta).items()}
                 file = files.get(route[2], folder / route[2])
             else:
                 return self.reply(404)

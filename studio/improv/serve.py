@@ -3,10 +3,21 @@ import re
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 from improv.song import build
 
-TYPES = {".html": "text/html", ".json": "application/json", ".flac": "audio/flac"}
+TYPES = {
+    ".html": "text/html",
+    ".json": "application/json",
+    ".flac": "audio/flac",
+    ".js": "text/javascript",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".otf": "font/otf",
+    ".svg": "image/svg+xml",
+    ".atex": "text/plain; charset=utf-8",
+}
 
 
 def scan(root: Path) -> dict[str, tuple[Path, dict[str, str]]]:
@@ -22,7 +33,8 @@ def scan(root: Path) -> dict[str, tuple[Path, dict[str, str]]]:
 
 
 def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> ThreadingHTTPServer:
-    web = Path(__file__).parent / "web" / "index.html"
+    vendor = (Path(__file__).parent / "web" / "vendor").resolve()
+    web = vendor.parent / "index.html"
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code: int, body: bytes = b"{}", kind: str = ".json", **more: str) -> None:
@@ -41,10 +53,15 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 rows.sort(key=lambda r: (r["artist"], r["title"], r["version"]))
                 return self.reply(200, json.dumps(rows).encode())
             route = re.fullmatch(
-                r"/s/([^/]+)/(map\.json|boxes\.json|song\.json|audio/full|audio/backing)", path
+                r"/s/([^/]+)/(map\.json|boxes\.json|song\.json|score\.atex|audio/full|audio/backing)",
+                path,
             )
             if path == "/":
                 file = web
+            elif path.startswith("/vendor/"):
+                file = (vendor / unquote(path[8:])).resolve()
+                if not file.is_relative_to(vendor) or file.suffix not in TYPES:
+                    return self.reply(404)
             elif route and (entry := scan(root).get(route[1])):
                 folder, meta = entry
                 if route[2] == "song.json":
@@ -56,7 +73,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 file = files.get(route[2], folder / route[2])
             else:
                 return self.reply(404)
-            if not file.exists():
+            if not file.is_file():
                 return self.reply(200 if file.name == "boxes.json" else 404)
             size = file.stat().st_size
             span = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))

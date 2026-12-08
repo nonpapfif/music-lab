@@ -345,7 +345,7 @@ function setIns(k,init){if(!init)ST[INS]={fixed,move:moveOn,on:ONB};INS=k;I=T[k]
  Object.keys(memo).forEach(m=>delete memo[m]);SK=DK=0;TP?.(k);
  const m=$('mix').querySelector(`[data-m="${k=='b'&&S.nobass?'backing-nobass':'backing'}"]`);if(!init||k=='b')m.click()}
 const AC=()=>ctx??=new AudioContext(),lat=()=>(ctx.outputLatency||0)+(ctx.baseLatency||0),hd=()=>ctx.currentTime-lat(),on=()=>LW&&hd()>=LW.w,loopOk=()=>loopOn&&LA!=null&&LB!=null&&LA<LB,playing=()=>!!LW||!au.paused,at=()=>au.currentTime*speed,setAt=t=>au.currentTime=t/speed,
- srcUrl=()=>base+'/audio/'+MIX+'?'+new URLSearchParams({...speed!=1&&{speed},.../^((?!chrome|android).)*safari/i.test(navigator.userAgent)&&{fmt:'wav'}}),
+ srcUrl=()=>base+'/audio/'+MIX+'?'+new URLSearchParams({...speed!=1&&{speed},.../^((?!chrome|android).)*safari/i.test(navigator.userAgent)&&{fmt:'m4a'}}),
  reload=(t,p)=>{au.src=srcUrl();au.addEventListener('loadedmetadata',()=>{setAt(t);p&&au.play()},{once:true})},
  setSpeed=v=>{const t=now(),p=playing();stopW();speed=v;reload(t,p)},
  now=()=>on()?LW.a+((hd()-LW.t0)%LW.dur)*LW.sp:at(),

@@ -79,7 +79,11 @@ def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
     def add(family: str, strings: tuple[int, ...], allowed: list, want: set[int]) -> None:
         for lo in range(1, 20):
             opts = [
-                [f for f in (0, *range(lo, lo + 3)) if (OPEN[s] + f) % 12 in a]
+                [
+                    f
+                    for f in ((0,) if lo <= 2 else ()) + (*range(lo, lo + 3),)
+                    if (OPEN[s] + f) % 12 in a
+                ]
                 for s, a in zip(strings, allowed)
             ]
             for frets in product(*opts):

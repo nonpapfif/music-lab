@@ -97,7 +97,7 @@ body{background:#0e0d0c;margin:0}
   <div class="panel neck">
     <div class="neckhead"><div class="boxctl"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="from" id="from"></span></div>
       <div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i style="box-shadow:inset 0 0 0 2px var(--pearl)"></i>Landing</span>
-      <div class="seg" id="view"><button data-v="chart" class="on">Line</button><button data-v="comp">Comp</button><button data-v="detour">Detour</button></div></div></div>
+      <div class="seg" id="view"><button data-v="chart">Line</button><button data-v="comp" class="on">Comp</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
     <div class="cards hid" id="cards"></div>
     <svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg>
     <div class="gridrow hid" id="gridwrap"><span class="lbl">Rhythm</span><div class="seg" id="preset"><button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button></div><div class="grid" id="grid"></div></div>
@@ -118,7 +118,7 @@ body{background:#0e0d0c;margin:0}
       <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1">On</button><button data-p="0" class="on">Off</button></div></div>
       <div class="time"><b id="clock">0:00.0</b> / <span id="dur"></span></div>
     </div>
-    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>D</kbd>neck view</span><span><kbd>B</kbd>next box from this bar</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>T</kbd>tap</span></div>
+    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>V</kbd>line / comp</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box from this bar</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>T</kbd>tap</span></div>
   </div>
 </div>
 <script>
@@ -135,7 +135,7 @@ const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='chart',loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={};
+let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={};
 const FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
@@ -157,13 +157,13 @@ function neck(c,bx,gp,gh,soon){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP
  for(let f=0;f<=F;f++)h+=`<line x1="${L+f*FW}" x2="${L+f*FW}" y1="${TOP-8}" y2="${TOP+G*5+8}" stroke="${f?'#8b867f':'#efe8da'}" stroke-width="${f?1.5:5}" opacity="${f?.55:.9}"/>`+(f?`<text x="${xf(f)}" y="${TOP+G*5+28}" text-anchor="middle" font-size="11" font-weight="${f>=bx.lo&&f<=bx.hi||![3,5,7,9,12,15,17,19,21].includes(f)?400:600}" fill="rgba(244,240,233,${f>=bx.lo&&f<=bx.hi?.85:[3,5,7,9,12,15,17,19,21].includes(f)?.75:.22})" font-family="Barlow">${f}</text>`:'');
  for(let s=0;s<6;s++)h+=`<line x1="${L-22}" x2="${L+FW*F}" y1="${y(s)}" y2="${y(s)}" stroke="#c9c2b6" stroke-width="${1+(5-s)*.35}" opacity=".7"/>`;
  const k=BOX.indexOf(bx),nb=[BOX[k-1],BOX[k+1]].filter(Boolean),sty=f=>{const n=nb.find(x=>f>=x.lo&&f<=x.hi);if(!n)return;const l=f<bx.lo,d=l?bx.lo-f:f-bx.hi,far=l?bx.lo-n.lo:n.hi-bx.hi,t=far>1?(d-1)/(far-1):0;return[.35-.2*t,8-2*t]};
- const d=dt(c),det=view=='detour'&&d,ct=(det?parse(d.chords[0][0]):parse(c.symbol)).pcs,sc=new Set(c.scale),land=c.landing;
+ const d=dt(c),det=detOn&&d,ct=(det?parse(d.chords[0][0]):parse(c.symbol)).pcs,sc=new Set(c.scale),land=c.landing;
  for(let s=0;s<6;s++)for(let f=0;f<=F;f++){const p=(OPEN[s]+f)%12,cx=xf(f),cy=y(s);
   if(f<bx.lo||f>bx.hi){const z=sty(f);if(!z)continue;const[o,r]=z;
    if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(150,170,190,${o*.3})"/><text x="${cx}" y="${cy+3.2}" text-anchor="middle" font-size="${r+.5}" font-weight="500" fill="rgba(170,190,210,${o})" font-family="Barlow">${N[p]}</text>`;
    else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="${r*.5}" fill="none" stroke="rgba(150,170,190,${o*.6})" stroke-width="1.2"/>`;
    if(p===land)h+=`<circle cx="${cx}" cy="${cy}" r="${r+3}" fill="none" stroke="rgba(170,190,210,${o*.6})" stroke-width="1.2"/>`;continue}
-  if(view=='comp')continue;
+  if(view=='comp'&&!det)continue;
   if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="10.5" fill="${det?'#131211':'#f0a03c'}" stroke="#f0a03c" stroke-width="${det?2:0}"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${det?'#f0a03c':'#1a1206'}" font-family="Barlow">${N[p]}</text>`;
   else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="6.5" fill="#2b1d15" stroke="#8b867f" stroke-width="1.5"/>`;
   if(p===land)h+=`<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#efe8da" stroke-width="2"><animate attributeName="r" values="13;16;13" dur="1.16s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.45;1" dur="1.16s" repeatCount="indefinite"/></circle>`}
@@ -221,7 +221,7 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  const ks=Object.keys(plan).map(Number).sort((a,b)=>a-b),from=Math.max(...ks.filter(k=>k<=bi));$('from').innerHTML=`frets ${bx.lo}–${bx.hi} · set at bar <b>${B[from].m}</b>`;
  const st=[p,...ks.filter(k=>k>p&&k<pe)];
  put('boxrow',[p,bi,JSON.stringify(plan)],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
- const comp=view=='comp';['cards','gridwrap'].forEach(x=>$(x).classList.toggle('hid',!comp));
+ const comp=view=='comp';['cards','gridwrap'].forEach(x=>$(x).classList.toggle('hid',!comp));['detour','lvl','why'].forEach(x=>$(x).classList.toggle('hid',!detOn));
  let gp=null,gh=null,rk=[];
  if(comp){rk=rank(c,boxOf(i),chosen[i-1]);const best=FAM.map(f=>rk.find(g=>g.family==f)).filter(Boolean);gp=(fam&&best.find(g=>g.family==fam))||rk[0];chosen[i]=gp;
   if(i+1<C.length){const nr=rank(C[i+1],boxOf(i+1),gp);gh=(fam&&nr.find(g=>g.family==fam))||nr[0]}
@@ -229,19 +229,19 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
   const R=RH[rh],st=Math.min(15,Math.floor((t-b.start)/bd*16));
   put('grid',[rh,st],Array.from({length:16},(_,k)=>`<i class="${R.hit.includes(k)?'hit':''} ${k==st?'cur':''}">${R.mute.includes(k)?'x':''}</i>`).join(''))}
  const soon=t>=c.end-bd/16;put('neck',[i,bk,view,level,comp&&c.grips.indexOf(gp),gh&&C[i+1].grips.indexOf(gh),soon],neck(c,bx,gp,gh,soon));
- if(i!=lastI){lastI=i;if(!au.paused&&padOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
+ if(i!=lastI){lastI=i;if(!au.paused&&padOn&&detOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
  if(au.paused)stopPad();
  if(loopOn&&ok&&!au.paused&&t>=barEnd(lb))seek(B[la].start)}
 function setBox(k){const bi=idx(B,au.currentTime);plan[bi]=k;Object.keys(plan).map(Number).sort((a,b)=>a-b).reduce((q,x)=>{if(x&&plan[x]===q)delete plan[x];return plan[x]??q},undefined);post('/boxes',plan)}
-segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
 const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`Taps ${taps.length} · Save`;
 $('play').onclick=toggle;
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.currentTime);
- if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){$('lvl').querySelector(`[data-l="${k}"]`).click()}
- else if(k=='b')setBox((boxAt(bi)+1)%BOX.length);else if(k=='d'){const vs=['chart','comp','detour'];$('view').querySelector(`[data-v="${vs[(vs.indexOf(view)+1)%3]}"]`).click()}
+ if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){{if(!detOn)$('det').querySelector('[data-x="1"]').click();$('lvl').querySelector(`[data-l="${k}"]`).click()}}
+ else if(k=='b')setBox((boxAt(bi)+1)%BOX.length);else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
  else if(k=='[')la=bi;else if(k==']')lb=bi;else if(k=='l')loopOn=!loopOn;
  else if(k=='t'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});

@@ -88,6 +88,7 @@ svg{display:block;width:100%;height:auto}
 .grid i{height:26px;border-radius:5px;background:var(--grille);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600;color:var(--tube)}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
+select,input{-webkit-user-select:auto;user-select:auto}.amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}[data-ins=b] .gonly{display:none}
 body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 [data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=p] .ps,[data-md=c] .ps{display:none}.pc{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 16px}.pc .neckhead{margin:0}
 .sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
@@ -113,7 +114,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 @media (pointer:coarse){.seg button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;font-size:13px}}
 @media (max-width:1200px){.strip .song{flex-basis:100%}}
 @media (max-width:700px),(max-height:500px){
-.amp{padding:12px;gap:12px;border-radius:0;grid-template-columns:minmax(0,1fr)}.strip{gap:12px}.strip>:not(:nth-child(1),:nth-child(2),:nth-child(4),:nth-child(7),:nth-child(8)){display:none}
+.amp{padding:12px;gap:12px;border-radius:0;grid-template-columns:minmax(0,1fr)}.strip{gap:12px}.strip>:not(:nth-child(1),:nth-child(2),:nth-child(4),:nth-child(7),:nth-child(8),:nth-child(9)){display:none}
 .lanes{display:none}.nk svg{min-width:820px}.nrow{flex-wrap:wrap}#cneck{max-height:none}.grid{min-width:0}.controls{gap:10px 16px}.transport{grid-template-columns:auto 1fr}.transport{--h:36px}.scrub{grid-column:1/-1;margin-top:0}
 .carv{height:auto;display:flex;flex-direction:column}.car{position:relative;left:50%;height:calc(470px*var(--k))}.dv .car{height:calc(470px*var(--k) + 16px)}
 .vz{position:static;order:2;width:auto;justify-items:stretch;padding-top:8px}#cbeats{margin:0 auto}.map.open{max-height:300px}}
@@ -134,6 +135,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="stat"><span class="lbl">Tempo</span><span class="v" id="tempo"></span></div>
     <div class="seg" id="zoom"><button data-z="-.1">A−</button><button data-z="0" id="zv">100%</button><button data-z=".1">A+</button></div>
     <div class="seg" id="mode"><button data-md="p" class="on">Improv</button><button data-md="c">Comp</button><button data-md="s">Tab</button></div>
+    <div class="seg" id="ins"><button data-i="g">Guitar</button><button data-i="b">Bass</button></div>
     <div class="seg"><button id="fs" aria-label="Fullscreen">⛶</button></div>
       </div>
   <div class="why hid" id="hint">Share → Add to Home Screen for fullscreen</div>
@@ -156,11 +158,11 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
   </div>
   <div class="panel pc" id="chp">
     <div class="neckhead" id="chhead"><span class="lbl">Comp</span></div>
-    <div class="carv"><div class="vz"><div class="bn" id="bn"></div><span class="lbl" id="bm"></span><div class="grid" id="cgrid"></div><div class="seg" id="cpre"></div><span class="lbl" id="chg"></span></div><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
+    <div class="carv gonly"><div class="vz"><div class="bn" id="bn"></div><span class="lbl" id="bm"></span><div class="grid" id="cgrid"></div><div class="seg" id="cpre"></div><span class="lbl" id="chg"></span></div><div class="car" id="car"></div></div><div class="beats gonly" id="cbeats"></div>
     <div class="nrow"><div class="nk" id="cnk"><svg id="cneck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div><div class="cards" id="cards"></div></div>
-    <div class="neckhead"><span class="lbl">Detour</span><div class="seg" id="clv"></div></div><div class="carv dv"><div class="vz"><span id="dm"></span><div class="pb"><i id="dp"></i></div></div><div class="car" id="dcar"></div></div>
-    <div class="neckhead"><span class="lbl">All chords</span><div class="seg" id="ax"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="cards hid" id="all"></div>
-    <div class="map" id="map"></div>
+    <div class="neckhead"><span class="lbl">Detour</span><div class="seg" id="clv"></div></div><div class="carv dv gonly"><div class="vz"><span id="dm"></span><div class="pb"><i id="dp"></i></div></div><div class="car" id="dcar"></div></div>
+    <div class="neckhead gonly"><span class="lbl">All chords</span><div class="seg" id="ax"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="cards hid gonly" id="all"></div>
+    <div class="map gonly" id="map"></div>
   </div>
   <div class="panel ps" id="scp">
     <div class="neckhead"><span class="lbl">Tab</span><div class="seg" id="parts"></div><span class="from" id="scmsg"></span></div>
@@ -173,11 +175,11 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="controls">
       <div class="ctl"><span class="lbl">Loop</span><div class="seg" id="loop"><button data-o="1" id="looplbl"></button><button data-o="0" class="on">Off</button></div></div>
       <div class="ctl"><span class="lbl">Speed</span><div class="seg" id="speed"><button data-s=".5">50%</button><button data-s=".7">70%</button><button data-s=".85">85%</button><button data-s="1" class="on">100%</button></div></div>
-      <div class="ctl"><span class="lbl">Mix</span><div class="seg" id="mix"><button data-m="full">Full</button><button data-m="backing" class="on">No guitar</button></div></div>
+      <div class="ctl"><span class="lbl">Mix</span><div class="seg" id="mix"><button data-m="full">Full</button><button data-m="backing" class="on">No guitar</button><button data-m="backing-nobass" class="hid">No bass</button></div></div>
       <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1">On</button><button data-p="0" class="on">Off</button></div></div>
       <div class="ctl"><span class="lbl">Taps</span><div class="seg"><button id="tapsave">0 · Save</button></div></div>
     </div>
-    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>I</kbd>improv</span><span><kbd>C</kbd>comp</span><span><kbd>T</kbd>tab</span><span><kbd>−</kbd><kbd>+</kbd><kbd>0</kbd>zoom</span><span><kbd>K</kbd>tap</span></div>
+    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>I</kbd>improv</span><span><kbd>C</kbd>comp</span><span><kbd>T</kbd>tab</span><span><kbd>G</kbd>guitar / bass</span><span><kbd>−</kbd><kbd>+</kbd><kbd>0</kbd>zoom</span><span><kbd>K</kbd>tap</span></div>
   </div>
 </div>
 <script>
@@ -189,36 +191,36 @@ function parse(sym){const m=sym.match(/^([A-G][#b]?)([^/]*)/),r=pc(m[1]);let q=m
  if(q.startsWith('m(M7)')){iv=[...Q['m(M7)']];q=''}else{const b=q.replace(/\(.*$/,'');iv=[...Q[b]];q=q.slice(b.length)}
  (q.match(/[#b]?\d+/g)||[]).forEach(a=>{if(/5|b13/.test(a))iv=iv.filter(x=>x!=7);iv.push(X[a])});
  return{root:r,pcs:new Set(iv.map(i=>(r+i)%12)),third:(r+iv[1])%12}}
-const LV={1:'Inside',2:'Dominant',3:'Color',4:'Outside'},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};
-const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(base+u).then(r=>r.json());
+const LVS={g:{1:'Inside',2:'Dominant',3:'Color',4:'Outside'},b:{1:'Inside',2:'Dominant',3:'Chromatic',4:'Enclosure'}},T={g:{open:OPEN,n:6,f:21,lab:['E','B','G','D','A','E'],b:0},b:{open:[23,28,33,38,43],n:5,f:22,lab:['G','D','A','E','B'],b:1}},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};
+let au=document.getElementById('au'),ID=new Audio();const $=id=>document.getElementById(id),memo={},get=u=>fetch(base+u).then(r=>r.json());
 const post=(u,b)=>fetch(base+u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),lab=s=>S.labels?.[s]??s,LEN=()=>S.end||au.duration||END;
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let SG=[],S={},base='',DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,level=2,detOn=false,loopOn=false,LA=null,LB=null,DR=null,dg=0,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',SK,SQ,UQ,AQ;
+let INS=T[localStorage.getItem('ins')]?localStorage.getItem('ins'):'g',I=T[INS],LV=LVS[INS],BX,ST={g:{},b:{}},SG=[],S={},base='',DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,level=2,detOn=false,loopOn=false,LA=null,LB=null,DR=null,dg=0,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',SK,SQ,UQ,AQ;
 const BPB=4,FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
-au.preservesPitch=true;
+ID.preload='auto';au.preservesPitch=ID.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
-let moveOn=false,fixed=0,AUTO=[];const autoPlan=()=>{const n=BOX.length,P=2*(n-1);let k=fixed,run=0;AUTO=B.map((b,j)=>{if(j&&(b.section!=B[j-1].section||b.pass!=B[j-1].pass)){run=0;k++}else if(j&&run%4==0)k++;run++;const q=k%P;return q<n?q:P-q})},boxAt=bi=>moveOn?AUTO[bi]:fixed,saveBox=()=>{autoPlan();post('/boxes',{fixed,move:moveOn})};
+let moveOn=false,fixed=0,AUTO=[];const autoPlan=()=>{const n=BOX.length,P=2*(n-1);let k=fixed,run=0;AUTO=B.map((b,j)=>{if(j&&(b.section!=B[j-1].section||b.pass!=B[j-1].pass)){run=0;k++}else if(j&&run%4==0)k++;run++;const q=k%P;return q<n?q:P-q})},boxAt=bi=>moveOn?AUTO[bi]:fixed,saveBox=()=>{autoPlan();ST[INS]={fixed,move:moveOn};post('/boxes',{...ST.g,bass:ST.b})};
 const seek=t=>{au.currentTime=t};
 function segs(id,f){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b));f(b)})}
 async function loadMap(){S=await get('/song.json');D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.length-1].end;
  METER=B.find(b=>b.chords.length).chords.reduce((s,c)=>s+c[1],0);
- const k=B[0].key,root=(pc(k)+(/m$/.test(k)?0:9))%12,fr=[0,3,5,7,10].map(d=>((root+d-4)%12+12)%12||12).map((f,_,a)=>f<a[0]?f+12:f);
- BOX=[...fr.map((f,j)=>[f,String(j+1)]),...fr.flatMap(f=>f<=6?[[f+12,'6']]:[]).slice(0,1)].map(([f,name])=>({lo:f-1,hi:name=='6'?21:f+3,name}));
+ const k=B[0].key,root=(pc(k)+(/m$/.test(k)?0:9))%12,mk=t=>{const o=t.open[0]%12,f0=[0,3,5,7,10].map(d=>((root+d-o)%12+12)%12||12),fr=t.b?f0.sort((x,y)=>x-y):f0.map((f,_,a)=>f<a[0]?f+12:f);return[...fr.map((f,j)=>[f,String(j+1)]),...fr.flatMap(f=>f<=6?[[f+12,'6']]:[]).slice(0,1)].map(([f,name])=>({lo:f-1,hi:name=='6'?t.f:f+3,name}))};
+ BX={g:mk(T.g),b:mk(T.b)};BOX=BX[INS];$('mix').querySelector('[data-m="backing-nobass"]').classList.toggle('hid',!S.nobass);
  $('status').textContent=D.status+' · '+D.anchors.length+' anchors';
  $('nbar').textContent=B.length;$('dur').textContent=fmt(LEN());$('cand').textContent=S.labels_status=='candidate'?'candidate':'';
   const L=LEN(),G=[];B.forEach((b,i)=>{if(i&&b.section==B[i-1].section&&b.pass==B[i-1].pass)G.at(-1).e=Math.min(barEnd(i),L);else if(b.start<L)G.push({s:i?b.start:0,e:Math.min(barEnd(i),L),n:lab(b.section)})});
  $('tl').innerHTML=G.map((g,i)=>`<div class="sg${i%2?' alt':''}${g.n=='Chorus'?' ch':''}" title="${g.n}" style="left:calc(${g.s/L*100}% + 1px);width:calc(${(g.e-g.s)/L*100}% - 2px)"><span>${g.n}</span></div>`).join('')+'<i class="fill" id="fill"></i>';SG=G;
  Object.keys(memo).forEach(k=>delete memo[k]);SK=DK=0}
-function neck(c,bx,gp,gh,soon,dg,line){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP+(5-s)*G,xf=f=>f?L+(f-.5)*FW:L-14;let h='';
- h+=`<rect x="${L}" y="${TOP-8}" width="${FW*F}" height="${G*5+16}" rx="4" fill="#2b1d15"/>`;
- h+=`<rect x="${L+(bx.lo-1)*FW}" y="${TOP-10}" width="${FW*(bx.hi-bx.lo+1)}" height="${G*5+20}" rx="6" fill="rgba(239,232,218,.05)" stroke="rgba(239,232,218,.2)"/>`;
- [3,5,7,9,15,17,19,21].forEach(f=>h+=`<circle cx="${xf(f)}" cy="${TOP+G*2.5}" r="4.5" fill="rgba(239,232,218,.32)"/>`);[1.5,3.5].forEach(k=>h+=`<circle cx="${xf(12)}" cy="${TOP+G*k}" r="4.5" fill="rgba(239,232,218,.32)"/>`);
- for(let f=0;f<=F;f++)h+=`<line x1="${L+f*FW}" x2="${L+f*FW}" y1="${TOP-8}" y2="${TOP+G*5+8}" stroke="${f?'#8b867f':'#efe8da'}" stroke-width="${f?1.5:5}" opacity="${f?.55:.9}"/>`+(f?`<text x="${xf(f)}" y="${TOP+G*5+28}" text-anchor="middle" font-size="11" font-weight="${f>=bx.lo&&f<=bx.hi||![3,5,7,9,12,15,17,19,21].includes(f)?400:600}" fill="rgba(244,240,233,${f>=bx.lo&&f<=bx.hi?.85:[3,5,7,9,12,15,17,19,21].includes(f)?.75:.22})" font-family="Barlow">${f}</text>`:'');
- for(let s=0;s<6;s++)h+=`<line x1="${L-22}" x2="${L+FW*F}" y1="${y(s)}" y2="${y(s)}" stroke="#c9c2b6" stroke-width="${1+(5-s)*.35}" opacity=".7"/>`;
+function neck(c,bx,gp,gh,soon,dg,line,bw){const L=44,F=I.f,FW=(892-L)/F,TOP=20,G=24,ns=I.n,H=G*(ns-1),y=s=>TOP+(ns-1-s)*G,xf=f=>f?L+(f-.5)*FW:L-14;let h='';
+ h+=`<rect x="${L}" y="${TOP-8}" width="${FW*F}" height="${H+16}" rx="4" fill="#2b1d15"/>`;
+ h+=`<rect x="${L+(bx.lo-1)*FW}" y="${TOP-10}" width="${FW*(bx.hi-bx.lo+1)}" height="${H+20}" rx="6" fill="rgba(239,232,218,.05)" stroke="rgba(239,232,218,.2)"/>`;
+ [3,5,7,9,15,17,19,21].forEach(f=>h+=`<circle cx="${xf(f)}" cy="${TOP+H/2}" r="4.5" fill="rgba(239,232,218,.32)"/>`);[.3,.7].forEach(k=>h+=`<circle cx="${xf(12)}" cy="${TOP+H*k}" r="4.5" fill="rgba(239,232,218,.32)"/>`);
+ for(let f=0;f<=F;f++)h+=`<line x1="${L+f*FW}" x2="${L+f*FW}" y1="${TOP-8}" y2="${TOP+H+8}" stroke="${f?'#8b867f':'#efe8da'}" stroke-width="${f?1.5:5}" opacity="${f?.55:.9}"/>`+(f?`<text x="${xf(f)}" y="${TOP+H+28}" text-anchor="middle" font-size="11" font-weight="${f>=bx.lo&&f<=bx.hi||![3,5,7,9,12,15,17,19,21].includes(f)?400:600}" fill="rgba(244,240,233,${f>=bx.lo&&f<=bx.hi?.85:[3,5,7,9,12,15,17,19,21].includes(f)?.75:.22})" font-family="Barlow">${f}</text>`:'');
+ for(let s=0;s<ns;s++)h+=`<line x1="${L-22}" x2="${L+FW*F}" y1="${y(s)}" y2="${y(s)}" stroke="#c9c2b6" stroke-width="${1+(ns-1-s)*.35}" opacity=".7"/>`;
  const k=BOX.indexOf(bx),nb=[BOX[k-1],BOX[k+1]].filter(Boolean),sty=f=>{const n=nb.find(x=>f>=x.lo&&f<=x.hi);if(!n)return;const l=f<bx.lo,d=l?bx.lo-f:f-bx.hi,far=l?bx.lo-n.lo:n.hi-bx.hi,t=far>1?(d-1)/(far-1):0;return[.35-.2*t,8-2*t]};
- const d=dt(c),det=detOn&&d,ct=(det?parse(d.chords[0][0]):parse(c.symbol)).pcs,sc=new Set(c.scale),land=c.landing;
- for(let s=0;s<6;s++)for(let f=0;f<=F;f++){const p=(OPEN[s]+f)%12,cx=xf(f),cy=y(s);
+ const d=dt(c),det=detOn&&d&&!I.b,ct=(det?parse(d.chords[0][0]):parse(c.symbol)).pcs,sc=new Set(c.scale),land=c.landing;
+ for(let s=0;s<ns;s++)for(let f=0;f<=F;f++){const p=(I.open[s]+f)%12,cx=xf(f),cy=y(s);
   if(f<bx.lo||f>bx.hi){const z=sty(f);if(!z)continue;const[o,r]=z;
    if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(150,170,190,${o*.3})"/><text x="${cx}" y="${cy+3.2}" text-anchor="middle" font-size="${r+.5}" font-weight="500" fill="rgba(170,190,210,${o})" font-family="Barlow">${N[p]}</text>`;
    else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="${r*.5}" fill="none" stroke="rgba(150,170,190,${o*.6})" stroke-width="1.2"/>`;
@@ -227,20 +229,25 @@ function neck(c,bx,gp,gh,soon,dg,line){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,
   if(ct.has(p))h+=`<circle cx="${cx}" cy="${cy}" r="10.5" fill="${det?'#131211':'#f0a03c'}" stroke="#f0a03c" stroke-width="${det?2:0}"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${det?'#f0a03c':'#1a1206'}" font-family="Barlow">${N[p]}</text>`;
   else if(sc.has(p)&&!det)h+=`<circle cx="${cx}" cy="${cy}" r="6.5" fill="#2b1d15" stroke="#8b867f" stroke-width="1.5"/>`;
   if(p===land)h+=`<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#efe8da" stroke-width="2"><animate attributeName="r" values="13;16;13" dur="1.16s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.45;1" dur="1.16s" repeatCount="indefinite"/></circle>`}
- ['E','B','G','D','A','E'].forEach((n,i)=>h+=`<text x="${L-32}" y="${TOP+i*G+4}" text-anchor="middle" font-size="11" fill="rgba(244,240,233,.4)" font-family="Barlow">${n}</text>`);
- if(dg)dg.frets.forEach((f,s)=>{if(f==null)return;const cx=xf(f),cy=y(s);h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="#131211" stroke="#f0a03c" stroke-width="2.5" stroke-dasharray="4 2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10" font-weight="600" fill="#f0a03c" font-family="Barlow">${N[(OPEN[s]+f)%12]}</text>`});
+ I.lab.forEach((n,i)=>h+=`<text x="${L-32}" y="${TOP+i*G+4}" text-anchor="middle" font-size="11" fill="rgba(244,240,233,.4)" font-family="Barlow">${n}</text>`);
+ if(dg)dg.frets.forEach((f,s)=>{if(f==null)return;const cx=xf(f),cy=y(s);h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="#131211" stroke="#f0a03c" stroke-width="2.5" stroke-dasharray="4 2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10" font-weight="600" fill="#f0a03c" font-family="Barlow">${N[(I.open[s]+f)%12]}</text>`});
  if(gh)gh.frets.forEach((f,s)=>{if(f==null)return;const cx=xf(f),cy=y(s),cf=gp&&gp.frets[s],a=soon?.95:.5;
   if(cf!=null&&cf!==f)h+=`<line x1="${xf(cf)}" x2="${cx}" y1="${cy}" y2="${cy}" stroke="rgba(239,232,218,${a/2})" stroke-width="2" stroke-dasharray="2 4"/>`;
   if(cf===f)h+=`<circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="rgba(239,232,218,${a})" stroke-width="1.5"/>`;
   if(soon&&f>0&&f<21)h+=`<circle cx="${xf(f+1)}" cy="${cy}" r="8" fill="none" stroke="rgba(240,160,60,.6)" stroke-dasharray="2 3"/>`;
-  h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="rgba(19,18,17,.6)" stroke="rgba(239,232,218,${a})" stroke-width="2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10" font-weight="600" fill="rgba(239,232,218,${a})" font-family="Barlow">${N[(OPEN[s]+f)%12]}</text>`});
+  h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="rgba(19,18,17,.6)" stroke="rgba(239,232,218,${a})" stroke-width="2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10" font-weight="600" fill="rgba(239,232,218,${a})" font-family="Barlow">${N[(I.open[s]+f)%12]}</text>`});
  if(gp){const on=gp.frets.map((f,s)=>[s,f]).filter(([,f])=>f!=null),fr=on.map(x=>x[1]).filter(f=>f>0),mx=fr.length?xf(fr.reduce((a,b)=>a+b)/fr.length):xf(0);
   h+=`<line x1="${mx}" x2="${mx}" y1="${y(on[on.length-1][0])}" y2="${y(on[0][0])}" stroke="rgba(240,160,60,.55)" stroke-width="1.5"/>`;
   gp.frets.forEach((f,s)=>{const cx=xf(f),cy=y(s);
    if(f==null)h+=`<text x="${xf(0)}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="600" fill="rgba(244,240,233,.5)" font-family="Barlow">x</text>`;
    else if(!f)h+=`<circle cx="${xf(0)}" cy="${cy}" r="6" fill="none" stroke="#f0a03c" stroke-width="2"/>`;
    else{
-    h+=`<circle cx="${cx}" cy="${cy}" r="13" fill="#f0a03c"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1a1206" font-family="Barlow">${N[(OPEN[s]+f)%12]}</text>`}})}
+    h+=`<circle cx="${cx}" cy="${cy}" r="13" fill="#f0a03c"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1a1206" font-family="Barlow">${N[(I.open[s]+f)%12]}</text>`}})}
+ if(bw){const dot=(s,f,t,fl,sk,tc,da,r=12)=>`<circle cx="${xf(f)}" cy="${y(s)}" r="${r}" fill="${fl}" stroke="${sk}" stroke-width="2"${da?' stroke-dasharray="4 2"':''}/><text x="${xf(f)}" y="${y(s)+4}" text-anchor="middle" font-size="11" font-weight="600" fill="${tc}" font-family="Barlow">${t}</text>`,nn=(s,f)=>N[(I.open[s]+f)%12],sp=(s,f)=>`<text x="${xf(f)+13}" y="${y(s)-11}" font-size="9" fill="rgba(244,240,233,.75)" font-family="Barlow">${nn(s,f)}</text>`,pearl='rgba(239,232,218,.85)';
+  if(bw.f)h+=`<polyline points="${bw.f.map(([s,f])=>xf(f)+','+y(s)).join(' ')}" fill="none" stroke="${pearl}" stroke-width="1.5" stroke-dasharray="4 3"/>`+bw.f.map(([s,f],j)=>dot(s,f,j+1,'rgba(19,18,17,.7)',pearl,'#efe8da',1)+sp(s,f)).join('');
+  if(bw.g)h+=dot(bw.g[0],bw.g[1],nn(bw.g[0],bw.g[1]),'rgba(239,232,218,.14)',pearl,'#efe8da',1);
+  const pos={};bw.w.forEach(([s,f],j)=>(pos[s+','+f]??=[]).push(j));
+  Object.entries(pos).forEach(([k,js])=>{const[s,f]=k.split(',').map(Number),cur=js.includes(bw.st);h+=dot(s,f,js.map(j=>j+1).join(','),cur?'#f0a03c':'#131211','#f0a03c',cur?'#1a1206':'#f0a03c',0,cur?14:12)+sp(s,f)})}
  return h}
 const mean=g=>{const f=g.frets.filter(x=>x>0);return f.length?f.reduce((a,b)=>a+b)/f.length:0},
  vl=(g,p)=>p?g.frets.reduce((a,f,k)=>a+(f!=null&&p.frets[k]!=null?Math.abs(f-p.frets[k]):0),0):0,
@@ -253,6 +260,10 @@ function dia(g){const pl=g.frets.filter(f=>f>0),lo=pl.length?Math.min(...pl):1,b
   if(f==null)h+=`<text x="${x}" y="13" text-anchor="middle" font-size="9" fill="rgba(244,240,233,.5)">x</text>`;else if(!f)h+=`<circle cx="${x}" cy="9" r="2.6" fill="none" stroke="#f0a03c"/>`;
   else h+=`<circle cx="${x}" cy="${18+(f-b+.5)*13}" r="3.6" fill="#f0a03c"/>`});
  return h+(b>1?`<text x="62" y="29" text-anchor="end" font-size="9" fill="rgba(244,240,233,.5)">${b}</text>`:'')+'</svg>'}
+const stepOf=(c,t)=>{const w=c.bass.walk[level],e=(t-c.start)/(c.end-c.start)*w.reduce((a,x)=>a+x[2],0);let a=0;const j=w.findIndex(x=>(a+=x[2])>e);return j<0?w.length-1:j},
+ bwalk=(c,nx,t)=>({w:c.bass.walk[level],st:stepOf(c,t),g:nx!=c?nx.bass.walk[level][0]:null,f:c.bass.fill}),pn=(s,f)=>N[(I.open[s]+f)%12];
+function bcomp(i,bk,bx,c,nx,t){const bw=bwalk(c,nx,t);put('cneck',[i,bk,level,INS,bw.st],neck(c,bx,null,null,0,null,1,bw));pan('c',bk,bx);
+ put('cards',[i,level,bw.st],bw.w.map(([s,f],j)=>`<div class="card${j==bw.st?' cur':''}"><span class="sy">${pn(s,f)}</span><b>${I.lab[I.n-1-s]} · ${f}</b></div>`).join(''))}
 function dt(c){const d=c.detours[level];return d&&d.length?d[0]:null}
 function stopPad(){if(padv){const[g,os]=padv,n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.05);os.forEach(o=>o.stop(n+.06));padv=null}}
 function pad(seq){stopPad();ctx??=new AudioContext();const n=ctx.currentTime,g=ctx.createGain(),f=ctx.createBiquadFilter(),os=[],dur=seq.reduce((a,x)=>a+x[1],0);let st=n;
@@ -270,8 +281,8 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  $('landpc').textContent=c.landing==null?'–':N[c.landing];$('landtxt').textContent=`3rd of ${nx.symbol}`;
  put('ruler',p,B.slice(p,pe).map((x,j)=>`<span class="${j?'':'sec'}" style="left:${pct(x.start)};width:${(barEnd(p+j)-x.start)/W*100}%">${j?x.m:lab(x.section)+' · '+x.m}</span>`).join(''));
  put('chart',[p,i],'<span class="lbl tag">Chart</span>'+vis.map(([x,j])=>`<div class="blk ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${x.symbol}</div>`).join(''));
- put('detour',[p,i,level],`<span class="lbl tag">Detour<br><span style="color:var(--tube)">${LV[level]}</span></span>`+vis.map(([x,j])=>{const d=dt(x);return d?`<div class="blk dt ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${d.chords.map(z=>z[0]).join(' ')}</div>`:`<div class="blk dt none" style="${w(x)}">–</div>`}).join(''));
- const d=dt(c);$('why').innerHTML=d?`Over <b>${c.symbol}</b> play <b>${d.chords.map(z=>z[0]).join(' → ')}</b>, then resolve to ${nx.symbol} · ${MT[d.method]}`:`No ${LV[level].toLowerCase()} detour fits ${c.symbol} → ${nx.symbol}. Stay on the chart.`;
+ put('detour',[p,i,level],`<span class="lbl tag">Detour<br><span style="color:var(--tube)">${LV[level]}</span></span>`+vis.map(([x,j])=>{const d=dt(x)||I.b;return d?`<div class="blk dt ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${I.b?x.bass.walk[level].map(([s,f])=>pn(s,f)).join(' '):d.chords.map(z=>z[0]).join(' ')}</div>`:`<div class="blk dt none" style="${w(x)}">–</div>`}).join(''));
+ const d=dt(c);$('why').innerHTML=I.b?`Walk over <b>${c.symbol}</b>: <b>${c.bass.walk[level].map(([s,f])=>pn(s,f)).join(' ')}</b>${c.bass.fill?` · fill <b>${c.bass.fill.map(([s,f])=>pn(s,f)).join(' ')}</b>`:''}, then ${nx.symbol}`:d?`Over <b>${c.symbol}</b> play <b>${d.chords.map(z=>z[0]).join(' → ')}</b>, then resolve to ${nx.symbol} · ${MT[d.method]}`:`No ${LV[level].toLowerCase()} detour fits ${c.symbol} → ${nx.symbol}. Stay on the chart.`;
  $('head').style.left=pct(Math.min(Math.max(t,T0),T1));const L=LEN(),f=Math.min(1,t/L)*100,sg=SG.findLastIndex(g=>g.s<=t);$('fill').style.width=f+'%';$('ph').style.left=f+'%';$('clock').textContent=fmt(t);
  $('tl').querySelectorAll('.sg').forEach((e,k)=>e.classList.toggle('cur',k==sg));
  $('pic').innerHTML=au.paused?'<path d="M8 5.5L18.5 12L8 18.5z"/>':'<rect x="6.5" y="5.5" width="4" height="13" rx="1"/><rect x="13.5" y="5.5" width="4" height="13" rx="1"/>';$('play').setAttribute('aria-label',au.paused?'Play':'Pause');
@@ -284,13 +295,14 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  put('boxrow',[p,bi,moveOn,fixed],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
  pan('',bk,bx);
  ['detour','lvl','why'].forEach(x=>$(x).classList.toggle('hid',!detOn));
- put('neck',[i,bk,level,detOn],neck(c,bx,null,null,0,null,1));
- if(i!=lastI){lastI=i;if(!au.paused&&padOn&&detOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
+ put('neck',[i,bk,level,detOn,INS,I.b&&detOn&&stepOf(c,t)],neck(c,bx,null,null,0,null,1,I.b&&detOn?bwalk(c,nx,t):null));
+ if(i!=lastI){lastI=i;if(!au.paused&&padOn&&detOn&&d&&!I.b)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
  if(au.paused)stopPad();
  $('cpre').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r==rh));
- if($('app').dataset.md=='c')chords(i,bi,c);if($('app').dataset.md=='s')SC??=score();SA?.on&&UT!=t&&(UT=t,SA.api.player.output.updatePosition(t*1e3));
+ if($('app').dataset.md=='c')I.b?bcomp(i,bk,bx,c,nx,t):chords(i,bi,c);if($('app').dataset.md=='s')SC??=score();SA?.on&&UT!=t&&(UT=t,SA.api.player.output.updatePosition(t*1e3));
+ loopOn&&ok&&prep();arm();
  if(!au.paused&&t>=L){au.pause();seek(loopOn&&ok?LA:0)}else if(loopOn&&ok&&!au.paused&&t>=LB)seek(LA)}
-const pan=(p,bk,bx)=>chg(p+'nb',bk+$('app').dataset.md)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*40.38)*$(p+'neck').clientWidth/900-24),cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl','clv'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==level))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
+const pan=(p,bk,bx)=>chg(p+'nb',bk+$('app').dataset.md)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*(848/I.f))*$(p+'neck').clientWidth/900-24),cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl','clv'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==level))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
 function chords(i,bi,c){const t=au.currentTime,b=B[bi],bd=barEnd(bi)-b.start,spb=bd/BPB,bt=Math.min(BPB-1,Math.floor((t-b.start)/spb)),k=[moveOn,fixed,fam,C.length,END].join(),kd=k+level;
  if(k!=SK){SK=k;let p;SQ=C.map((x,j)=>p=pick(rank(x,boxOf(j),p)));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>pick(rank(C[j],boxOf(j),null)));
   $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}"><span class="sy">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
@@ -310,9 +322,19 @@ function chords(i,bi,c){const t=au.currentTime,b=B[bi],bd=barEnd(bi)-b.start,spb
  if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');const m=$('map');if(m.classList.contains('open'))m.scrollTop=e.offsetTop-m.offsetTop-m.clientHeight/2}}
 function zoom(d){Z=d?Math.min(1.6,Math.max(.6,Math.round((Z+d)*10)/10)):1;fit();$('zv').textContent=Math.round(Z*100)+'%';localStorage.setItem('zoom',Z)}
 let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(2,Math.max(1,Math.min(innerWidth/1280,innerHeight/860)));$('app').style.zoom=Z*A*({p:.85,c:.95,s:1})[$('app').dataset.md]};addEventListener('resize',fit);zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
+function setIns(k,init){if(!init)ST[INS]={fixed,move:moveOn};INS=k;I=T[k];LV=LVS[k];fixed=Math.min(ST[k].fixed,BX[k].length-1);moveOn=ST[k].move;BOX=BX[k];autoPlan();localStorage.setItem('ins',k);$('app').dataset.ins=k;
+ $('ins').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.i==k));$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));
+ ['lvl','clv'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.lastChild.textContent=LV[x.dataset.l]));['neck','cneck'].forEach(id=>$(id).setAttribute('viewBox',`0 0 900 ${56+24*(I.n-1)}`));
+ Object.keys(memo).forEach(m=>delete memo[m]);SK=DK=0;TP?.(k);
+ const m=$('mix').querySelector(`[data-m="${k=='b'&&S.nobass?'backing-nobass':'backing'}"]`);if(!init||k=='b')m.click()}
+const XL=20;let tm=0,TK='',gen=0;
+const prep=()=>{if(ID.readyState>0&&ID.dataset.p!=LA){ID.dataset.p=LA;ID.currentTime=LA;ID.playbackRate=speed;ID.preservesPitch=true}},
+ swap=()=>{const o=au,n=ID,t0=performance.now();n.volume=0;n.playbackRate=speed;n.play();au=n;ID=o;gen++;TK='';const iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/25);o.volume=1-k;n.volume=k;if(k>=1){clearInterval(iv);o.pause();o.volume=1;o.dataset.p=''}},5)},
+ fire=()=>{if(au.paused||!loopOn||LA==null||LB==null||LA>=LB)return;const r=(LB-au.currentTime)/speed*1e3;if(r>XL+8)tm=setTimeout(fire,r-XL);else if(r>-50&&ID.dataset.p==LA&&ID.readyState>2)swap()},
+ arm=()=>{const k=loopOn&&LA!=null&&LB!=null&&LA<LB&&!au.paused?[LA,LB,speed,gen].join():'';if(k==TK)return;clearTimeout(tm);TK=k;if(k)tm=setTimeout(fire,Math.max(0,(LB-au.currentTime)/speed*1e3-XL))};
 function setBox(k){fixed=k;saveBox()}
-let dflt=1;segs('mode',b=>{$('app').dataset.md=b.dataset.md;fit();const bc=document.querySelector('.boxctl');dflt||localStorage.setItem('md',b.dataset.md);b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=$('track').onclick=e=>{const b=e.target.closest('[data-t]');if(dg)dg=0;else if(b)seek(+b.dataset.t+.001)};$('clv').innerHTML=$('lvl').innerHTML;$('cpre').innerHTML='<button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button>';segs('cpre',b=>rh=b.dataset.r);['lvl','clv'].forEach(id=>segs(id,b=>{level=+b.dataset.l;sync()}));segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
-segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src=base+'/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
+let dflt=1;segs('mode',b=>{$('app').dataset.md=b.dataset.md;fit();const bc=document.querySelector('.boxctl');dflt||localStorage.setItem('md',b.dataset.md);b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=$('track').onclick=e=>{const b=e.target.closest('[data-t]');if(dg)dg=0;else if(b)seek(+b.dataset.t+.001)};$('clv').innerHTML=$('lvl').innerHTML;$('cpre').innerHTML='<button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button>';segs('cpre',b=>rh=b.dataset.r);['lvl','clv'].forEach(id=>segs(id,b=>{level=+b.dataset.l;sync()}));segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=ID.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+segs('ins',b=>setIns(b.dataset.i));$('scrub').onmousedown=$('track').onmousedown=e=>e.preventDefault();segs('mix',b=>{const t=au.currentTime,p=!au.paused;[au,ID].forEach(a=>{a.src=base+'/audio/'+b.dataset.m;a.dataset.p='';a.addEventListener('loadedmetadata',()=>{a.preservesPitch=true;a.playbackRate=speed;if(a==au){seek(t);if(p)a.play()}},{once:true})})});
 const loopTxt=ok=>{const f=t=>B[idx(B,t+1e-6)],g=t=>B[idx(B,t-1e-6)];if(LA==null&&LB==null)return'A – → B –';if(!ok)return`A ${LA==null?'–':'m'+f(LA).m} → B ${LB==null?'–':'m'+g(LB).m}`;const a=f(LA),b=g(LB);return lab(a.section)!=lab(b.section)?`${lab(a.section)} → ${lab(b.section)}`:`m${a.m} → m${b.m}`},
 clr=e=>{e.preventDefault();LA=LB=null;loopOn=false},
 dragLoop=(e0,at,tap)=>{if(e0.button||!at(e0))return;const a=at(e0);let b=a,m=0;dg=0;const mv=e=>{const x=at(e);if(x){b=x;if(x.k!=a.k)m=dg=1}DR=m?[Math.min(a.s,b.s),Math.max(a.e,b.e)]:null},
@@ -323,24 +345,24 @@ $('scrub').onpointerdown=e=>dragLoop(e,v=>{const g=SG[Math.max(0,SG.findLastInde
 $('scrub').oncontextmenu=$('track').oncontextmenu=clr;
 $('track').onpointerdown=e=>{if(e.pointerType=='touch'||!e.target.closest('#chart,#detour'))return;const bi=idx(B,au.currentTime),p=Math.floor(bi/8)*8,T0=B[p].start,W=barEnd(Math.min(p+8,B.length)-1)-T0;dragLoop(e,v=>{const c=C[idx(C,T0+frac(v,$('track'))*W)];return{s:c.start,e:c.end,k:c.start}})};
 const fs=()=>{const d=document,e=d.documentElement,r=e.requestFullscreen??e.webkitRequestFullscreen;if(r)return d.fullscreenElement??d.webkitFullscreenElement?(d.exitFullscreen??d.webkitExitFullscreen).call(d):r.call(e);if(!localStorage.getItem('fsh')){localStorage.setItem('fsh',1);$('hint').classList.remove('hid')}};$('fs').onclick=fs;
-const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`${taps.length} · Save`;
+const toggle=()=>{const t=au.currentTime;if(au.paused&&loopOn&&LA!=null&&LB!=null&&LA<LB&&(t<LA||t>=LB))seek(LA);au.paused?au.play():au.pause()},tapUi=()=>$('tapsave').textContent=`${taps.length} · Save`;
 $('play').onclick=toggle;
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.currentTime);
  if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){{if(!detOn)$('det').querySelector('[data-x="1"]').click();$('lvl').querySelector(`[data-l="${k}"]`).click()}}
- else if('-=+0'.includes(k))zoom(k=='0'?0:k=='-'?-.1:.1);else if(k=='f')fs();else if(k=='t')$('mode').querySelector('[data-md="s"]').click();else if(k=='i')$('mode').querySelector('[data-md="p"]').click();else if(k=='c')$('mode').querySelector('[data-md="c"]').click();else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
+ else if('-=+0'.includes(k))zoom(k=='0'?0:k=='-'?-.1:.1);else if(k=='f')fs();else if(k=='t')$('mode').querySelector('[data-md="s"]').click();else if(k=='g')$('ins').querySelector(`[data-i="${INS=='g'?'b':'g'}"]`).click();else if(k=='i')$('mode').querySelector('[data-md="p"]').click();else if(k=='c')$('mode').querySelector('[data-md="c"]').click();else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
  else if(k=='[')LA=B[bi].start;else if(k==']')LB=barEnd(bi);else if(k=='l')loopOn=!loopOn;
  else if(k=='k'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});
-let SC,SA,UT;
+let SC,SA,UT,TP;
 async function score(){const r=await fetch(base+'/score.atex');if(!r.ok)return $('scmsg').textContent='No tab for this song';
  await new Promise(ok=>document.head.append(Object.assign(document.createElement('script'),{src:'/vendor/alphatab/alphaTab.min.js',onload:ok})));
  const a=alphaTab,api=new a.AlphaTabApi($('sc'),{core:{fontDirectory:'/vendor/alphatab/font/',useWorkers:false},display:{layoutMode:a.LayoutMode.Horizontal,resources:{staffLineColor:'#4a4640',barSeparatorColor:'#6b665f',barNumberColor:'#f0a03c',mainGlyphColor:'#f4f0e9',secondaryGlyphColor:'#a39e96',scoreInfoColor:'#f4f0e9'}},player:{playerMode:a.PlayerMode.EnabledExternalMedia,enableCursor:true,enableElementHighlighting:true,scrollElement:$('sc')}});
  api.player.output.handler={get backingTrackDuration(){return au.duration*1e3},get playbackRate(){return au.playbackRate},set playbackRate(v){au.playbackRate=v},get masterVolume(){return au.volume},set masterVolume(v){au.volume=v},seekTo:ms=>seek(ms/1e3),play:()=>au.play(),pause:()=>au.pause()};
- const off=new Set(),show=()=>api.renderTracks(api.score.tracks.filter(t=>!off.has(t.index)));
- api.scoreLoaded.on(sc=>{$('parts').innerHTML=sc.tracks.map(t=>`<button class="on" data-i="${t.index}">${t.name}</button>`).join('')});
+ const tx=await r.text(),tr=[...tx.matchAll(/\\track "([^"]*)"/g)].map(m=>m[1]),bi=tr.indexOf('Bass'),off=new Set(),pick=k=>{off.clear();if(k=='b'&&bi>=0)tr.forEach((_,i)=>i!=bi&&off.add(i))},show=()=>api.renderTracks(api.score.tracks.filter(t=>!off.has(t.index)));
+ api.scoreLoaded.on(sc=>{$('parts').innerHTML=sc.tracks.map(t=>`<button class="${off.has(t.index)?'':'on'}" data-i="${t.index}">${t.name}</button>`).join('')});
  $('parts').onclick=e=>{const b=e.target.closest('[data-i]'),i=+b?.dataset.i;if(!b||(!off.has(i)&&off.size+1>=api.score.tracks.length))return;off.has(i)?off.delete(i):off.add(i);b.classList.toggle('on',!off.has(i));show()};
- api.playerReady.on(()=>{SA={api,on:1};UT=null});api.tex(await r.text())}
-au.addEventListener('durationchange',()=>D&&loadMap());
-fetch('/songs').then(r=>r.json()).then(L=>{const id=[location.hash.slice(1),localStorage.getItem('song'),L[0].id].find(x=>L.some(s=>s.id==x));base='/s/'+id;au.src=base+'/audio/backing';localStorage.setItem('song',id);$('pick').innerHTML=L.map(s=>`<option value="${s.id}">${s.artist} — ${s.title} (${s.version})</option>`).join('');$('pick').value=id;$('pick').onchange=e=>{location.hash=e.target.value;location.reload()}}).then(()=>Promise.all([loadMap(),get('/boxes.json')])).then(([,b])=>{fixed=b.fixed??b[0]??0;moveOn=!!b.move;autoPlan();$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));segs('move',x=>{moveOn=x.dataset.m=='1';saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
+ api.playerReady.on(()=>{SA={api,on:1};UT=null});TP=k=>{pick(k);$('parts').querySelectorAll('[data-i]').forEach(b=>b.classList.toggle('on',!off.has(+b.dataset.i)));show()};pick(INS);api.tex(tx,INS=='b'&&bi>=0?[bi]:undefined)}
+[au,ID].forEach(a=>a.addEventListener('durationchange',()=>a==au&&D&&loadMap()));
+fetch('/songs').then(r=>r.json()).then(L=>{const id=[location.hash.slice(1),localStorage.getItem('song'),L[0].id].find(x=>L.some(s=>s.id==x));base='/s/'+id;ID.src=au.src=base+'/audio/backing';localStorage.setItem('song',id);$('pick').innerHTML=L.map(s=>`<option value="${s.id}">${s.artist} — ${s.title} (${s.version})</option>`).join('');$('pick').value=id;$('pick').onchange=e=>{location.hash=e.target.value;location.reload()}}).then(()=>Promise.all([loadMap(),get('/boxes.json')])).then(([,b])=>{ST.g={fixed:b.fixed??b[0]??0,move:!!b.move};ST.b={fixed:b.bass?.fixed??0,move:!!b.bass?.move};setIns(INS,1);segs('move',x=>{moveOn=x.dataset.m=='1';saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
 </script></body></html>

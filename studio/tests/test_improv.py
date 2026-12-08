@@ -1,3 +1,4 @@
+import gzip
 import io
 import json
 import threading
@@ -327,6 +328,15 @@ def test_serve_songs(server: str) -> None:
         urllib.request.urlopen(server + "/s/nope/map.json")
 
 
+def test_serve_gzips_large_json(server: str, tmp_path: Path) -> None:
+    (tmp_path / "artist" / "v1" / "map.json").write_text(json.dumps({"x": [0] * 9000}))
+    req = urllib.request.Request(server + "/s/artist~v1/map.json")
+    req.add_header("Accept-Encoding", "gzip")
+    with urllib.request.urlopen(req) as r:
+        assert r.headers["Content-Encoding"] == "gzip"
+        assert json.loads(gzip.decompress(r.read()))["x"] == [0] * 9000
+
+
 def test_serve_range(server: str) -> None:
     with urllib.request.urlopen(
         urllib.request.Request(server + "/s/artist~v1/audio/full", headers={"Range": "bytes=2-5"})
@@ -512,9 +522,11 @@ def test_serve_speed_audio(server: str, tmp_path: Path) -> None:
         assert (r.status, r.read()) == (206, b"fLaC")
     with urllib.request.urlopen(server + "/s/artist~v1/audio/backing?speed=1") as r:
         assert len(sf.read(io.BytesIO(r.read()))[0]) == 2 * 44100
-    for bad in ("0.1", "1.5", "x", "nan"):
+    with urllib.request.urlopen(server + "/s/artist~v1/audio/backing?fmt=m4a") as r:
+        assert r.headers["Content-Type"] == "audio/mp4" and r.read()[4:8] == b"ftyp"
+    for bad in ("speed=0.1", "speed=1.5", "speed=x", "speed=nan", "fmt=wav"):
         with pytest.raises(urllib.error.HTTPError) as err:
-            urllib.request.urlopen(server + "/s/artist~v1/audio/backing?speed=" + bad)
+            urllib.request.urlopen(server + "/s/artist~v1/audio/backing?" + bad)
         assert err.value.code == 400
 
 

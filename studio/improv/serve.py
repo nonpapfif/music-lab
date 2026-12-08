@@ -1,3 +1,4 @@
+import gzip
 import io
 import json
 import math
@@ -27,7 +28,9 @@ TYPES = {
     ".svg": "image/svg+xml",
     ".atex": "text/plain; charset=utf-8",
     ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
 }
+CODECS = {"flac": ["-sample_fmt", "s16"], "m4a": ["-b:a", "256k", "-movflags", "+faststart"]}
 MAX_CLIP = 120
 STRETCH = threading.Lock()
 
@@ -49,10 +52,7 @@ def stretched(src: Path, folder: Path, mix: str, speed: float, kind: str = "flac
             str(src),
             "-af",
             tempo,
-            "-sample_fmt",
-            "s16",
-            "-f",
-            kind,
+            *CODECS[kind],
             str(tmp),
         ]
         try:
@@ -108,6 +108,9 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code: int, body: bytes = b"{}", kind: str = ".json", **more: str) -> None:
+            text = code == 200 and kind in (".json", ".html", ".js") and len(body) > 4096
+            if text and "gzip" in self.headers.get("Accept-Encoding", ""):
+                body, more = gzip.compress(body, 6), more | {"Content-Encoding": "gzip"}
             self.send_response(code)
             head = {"Content-Type": TYPES[kind], "Content-Length": len(body)} | more
             for key, value in head.items():
@@ -179,7 +182,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                     speed, kind = float(query.get("speed", ["1"])[0]), query.get("fmt", ["flac"])[0]
                 except ValueError:
                     return self.reply(400)
-                if not 0.25 <= speed <= 1 or kind not in ("flac", "wav"):
+                if not 0.25 <= speed <= 1 or kind not in CODECS:
                     return self.reply(400)
                 if speed != 1 or kind != "flac":
                     file = stretched(file, folder, route[2][6:], speed, kind)

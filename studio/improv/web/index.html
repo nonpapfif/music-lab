@@ -89,7 +89,7 @@ svg{display:block;width:100%;height:auto}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 select,input{-webkit-user-select:auto;user-select:auto}.amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}[data-ins=b] .gonly{display:none}
-#dtp.off .dv{opacity:.35}
+#dtp.off .dv{opacity:.35}[data-md=p] #dtp .carv{display:none}[data-md=c] #why{display:none}
 body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 [data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=s] .lanes,[data-md=s] #dtp,[data-md=p] .ps,[data-md=c] .ps{display:none}
 .sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
@@ -155,6 +155,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
   </div>
   <div class="panel" id="dtp">
     <div class="hd"><span class="lbl">Detour</span><div class="hc"><div class="seg" id="lvl"><button data-l="1"><b>1</b>Inside</button><button data-l="2" class="on"><b>2</b>Dominant</button><button data-l="3"><b>3</b>Color</button><button data-l="4"><b>4</b>Outside</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
+    <div class="why" id="why"></div>
     <div class="carv dv gonly"><div class="vz"><span id="dm"></span><div class="pb"><i id="dp"></i></div></div><div class="car" id="dcar"></div></div>
   </div>
   <div class="panel neck pr">
@@ -166,7 +167,6 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
   <div class="panel lanes">
     <div class="hd"><span class="lbl">Chart</span><div class="hc"></div></div>
     <div class="track" id="track"><div class="ruler" id="ruler"></div><div class="row" id="chart"></div><div class="row slim" id="boxrow"></div><div class="row" id="detour"></div><div class="loopband" id="band"></div><div class="head" id="head"></div></div>
-    <div class="why" id="why"></div>
   </div>
   <div class="panel pc gonly" id="alp"><div class="hd"><span class="lbl">All chords</span><div class="seg" id="ax"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="cards hid" id="all"></div></div>
   <div class="panel pc gonly" id="mpp"><div class="hd"><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="map" id="map"></div></div>
@@ -307,7 +307,7 @@ function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,
  const pi=idx(C,nw),pk=C[pi],pd=dt(pk);if(pi!=lastI){lastI=pi;if(playing()&&padOn&&detOn&&pd&&!I.b)pad(pd.chords.map(([y,k])=>[y,k*(pk.end-pk.start)/pd.chords.reduce((a,x)=>a+x[1],0)/speed]))}
  if(!playing())stopPad();
  $('cpre').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r==rh));
- if($('app').dataset.md=='c')I.b?bcomp(i,bk,bx,c,nx,t):chords(i,bi,c,t);else if($('app').dataset.md=='p'&&!I.b)chords(i,bi,c,t);if($('app').dataset.md=='s')SC??=score();SA?.on&&UT!=t&&(UT=t,SA.api.player.output.updatePosition(t*1e3));
+ if($('app').dataset.md=='c')I.b?bcomp(i,bk,bx,c,nx,t):chords(i,bi,c,t);if($('app').dataset.md=='s')SC??=score();SA?.on&&UT!=t&&(UT=t,SA.api.player.output.updatePosition(t*1e3));
  if(!LW&&!au.paused&&nw>=L){au.pause();seek(loopOn&&ok?LA:0)}else if(loopOn&&ok&&!LW&&!au.paused&&nw>=LB)seek(LA);
  loopStep()}
 const cv=id=>{const w=matchMedia('(max-width:700px),(max-height:500px)').matches?900:1300;$(id).setAttribute('viewBox',`0 0 ${w} ${56+24*(I.n-1)}`);return w},pan=(p,bk,bx)=>{const w=$(p+'neck').viewBox.baseVal.width;chg(p+'nb',bk+$('app').dataset.md+w)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*((w-52)/I.f))*$(p+'neck').clientWidth/w-24)},cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==level))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);

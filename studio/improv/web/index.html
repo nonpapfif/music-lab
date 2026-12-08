@@ -78,8 +78,23 @@ svg{display:block;width:100%;height:auto}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 body{background:#0e0d0c;margin:0}
+[data-md=c] .pr,[data-md=p] .pc{display:none}.pc{display:grid;gap:10px}
+.sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
+.carv{position:relative;height:210px;overflow:hidden}.car{position:absolute;left:35%;top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
+.cc{flex:none;width:150px;display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
+.cc .sy{font-size:40px;font-weight:700}.cc svg{width:120px}
+.cc[data-d="-1"]{opacity:.3;transform:translateX(20px) scale(.55)}.cc[data-d="0"]{opacity:1;transform:none}
+.cc[data-d="1"]{opacity:.7;transform:translateX(-20px) scale(.72)}.cc[data-d="2"]{opacity:.45;transform:translateX(-50px) scale(.58)}.cc[data-d="3"]{opacity:.25;transform:translateX(-75px) scale(.46)}
+#cbeats{margin:0 0 0 calc(35% - 60px);width:120px}
+.map{display:grid;gap:6px}.map.open{max-height:460px;overflow:auto}.map:not(.open) .mr:not(:has(.cur)){display:none}
+.mr{display:flex;gap:10px}.mr>.lbl{flex:none;width:72px;padding-top:6px;white-space:nowrap}.mb{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.bc{cursor:pointer;display:grid;gap:2px;padding:4px 6px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.bc.cur{background:var(--tube-dim);box-shadow:inset 0 0 0 1.5px var(--tube)}
+.bc small{font-size:9px;color:var(--ink4)}.bk{display:flex;gap:6px}.bk span{display:grid;justify-items:center}.bk .sy{font-size:13px}.bk svg{width:34px}
+.card.cur .sy{color:var(--tube)}
+@media (prefers-reduced-motion:reduce){.car,.cc{transition:none}}
 </style></head><body>
-<div class="amp" id="app">
+<div class="amp" id="app" data-md="p">
   <audio id="au" src="/audio/backing" preload="auto"></audio>
   <div class="strip">
     <div class="song"><b id="song"></b> <span id="status"></span></div>
@@ -87,14 +102,15 @@ body{background:#0e0d0c;margin:0}
     <div class="stat"><span class="lbl">Section</span><span class="v" id="sec"></span></div>
     <div class="stat"><span class="lbl">Bar</span><span class="v" id="bar"></span><span style="color:var(--ink4)">/ <span id="nbar"></span></span></div>
     <div class="stat"><span class="lbl">Tempo</span><span class="v" id="tempo"></span></div>
+    <div class="seg" id="mode"><button data-md="p" class="on">Practice</button><button data-md="c">Chords</button></div>
     <div class="seg"><button id="tapsave">Taps 0 · Save</button></div>
   </div>
-  <div class="panel stage">
+  <div class="panel stage pr">
     <div class="now"><div class="lbl">Now</div><div class="chord" id="now"></div><div class="notes" id="notes"></div></div>
     <div class="next"><div class="lbl">Next</div><div class="chord" id="next"></div><div class="beats" id="beats"></div>
       <div class="land"><div class="pin" id="landpc"></div><div><div class="lbl" style="color:var(--ink2)">Land on beat 1</div><small id="landtxt"></small></div></div></div>
   </div>
-  <div class="panel neck">
+  <div class="panel neck pr">
     <div class="neckhead"><div class="boxctl"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div><span class="from" id="from"></span></div>
       <div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i style="box-shadow:inset 0 0 0 2px var(--pearl)"></i>Landing</span>
       <div class="seg" id="view"><button data-v="chart">Line</button><button data-v="comp" class="on">Comp</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
@@ -102,11 +118,18 @@ body{background:#0e0d0c;margin:0}
     <svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg>
     <div class="gridrow hid" id="gridwrap"><span class="lbl">Rhythm</span><div class="seg" id="preset"><button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button></div><div class="grid" id="grid"></div></div>
   </div>
-  <div class="panel lanes">
+  <div class="panel lanes pr">
     <div class="lanehead"><span class="lbl">Chart and detour</span>
       <div class="seg" id="lvl"><button data-l="1"><b>1</b>Inside</button><button data-l="2" class="on"><b>2</b>Dominant</button><button data-l="3"><b>3</b>Color</button><button data-l="4"><b>4</b>Outside</button></div></div>
     <div class="track" id="track"><div class="ruler" id="ruler"></div><div class="row" id="chart"></div><div class="row slim" id="boxrow"></div><div class="row" id="detour"></div><div class="loopband" id="band"></div><div class="head" id="head"></div></div>
     <div class="why" id="why"></div>
+  </div>
+  <div class="panel pc" id="chp">
+    <span class="lbl">Chords</span>
+    <div class="carv"><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
+    <span class="lbl">All chords</span><div class="cards" id="all"></div>
+    <div class="neckhead"><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div>
+    <div class="map" id="map"></div>
   </div>
   <div class="panel transport">
     <button class="play" id="play" aria-label="Play"><svg width="16" height="16" viewBox="0 0 16 16" id="pic"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
@@ -118,7 +141,7 @@ body{background:#0e0d0c;margin:0}
       <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1">On</button><button data-p="0" class="on">Off</button></div></div>
       <div class="time"><b id="clock">0:00.0</b> / <span id="dur"></span></div>
     </div>
-    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>V</kbd>line / comp</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>T</kbd>tap</span></div>
+    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>V</kbd>line / comp</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>C</kbd>chords</span><span><kbd>T</kbd>tap</span></div>
   </div>
 </div>
 <script>
@@ -135,7 +158,7 @@ const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={};
+let D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={},SK,SQ,UQ,AQ;
 const FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
@@ -149,7 +172,7 @@ async function loadMap(){D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.le
  $('song').textContent=D.source.path.split('/').slice(-2)[0];$('status').textContent=D.status+' · '+D.anchors.length+' anchors';
  $('nbar').textContent=B.length;$('dur').textContent=fmt(au.duration||END);
  $('marks').innerHTML=B.map((b,i)=>i&&b.section==B[i-1].section&&b.pass==B[i-1].pass?'':`<span class="mk" style="left:${b.start/(au.duration||END)*100}%">${b.section=='Lead-in'?'':b.section}</span>`).join('');
- Object.keys(memo).forEach(k=>delete memo[k])}
+ Object.keys(memo).forEach(k=>delete memo[k]);SK=0}
 function neck(c,bx,gp,gh,soon,dg){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>TOP+(5-s)*G,xf=f=>f?L+(f-.5)*FW:L-14;let h='';
  h+=`<rect x="${L}" y="${TOP-8}" width="${FW*F}" height="${G*5+16}" rx="4" fill="#2b1d15"/>`;
  h+=`<rect x="${L+(bx.lo-1)*FW}" y="${TOP-10}" width="${FW*(bx.hi-bx.lo+1)}" height="${G*5+20}" rx="6" fill="rgba(239,232,218,.05)" stroke="rgba(239,232,218,.2)"/>`;
@@ -185,7 +208,8 @@ function neck(c,bx,gp,gh,soon,dg){const L=44,F=21,FW=(892-L)/F,TOP=20,G=24,y=s=>
 const mean=g=>{const f=g.frets.filter(x=>x>0);return f.length?f.reduce((a,b)=>a+b)/f.length:0},
  vl=(g,p)=>p?g.frets.reduce((a,f,k)=>a+(f!=null&&p.frets[k]!=null?Math.abs(f-p.frets[k]):0),0):0,
  rank=(c,bx,prev)=>c.grips.map(g=>[g,Math.round(Math.abs(mean(g)-(bx.lo+bx.hi)/2)),vl(g,prev)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]),
- boxOf=j=>BOX[boxAt(idx(B,C[j].start+1e-6))];
+ boxOf=j=>BOX[boxAt(idx(B,C[j].start+1e-6))],
+ best=rk=>FAM.map(f=>rk.find(g=>g.family==f)).filter(Boolean),pick=rk=>(fam&&best(rk).find(g=>g.family==fam))||rk[0];
 function dia(g){const pl=g.frets.filter(f=>f>0),lo=pl.length?Math.min(...pl):1,b=lo>2?lo:1;let h=`<svg viewBox="0 0 64 74">`;
  for(let r=0;r<=4;r++)h+=`<line x1="10" x2="50" y1="${18+r*13}" y2="${18+r*13}" stroke="#8b867f" stroke-width="${r||b>1?1:3}" opacity=".7"/>`;
  g.frets.forEach((f,k)=>{const x=10+k*8;h+=`<line x1="${x}" x2="${x}" y1="18" y2="70" stroke="#c9c2b6" stroke-width="1" opacity=".6"/>`;
@@ -205,7 +229,7 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  $('key').textContent=c.key;$('sec').textContent=b.section;$('bar').textContent=b.m;$('tempo').textContent=Math.round(240/bd);
  $('now').textContent=c.symbol;$('next').textContent=nx.symbol;
  const ct=parse(c.symbol).pcs;$('notes').innerHTML=[...c.scale].sort((a,b)=>(a-pc(c.key)+12)%12-(b-pc(c.key)+12)%12).map(q=>`<span class="${ct.has(q)?'ct':''}">${N[q]}</span>`).join('');
- const n=Math.max(1,Math.round((c.end-c.start)/spb)),k=Math.min(n,Math.floor((t-c.start)/spb)+1);$('beats').innerHTML=Array.from({length:n},(_,j)=>`<i class="${j<k?'on':''}"></i>`).join('');
+ const n=Math.max(1,Math.round((c.end-c.start)/spb)),k=Math.min(n,Math.floor((t-c.start)/spb)+1);$('beats').innerHTML=$('cbeats').innerHTML=Array.from({length:n},(_,j)=>`<i class="${j<k?'on':''}"></i>`).join('');
  $('landpc').textContent=c.landing==null?'–':N[c.landing];$('landtxt').textContent=`3rd of ${nx.symbol}`;
  put('ruler',p,B.slice(p,pe).map((x,j)=>`<span class="${j?'':'sec'}" style="left:${pct(x.start)}">${j?x.m:x.section+' · '+x.m}</span>`).join(''));
  put('chart',[p,i],'<span class="lbl tag">Chart</span>'+vis.map(([x,j])=>`<div class="blk ${j==i?'cur':''}" style="${w(x)}">${x.symbol}</div>`).join(''));
@@ -223,18 +247,29 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  put('boxrow',[p,bi,moveOn,fixed],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
  const comp=view=='comp';['cards','gridwrap'].forEach(x=>$(x).classList.toggle('hid',!comp));['detour','lvl','why'].forEach(x=>$(x).classList.toggle('hid',!detOn));
  let gp=null,gh=null,rk=[],dg=null;
- if(comp){rk=rank(c,boxOf(i),chosen[i-1]);const best=FAM.map(f=>rk.find(g=>g.family==f)).filter(Boolean);gp=(fam&&best.find(g=>g.family==fam))||rk[0];chosen[i]=gp;
-  if(i+1<C.length){const nr=rank(C[i+1],boxOf(i+1),gp);gh=(fam&&nr.find(g=>g.family==fam))||nr[0]}
+ if(comp){rk=rank(c,boxOf(i),chosen[i-1]);const bs=best(rk);gp=pick(rk);chosen[i]=gp;
+  if(i+1<C.length){const nr=rank(C[i+1],boxOf(i+1),gp);gh=pick(nr)}
   const dd=detOn&&dt(c);if(dd){const tb=dd.chords.reduce((a,x)=>a+x[1],0),e=(t-c.start)/(c.end-c.start)*tb;let acc=0;const cur=dd.chords.find(([,k])=>(acc+=k)>e)??dd.chords.at(-1);dg=rank({grips:D.grip_bank[cur[0]]??[]},boxOf(i),gp)[0]??null}
-  put('cards',[i,fam,bk,rk.indexOf(gp)],best.map(g=>`<button class="card ${g==gp?'cur':''}" data-f="${g.family}">${dia(g)}<b>${g.family=='drop2'?'4-note':g.family}</b><span>${g.frets.map(f=>f??'x').join(' ')}</span></button>`).join(''));
+  put('cards',[i,fam,bk,rk.indexOf(gp)],bs.map(g=>`<button class="card ${g==gp?'cur':''}" data-f="${g.family}">${dia(g)}<b>${g.family=='drop2'?'4-note':g.family}</b><span>${g.frets.map(f=>f??'x').join(' ')}</span></button>`).join(''));
   const R=RH[rh],st=Math.min(15,Math.floor((t-b.start)/bd*16));
   put('grid',[rh,st],Array.from({length:16},(_,k)=>`<i class="${R.hit.includes(k)?'hit':''} ${k==st?'cur':''}">${R.mute.includes(k)?'x':''}</i>`).join(''))}
  const soon=t>=c.end-bd/16;put('neck',[i,bk,view,level,comp&&c.grips.indexOf(gp),gh&&C[i+1].grips.indexOf(gh),soon,dg&&dg.frets.join()],neck(c,bx,gp,gh,soon,dg));
  if(i!=lastI){lastI=i;if(!au.paused&&padOn&&detOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
  if(au.paused)stopPad();
+ if($('app').dataset.md=='c')chords(i,bi,c);
  if(loopOn&&ok&&!au.paused&&t>=barEnd(lb))seek(B[la].start)}
+const chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
+function chords(i,bi,c){const k=[moveOn,fixed,fam,C.length,END].join();
+ if(k!=SK){SK=k;let p;SQ=C.map((x,j)=>p=pick(rank(x,boxOf(j),p)));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>pick(rank(C[j],boxOf(j),null)));
+  $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}"><span class="sy">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
+  $('all').innerHTML=UQ.map((j,n)=>`<div class="card" data-s="${C[j].symbol}" data-t="${C[j].start}"><span class="sy">${C[j].symbol}</span>${dia(AQ[n])}</div>`).join('');
+  let g,h='';B.forEach((b,m)=>{if(b.section+b.pass!=g){h+=(g?'</div></div>':'')+`<div class="mr"><span class="lbl">${b.section} · ${b.pass}</span><div class="mb">`;g=b.section+b.pass}
+   const j0=idx(C,b.start+1e-6);h+=`<div class="bc" data-b="${m}" data-t="${b.start}"><small>${b.m}</small><div class="bk">`+C.slice(j0,idx(C,barEnd(m)-1e-6)+1).map((x,o)=>`<span>${x.symbol}${dia(SQ[j0+o])}</span>`).join('')+'</div></div>'});
+  $('map').innerHTML=h+'</div></div>'}
+ if(chg('ci',[k,i])){[...$('car').children].forEach(e=>e.dataset.d=e.dataset.j-i);$('car').style.transform=`translateX(${-(i+.5)*150}px)`;[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
+ if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');e.scrollIntoView({block:'nearest'})}}
 function setBox(k){fixed=k;saveBox()}
-segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+segs('mode',b=>$('app').dataset.md=b.dataset.md);segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
 const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`Taps ${taps.length} · Save`;
@@ -242,7 +277,7 @@ $('play').onclick=toggle;
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.currentTime);
  if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){{if(!detOn)$('det').querySelector('[data-x="1"]').click();$('lvl').querySelector(`[data-l="${k}"]`).click()}}
- else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
+ else if(k=='c')$('mode').querySelector(`[data-md="${$('app').dataset.md=='c'?'p':'c'}"]`).click();else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
  else if(k=='[')la=bi;else if(k==']')lb=bi;else if(k=='l')loopOn=!loopOn;
  else if(k=='t'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});

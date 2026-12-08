@@ -107,6 +107,9 @@ def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
 
     for tri in [(3, 4, 5), (2, 3, 4)]:
         add("triad", tri, [{r, third, fifth}] * 3, {r, third, fifth})
+    if len(chord.pcs) == 2:
+        for s in (0, 1, 2):
+            add("power", (s, s + 1), [{r}, {fifth}], {r, fifth})
     if sev is not None:
         core, minor = {r, third, fifth, sev}, third == (r + 3) % 12
         steps = [2, 5] if minor else [1, 2, 3, 8, 9] if sev == (r + 10) % 12 else [2]

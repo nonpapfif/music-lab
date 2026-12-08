@@ -475,3 +475,21 @@ def test_serve_clip(server: str, tmp_path: Path) -> None:
         with pytest.raises(urllib.error.HTTPError) as err:
             urllib.request.urlopen(base + bad)
         assert err.value.code == 400
+
+
+def test_serve_speed_audio(server: str, tmp_path: Path) -> None:
+    entry = tmp_path / "artist" / "v1"
+    sf.write(entry / "backing.flac", np.zeros((44100 * 2, 2), dtype=np.float32), 44100)
+    url = server + "/s/artist~v1/audio/backing?speed=0.5"
+    with urllib.request.urlopen(url) as r:
+        slow, rate = sf.read(io.BytesIO(r.read()))
+    assert rate == 44100 and abs(len(slow) - 4 * 44100) <= 4410
+    assert (entry / ".speed" / "backing-0.5.flac").is_file()
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": "bytes=0-3"})) as r:
+        assert (r.status, r.read()) == (206, b"fLaC")
+    with urllib.request.urlopen(server + "/s/artist~v1/audio/backing?speed=1") as r:
+        assert len(sf.read(io.BytesIO(r.read()))[0]) == 2 * 44100
+    for bad in ("0.1", "1.5", "x", "nan"):
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(server + "/s/artist~v1/audio/backing?speed=" + bad)
+        assert err.value.code == 400

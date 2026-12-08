@@ -80,12 +80,12 @@ svg{display:block;width:100%;height:auto}
 body{background:#0e0d0c;margin:0}
 [data-md=c] .pr,[data-md=p] .pc{display:none}.pc{display:grid;gap:10px}
 .sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
-.carv{position:relative;height:210px;overflow:hidden}.car{position:absolute;left:35%;top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
-.cc{flex:none;width:150px;display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
-.cc .sy{font-size:40px;font-weight:700}.cc svg{width:120px}
-.cc[data-d="-1"]{opacity:.3;transform:translateX(20px) scale(.55)}.cc[data-d="0"]{opacity:1;transform:none}
-.cc[data-d="1"]{opacity:.7;transform:translateX(-20px) scale(.72)}.cc[data-d="2"]{opacity:.45;transform:translateX(-50px) scale(.58)}.cc[data-d="3"]{opacity:.25;transform:translateX(-75px) scale(.46)}
-#cbeats{margin:0 0 0 calc(35% - 60px);width:120px}
+.carv{position:relative;height:520px;overflow:hidden}.car{position:absolute;left:40%;top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
+.cc{flex:none;width:360px;display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
+.cc .sy{font-size:84px;font-weight:700;line-height:1}.cc svg{width:320px}
+.cc[data-d="-1"]{opacity:.25;transform:translateX(110px) scale(.4)}.cc[data-d="0"]{opacity:1;transform:none}
+.cc[data-d="1"]{opacity:.7;transform:translateX(-60px) scale(.55)}.cc[data-d="2"]{opacity:.4;transform:translateX(-170px) scale(.4)}.cc[data-d="3"]{opacity:.2;transform:translateX(-300px) scale(.32)}
+#cbeats{margin:0 0 0 calc(40% - 160px);width:320px}#cbeats i{height:10px;border-radius:5px}
 .map{display:grid;gap:6px}.map.open{max-height:460px;overflow:auto}.map:not(.open) .mr:not(:has(.cur)){display:none}
 .mr{display:flex;gap:10px}.mr>.lbl{flex:none;width:72px;padding-top:6px;white-space:nowrap}.mb{display:flex;flex-wrap:wrap;gap:4px;flex:1}
 .bc{cursor:pointer;display:grid;gap:2px;padding:4px 6px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
@@ -125,7 +125,7 @@ body{background:#0e0d0c;margin:0}
     <div class="why" id="why"></div>
   </div>
   <div class="panel pc" id="chp">
-    <span class="lbl">Chords</span>
+    <div class="neckhead" id="chhead"><span class="lbl">Chords</span></div>
     <div class="carv"><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
     <span class="lbl">All chords</span><div class="cards" id="all"></div>
     <div class="neckhead"><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div>
@@ -266,10 +266,10 @@ function chords(i,bi,c){const k=[moveOn,fixed,fam,C.length,END].join();
   let g,h='';B.forEach((b,m)=>{if(b.section+b.pass!=g){h+=(g?'</div></div>':'')+`<div class="mr"><span class="lbl">${b.section} · ${b.pass}</span><div class="mb">`;g=b.section+b.pass}
    const j0=idx(C,b.start+1e-6);h+=`<div class="bc" data-b="${m}" data-t="${b.start}"><small>${b.m}</small><div class="bk">`+C.slice(j0,idx(C,barEnd(m)-1e-6)+1).map((x,o)=>`<span>${x.symbol}${dia(SQ[j0+o])}</span>`).join('')+'</div></div>'});
   $('map').innerHTML=h+'</div></div>'}
- if(chg('ci',[k,i])){[...$('car').children].forEach(e=>e.dataset.d=e.dataset.j-i);$('car').style.transform=`translateX(${-(i+.5)*150}px)`;[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
- if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');e.scrollIntoView({block:'nearest'})}}
+ if(chg('ci',[k,i])){[...$('car').children].forEach(e=>e.dataset.d=e.dataset.j-i);$('car').style.transform=`translateX(${-(i+.5)*360}px)`;[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
+ if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');const m=$('map');if(m.classList.contains('open'))m.scrollTop=e.offsetTop-m.offsetTop-m.clientHeight/2}}
 function setBox(k){fixed=k;saveBox()}
-segs('mode',b=>$('app').dataset.md=b.dataset.md);segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+segs('mode',b=>{$('app').dataset.md=b.dataset.md;const bc=document.querySelector('.boxctl');b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
 const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`Taps ${taps.length} · Save`;

@@ -196,7 +196,9 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 return self.reply(404)
             mapdir = entry[0]
             if route[2] == "boxes":
-                (mapdir / "boxes.json").write_text(json.dumps(data))
+                tmp = mapdir / f".boxes-{threading.get_ident()}.json"
+                tmp.write_text(json.dumps(data))
+                os.replace(tmp, mapdir / "boxes.json")
             elif isinstance(data, list) and len(data) >= 2:
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
                 (mapdir / f"anchors-{stamp}.json").write_text(json.dumps(data))

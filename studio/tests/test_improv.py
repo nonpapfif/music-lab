@@ -348,6 +348,10 @@ def test_grips_known_triad_and_deterministic() -> None:
     assert found == grips("B", "G#m") and len(found) == len(set(found))
 
 
+def test_grips_power_for_omit3() -> None:
+    assert ("power", (None, 3, 5, None, None, None)) in grips("Comit3", "C")
+
+
 def test_build_banks_detour_grips() -> None:
     result = build(CHART, ANCHORS, home=4)
     names = {

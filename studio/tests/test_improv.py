@@ -431,3 +431,15 @@ def test_build_bass_fields() -> None:
             assert sum(b for *_, b in line) == beats
         assert (bass["fill"] is not None) == (i == len(chords) - 1)
     assert [(BASS[s] + f) % 12 for s, f, _ in chords[-1]["bass"]["fill"]] == [8, 6, 3, 7]
+
+
+def test_serve_nobass_mix(server: str, tmp_path: Path) -> None:
+    url = server + "/s/artist~v1/audio/backing-nobass"
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(url)
+    assert err.value.code == 404
+    assert json.load(urllib.request.urlopen(server + "/s/artist~v1/song.json"))["nobass"] is False
+    (tmp_path / "artist" / "v1" / "backing-nobass.flac").write_bytes(bytes(range(40)))
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": "bytes=2-5"})) as r:
+        assert (r.status, r.read()) == (206, bytes([2, 3, 4, 5]))
+    assert json.load(urllib.request.urlopen(server + "/s/artist~v1/song.json"))["nobass"] is True

@@ -107,7 +107,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 .bn{display:flex;gap:12px;font:700 44px/1 'Barlow Condensed',sans-serif}.bn span{color:var(--ink4)}.bn .on{color:var(--tube)}
 .vz .grid{min-width:0;gap:3px;width:100%}.vz .grid i{height:18px}.vz b{color:var(--tube);font-weight:600}
 .vz #dm{font-size:13px;color:var(--ink3)}#dm b{font-family:'Barlow Condensed',sans-serif;font-size:44px;font-weight:700;line-height:1}.pb{height:6px;border-radius:3px;background:var(--grille);width:100%}.pb i{display:block;height:100%;border-radius:3px;background:var(--tube)}
-#cbeats{margin:0 0 0 calc(var(--cx) - 112px);width:224px}.vz .seg{flex-wrap:wrap}[data-ins=g] #cards{display:none}
+#cbeats{margin:0 0 0 calc(var(--cx) - 138px);width:276px}.cc[data-t]{cursor:pointer}.vz .seg{flex-wrap:wrap}[data-ins=g] #cards{display:none}
 .map{display:grid;gap:6px}.map.open{max-height:460px;overflow:auto}.map:not(.open){display:none}
 .mr{display:flex;gap:10px}.mr>.lbl{flex:none;width:72px;padding-top:6px;white-space:nowrap}.mb{display:flex;flex-wrap:wrap;gap:4px;flex:1}
 .bc{cursor:pointer;display:grid;gap:2px;padding:4px 6px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
@@ -129,7 +129,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 .nrow{display:flex;gap:8px;align-items:center}.nrow .nk{flex:1;min-width:0}.nrow .cards{flex:none}
 @media (min-width:701px) and (min-height:501px){.pc,#dtp{--cx:calc(var(--vw) + (100% - var(--vw))*.34)}.carv{--k:.46;height:calc(380px*var(--k))}.dv{--k:.34}
 .cc{--w:calc(600px*var(--k));width:var(--w);grid-template-columns:calc(250px*var(--k)) calc(320px*var(--k));justify-items:end;align-items:center}
-.cc .sy{grid-column:1;grid-row:1;font-size:calc(64px*var(--k));padding-right:calc(14px*var(--k));white-space:nowrap}.cc svg{grid-column:2;grid-row:1/3}.cc small{grid-column:1;grid-row:2;padding-right:calc(14px*var(--k))}}
+.cc .sy{grid-column:1;grid-row:1;justify-self:start;font-size:calc(64px*var(--k)*min(1,calc(7 / var(--n,1))));white-space:nowrap}.cc svg{grid-column:2;grid-row:1/3}.cc small{grid-column:1;grid-row:2;justify-self:start}}
 .blk[data-t]{cursor:pointer}.blk[data-t]:hover{filter:brightness(1.4)}
 @media (max-width:700px),(max-height:500px){.nrow .nk{flex:1 0 100%}}
 </style></head><body>
@@ -317,13 +317,13 @@ function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,
 const cv=id=>{const w=matchMedia('(max-width:700px),(max-height:500px)').matches?900:1300;$(id).setAttribute('viewBox',`0 0 ${w} ${56+24*(I.n-1)}`);return w},pan=(p,bk,bx)=>{const w=$(p+'neck').viewBox.baseVal.width;chg(p+'nb',bk+$('app').dataset.md+w)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*((w-52)/I.f))*$(p+'neck').clientWidth/w-24)},cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==(detOn?level:0)))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
 function chords(i,bi,c,t){const b=B[bi],bd=barEnd(bi)-b.start,spb=bd/BPB,bt=Math.min(BPB-1,Math.floor((t-b.start)/spb)),k=[moveOn,fixed,fam,C.length,END].join(),kd=k+level;
  if(k!=SK){SK=k;let p;SQ=C.map((x,j)=>p=pick(rank(x,boxOf(j),p)));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>pick(rank(C[j],boxOf(j),null)));
-  $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}"><span class="sy">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
+  $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}" data-t="${x.start}"><span class="sy" style="--n:${x.symbol.length}">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
   $('all').innerHTML=UQ.map((j,n)=>`<div class="card" data-s="${C[j].symbol}" data-t="${C[j].start}"><span class="sy">${C[j].symbol}</span>${dia(AQ[n])}</div>`).join('');
   let g,h='';B.forEach((b,m)=>{if(b.section+b.pass!=g){h+=(g?'</div></div>':'')+`<div class="mr"><span class="lbl">${lab(b.section)} · ${b.pass}</span><div class="mb">`;g=b.section+b.pass}
    const j0=idx(C,b.start+1e-6);h+=`<div class="bc" data-b="${m}" data-t="${b.start}"><small>${b.m}</small><div class="bk">`+C.slice(j0,idx(C,barEnd(m)-1e-6)+1).map((x,o)=>`<span>${x.symbol}${dia(SQ[j0+o])}</span>`).join('')+'</div></div>'});
   $('map').innerHTML=h+'</div></div>'}
  if(kd!=DK){DK=kd;let p;DQ=C.flatMap((x,j)=>{const d=dt(x),s=x.end-x.start,tb=d?d.chords.reduce((a,z)=>a+z[1],0):0,bj=idx(B,x.start+1e-6),sp=(barEnd(bj)-B[bj].start)/BPB,nb=e=>Math.max(1,Math.round(e/sp));let a=x.start;return d?d.chords.map(([y,n])=>{const g=pick(rank({grips:D.grip_bank[y]??[]},boxOf(j),p))??SQ[j],e=a+s*n/tb,z={start:a,end:e,sym:y,g,o:0,k:d.chords.length,m:d.method,b:nb(e-a)};a=e;p=g;return z}):[{start:x.start,end:x.end,sym:x.symbol,g:p=SQ[j],o:1,k:1,b:nb(s)}]});
-  $('dcar').innerHTML=DQ.map((x,j)=>`<div class="cc${x.o?' ot':''}" data-j="${j}"><span class="sy">${x.sym}</span>${dia(x.g)}<small>${'●'.repeat(x.b)}${x.k>1?` <b>×${x.k}</b> faster`:''}${x.o?' · chart':''}</small></div>`).join('')}
+  $('dcar').innerHTML=DQ.map((x,j)=>`<div class="cc${x.o?' ot':''}" data-j="${j}" data-t="${x.start}"><span class="sy" style="--n:${x.sym.length}">${x.sym}</span>${dia(x.g)}<small>${'●'.repeat(x.b)}${x.k>1?` <b>×${x.k}</b> faster`:''}${x.o?' · chart':''}</small></div>`).join('')}
  const bk=boxAt(bi),bx=BOX[bk],gp=SQ[i],dgq=!DQ[idx(DQ,t)].o?DQ[idx(DQ,t)].g:null,soon=t>=c.end-bd/16;
  const cw=cv('cneck');put('cneck',[SK,i,soon,dgq&&dgq.frets.join(),cw],neck(c,bx,gp,SQ[i+1],soon,dgq,0,0,cw));pan('c',bk,bx);
  if(chg('ci',[k,i])){slide('car',i);[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}

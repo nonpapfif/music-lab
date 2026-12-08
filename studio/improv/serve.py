@@ -9,10 +9,20 @@ from improv.song import build
 TYPES = {".html": "text/html", ".json": "application/json", ".flac": "audio/flac"}
 
 
-def make_server(mapdir: Path, audio: Path, port: int = 8461, host: str = "127.0.0.1") -> ThreadingHTTPServer:
+def scan(root: Path) -> dict[str, tuple[Path, dict[str, str]]]:
+    found = {}
+    for depth in range(4):
+        for song in root.glob("*/" * depth + "song.json"):
+            if (song.parent / "map.json").exists():
+                found["~".join(song.parent.relative_to(root).parts) or "."] = (
+                    song.parent,
+                    json.loads(song.read_text()),
+                )
+    return found
+
+
+def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     web = Path(__file__).parent / "web" / "index.html"
-    paths = {"/": web, "/audio/full": audio, "/audio/backing": mapdir / "backing.flac"}
-    paths |= {"/map.json": mapdir / "map.json", "/boxes.json": mapdir / "boxes.json"}
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code: int, body: bytes = b"{}", kind: str = ".json", **more: str) -> None:
@@ -24,9 +34,28 @@ def make_server(mapdir: Path, audio: Path, port: int = 8461, host: str = "127.0.
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            file = paths.get(self.path.split("?")[0])
-            if file is None or not file.exists():
-                return self.reply(200 if file == paths["/boxes.json"] else 404)
+            path = self.path.split("?")[0]
+            if path == "/songs":
+                keys = ("title", "artist", "version")
+                rows = [{"id": i} | {k: m[k] for k in keys} for i, (_, m) in scan(root).items()]
+                rows.sort(key=lambda r: (r["artist"], r["title"], r["version"]))
+                return self.reply(200, json.dumps(rows).encode())
+            route = re.fullmatch(
+                r"/s/([^/]+)/(map\.json|boxes\.json|audio/full|audio/backing)", path
+            )
+            if path == "/":
+                file = web
+            elif route and (entry := scan(root).get(route[1])):
+                folder, meta = entry
+                files = {
+                    "audio/full": Path(meta["audio"]),
+                    "audio/backing": folder / "backing.flac",
+                }
+                file = files.get(route[2], folder / route[2])
+            else:
+                return self.reply(404)
+            if not file.exists():
+                return self.reply(200 if file.name == "boxes.json" else 404)
             size = file.stat().st_size
             span = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
             lo, hi = (int(span[1] or 0), int(span[2] or size - 1)) if span else (0, size - 1)
@@ -39,17 +68,21 @@ def make_server(mapdir: Path, audio: Path, port: int = 8461, host: str = "127.0.
 
         def do_POST(self) -> None:
             data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            if self.path == "/boxes":
-                paths["/boxes.json"].write_text(json.dumps(data))
-            elif self.path == "/anchors" and isinstance(data, list) and len(data) >= 2:
+            route = re.fullmatch(r"/s/([^/]+)/(boxes|anchors)", self.path)
+            if not (route and (entry := scan(root).get(route[1]))):
+                return self.reply(404)
+            mapdir = entry[0]
+            if route[2] == "boxes":
+                (mapdir / "boxes.json").write_text(json.dumps(data))
+            elif isinstance(data, list) and len(data) >= 2:
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
                 (mapdir / f"anchors-{stamp}.json").write_text(json.dumps(data))
-                old = json.loads(paths["/map.json"].read_text())
+                old = json.loads((mapdir / "map.json").read_text())
                 chart = json.loads(Path(old["source"]["path"]).read_text())
                 new = old | build(chart, data) | {"anchors": data}
-                paths["/map.json"].write_text(json.dumps(new, indent=2))
+                (mapdir / "map.json").write_text(json.dumps(new, indent=2))
             else:
-                return self.reply(400 if self.path == "/anchors" else 404)
+                return self.reply(400)
             self.reply(200)
 
     return ThreadingHTTPServer((host, port), Handler)

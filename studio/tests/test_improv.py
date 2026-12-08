@@ -280,16 +280,27 @@ def test_dim_triad_target_has_no_detours() -> None:
 def server(tmp_path: Path) -> Iterator[str]:
     audio = tmp_path / "full.flac"
     audio.write_bytes(bytes(range(40)))
-    (tmp_path / "map.json").write_text("{}")
-    srv = make_server(tmp_path, audio, 0)
+    entry = tmp_path / "artist" / "v1"
+    entry.mkdir(parents=True)
+    (entry / "map.json").write_text("{}")
+    meta = {"title": "T", "artist": "A", "version": "v1", "audio": str(audio)}
+    (entry / "song.json").write_text(json.dumps(meta))
+    srv = make_server(tmp_path, 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
 
 
+def test_serve_songs(server: str) -> None:
+    rows = json.load(urllib.request.urlopen(server + "/songs"))
+    assert rows == [{"id": "artist~v1", "title": "T", "artist": "A", "version": "v1"}]
+    with pytest.raises(urllib.error.HTTPError):
+        urllib.request.urlopen(server + "/s/nope/map.json")
+
+
 def test_serve_range(server: str) -> None:
     with urllib.request.urlopen(
-        urllib.request.Request(server + "/audio/full", headers={"Range": "bytes=2-5"})
+        urllib.request.Request(server + "/s/artist~v1/audio/full", headers={"Range": "bytes=2-5"})
     ) as r:
         assert (r.status, r.read()) == (206, bytes([2, 3, 4, 5]))
 
@@ -302,9 +313,9 @@ def test_serve_boxes_and_anchors(server: str) -> None:
         except urllib.error.HTTPError as e:
             return e.code
 
-    assert post("/boxes", {"0": 1}) == 200
-    assert json.load(urllib.request.urlopen(server + "/boxes.json")) == {"0": 1}
-    assert post("/anchors", [[1, 0.5]]) == 400
+    assert post("/s/artist~v1/boxes", {"0": 1}) == 200
+    assert json.load(urllib.request.urlopen(server + "/s/artist~v1/boxes.json")) == {"0": 1}
+    assert post("/s/artist~v1/anchors", [[1, 0.5]]) == 400
 
 
 @pytest.mark.parametrize("symbol", ["G#m7", "D#7"])

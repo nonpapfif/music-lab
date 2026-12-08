@@ -15,7 +15,7 @@ background:var(--tolex);color:var(--ink1);border-radius:var(--radius,12px);paddi
 .lbl{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
 .strip{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .strip .song{color:var(--ink3);font-size:13px;margin-right:auto}
-.strip .song b{color:var(--ink2);font-weight:500}
+.strip .song select{max-width:min(100%,260px);text-overflow:ellipsis;background:var(--well);color:var(--ink2);font:inherit;font-weight:500;border:0;border-radius:8px;padding:6px 8px;box-shadow:inset 0 0 0 1px var(--line)}
 .stat{display:flex;align-items:baseline;gap:8px}.stat .v{font-weight:600;font-size:16px}
 .stat .v.key{color:var(--tube)}
 .stage{display:grid;grid-template-columns:1.6fr 1fr;gap:24px;align-items:stretch}
@@ -104,15 +104,15 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 @media (pointer:coarse){.seg button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;font-size:13px}.play{width:48px;height:48px}}
 @media (max-width:1200px){.strip .song{flex-basis:100%}}
 @media (max-width:700px),(max-height:500px){
-.amp{padding:12px;gap:12px;border-radius:0;grid-template-columns:minmax(0,1fr)}.strip{gap:12px}.strip>:not(:nth-child(2),:nth-child(4),:nth-child(7),:nth-child(8)){display:none}
+.amp{padding:12px;gap:12px;border-radius:0;grid-template-columns:minmax(0,1fr)}.strip{gap:12px}.strip>:not(:nth-child(1),:nth-child(2),:nth-child(4),:nth-child(7),:nth-child(8)){display:none}
 .lanes{display:none}.nk svg{min-width:820px}.grid{min-width:0}.controls{gap:10px}.time{margin-left:0}
 .carv{height:auto;display:flex;flex-direction:column}.car{position:relative;left:50%;height:calc(470px*var(--k))}.dv .car{height:calc(470px*var(--k) + 16px)}
 .vz{position:static;order:2;width:auto;justify-items:stretch;padding-top:8px}#cbeats{margin:0 auto}.map.open{max-height:300px}}
 </style></head><body>
 <div class="amp" id="app" data-md="p">
-  <audio id="au" src="/audio/backing" preload="auto"></audio>
+  <audio id="au" preload="auto"></audio>
   <div class="strip">
-    <div class="song"><b id="song"></b> <span id="status"></span></div>
+    <div class="song"><select id="pick" aria-label="Song"></select> <span id="status"></span></div>
     <div class="stat"><span class="lbl">Key</span><span class="v key" id="key"></span></div>
     <div class="stat"><span class="lbl">Section</span><span class="v" id="sec"></span></div>
     <div class="stat"><span class="lbl">Bar</span><span class="v" id="bar"></span><span style="color:var(--ink4)">/ <span id="nbar"></span></span></div>
@@ -173,11 +173,11 @@ function parse(sym){const m=sym.match(/^([A-G][#b]?)([^/]*)/),r=pc(m[1]);let q=m
  (q.match(/[#b]?\d+/g)||[]).forEach(a=>{if(/5|b13/.test(a))iv=iv.filter(x=>x!=7);iv.push(X[a])});
  return{root:r,pcs:new Set(iv.map(i=>(r+i)%12)),third:(r+iv[1])%12}}
 const LV={1:'Inside',2:'Dominant',3:'Color',4:'Outside'},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};
-const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(r=>r.json());
-const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
+const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(base+u).then(r=>r.json());
+const post=(u,b)=>fetch(base+u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={},SK,SQ,UQ,AQ;
+let base='',DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={},SK,SQ,UQ,AQ;
 const BPB=4,FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
@@ -188,7 +188,7 @@ async function loadMap(){D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.le
  METER=B.find(b=>b.chords.length).chords.reduce((s,c)=>s+c[1],0);
  const k=B[0].key,root=(pc(k)+(/m$/.test(k)?0:9))%12,fr=[0,3,5,7,10].map(d=>((root+d-4)%12+12)%12||12).map((f,_,a)=>f<a[0]?f+12:f);
  BOX=[...fr.map((f,j)=>[f,String(j+1)]),...fr.flatMap((f,j)=>f<=6?[[f+12,j+1+'↑']]:[])].map(([f,name])=>({lo:f-1,hi:f+3,name}));
- $('song').textContent=D.source.path.split('/').slice(-2)[0];$('status').textContent=D.status+' · '+D.anchors.length+' anchors';
+ $('status').textContent=D.status+' · '+D.anchors.length+' anchors';
  $('nbar').textContent=B.length;$('dur').textContent=fmt(au.duration||END);
  $('marks').innerHTML=B.map((b,i)=>i&&b.section==B[i-1].section&&b.pass==B[i-1].pass?'':`<span class="mk" style="left:${b.start/(au.duration||END)*100}%">${b.section=='Lead-in'?'':b.section}</span>`).join('');
  Object.keys(memo).forEach(k=>delete memo[k]);SK=DK=0}
@@ -298,7 +298,7 @@ function zoom(d){Z=d?Math.min(1.6,Math.max(.6,Math.round((Z+d)*10)/10)):1;fit();
 let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(2,Math.max(1,Math.min(innerWidth/1280,innerHeight/860)));$('app').style.zoom=Z*A};addEventListener('resize',fit);zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
 function setBox(k){fixed=k;saveBox()}
 let dflt=1;segs('mode',b=>{$('app').dataset.md=b.dataset.md;const bc=document.querySelector('.boxctl');dflt||localStorage.setItem('md',b.dataset.md);b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};$('clv').innerHTML=$('lvl').innerHTML;$('cpre').innerHTML=$('preset').innerHTML;segs('cpre',b=>rh=b.dataset.r);['lvl','clv'].forEach(id=>segs(id,b=>{level=+b.dataset.l;sync()}));segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
-segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
+segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src=base+'/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
 const fs=()=>{const d=document,e=d.documentElement,r=e.requestFullscreen??e.webkitRequestFullscreen;if(r)return d.fullscreenElement??d.webkitFullscreenElement?(d.exitFullscreen??d.webkitExitFullscreen).call(d):r.call(e);if(!localStorage.getItem('fsh')){localStorage.setItem('fsh',1);$('hint').classList.remove('hid')}};$('fs').onclick=fs;
 const toggle=()=>au.paused?au.play():au.pause(),tapUi=()=>$('tapsave').textContent=`Taps ${taps.length} · Save`;
@@ -311,5 +311,5 @@ document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.
  else if(k=='t'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});
 au.addEventListener('durationchange',()=>D&&loadMap());
-Promise.all([loadMap(),get('/boxes.json')]).then(([,b])=>{fixed=b.fixed??b[0]??0;moveOn=!!b.move;autoPlan();$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));segs('move',x=>{moveOn=x.dataset.m=='1';saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
+fetch('/songs').then(r=>r.json()).then(L=>{const id=[location.hash.slice(1),localStorage.getItem('song'),L[0].id].find(x=>L.some(s=>s.id==x));base='/s/'+id;au.src=base+'/audio/backing';localStorage.setItem('song',id);$('pick').innerHTML=L.map(s=>`<option value="${s.id}">${s.artist} — ${s.title} (${s.version})</option>`).join('');$('pick').value=id;$('pick').onchange=e=>{location.hash=e.target.value;location.reload()}}).then(()=>Promise.all([loadMap(),get('/boxes.json')])).then(([,b])=>{fixed=b.fixed??b[0]??0;moveOn=!!b.move;autoPlan();$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));segs('move',x=>{moveOn=x.dataset.m=='1';saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
 </script></body></html>

@@ -12,16 +12,21 @@ import soundfile as sf
 from improv.serve import make_server
 from improv.song import backing, bar_time, build
 from improv.theory import (
+    BASS,
+    FRETS,
     OPEN,
     block_path,
     boxes,
     chord_scale,
     detours,
+    fill,
     grips,
     need,
     parse,
+    place,
     positions,
     scale,
+    walk,
 )
 
 SYMBOLS = ["G#m7", "B7(9)", "A#m7(b5)", "D#7(#9)", "C#m7(9)", "EM7", "Fm7(b5)", "B/D#"]
@@ -352,3 +357,77 @@ def test_build_banks_detour_grips() -> None:
         for x, _ in d["chords"]
     }
     assert names and set(result["grip_bank"]) == names and all(result["grip_bank"].values())
+
+
+def test_bass_positions_and_range() -> None:
+    assert positions(pcs(8), 0, 4, open=BASS) == [(1, 4), (4, 1)]
+    assert max(BASS[s] + f for s, f in positions(frozenset(range(12)), 0, FRETS, open=BASS)) == 65
+
+
+def test_bass_box_window() -> None:
+    assert boxes("G#m", open=BASS)[3] == [
+        (0, 4),
+        (0, 7),
+        (1, 4),
+        (1, 7),
+        (2, 4),
+        (2, 6),
+        (3, 4),
+        (3, 6),
+        (4, 4),
+        (4, 6),
+    ]
+    assert all(0 <= f <= FRETS for b in boxes("G#m", open=BASS) for _, f in b)
+    assert block_path("G#m", 4, ["G#m7", "EM7"], open=BASS) == [3, 3]
+
+
+@pytest.mark.parametrize(
+    ("current", "target", "beats", "level", "expected"),
+    [
+        ("G#m7", "C#m7", 4, 1, [8, 11, 3, 11]),
+        ("G#m7", "C#m7", 4, 2, [8, 11, 3, 8]),
+        ("G#m7", "C#m7", 4, 3, [8, 11, 3, 0]),
+        ("G#m7", "C#m7", 4, 4, [8, 11, 3, (3, 0.5), (0, 0.5)]),
+        ("C#m7(9)", "D#7(#9)", 2, 1, [1, 4]),
+        ("C#m7(9)", "D#7(#9)", 2, 2, [1, 10]),
+        ("C#m7(9)", "D#7(#9)", 2, 3, [1, 2]),
+        ("C#m7(9)", "D#7(#9)", 2, 4, [1, (4, 0.5), (2, 0.5)]),
+        ("B/D#", "EM7", 2, 3, [3, 3]),
+        *[("G#m7", "C#m7", 1, n, [8]) for n in (1, 2, 3, 4)],
+        *[("B/D#", "EM7", 1, n, [3]) for n in (1, 2, 3, 4)],
+    ],
+)
+def test_walk(current: str, target: str, beats: int, level: int, expected: list) -> None:
+    want = [x if isinstance(x, tuple) else (x, 1) for x in expected]
+    assert walk(current, target, beats, level, "G#m") == want
+
+
+def test_fill_and_place() -> None:
+    assert fill("G#m7", "C#m7", "G#m", 0) == [(8, 0.5), (6, 0.5), (3, 0.5), (0, 0.5)]
+    line = [(p, 1.0) for p in (8, 11, 3, 0)]
+    assert place(line, (3, 7)) == [(1, 4, 1), (1, 7, 1), (2, 6, 1), (2, 3, 1)]
+    assert place([(8, 1)], (9, 12))[0][:2] == (0, 9)
+
+
+def test_backing_can_skip_bass(tmp_path: Path) -> None:
+    paths = {}
+    for name, data in {"guitar": [0.5], "bass": [0.25], "drums": [0.125]}.items():
+        paths[name] = tmp_path / f"{name}.wav"
+        sf.write(paths[name], np.array(data), 8000, subtype="DOUBLE")
+    backing(paths, tmp_path / "out.wav", skip="bass")
+    assert sf.read(tmp_path / "out.wav")[0].tolist() == [0.625]
+
+
+def test_build_bass_fields() -> None:
+    chords = build(CHART, ANCHORS, home=4)["chords"]
+    for i, c in enumerate(chords):
+        nxt = chords[i + 1]["symbol"] if i + 1 < len(chords) else c["symbol"]
+        beats, bass = round((c["end"] - c["start"]) / 0.5), c["bass"]
+        assert set(bass["walk"]) == {1, 2, 3, 4} and bass["tones"]
+        for level, line in bass["walk"].items():
+            assert [(BASS[s] + f) % 12 for s, f, _ in line] == [
+                p for p, _ in walk(c["symbol"], nxt, beats, level, "G#m")
+            ]
+            assert sum(b for *_, b in line) == beats
+        assert (bass["fill"] is not None) == (i == len(chords) - 1)
+    assert [(BASS[s] + f) % 12 for s, f, _ in chords[-1]["bass"]["fill"]] == [8, 6, 3, 7]

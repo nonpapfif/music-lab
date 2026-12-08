@@ -4,6 +4,8 @@ from itertools import permutations, product
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 OPEN = (40, 45, 50, 55, 59, 64)
+BASS = (23, 28, 33, 38, 43)
+FRETS = 22
 SHAPE = {"": [0, 4, 7], "maj": [0, 4, 7], "m": [0, 3, 7], "-": [0, 3, 7], "dim": [0, 3, 6]}
 SHAPE |= {"7": [0, 4, 7, 10], "m7": [0, 3, 7, 10], "M7": [0, 4, 7, 11], "maj7": [0, 4, 7, 11]}
 SHAPE["add9"] = [0, 2, 4, 7]
@@ -56,15 +58,19 @@ def chord_scale(key: str, symbol: str) -> frozenset[int]:
     return frozenset((notes - drop) | chord.pcs)
 
 
-def positions(pcs: frozenset[int], lo: int, hi: int) -> list[tuple[int, int]]:
-    return [(s, f) for s in range(6) for f in range(lo, hi + 1) if (OPEN[s] + f) % 12 in pcs]
+def positions(
+    pcs: frozenset[int], lo: int, hi: int, open: tuple[int, ...] = OPEN
+) -> list[tuple[int, int]]:
+    return [
+        (s, f) for s in range(len(open)) for f in range(lo, hi + 1) if (open[s] + f) % 12 in pcs
+    ]
 
 
-def boxes(key: str) -> list[list[tuple[int, int]]]:
+def boxes(key: str, open: tuple[int, ...] = OPEN) -> list[list[tuple[int, int]]]:
     root = pc(key.rstrip("m")) + (0 if key.endswith("m") else 9)
     degrees = [(root + i) % 12 for i in (0, 3, 5, 7, 10)]
-    spans = [range(lo - 1, lo + 4) for lo in ((d - OPEN[0]) % 12 or 12 for d in degrees)]
-    cols = [[[g for g in sp if (o + g) % 12 in degrees][:2] for o in OPEN] for sp in spans]
+    spans = [range(lo - 1, lo + 4) for lo in ((d - open[0]) % 12 or 12 for d in degrees)]
+    cols = [[[g for g in sp if (o + g) % 12 in degrees][:2] for o in open] for sp in spans]
     return [[(s, f) for s, fs in enumerate(col) for f in fs] for col in cols]
 
 
@@ -111,9 +117,9 @@ def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
     return list(found)
 
 
-def block_path(key: str, home: int, chords: list[str]) -> list[int]:
-    frets = [[f for _, f in b] for b in boxes(key)]
-    cov = [{(o + f) % 12 for o in OPEN for f in range(min(fs), max(fs) + 1)} for fs in frets]
+def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = OPEN) -> list[int]:
+    frets = [[f for _, f in b] for b in boxes(key, open)]
+    cov = [{(o + f) % 12 for o in open for f in range(min(fs), max(fs) + 1)} for fs in frets]
     k, path = min(range(5), key=lambda j: abs(min(frets[j]) - home)), []
     for symbol in chords:
         guide = need(symbol).guide
@@ -121,6 +127,44 @@ def block_path(key: str, home: int, chords: list[str]) -> list[int]:
             k = min((j for j in range(5) if guide <= cov[j]), key=lambda j: abs(j - k), default=k)
         path.append(k)
     return path
+
+
+def walk(current: str, target: str, beats: float, level: int, key: str) -> list[tuple[int, float]]:
+    c, r = need(current), need(target).root
+    fifth = next(p for i in (7, 6, 8) if (p := (c.root + i) % 12) in c.pcs)
+    n = max(1, round(beats))
+    pat = ((c.bass, c.third, fifth, c.third) * n)[:n]
+    above = min(scale(key) - {r}, key=lambda p: (p - r) % 12)
+    tail: dict[int, list[tuple[int, float]]] = {
+        1: [(pat[-1], 1)],
+        2: [((r + 7) % 12, 1)],
+        3: [((r - 1) % 12, 1)],
+    }
+    tail[4] = [(above, 0.5), ((r - 1) % 12, 0.5)]
+    return [(p, 1) for p in pat[:-1]] + tail[level] if n > 1 else [(pat[0], 1)]
+
+
+def fill(current: str, target: str, key: str, start: int) -> list[tuple[int, float]]:
+    c = need(current)
+    down = sorted(c.pcs, key=lambda p: (c.root - p) % 12)
+    return [(down[(start + i) % len(down)], 0.5) for i in range(3)] + [
+        ((need(target).root - 1) % 12, 0.5)
+    ]
+
+
+def place(
+    line: list[tuple[int, float]], window: tuple[int, int], prev: int = 0
+) -> list[tuple[int, int, float]]:
+    out = []
+    for p, beats in line:
+        found = positions(frozenset([p]), *window, open=BASS)
+        s, f = min(
+            found or positions(frozenset([p]), 0, FRETS, open=BASS),
+            key=lambda sf: abs(BASS[sf[0]] + sf[1] - prev),
+        )
+        out.append((s, f, beats))
+        prev = BASS[s] + f
+    return out
 
 
 def detours(current: str, target: str, beats: float, spb: float, key: str = "") -> list[Detour]:

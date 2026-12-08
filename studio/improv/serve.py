@@ -9,7 +9,7 @@ from improv.song import build
 TYPES = {".html": "text/html", ".json": "application/json", ".flac": "audio/flac"}
 
 
-def make_server(mapdir: Path, audio: Path, port: int = 8461) -> ThreadingHTTPServer:
+def make_server(mapdir: Path, audio: Path, port: int = 8461, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     web = Path(__file__).parent / "web" / "index.html"
     paths = {"/": web, "/audio/full": audio, "/audio/backing": mapdir / "backing.flac"}
     paths |= {"/map.json": mapdir / "map.json", "/boxes.json": mapdir / "boxes.json"}
@@ -52,4 +52,4 @@ def make_server(mapdir: Path, audio: Path, port: int = 8461) -> ThreadingHTTPSer
                 return self.reply(400 if self.path == "/anchors" else 404)
             self.reply(200)
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ThreadingHTTPServer((host, port), Handler)

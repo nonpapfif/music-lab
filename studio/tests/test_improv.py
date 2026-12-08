@@ -527,4 +527,5 @@ def test_build_groups_restart_at_sections() -> None:
     groups = build(chart, ANCHORS)["groups"]
     assert [g["bars"] for g in groups["2"]] == [[12, 13], [14, 14], [15, 15]]
     assert len(groups["1"]) == 4 and len(groups["4"]) == 2
+    assert len(groups["0.5"]) == 8 and groups["0.5"][1]["start"] == groups["1"][0]["end"] / 2
     assert groups["2"][0]["line"][0][1] == 0.0 and groups["2"][0]["end"] == 4.0

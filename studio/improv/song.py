@@ -1,5 +1,6 @@
 import hashlib
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import soundfile as sf
@@ -34,16 +35,23 @@ def backing(paths: dict[str, Path], out: Path, skip: str = "guitar") -> None:
 
 
 def grouped(
-    bars: list[dict], chords: list[dict], starts: list[float], size: int, beats: int
+    bars: list[dict], chords: list[dict], starts: list[float], size: float, beats: int
 ) -> list[dict]:
-    out, i = [], 0
+    spans, i, sec = [], 0, [(b["section"], b.get("pass")) for b in bars]
     while i < len(bars):
-        sec = (bars[i]["section"], bars[i].get("pass"))
         j = i + 1
-        while j < min(i + size, len(bars)) and (bars[j]["section"], bars[j].get("pass")) == sec:
+        while j < min(i + max(1, int(size)), len(bars)) and sec[j] == sec[i]:
             j += 1
-        t0, t1 = starts[i], starts[j]
-        spb = (t1 - t0) / sum(b.get("meter", beats) for b in bars[i:j])
+        cut = (
+            [starts[i], (starts[i] + starts[j]) / 2, starts[j]]
+            if size < 1
+            else [starts[i], starts[j]]
+        )
+        spans += [(a, b, i, j) for a, b in pairwise(cut)]
+        i = j
+    out = []
+    for t0, t1, i, j in spans:
+        spb = (starts[j] - starts[i]) / sum(b.get("meter", beats) for b in bars[i:j])
         inside = [c for c in chords if c["end"] > t0 + 1e-6 and c["start"] < t1 - 1e-6]
         pairs = [(c["symbol"], (min(c["end"], t1) - max(c["start"], t0)) / spb) for c in inside]
         after = next((c["symbol"] for c in chords if c["start"] >= t1 - 1e-6), None)
@@ -54,7 +62,6 @@ def grouped(
             | found
             | {"line": line}
         )
-        i = j
     return out
 
 
@@ -109,7 +116,7 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
     alt = {x for c in chords for v in c["detours"].values() for d in v for x, _ in d["chords"]}
     bank = {x: [{"family": f, "frets": list(g)} for f, g in grips(x, key)] for x in sorted(alt)}
     bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
-    groups = {str(n): grouped(bars, chords, starts, n, chart["meter"]) for n in (1, 2, 4)}
+    groups = {str(n): grouped(bars, chords, starts, n, chart["meter"]) for n in (0.5, 1, 2, 4)}
     return {"bars": bars_out, "chords": chords, "grip_bank": bank, "groups": groups}
 
 

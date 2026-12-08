@@ -106,6 +106,7 @@ body{background:#0e0d0c;margin:0}
     <div class="stat"><span class="lbl">Section</span><span class="v" id="sec"></span></div>
     <div class="stat"><span class="lbl">Bar</span><span class="v" id="bar"></span><span style="color:var(--ink4)">/ <span id="nbar"></span></span></div>
     <div class="stat"><span class="lbl">Tempo</span><span class="v" id="tempo"></span></div>
+    <div class="seg" id="zoom"><button data-z="-.1">A−</button><button data-z="0" id="zv">100%</button><button data-z=".1">A+</button></div>
     <div class="seg" id="mode"><button data-md="p" class="on">Practice</button><button data-md="c">Chords</button></div>
     <div class="seg"><button id="tapsave">Taps 0 · Save</button></div>
   </div>
@@ -146,7 +147,7 @@ body{background:#0e0d0c;margin:0}
       <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1">On</button><button data-p="0" class="on">Off</button></div></div>
       <div class="time"><b id="clock">0:00.0</b> / <span id="dur"></span></div>
     </div>
-    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>V</kbd>line / comp</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>C</kbd>chords</span><span><kbd>T</kbd>tap</span></div>
+    <div class="keys" style="grid-column:1/-1"><span><kbd>Space</kbd>play</span><span><kbd>1–4</kbd>level</span><span><kbd>[</kbd><kbd>]</kbd>loop A, B</span><span><kbd>L</kbd>loop</span><span><kbd>V</kbd>line / comp</span><span><kbd>D</kbd>detour</span><span><kbd>B</kbd>next box</span><span><kbd>←</kbd><kbd>→</kbd>bar</span><span><kbd>C</kbd>chords</span><span><kbd>−</kbd><kbd>+</kbd><kbd>0</kbd>zoom</span><span><kbd>T</kbd>tap</span></div>
   </div>
 </div>
 <script>
@@ -279,6 +280,8 @@ function chords(i,bi,c){const t=au.currentTime,b=B[bi],bd=barEnd(bi)-b.start,spb
  put('dm',[kd,di],q.o?'Chart chord · no detour':`<b>${q.sym}</b> · ${MT[q.m]}`);$('dp').style.width=Math.min(100,(t-q.start)/(q.end-q.start)*100)+'%';
  put('bn',bt,Array.from({length:BPB},(_,j)=>`<span class="${j==bt?'on':''}">${j+1}</span>`).join(''));$('bm').textContent=`Bar ${b.m} · beat ${bt+1}`;put('cgrid',[rh,sx],cells(sx));$('chg').innerHTML=`change in <b>${Math.max(1,Math.ceil((c.end-t)/spb-1e-6))}</b> → ${nx.symbol}`;
  if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');const m=$('map');if(m.classList.contains('open'))m.scrollTop=e.offsetTop-m.offsetTop-m.clientHeight/2}}
+function zoom(d){Z=d?Math.min(1.6,Math.max(.6,Math.round((Z+d)*10)/10)):1;$('app').style.zoom=Z;$('zv').textContent=Math.round(Z*100)+'%';localStorage.setItem('zoom',Z)}
+let Z=1;zoom(+localStorage.getItem('zoom')-1||0);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
 function setBox(k){fixed=k;saveBox()}
 segs('mode',b=>{$('app').dataset.md=b.dataset.md;const bc=document.querySelector('.boxctl');b.dataset.md=='c'?$('chhead').append(bc):document.querySelector('.neck .neckhead').prepend(bc)});segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=e=>{const b=e.target.closest('[data-t]');if(b)seek(+b.dataset.t+.001)};$('clv').innerHTML=$('lvl').innerHTML;$('cpre').innerHTML=$('preset').innerHTML;segs('cpre',b=>rh=b.dataset.r);['lvl','clv'].forEach(id=>segs(id,b=>{level=+b.dataset.l;sync()}));segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
@@ -288,7 +291,7 @@ $('play').onclick=toggle;
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.currentTime);
  if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){{if(!detOn)$('det').querySelector('[data-x="1"]').click();$('lvl').querySelector(`[data-l="${k}"]`).click()}}
- else if(k=='c')$('mode').querySelector(`[data-md="${$('app').dataset.md=='c'?'p':'c'}"]`).click();else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
+ else if('-=+0'.includes(k))zoom(k=='0'?0:k=='-'?-.1:.1);else if(k=='c')$('mode').querySelector(`[data-md="${$('app').dataset.md=='c'?'p':'c'}"]`).click();else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
  else if(k=='[')la=bi;else if(k==']')lb=bi;else if(k=='l')loopOn=!loopOn;
  else if(k=='t'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});

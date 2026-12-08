@@ -43,4 +43,8 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
             "detours": {n: [d._asdict() for d in opts if d.level == n] for n in (1, 2, 3, 4)},
         }
         chords.append(row)
-    return {"bars": [{**b, "start": s} for b, s in zip(bars, starts)], "chords": chords}
+    key = entries[0][1]
+    alt = {x for c in chords for v in c["detours"].values() for d in v for x, _ in d["chords"]}
+    bank = {x: [{"family": f, "frets": list(g)} for f, g in grips(x, key)] for x in sorted(alt)}
+    bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
+    return {"bars": bars_out, "chords": chords, "grip_bank": bank}

@@ -329,3 +329,15 @@ def test_grips_known_triad_and_deterministic() -> None:
     found = grips("B", "G#m")
     assert ("triad", (None, None, None, 4, 4, 2)) in found
     assert found == grips("B", "G#m") and len(found) == len(set(found))
+
+
+def test_build_banks_detour_grips() -> None:
+    result = build(CHART, ANCHORS, home=4)
+    names = {
+        x
+        for c in result["chords"]
+        for v in c["detours"].values()
+        for d in v
+        for x, _ in d["chords"]
+    }
+    assert names and set(result["grip_bank"]) == names and all(result["grip_bank"].values())

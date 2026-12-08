@@ -32,6 +32,7 @@ py-modules = ["homr_offline", "score_pdf", "stem_analysis"]
 packages = ["acoustic", "recording_timeline", "stem_separation", "improv"]
 
 [tool.setuptools.package-data]
+improv = ["web/*"]
 stem_separation = ["config/*.json", "config/*.patch", "config/separation-environments/*.txt"]
 
 [tool.uv]

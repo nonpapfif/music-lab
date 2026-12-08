@@ -1,3 +1,5 @@
+import hashlib
+import json
 from pathlib import Path
 
 import soundfile as sf
@@ -34,18 +36,28 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
     bars, entries = chart["bars"], []
     starts = [bar_time(anchors, n) for n in range(1, len(bars) + 2)]
     for bar, a, b in zip(bars, starts, starts[1:]):
-        spb = (b - a) / chart["meter"]
+        spb = (b - a) / bar.get("meter", chart["meter"])
         entries += [
             (s, bar["key"], a + (n - 1) * spb, spb, bar["section"]) for s, n in bar["chords"]
         ]
     path = block_path(entries[0][1], home, [e[0] for e in entries])
     bpath = block_path(entries[0][1], home, [e[0] for e in entries], open=BASS)
     chords, last = [], dict.fromkeys((1, 2, 3, 4), 0)
+    names = [e[0] for e in entries]
     for i, ((symbol, key, start, spb, sec), nxt) in enumerate(zip(entries, [*entries[1:], None])):
         end = nxt[2] if nxt else starts[-1]
+        to = next((x for x in names[i + 1 :] if x != "N.C."), None)
+        row = {"symbol": symbol, "start": start, "key": key, "end": end}
+        row["landing"] = need(to).third if to else None
+        if symbol == "N.C.":
+            blank: dict[int, list] = {n: [] for n in (1, 2, 3, 4)}
+            bass = {"box": bpath[i], "tones": [], "walk": blank, "fill": None}
+            row |= {"scale": [], "box": path[i], "tones": [], "grips": [], "detours": blank}
+            chords.append(row | {"bass": bass})
+            continue
         frets = [f for _, f in boxes(entries[0][1])[path[i]]]
-        beats, tgt = (end - start) / spb, nxt[0] if nxt else symbol
-        opts = detours(symbol, nxt[0], beats, spb, key) if nxt else []
+        beats, tgt = (end - start) / spb, to or symbol
+        opts = detours(symbol, to, beats, spb, key) if to else []
         bf = [f for _, f in boxes(entries[0][1], open=BASS)[bpath[i]]]
         win, walks = (min(bf), max(bf)), {}
         for n in last:
@@ -53,12 +65,7 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
             last[n] = BASS[walks[n][-1][0]] + walks[n][-1][1]
         ends = nxt is None or nxt[4] != sec
         tail = place(fill(symbol, tgt, key, 0), win, last[1]) if ends and beats >= 2 else None
-        row = {
-            "symbol": symbol,
-            "start": start,
-            "key": key,
-            "end": end,
-            "landing": need(nxt[0]).third if nxt else None,
+        row |= {
             "scale": sorted(chord_scale(key, symbol)),
             "box": path[i],
             "tones": positions(need(symbol).pcs, min(frets), max(frets)),
@@ -77,3 +84,11 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
     bank = {x: [{"family": f, "frets": list(g)} for f, g in grips(x, key)] for x in sorted(alt)}
     bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
     return {"bars": bars_out, "chords": chords, "grip_bank": bank}
+
+
+def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:
+    raw = chart.read_bytes()
+    source = {"path": str(chart), "sha256": hashlib.sha256(raw).hexdigest()}
+    result = build(json.loads(raw), anchors, home) | {"source": source, "anchors": anchors}
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "map.json").write_text(json.dumps(result | {"status": "unconfirmed"}, indent=2))

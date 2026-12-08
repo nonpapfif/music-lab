@@ -165,7 +165,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
   <div class="panel neck pr">
     <div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbp"><div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i class="lg"></i>Landing</span></div>
       <div class="boxctl"><span class="lbl">Group</span><div class="seg" id="grp"><button data-g="0">Off</button><button data-g="0.5">½ bar</button><button data-g="1">1 bar</button><button data-g="2">2 bars</button><button data-g="4">4 bars</button></div></div>
-      <div class="boxctl" id="boxc"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div><span class="from" id="from"></span></div></div></div>
+      <div class="boxctl" id="boxc"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div></div></div></div>
     <div class="nk" id="nk"><svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div>
   </div>
   <div class="panel pc" id="nkp"><div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbc"></div></div><div class="nrow"><div class="nk" id="cnk"><svg id="cneck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div><div class="cards" id="cards"></div></div></div>
@@ -307,7 +307,7 @@ function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,
  const rg=DR??(loopOn&&ok?[LA,LB]:null);$('band').className='loopband'+(DR?' dr':'');$('band').style.cssText=rg&&rg[1]>T0&&rg[0]<T1?`left:${pct(Math.max(rg[0],T0))};width:${(Math.min(rg[1],T1)-Math.max(rg[0],T0))/W*100}%`:'display:none';
  const bk=boxAt(bi),bx=BOX[bk];put('boxsel',BOX.length,BOX.map((x,j)=>`<button data-b="${j}">${x.name}</button>`).join(''));
  $('boxsel').querySelectorAll('button').forEach(x=>{const j=+x.dataset.b;x.onclick=()=>setBox(j);x.classList.toggle('on',ONB.includes(j));x.classList.toggle('cur',j==bk);x.classList.toggle('nx',j==NB)});
- const st=[p,...Array.from({length:pe-p-1},(_,j)=>p+j+1).filter(k=>boxAt(k)!=boxAt(k-1))],nm=moveOn?B.findIndex((x,k)=>k>bi&&boxAt(k)!=bk):-1;NB=nm>0?boxAt(nm):-1;$('from').innerHTML=nm>0?`next <b>Box ${BOX[NB].name}</b> · bar ${B[nm].m}`:'';
+ const st=[p,...Array.from({length:pe-p-1},(_,j)=>p+j+1).filter(k=>boxAt(k)!=boxAt(k-1))],nm=moveOn?B.findIndex((x,k)=>k>bi&&boxAt(k)!=bk):-1;NB=nm>0?boxAt(nm):-1;
  put('boxrow',[p,bi,moveOn,fixed],'<span class="lbl tag">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
  $('grprow').classList.toggle('hid',!G);G&&put('grprow',[p,grp,gi],'<span class="lbl tag">Group</span>'+gs.filter(g=>g.end>T0&&g.start<T1).map(g=>`<div class="bx ${g==G?'cur':''}" data-t="${g.start}" style="left:calc(${pct(Math.max(g.start,T0))} + 1px);width:calc(${(Math.min(g.end,T1)-Math.max(g.start,T0))/W*100}% - 2px)">${g.line.map(([q])=>N[q]).filter((q,j,l)=>q!=l[j-1]).join(' → ')}${g.land!=null&&g.land!=g.line.at(-1)?.[0]?` <b>→ ${N[g.land]}</b>`:''}</div>`).join(''));
  pan('',bk,bx);

@@ -89,11 +89,11 @@ svg{display:block;width:100%;height:auto}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 select,input{-webkit-user-select:auto;user-select:auto}.amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}[data-ins=b] .gonly{display:none}
-[data-md=c] .lanes{order:1}[data-md=c] #alp,[data-md=c] #mpp,[data-md=c] .transport{order:2}
+#dtp.off .dv{opacity:.35}
 body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-[data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=s] .lanes,[data-md=p] .ps,[data-md=c] .ps{display:none}
+[data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=s] .lanes,[data-md=s] #dtp,[data-md=p] .ps,[data-md=c] .ps{display:none}
 .sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
-.pc{--vw:210px;--cx:calc(var(--vw) + (100% - var(--vw))*.26)}.carv{--k:.7;position:relative;height:calc(470px*var(--k));overflow:hidden}.dv{--k:.38}.car{position:absolute;left:var(--cx);top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
+.pc,#dtp{--vw:210px;--cx:calc(var(--vw) + (100% - var(--vw))*.26)}.carv{--k:.7;position:relative;height:calc(470px*var(--k));overflow:hidden}.dv{--k:.38}.car{position:absolute;left:var(--cx);top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
 .cc{flex:none;width:calc(360px*var(--k));display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
 .cc .sy{font-size:calc(84px*var(--k));font-weight:700;line-height:1}.cc svg{width:calc(320px*var(--k))}.ot .sy,.ot svg{opacity:.45}.cc small{font-size:10px;color:var(--ink4);text-transform:uppercase;letter-spacing:.1em}.cc small b{color:var(--tube);font-weight:600}
 .cc{--w:calc(360px*var(--k))}.cc[data-d="0"]{opacity:1;transform:none}
@@ -124,7 +124,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 #parts button.on b{color:var(--tube)}.sc{position:relative;overflow:auto;max-height:62vh;min-height:120px;background:var(--well);color:var(--ink1);border-radius:8px;padding:8px}.sc:empty{display:none}
 .at-cursor-bar{background:rgba(240,160,60,.22)}.at-cursor-beat{background:#c26b00;width:3px}.at-highlight *{fill:#c26b00;stroke:#c26b00}
 .nrow{display:flex;gap:8px;align-items:center}.nrow .nk{flex:1;min-width:0}.nrow .cards{flex:none}
-@media (min-width:701px) and (min-height:501px){.pc{--cx:calc(var(--vw) + (100% - var(--vw))*.34)}.carv{--k:.46;height:calc(380px*var(--k))}.dv{--k:.34}
+@media (min-width:701px) and (min-height:501px){.pc,#dtp{--cx:calc(var(--vw) + (100% - var(--vw))*.34)}.carv{--k:.46;height:calc(380px*var(--k))}.dv{--k:.34}
 .cc{--w:calc(600px*var(--k));width:var(--w);grid-template-columns:calc(250px*var(--k)) calc(320px*var(--k));justify-items:end;align-items:center}
 .cc .sy{grid-column:1;grid-row:1;font-size:calc(64px*var(--k));padding-right:calc(14px*var(--k));white-space:nowrap}.cc svg{grid-column:2;grid-row:1/3}.cc small{grid-column:1;grid-row:2;padding-right:calc(14px*var(--k))}}
 .blk[data-t]{cursor:pointer}.blk[data-t]:hover{filter:brightness(1.4)}
@@ -149,26 +149,25 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="next"><div class="lbl">Next</div><div class="chord" id="next"></div><div class="beats" id="beats"></div>
       <div class="land"><div class="pin" id="landpc"></div><div><div class="lbl" style="color:var(--ink2)">Land on beat 1</div><small id="landtxt"></small></div></div></div>
   </div>
+  <div class="panel pc gonly" id="chp">
+    <div class="hd"><span class="lbl">Comp</span><div class="seg" id="fam"><button data-f="" class="on">Auto</button><button data-f="triad">Triad</button><button data-f="funk">Funk</button><button data-f="drop2">4-note</button><button data-f="shell">Shell</button></div></div>
+    <div class="carv"><div class="vz"><div class="bn" id="bn"></div><span class="lbl" id="bm"></span><div class="grid" id="cgrid"></div><div class="seg" id="cpre"></div><span class="lbl" id="chg"></span></div><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
+  </div>
+  <div class="panel" id="dtp">
+    <div class="hd"><span class="lbl">Detour</span><div class="hc"><div class="seg" id="lvl"><button data-l="1"><b>1</b>Inside</button><button data-l="2" class="on"><b>2</b>Dominant</button><button data-l="3"><b>3</b>Color</button><button data-l="4"><b>4</b>Outside</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
+    <div class="carv dv gonly"><div class="vz"><span id="dm"></span><div class="pb"><i id="dp"></i></div></div><div class="car" id="dcar"></div></div>
+  </div>
   <div class="panel neck pr">
     <div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbp"><div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i class="lg"></i>Landing</span></div>
       <div class="boxctl"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div><span class="from" id="from"></span></div></div></div>
     <div class="nk" id="nk"><svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div>
   </div>
+  <div class="panel pc" id="nkp"><div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbc"></div></div><div class="nrow"><div class="nk" id="cnk"><svg id="cneck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div><div class="cards" id="cards"></div></div></div>
   <div class="panel lanes">
-    <div class="hd"><span class="lbl">Chart and detour</span>
-      <div class="hc"><div class="seg" id="lvl"><button data-l="1"><b>1</b>Inside</button><button data-l="2" class="on"><b>2</b>Dominant</button><button data-l="3"><b>3</b>Color</button><button data-l="4"><b>4</b>Outside</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
+    <div class="hd"><span class="lbl">Chart</span><div class="hc"></div></div>
     <div class="track" id="track"><div class="ruler" id="ruler"></div><div class="row" id="chart"></div><div class="row slim" id="boxrow"></div><div class="row" id="detour"></div><div class="loopband" id="band"></div><div class="head" id="head"></div></div>
     <div class="why" id="why"></div>
   </div>
-  <div class="panel pc gonly" id="chp">
-    <div class="hd"><span class="lbl">Comp</span><div class="seg" id="fam"><button data-f="" class="on">Auto</button><button data-f="triad">Triad</button><button data-f="funk">Funk</button><button data-f="drop2">4-note</button><button data-f="shell">Shell</button></div></div>
-    <div class="carv"><div class="vz"><div class="bn" id="bn"></div><span class="lbl" id="bm"></span><div class="grid" id="cgrid"></div><div class="seg" id="cpre"></div><span class="lbl" id="chg"></span></div><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
-  </div>
-  <div class="panel pc" id="dtp">
-    <div class="hd"><span class="lbl">Detour</span><div class="seg" id="clv"></div></div>
-    <div class="carv dv gonly"><div class="vz"><span id="dm"></span><div class="pb"><i id="dp"></i></div></div><div class="car" id="dcar"></div></div>
-  </div>
-  <div class="panel pc" id="nkp"><div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbc"></div></div><div class="nrow"><div class="nk" id="cnk"><svg id="cneck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div><div class="cards" id="cards"></div></div></div>
   <div class="panel pc gonly" id="alp"><div class="hd"><span class="lbl">All chords</span><div class="seg" id="ax"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="cards hid" id="all"></div></div>
   <div class="panel pc gonly" id="mpp"><div class="hd"><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="map" id="map"></div></div>
   <div class="panel ps" id="scp">
@@ -181,7 +180,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="scrub" id="scrub"><div class="tl" id="tl"></div><div class="ab" id="ab"></div><div class="sel" id="sel"></div><div class="ph" id="ph"></div></div>
     <div class="controls">
       <div class="ctl"><span class="lbl">Loop</span><div class="seg" id="loop"><button data-o="1" id="looplbl"></button><button data-o="0" class="on">Off</button></div></div>
-      <div class="ctl"><span class="lbl">Speed</span><div class="seg" id="speed"><button id="bm">−</button><button id="bv" title="Original tempo"></button><button id="bp">+</button></div></div>
+      <div class="ctl"><span class="lbl">BPM</span><div class="seg" id="speed"></div></div>
       <div class="ctl"><span class="lbl">Mix</span><div class="seg" id="mix"><button data-m="full">Full</button><button data-m="backing" class="on">No guitar</button><button data-m="backing-nobass" class="hid">No bass</button></div></div>
       <div class="ctl"><span class="lbl">Detour pad</span><div class="seg" id="pad"><button data-p="1">On</button><button data-p="0" class="on">Off</button></div></div>
       <div class="ctl"><span class="lbl">Sync</span><div class="seg"><button id="sm" aria-label="Sync earlier">−</button><button id="sv" aria-label="Reset sync"></button><button id="sp" aria-label="Sync later">+</button></div></div>
@@ -205,13 +204,13 @@ const au=document.getElementById('au');const $=id=>document.getElementById(id),m
 const post=(u,b)=>fetch(base+u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),lab=s=>S.labels?.[s]??s,LEN=()=>S.end||au.duration*speed||END;
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let INS=T[localStorage.getItem('ins')]?localStorage.getItem('ins'):'g',I=T[INS],LV=LVS[INS],BX,ST={g:{},b:{}},SG=[],S={},base='',DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,sbpm,bpm,SH,level=2,detOn=false,loopOn=false,LA=null,LB=null,DR=null,dg=0,padOn=false,lastI=-1,ctx,padv,MIX='backing',LW,CL,HT,OFF=localStorage.getItem('sync')==null?80:+localStorage.getItem('sync'),fam=null,rh='bk',SK,SQ,UQ,AQ,BP={};
+let INS=T[localStorage.getItem('ins')]?localStorage.getItem('ins'):'g',I=T[INS],LV=LVS[INS],BX,ST={g:{},b:{}},SG=[],S={},base='',DK,DQ,D,B,C,END,METER,BOX,taps=[],speed=1,sbpm,level=2,detOn=false,loopOn=false,LA=null,LB=null,DR=null,dg=0,padOn=false,lastI=-1,ctx,padv,MIX='backing',LW,CL,HT,OFF=localStorage.getItem('sync')==null?80:+localStorage.getItem('sync'),fam=null,rh='bk',SK,SQ,UQ,AQ,BP={};
 const ping=(x,y,r,c,o)=>`<g opacity="${o}" fill="none" stroke="${c}" stroke-width="1.6"><circle cx="${x}" cy="${y}" r="${r*.42}" fill="${c}" stroke="none"/>${[0,-.8].map(d=>`<circle class="ping" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
 const BPB=4,FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
 let moveOn=false,fixed=0,AUTO=[];const autoPlan=()=>{const n=BOX.length,P=2*(n-1);let k=fixed,run=0;AUTO=B.map((b,j)=>{if(j&&(b.section!=B[j-1].section||b.pass!=B[j-1].pass)){run=0;k++}else if(j&&run%4==0)k++;run++;const q=k%P;return q<n?q:P-q})},boxAt=bi=>moveOn?AUTO[bi]:fixed,saveBox=()=>{autoPlan();ST[INS]={fixed,move:moveOn};const v={...ST.g,bass:ST.b};post('/boxes',v).catch(e=>{if(!e.message.endsWith(' 403'))throw e;try{localStorage.setItem('boxes:'+base.slice(3),JSON.stringify(v))}catch{}})};
 function segs(id,f){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b));f(b)})}
-async function loadMap(){S=await get('/song.json');D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.length-1].end;BP={};sbpm=Math.round(B.map((b,j)=>240/(barEnd(j)-b.start)).sort((a,b)=>a-b)[B.length>>1]);bpm??=Math.round(sbpm*speed);$('bv').textContent=bpm+' BPM';
+async function loadMap(){S=await get('/song.json');D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.length-1].end;BP={};sbpm=Math.round(B.map((b,j)=>240/(barEnd(j)-b.start)).sort((a,b)=>a-b)[B.length>>1]);$('speed').innerHTML=[1,.9,.8,.7,.6].map(r=>`<button data-s="${r}" class="${r==speed?'on':''}">${Math.round(sbpm*r)}</button>`).join('');segs('speed',b=>b.dataset.s!=speed&&setSpeed(+b.dataset.s));
  METER=B.find(b=>b.chords.length).chords.reduce((s,c)=>s+c[1],0);
  const k=B[0].key,root=(pc(k)+(/m$/.test(k)?0:9))%12,mk=t=>{const o=t.open[0]%12,f0=[0,3,5,7,10].map(d=>((root+d-o)%12+12)%12||12),fr=t.b?f0.sort((x,y)=>x-y):f0.map((f,_,a)=>f<a[0]?f+12:f);return[...fr.map((f,j)=>[f,String(j+1)]),...fr.flatMap(f=>f<=6?[[f+12,'6']]:[]).slice(0,1)].map(([f,name])=>({lo:f-1,hi:name=='6'?t.f:f+3,name}))};
  BX={g:mk(T.g),b:mk(T.b)};BOX=BX[INS];$('mix').querySelector('[data-m="backing-nobass"]').classList.toggle('hid',!S.nobass);
@@ -290,7 +289,7 @@ function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,
  $('landpc').textContent=c.landing==null?'–':N[c.landing];$('landtxt').textContent=`3rd of ${nx.symbol}`;
  put('ruler',p,B.slice(p,pe).map((x,j)=>`<span class="${j?'':'sec'}" style="left:${pct(x.start)};width:${(barEnd(p+j)-x.start)/W*100}%">${j?x.m:lab(x.section)+' · '+x.m}</span>`).join(''));
  put('chart',[p,i],'<span class="lbl tag">Chart</span>'+vis.map(([x,j])=>`<div class="blk ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${x.symbol}</div>`).join(''));
- put('detour',[p,i,level],`<span class="lbl tag">Detour<br><span style="color:var(--tube)">${LV[level]}</span></span>`+vis.map(([x,j])=>{const d=dt(x)||I.b;return d?`<div class="blk dt ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${I.b?x.bass.walk[level].map(([s,f])=>pn(s,f)).join(' '):d.chords.map(z=>z[0]).join(' ')}</div>`:`<div class="blk dt none" style="${w(x)}">–</div>`}).join(''));
+ put('detour',[p,i,level,detOn],`<span class="lbl tag">Detour<br><span style="color:var(--tube)">${LV[level]}</span></span>`+vis.map(([x,j])=>{const d=detOn&&(dt(x)||I.b);return d?`<div class="blk dt ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${I.b?x.bass.walk[level].map(([s,f])=>pn(s,f)).join(' '):d.chords.map(z=>z[0]).join(' ')}</div>`:`<div class="blk dt none" style="${w(x)}">${detOn?'–':''}</div>`}).join(''));
  const d=dt(c);$('why').innerHTML=I.b?`Walk over <b>${c.symbol}</b>: <b>${c.bass.walk[level].map(([s,f])=>pn(s,f)).join(' ')}</b>${c.bass.fill?` · fill <b>${c.bass.fill.map(([s,f])=>pn(s,f)).join(' ')}</b>`:''}, then ${nx.symbol}`:d?`Over <b>${c.symbol}</b> play <b>${d.chords.map(z=>z[0]).join(' → ')}</b>, then resolve to ${nx.symbol} · ${MT[d.method]}`:`No ${LV[level].toLowerCase()} detour fits ${c.symbol} → ${nx.symbol}. Stay on the chart.`;
  $('head').style.left=pct(Math.min(Math.max(t,T0),T1));const L=LEN(),f=Math.min(1,t/L)*100,sg=SG.findLastIndex(g=>g.s<=t);$('fill').style.width=f+'%';$('ph').style.left=f+'%';$('clock').textContent=fmt(t);
  $('tl').querySelectorAll('.sg').forEach((e,k)=>e.classList.toggle('cur',k==sg));
@@ -303,15 +302,15 @@ function draw(){const nw=now(),t=vt(nw),i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,
  const st=[p,...Array.from({length:pe-p-1},(_,j)=>p+j+1).filter(k=>boxAt(k)!=boxAt(k-1))],nm=moveOn?B.findIndex((x,k)=>k>bi&&boxAt(k)!=bk):-1;$('from').innerHTML=`frets ${bx.lo}–${bx.hi} · <b>${moveOn?'auto':'fixed'}</b>`+(nm>0?` · next move bar ${B[nm].m}`:'');
  put('boxrow',[p,bi,moveOn,fixed],'<span class="lbl tag">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
  pan('',bk,bx);
- ['detour','lvl','why'].forEach(x=>$(x).classList.toggle('hid',!detOn));
+ $('why').classList.toggle('hid',!detOn);$('dtp').classList.toggle('off',!detOn);
  const nw2=cv('neck');put('neck',[i,bk,level,detOn,INS,I.b&&detOn&&stepOf(c,t),nw2],neck(c,bx,null,null,0,null,1,I.b&&detOn?bwalk(c,nx,t,bx):null,nw2));
  const pi=idx(C,nw),pk=C[pi],pd=dt(pk);if(pi!=lastI){lastI=pi;if(playing()&&padOn&&detOn&&pd&&!I.b)pad(pd.chords.map(([y,k])=>[y,k*(pk.end-pk.start)/pd.chords.reduce((a,x)=>a+x[1],0)/speed]))}
  if(!playing())stopPad();
  $('cpre').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r==rh));
- if($('app').dataset.md=='c')I.b?bcomp(i,bk,bx,c,nx,t):chords(i,bi,c,t);if($('app').dataset.md=='s')SC??=score();SA?.on&&UT!=t&&(UT=t,SA.api.player.output.updatePosition(t*1e3));
+ if($('app').dataset.md=='c')I.b?bcomp(i,bk,bx,c,nx,t):chords(i,bi,c,t);else if($('app').dataset.md=='p'&&!I.b)chords(i,bi,c,t);if($('app').dataset.md=='s')SC??=score();SA?.on&&UT!=t&&(UT=t,SA.api.player.output.updatePosition(t*1e3));
  if(!LW&&!au.paused&&nw>=L){au.pause();seek(loopOn&&ok?LA:0)}else if(loopOn&&ok&&!LW&&!au.paused&&nw>=LB)seek(LA);
  loopStep()}
-const cv=id=>{const w=matchMedia('(max-width:700px),(max-height:500px)').matches?900:1300;$(id).setAttribute('viewBox',`0 0 ${w} ${56+24*(I.n-1)}`);return w},pan=(p,bk,bx)=>{const w=$(p+'neck').viewBox.baseVal.width;chg(p+'nb',bk+$('app').dataset.md+w)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*((w-52)/I.f))*$(p+'neck').clientWidth/w-24)},cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl','clv'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==level))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
+const cv=id=>{const w=matchMedia('(max-width:700px),(max-height:500px)').matches?900:1300;$(id).setAttribute('viewBox',`0 0 ${w} ${56+24*(I.n-1)}`);return w},pan=(p,bk,bx)=>{const w=$(p+'neck').viewBox.baseVal.width;chg(p+'nb',bk+$('app').dataset.md+w)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*((w-52)/I.f))*$(p+'neck').clientWidth/w-24)},cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==level))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
 function chords(i,bi,c,t){const b=B[bi],bd=barEnd(bi)-b.start,spb=bd/BPB,bt=Math.min(BPB-1,Math.floor((t-b.start)/spb)),k=[moveOn,fixed,fam,C.length,END].join(),kd=k+level;
  if(k!=SK){SK=k;let p;SQ=C.map((x,j)=>p=pick(rank(x,boxOf(j),p)));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>pick(rank(C[j],boxOf(j),null)));
   $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}"><span class="sy">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
@@ -332,7 +331,7 @@ function zoom(d){Z=d?Math.min(1.6,Math.max(.6,Math.round((Z+d)*10)/10)):1;fit();
 let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(1.76,Math.max(.88,Math.min(innerWidth/1455,innerHeight/1040)));$('app').style.zoom=Z*A};addEventListener('resize',fit);zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
 function setIns(k,init){if(!init)ST[INS]={fixed,move:moveOn};INS=k;I=T[k];LV=LVS[k];fixed=Math.min(ST[k].fixed,BX[k].length-1);moveOn=ST[k].move;BOX=BX[k];autoPlan();localStorage.setItem('ins',k);$('app').dataset.ins=k;
  $('ins').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.i==k));$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));
- ['lvl','clv'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.lastChild.textContent=LV[x.dataset.l]));
+ ['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.lastChild.textContent=LV[x.dataset.l]));
  Object.keys(memo).forEach(m=>delete memo[m]);SK=DK=0;TP?.(k);
  const m=$('mix').querySelector(`[data-m="${k=='b'&&S.nobass?'backing-nobass':'backing'}"]`);if(!init||k=='b')m.click()}
 const AC=()=>ctx??=new AudioContext(),lat=()=>(ctx.outputLatency||0)+(ctx.baseLatency||0),hd=()=>ctx.currentTime-lat(),on=()=>LW&&hd()>=LW.w,loopOk=()=>loopOn&&LA!=null&&LB!=null&&LA<LB,playing=()=>!!LW||!au.paused,at=()=>au.currentTime*speed,setAt=t=>au.currentTime=t/speed,
@@ -352,7 +351,7 @@ const AC=()=>ctx??=new AudioContext(),lat=()=>(ctx.outputLatency||0)+(ctx.baseLa
   if(CL.b&&!LW&&!au.paused){const t=at();if(t>=LA&&t<LB)startW(t+(.03+lat())*speed,.03+lat());else if(t<LA&&(LA-t)/speed<.12+lat())startW(LA,(LA-t)/speed)}},
  setOff=v=>{OFF=Math.max(-300,Math.min(300,v));localStorage.setItem('sync',OFF);$('sv').textContent=(OFF>0?'+':'')+OFF+' ms'};
 function setBox(k){fixed=k;saveBox()}
-let dflt=1;segs('mode',b=>{$('app').dataset.md=b.dataset.md;dflt||localStorage.setItem('md',b.dataset.md);$(b.dataset.md=='c'?'fbc':'fbp').append(document.querySelector('.boxctl'))});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=$('dtp').onclick=$('alp').onclick=$('mpp').onclick=$('track').onclick=e=>{const b=e.target.closest('[data-t]');if(dg)dg=0;else if(b)seek(+b.dataset.t+.001)};$('clv').innerHTML=$('lvl').innerHTML;$('cpre').innerHTML='<button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button>';segs('cpre',b=>rh=b.dataset.r);['lvl','clv'].forEach(id=>segs(id,b=>{level=+b.dataset.l;sync()}));segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('fam',b=>fam=b.dataset.f||null);const setBpm=n=>{bpm=Math.max(Math.ceil(sbpm/2),Math.min(sbpm,Math.round(n)));$('bv').textContent=bpm+' BPM';clearTimeout(SH);SH=setTimeout(()=>{const v=bpm==sbpm?1:+(bpm/sbpm).toFixed(3);v!=speed&&setSpeed(v)},600)};$('bm').onclick=()=>setBpm(bpm-1);$('bp').onclick=()=>setBpm(bpm+1);$('bv').onclick=()=>setBpm(sbpm);;segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+let dflt=1;segs('mode',b=>{$('app').dataset.md=b.dataset.md;dflt||localStorage.setItem('md',b.dataset.md);$(b.dataset.md=='c'?'fbc':'fbp').append(document.querySelector('.boxctl'))});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=$('dtp').onclick=$('alp').onclick=$('mpp').onclick=$('track').onclick=e=>{const b=e.target.closest('[data-t]');if(dg)dg=0;else if(b)seek(+b.dataset.t+.001)};$('cpre').innerHTML='<button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button>';segs('cpre',b=>rh=b.dataset.r);segs('lvl',b=>{level=+b.dataset.l;sync()});segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('fam',b=>fam=b.dataset.f||null);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('ins',b=>setIns(b.dataset.i));$('scrub').onmousedown=$('track').onmousedown=e=>e.preventDefault();segs('mix',b=>{const t=now(),p=playing();MIX=b.dataset.m;stopW();reload(t,p)});
 const loopTxt=ok=>{const f=t=>B[idx(B,t+1e-6)],g=t=>B[idx(B,t-1e-6)];if(LA==null&&LB==null)return'A – → B –';if(!ok)return`A ${LA==null?'–':'m'+f(LA).m} → B ${LB==null?'–':'m'+g(LB).m}`;const a=f(LA),b=g(LB);return lab(a.section)!=lab(b.section)?`${lab(a.section)} → ${lab(b.section)}`:`m${a.m} → m${b.m}`},
 clr=e=>{e.preventDefault();if(e.pointerType!='touch'){LA=LB=null;loopOn=false}},
@@ -380,7 +379,7 @@ let SC,SA,UT,TP;
 async function score(){const r=await fetch(base+'/score.atex');if(!r.ok)return $('scmsg').textContent='No tab for this song';
  await new Promise(ok=>document.head.append(Object.assign(document.createElement('script'),{src:'/vendor/alphatab/alphaTab.min.js',onload:ok})));
  const a=alphaTab,api=new a.AlphaTabApi($('sc'),{core:{fontDirectory:'/vendor/alphatab/font/',useWorkers:false},display:{layoutMode:a.LayoutMode.Horizontal,resources:{staffLineColor:'#4a4640',barSeparatorColor:'#6b665f',barNumberColor:'#f0a03c',mainGlyphColor:'#f4f0e9',secondaryGlyphColor:'#a39e96',scoreInfoColor:'#f4f0e9'}},player:{playerMode:a.PlayerMode.EnabledExternalMedia,enableCursor:true,enableElementHighlighting:true,scrollElement:$('sc')}});
- api.player.output.handler={get backingTrackDuration(){return au.duration*speed*1e3},get playbackRate(){return speed},set playbackRate(v){setBpm(v*sbpm)},get masterVolume(){return au.volume},set masterVolume(v){au.volume=v},seekTo:ms=>seek(ms/1e3),play:go,pause:halt};
+ api.player.output.handler={get backingTrackDuration(){return au.duration*speed*1e3},get playbackRate(){return speed},set playbackRate(v){setSpeed(v)},get masterVolume(){return au.volume},set masterVolume(v){au.volume=v},seekTo:ms=>seek(ms/1e3),play:go,pause:halt};
  const tx=await r.text(),tr=[...tx.matchAll(/\\track "([^"]*)"/g)].map(m=>m[1]),bi=tr.indexOf('Bass'),off=new Set(),pick=k=>{off.clear();if(k=='b'&&bi>=0)tr.forEach((_,i)=>i!=bi&&off.add(i))},show=()=>api.renderTracks(api.score.tracks.filter(t=>!off.has(t.index)));
  api.scoreLoaded.on(sc=>{$('parts').innerHTML=sc.tracks.map(t=>`<button class="${off.has(t.index)?'':'on'}" data-i="${t.index}">${t.name}</button>`).join('')});
  $('parts').onclick=e=>{const b=e.target.closest('[data-i]'),i=+b?.dataset.i;if(!b||(!off.has(i)&&off.size+1>=api.score.tracks.length))return;off.has(i)?off.delete(i):off.add(i);b.classList.toggle('on',!off.has(i));show()};

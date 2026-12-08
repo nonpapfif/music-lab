@@ -58,3 +58,13 @@ Imported from the prior instrument map. Confidence below follows that map. See t
 - Package: [rehearsal](/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/kenshi-yonezu-kanden/rehearsal); [evidence](/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/kenshi-yonezu-kanden/rehearsal/evidence.md).
 - Stage results: arrangement=complete; dsp=complete; guitar_fx=complete; guitar_tone=complete; harmony=complete; key=complete; notes=complete; recording=complete; refined_sections=complete; sections=complete; separation=complete; synth_tone=unconfirmed; vocal_fx=complete.
 - Open questions: source musical boundaries, beat and chord labels, separated instrument presence/bleed, pitch and fingering accuracy, live switching and tone fit. See the package checklist.
+
+## Improvisation practice map candidate (2026-12-08)
+
+- Chord source: purchased band score PDF (SHA-256 `5500bb665268c6ccb2ce28b409b7fba4dcb87717e07312947df823a9ce5954b9`), user-supplied, kept outside Git. Page renders and readings: `/Volumes/external/music/improv/kenshi-yonezu-kanden/`.
+- Reading: Claude Sonnet (Claude Code subagent) read pages 2-17 (66 printed measures, 18 marked doubtful); a parallel Claude Haiku reading stopped after 14 measures and was not used. Both reported a 4-sharp key signature; Claude Opus 5.5 checked a crop and found 5 sharps (G# minor). Tempo mark: quarter = 103.
+- Chart: `chart.json` (SHA-256 `6cad1243f3a77a59f8216ccc1e1dc64ae6fb2df2de563ceb0726dc4fbd2d9b91`), unfolded by Claude Opus 5.5 to 113 performed bars (verse repeat m6-m40, E/F section repeats). Unresolved: the form spans about 263.5 s against 292.7 s of audio; m13 "2x(F#7(#9))" meaning.
+- Alignment: candidate anchors only (bar 1 at 0.247 s, 103 BPM), from the machine first downbeat and the drum fill on beat 4 at about 2.0 s. Not tapped or listened to.
+- Map: `map-v1/map.json` (SHA-256 `7565a598ff33f7671410df11d6e9dfca15d1b6aaff93be9354e51595e8b5493b`) and `map-v1/backing.flac` (all stems except guitar, SHA-256 `200e37bdd72e92f9e543f3c4d86d37df894b5156e43f410930308cb131a46cd9`), built by `python -m improv build` from base commit `ff5953d` plus uncommitted improv changes.
+- Theory engine review: Claude Fable read-only review; its ten findings were fixed with tests. Detours are rule-based suggestions, not listening-verified.
+- Confidence: chords medium (single model reading, key corrected); timing low. Reviewer: pending. Human listening: not verified.

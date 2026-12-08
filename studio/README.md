@@ -99,6 +99,7 @@ recognition, and it does not make unreviewed note candidates performance-ready.
 | Prepare, inspect, or resume a Music Copy run | `./mcopy run "Artist - Song" --input /path/to/mix.flac --stages source analysis`. See [Music Copy setup](docs/music-copy.md) for its separate Python, model assets, and saved runs. |
 | Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
 | Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
+| Build an improvisation practice map | `uv run --locked --no-dev python -m improv build chart.json anchors.json out --stems /path/to/stems/manifest.json`. `chart.json` lists bars in performed order (`m`, `section`, `key`, `chords` as `[symbol, beat]`); `anchors.json` maps performed bars to seconds. Writes `out/map.json` (per-chord time, scale, pentatonic box, chord tones, landing note, reharmonization detours by level) and `out/backing.flac` (all stems except guitar). Keep score-derived charts outside Git. Tests: `pytest tests/test_improv.py`. |
 
 On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
 directories.

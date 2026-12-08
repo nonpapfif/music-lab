@@ -1,0 +1,130 @@
+import re
+from collections import namedtuple
+from itertools import permutations
+
+NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+OPEN = (40, 45, 50, 55, 59, 64)
+SHAPE = {"": [0, 4, 7], "maj": [0, 4, 7], "m": [0, 3, 7], "-": [0, 3, 7], "dim": [0, 3, 6]}
+SHAPE |= {"7": [0, 4, 7, 10], "m7": [0, 3, 7, 10], "M7": [0, 4, 7, 11], "maj7": [0, 4, 7, 11]}
+SHAPE["add9"] = [0, 2, 4, 7]
+ALTER = {"9": 2, "b9": 1, "#9": 3, "11": 5, "#11": 6, "13": 9, "b5": 6, "#5": 8, "b13": 8, "M7": 11}
+MAJOR = ((2, "m7"), (4, "m7"), (5, "maj7"), (7, "7"), (9, "m7"), (11, "m7(b5)"))
+MIXO = ((2, "m7"), (4, "m7(b5)"), (5, "maj7"), (7, "m7"), (9, "m7"), (10, "maj7"))
+MINOR = ((2, "m7(b5)"), (3, "maj7"), (5, "m7"), (7, "m7"), (8, "maj7"), (10, "7"))
+
+
+Chord = namedtuple("Chord", "root bass third pcs guide")
+Detour = namedtuple("Detour", "method level chords score")
+
+
+def pc(name: str) -> int:
+    return (NAMES.index(name[0]) + name[1:].count("#") - name[1:].count("b")) % 12
+
+
+def parse(symbol: str) -> Chord | None:
+    return None if symbol == "N.C." else need(symbol)
+
+
+def need(symbol: str) -> Chord:
+    if not (m := re.fullmatch(r"([A-G][#b]?)(\w*?)(?:\(([^)]*)\))?(?:/([A-G][#b]?))?", symbol)):
+        raise ValueError(f"Unknown chord symbol: {symbol}")
+    name, form, inner, bass = m.groups()
+    ivs = set(SHAPE[form])
+    third = min(ivs & {3, 4})
+    for a in filter(None, (inner or "").split(",")):
+        ivs -= {10} if a == "M7" else {7} if a in ("b5", "#5", "b13") else set()
+        ivs.add(ALTER[a])
+    root = pc(name)
+    guide = {third} | ((ivs & {10, 11}) or {0})
+    pcs, tones = (frozenset((root + i) % 12 for i in x) for x in (ivs, guide))
+    return Chord(root, pc(bass) if bass else root, (root + third) % 12, pcs, tones)
+
+
+def scale(key: str) -> frozenset[int]:
+    steps = (0, 2, 3, 5, 7, 8, 10) if key.endswith("m") else (0, 2, 4, 5, 7, 9, 11)
+    return frozenset((pc(key.rstrip("m")) + s) % 12 for s in steps)
+
+
+def chord_scale(key: str, symbol: str) -> frozenset[int]:
+    chord = need(symbol)
+    notes, r = scale(key), chord.root
+    drop = set()
+    for p in chord.pcs - notes:
+        drop.add((p + 1) % 12)
+        if (p - r) % 12 in (4, 11) or (p == r and (r + 10) % 12 in chord.pcs):
+            drop.add((p - 1) % 12)
+    return frozenset((notes - drop) | chord.pcs)
+
+
+def positions(pcs: frozenset[int], lo: int, hi: int) -> list[tuple[int, int]]:
+    return [(s, f) for s in range(6) for f in range(lo, hi + 1) if (OPEN[s] + f) % 12 in pcs]
+
+
+def boxes(key: str) -> list[list[tuple[int, int]]]:
+    root = pc(key.rstrip("m")) + (0 if key.endswith("m") else 9)
+    degrees = [(root + i) % 12 for i in (0, 3, 5, 7, 10)]
+    spans = [range(lo - 1, lo + 4) for lo in ((d - OPEN[0]) % 12 or 12 for d in degrees)]
+    cols = [[[g for g in sp if (o + g) % 12 in degrees][:2] for o in OPEN] for sp in spans]
+    return [[(s, f) for s, fs in enumerate(col) for f in fs] for col in cols]
+
+
+def block_path(key: str, home: int, chords: list[str]) -> list[int]:
+    frets = [[f for _, f in b] for b in boxes(key)]
+    cov = [{(o + f) % 12 for o in OPEN for f in range(min(fs), max(fs) + 1)} for fs in frets]
+    k, path = min(range(5), key=lambda j: abs(min(frets[j]) - home)), []
+    for symbol in chords:
+        guide = need(symbol).guide
+        if not guide <= cov[k]:
+            k = min((j for j in range(5) if guide <= cov[j]), key=lambda j: abs(j - k), default=k)
+        path.append(k)
+    return path
+
+
+def detours(current: str, target: str, beats: float, spb: float, key: str = "") -> list[Detour]:
+    beats = round(beats, 6)
+    cur, tgt = need(current), need(target)
+    t, minor = tgt.root, (tgt.third - tgt.root) % 12 == 3
+    half = minor and (t + 6) % 12 in tgt.pcs
+    if half and len(tgt.pcs) == 3:
+        return []
+    dom = not minor and (t + 10) % 12 in tgt.pcs
+    minlen = 4 if 2 * spb < 0.9 else 2
+    n = int(beats // minlen)
+    rel = (t + 3, "m" if half else "maj7") if minor else (t - 3, "m7")
+    table = MINOR if minor else MIXO if dom else MAJOR
+    modes = [(t + i, q) for i, q in table if (t + i - rel[0]) % 12]
+    if key and tgt.pcs <= scale(key):
+        modes = [c for c in modes if need(NAMES[c[0] % 12] + c[1]).pcs <= scale(key)]
+    shared = {c: len(need(NAMES[c[0] % 12] + c[1]).pcs & tgt.pcs) for c in modes}
+    dia = max(modes, key=lambda c: (shared[c], -c[0]), default=None)
+    side = ("m7(b5)" if half else "m7") if minor else "maj7"
+    plans = [
+        ("diatonic", 1, 1, [dia] if dia and shared[dia] > 1 else []),
+        ("relative", 1, 1, [rel]),
+        ("secondary", 2, 5, [(t + 7, "7")]),
+        ("ii-V", 2, 5, [(t + 2, "m7(b5)" if minor else "m7"), (t + 7, "7")]),
+        ("tritone", 3, 4, [(t + 1, "7")]),
+        ("backdoor", 3, 4, [] if minor else [(t + 5, "m7"), (t + 10, "7")]),
+        ("side-slip", 4, 2, [] if dom else [(t + 1, side)]),
+        ("fourths", 4, 3, [(t + 7 - 5 * j, "7") for j in reversed(range(n))] * (n > 1)),
+    ]
+    found = []
+    for method, level, weight, pairs in plans:
+        names = [NAMES[r % 12] + q for r, q in pairs]
+        chords = [need(c) for c in names]
+        same = all(c.root == cur.root and c.pcs <= cur.pcs for c in chords)
+        if same or beats < minlen * len(pairs):
+            continue
+        each = beats / len(pairs)
+        near = [
+            p not in cur.pcs and any((p + d) % 12 in cur.pcs for d in (-1, 1))
+            for c in chords
+            for p in c.pcs
+        ]
+        voice = min(
+            sum(abs((a - b + 6) % 12 - 6) for a, b in zip(sorted(chords[-1].guide), perm))
+            for perm in permutations(sorted(tgt.guide))
+        )
+        score = 2 * weight - 0.5 * each * sum(near) - 0.25 * voice
+        found.append(Detour(method, level, [(c, each) for c in names], score))
+    return sorted(found, key=lambda d: -d.score)

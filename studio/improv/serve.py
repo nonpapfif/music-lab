@@ -40,7 +40,20 @@ def stretched(src: Path, folder: Path, mix: str, speed: float) -> Path:
         out.parent.mkdir(exist_ok=True)
         tmp = out.with_name(f".{os.getpid()}-{threading.get_ident()}-{out.name}")
         tempo = f"atempo={speed}" if speed >= 0.5 else f"atempo=0.5,atempo={speed / 0.5}"
-        args = ["-v", "error", "-y", "-i", str(src), "-af", tempo, "-f", "flac", str(tmp)]
+        args = [
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(src),
+            "-af",
+            tempo,
+            "-sample_fmt",
+            "s16",
+            "-f",
+            "flac",
+            str(tmp),
+        ]
         try:
             subprocess.run(
                 [imageio_ffmpeg.get_ffmpeg_exe(), *args], capture_output=True, check=True

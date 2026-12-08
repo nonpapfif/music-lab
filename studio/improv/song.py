@@ -12,6 +12,7 @@ from improv.theory import (
     detours,
     fill,
     grips,
+    group,
     need,
     place,
     positions,
@@ -30,6 +31,31 @@ def backing(paths: dict[str, Path], out: Path, skip: str = "guitar") -> None:
     reads = [sf.read(p) for name, p in paths.items() if name != skip]
     subtype = "DOUBLE" if out.suffix == ".wav" else "PCM_24"
     sf.write(out, sum(d for d, _ in reads), reads[0][1], subtype=subtype)
+
+
+def grouped(
+    bars: list[dict], chords: list[dict], starts: list[float], size: int, beats: int
+) -> list[dict]:
+    out, i = [], 0
+    while i < len(bars):
+        sec = (bars[i]["section"], bars[i].get("pass"))
+        j = i + 1
+        while j < min(i + size, len(bars)) and (bars[j]["section"], bars[j].get("pass")) == sec:
+            j += 1
+        t0, t1 = starts[i], starts[j]
+        spb = (t1 - t0) / sum(b.get("meter", beats) for b in bars[i:j])
+        inside = [c for c in chords if c["end"] > t0 + 1e-6 and c["start"] < t1 - 1e-6]
+        pairs = [(c["symbol"], (min(c["end"], t1) - max(c["start"], t0)) / spb) for c in inside]
+        after = next((c["symbol"] for c in chords if c["start"] >= t1 - 1e-6), None)
+        found = group(pairs, bars[i]["key"], after)
+        line = [[p, t0 + o * spb] for p, o in found.pop("line")]
+        out.append(
+            {"start": t0, "end": t1, "bars": [bars[i]["m"], bars[j - 1]["m"]]}
+            | found
+            | {"line": line}
+        )
+        i = j
+    return out
 
 
 def build(chart: dict, anchors: list, home: int = 4) -> dict:
@@ -83,7 +109,8 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
     alt = {x for c in chords for v in c["detours"].values() for d in v for x, _ in d["chords"]}
     bank = {x: [{"family": f, "frets": list(g)} for f, g in grips(x, key)] for x in sorted(alt)}
     bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
-    return {"bars": bars_out, "chords": chords, "grip_bank": bank}
+    groups = {str(n): grouped(bars, chords, starts, n, chart["meter"]) for n in (1, 2, 4)}
+    return {"bars": bars_out, "chords": chords, "grip_bank": bank, "groups": groups}
 
 
 def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:

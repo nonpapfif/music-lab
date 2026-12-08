@@ -62,6 +62,59 @@ def chord_scale(key: str, symbol: str) -> frozenset[int]:
     return frozenset((notes - drop) | chord.pcs)
 
 
+def group(chords: list[tuple[str, float]], key: str, target: str | None) -> dict:
+    live = [(s, b) for s, b in chords if s != "N.C."]
+    tot = sum(b for _, b in live)
+    cs = [need(s) for s, _ in live]
+    scales = [chord_scale(key, s) for s, _ in live]
+
+    def share(pcs: list[frozenset[int]], p: int) -> float:
+        return sum(b for (_, b), x in zip(live, pcs) if p in x) / (tot or 1)
+
+    safe = frozenset.intersection(*scales) if live else frozenset()
+    if len(safe) < 4:
+        safe = frozenset(p for p in range(12) if live and share(scales, p) >= 0.75)
+    tones = [c.pcs for c in cs]
+    anchors = sorted((p for p in safe if share(tones, p) >= 0.5), key=lambda p: -share(tones, p))
+
+    def dist(a: int, b: int) -> int:
+        return min((a - b) % 12, (b - a) % 12)
+
+    def bias(c: Chord, p: int) -> float:
+        return 0 if p == c.third else 1e-3
+
+    best: dict[int, tuple[float, list[int]]] = {}
+    for n, c in enumerate(cs):
+        opts = sorted(c.guide or c.pcs)
+        if n == 0:
+            best = {p: (bias(c, p), [p]) for p in opts}
+            continue
+        best = {
+            p: (v + dist(q, p) + bias(c, p), path + [p])
+            for p in opts
+            for q, (v, path) in [min(best.items(), key=lambda kv: kv[1][0] + dist(kv[0], p))]
+        }
+    goal = need(target) if target and target != "N.C." else None
+    tg = sorted(goal.guide or goal.pcs) if goal else []
+    path = (
+        min(best.values(), key=lambda x: x[0] + min((dist(x[1][-1], g) for g in tg), default=0))[1]
+        if best
+        else []
+    )
+    land = (
+        min(tg, key=lambda g: (dist(path[-1], g), g != goal.third), default=None)
+        if goal and path
+        else None
+    )
+    beat, line = 0.0, []
+    names = iter(path)
+    for s, b in chords:
+        if s != "N.C.":
+            line.append((next(names), round(beat, 6)))
+        beat += b
+    return {"safe": sorted(safe), "anchors": anchors, "line": line, "land": land}
+
+
 def positions(
     pcs: frozenset[int], lo: int, hi: int, open: tuple[int, ...] = OPEN
 ) -> list[tuple[int, int]]:

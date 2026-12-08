@@ -90,6 +90,8 @@ svg{display:block;width:100%;height:auto}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 select,input{-webkit-user-select:auto;user-select:auto}.amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}[data-ins=b] .gonly{display:none}
+#alp:not(.ov),#mpp:not(.ov){display:none!important}#scrim{position:fixed;inset:0;z-index:59;background:rgba(8,7,6,.62);backdrop-filter:blur(3px)}
+.ov{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1200px,calc(92vw / var(--z,1)));max-height:calc(86vh / var(--z,1));overflow:auto;box-shadow:0 24px 80px rgba(0,0,0,.6)}.ov .map.open{max-height:none}.ov>.hd{position:sticky;top:-8px;z-index:2;margin:-8px -12px 0;padding:8px 12px;background:var(--cab)}
 #dtp.off .dv{opacity:.35}[data-md=p] #dtp .carv{display:none}[data-md=c] #why{display:none}
 body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 [data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=s] .lanes,[data-md=s] #dtp,[data-md=p] .ps,[data-md=c] .ps{display:none}
@@ -104,7 +106,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 .vz{position:absolute;z-index:1;left:0;top:0;bottom:0;width:var(--vw);background:var(--cab);display:grid;gap:8px;align-content:center;justify-items:start}
 .bn{display:flex;gap:12px;font:700 44px/1 'Barlow Condensed',sans-serif}.bn span{color:var(--ink4)}.bn .on{color:var(--tube)}
 .vz .grid{min-width:0;gap:3px;width:100%}.vz .grid i{height:18px}.vz b{color:var(--tube);font-weight:600}
-.vz #dm{font-size:13px;color:var(--ink3)}.pb{height:6px;border-radius:3px;background:var(--grille);width:100%}.pb i{display:block;height:100%;border-radius:3px;background:var(--tube)}
+.vz #dm{font-size:13px;color:var(--ink3)}#dm b{font-family:'Barlow Condensed',sans-serif;font-size:44px;font-weight:700;line-height:1}.pb{height:6px;border-radius:3px;background:var(--grille);width:100%}.pb i{display:block;height:100%;border-radius:3px;background:var(--tube)}
 #cbeats{margin:0 0 0 calc(var(--cx) - 112px);width:224px}.vz .seg{flex-wrap:wrap}[data-ins=g] #cards{display:none}
 .map{display:grid;gap:6px}.map.open{max-height:460px;overflow:auto}.map:not(.open){display:none}
 .mr{display:flex;gap:10px}.mr>.lbl{flex:none;width:72px;padding-top:6px;white-space:nowrap}.mb{display:flex;flex-wrap:wrap;gap:4px;flex:1}
@@ -151,7 +153,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
       <div class="land"><div class="pin" id="landpc"></div><div><div class="lbl" style="color:var(--ink2)">Land on beat 1</div><small id="landtxt"></small></div></div></div>
   </div>
   <div class="panel pc gonly" id="chp">
-    <div class="hd"><span class="lbl">Comp</span><div class="seg" id="fam"><button data-f="" class="on">Auto</button><button data-f="triad">Triad</button><button data-f="funk">Funk</button><button data-f="drop2">4-note</button><button data-f="shell">Shell</button></div></div>
+    <div class="hd"><span class="lbl">Comp</span><div class="hc"><div class="seg" id="ovb"><button data-o="alp">All chords</button><button data-o="mpp">Chord map</button></div><div class="seg" id="fam"><button data-f="" class="on">Auto</button><button data-f="triad">Triad</button><button data-f="funk">Funk</button><button data-f="drop2">4-note</button><button data-f="shell">Shell</button></div></div></div>
     <div class="carv"><div class="vz"><div class="bn" id="bn"></div><span class="lbl" id="bm"></span><div class="grid" id="cgrid"></div><div class="seg" id="cpre"></div><span class="lbl" id="chg"></span></div><div class="car" id="car"></div></div><div class="beats" id="cbeats"></div>
   </div>
   <div class="panel" id="dtp">
@@ -169,8 +171,9 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="hd"><span class="lbl">Chart</span><div class="hc"></div></div>
     <div class="track" id="track"><div class="ruler" id="ruler"></div><div class="row" id="chart"></div><div class="row slim" id="boxrow"></div><div class="row" id="detour"></div><div class="loopband" id="band"></div><div class="head" id="head"></div></div>
   </div>
-  <div class="panel pc gonly" id="alp"><div class="hd"><span class="lbl">All chords</span><div class="seg" id="ax"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="cards hid" id="all"></div></div>
-  <div class="panel pc gonly" id="mpp"><div class="hd"><span class="lbl">Chord map</span><div class="seg" id="mx"><button data-e="1">Expand</button><button data-e="0" class="on">Collapse</button></div></div><div class="map" id="map"></div></div>
+  <div class="panel pc gonly" id="alp"><div class="hd"><span class="lbl">All chords</span><div class="seg"><button data-close>Close</button></div></div><div class="cards" id="all"></div></div>
+  <div class="panel pc gonly" id="mpp"><div class="hd"><span class="lbl">Chord map</span><div class="seg"><button data-close>Close</button></div></div><div class="map open" id="map"></div></div>
+  <div class="hid" id="scrim"></div>
   <div class="panel ps" id="scp">
     <div class="hd"><span class="lbl">Tab</span><div class="hc"><span class="from" id="scmsg"></span><div class="seg" id="parts"></div></div></div>
     <div class="sc" id="sc"></div>
@@ -325,11 +328,11 @@ function chords(i,bi,c,t){const b=B[bi],bd=barEnd(bi)-b.start,spb=bd/BPB,bt=Math
  const cw=cv('cneck');put('cneck',[SK,i,soon,dgq&&dgq.frets.join(),cw],neck(c,bx,gp,SQ[i+1],soon,dgq,0,0,cw));pan('c',bk,bx);
  if(chg('ci',[k,i])){slide('car',i);[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
  const sx=Math.min(15,Math.floor((t-b.start)/bd*16)),di=idx(DQ,t),q=DQ[di],nx=C[i+1]??c;if(chg('di',[kd,di]))slide('dcar',di);
- put('dm',[kd,di],q.o?'Chart chord · no detour':`<b>${q.sym}</b> · ${MT[q.m]}`);$('dp').style.width=Math.min(100,(t-q.start)/(q.end-q.start)*100)+'%';
+ put('dm',[kd,di],q.o?'No detour':`<b>${q.sym}</b>`);$('dp').style.width=Math.min(100,(t-q.start)/(q.end-q.start)*100)+'%';
  put('bn',bt,Array.from({length:BPB},(_,j)=>`<span class="${j==bt?'on':''}">${j+1}</span>`).join(''));$('bm').textContent=`Bar ${b.m} · beat ${bt+1}`;put('cgrid',[rh,sx],cells(sx));$('chg').innerHTML=`change in <b>${Math.max(1,Math.ceil((c.end-t)/spb-1e-6))}</b> → ${nx.symbol}`;
  if(chg('cb',[k,bi,$('map').className])){$('map').querySelector('.cur')?.classList.remove('cur');const e=$('map').querySelector(`[data-b="${bi}"]`);e.classList.add('cur');const m=$('map');if(m.classList.contains('open'))m.scrollTop=e.offsetTop-m.offsetTop-m.clientHeight/2}}
 function zoom(d){Z=d?Math.min(1.6,Math.max(.6,Math.round((Z+d)*10)/10)):1;fit();$('zv').textContent=Math.round(Z*100)+'%';localStorage.setItem('zoom',Z)}
-let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(1.76,Math.max(.88,Math.min(innerWidth/1455,innerHeight/1040)));$('app').style.zoom=Z*A};addEventListener('resize',fit);zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
+let Z=1,A=1;const fit=()=>{A=innerWidth<1200?1:Math.min(1.76,Math.max(.88,Math.min(innerWidth/1455,innerHeight/1040)));$('app').style.zoom=Z*A;$('app').style.setProperty('--z',Z*A)};addEventListener('resize',fit);zoom((+localStorage.getItem('zoom')||1)-1);$('zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoom(+b.dataset.z)};
 function setIns(k,init){if(!init)ST[INS]={fixed,move:moveOn};INS=k;I=T[k];LV=LVS[k];fixed=Math.min(ST[k].fixed,BX[k].length-1);moveOn=ST[k].move;BOX=BX[k];autoPlan();localStorage.setItem('ins',k);$('app').dataset.ins=k;
  $('ins').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.i==k));$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));
  ['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.lastChild.textContent=LV[x.dataset.l]));
@@ -352,7 +355,7 @@ const AC=()=>ctx??=new AudioContext(),lat=()=>(ctx.outputLatency||0)+(ctx.baseLa
   if(CL.b&&!LW&&!au.paused){const t=at();if(t>=LA&&t<LB)startW(t+(.03+lat())*speed,.03+lat());else if(t<LA&&(LA-t)/speed<.12+lat())startW(LA,(LA-t)/speed)}},
  setOff=v=>{OFF=Math.max(-300,Math.min(300,v));localStorage.setItem('sync',OFF);$('sv').textContent=(OFF>0?'+':'')+OFF+' ms'};
 function setBox(k){fixed=k;saveBox()}
-let dflt=1;segs('mode',b=>{$('app').dataset.md=b.dataset.md;dflt||localStorage.setItem('md',b.dataset.md);$(b.dataset.md=='c'?'fbc':'fbp').append(document.querySelector('.boxctl'))});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;segs('mx',b=>$('map').classList.toggle('open',b.dataset.e=='1'));$('chp').onclick=$('dtp').onclick=$('alp').onclick=$('mpp').onclick=$('track').onclick=e=>{const b=e.target.closest('[data-t]');if(dg)dg=0;else if(b)seek(+b.dataset.t+.001)};$('cpre').innerHTML='<button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button>';segs('cpre',b=>rh=b.dataset.r);segs('lvl',b=>{const l=+b.dataset.l;detOn=l>0;if(l)level=l;else stopPad();sync()});segs('ax',b=>$('all').classList.toggle('hid',b.dataset.e!='1'));segs('fam',b=>fam=b.dataset.f||null);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
+let dflt=1;segs('mode',b=>{ov();$('app').dataset.md=b.dataset.md;dflt||localStorage.setItem('md',b.dataset.md);$(b.dataset.md=='c'?'fbc':'fbp').append(document.querySelector('.boxctl'))});$('mode').querySelector(`[data-md="${localStorage.getItem('md')||(matchMedia('(max-width:700px),(max-height:500px)').matches?'c':'p')}"]`).click();dflt=0;function ov(id){['alp','mpp'].forEach(x=>$(x).classList.toggle('ov',x==id));$('scrim').classList.toggle('hid',!id)};$('ovb').onclick=e=>{const b=e.target.closest('[data-o]');b&&ov(b.dataset.o)};$('scrim').onclick=()=>ov();document.querySelectorAll('[data-close]').forEach(b=>b.onclick=e=>{e.stopPropagation();ov()});$('chp').onclick=$('dtp').onclick=$('alp').onclick=$('mpp').onclick=$('track').onclick=e=>{const b=e.target.closest('[data-t]');if(dg)dg=0;else if(b){seek(+b.dataset.t+.001);e.currentTarget.classList.contains('ov')&&ov()}};$('cpre').innerHTML='<button data-r="bk" class="on">2 &amp; 4</button><button data-r="chop">16th chop</button><button data-r="skank">Skank</button>';segs('cpre',b=>rh=b.dataset.r);segs('lvl',b=>{const l=+b.dataset.l;detOn=l>0;if(l)level=l;else stopPad();sync()});segs('fam',b=>fam=b.dataset.f||null);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('ins',b=>setIns(b.dataset.i));$('scrub').onmousedown=$('track').onmousedown=e=>e.preventDefault();segs('mix',b=>{const t=now(),p=playing();MIX=b.dataset.m;stopW();reload(t,p)});
 const loopTxt=ok=>{const f=t=>B[idx(B,t+1e-6)],g=t=>B[idx(B,t-1e-6)];if(LA==null&&LB==null)return'A – → B –';if(!ok)return`A ${LA==null?'–':'m'+f(LA).m} → B ${LB==null?'–':'m'+g(LB).m}`;const a=f(LA),b=g(LB);return lab(a.section)!=lab(b.section)?`${lab(a.section)} → ${lab(b.section)}`:`m${a.m} → m${b.m}`},
 clr=e=>{e.preventDefault();if(e.pointerType!='touch'){LA=LB=null;loopOn=false}},
@@ -370,7 +373,7 @@ const toggle=()=>playing()?halt():go(),tapUi=()=>$('tapsave').textContent=`${tap
 $('play').onclick=toggle;$('sm').onclick=()=>setOff(OFF-10);$('sp').onclick=()=>setOff(OFF+10);$('sv').onclick=()=>setOff(80);setOff(OFF);
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),n=now(),bi=idx(B,n);
- if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k))$('lvl').querySelector(`[data-l="${k}"]`).click()
+ if(k=='escape')ov();else if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k))$('lvl').querySelector(`[data-l="${k}"]`).click()
  else if('-=+0'.includes(k))zoom(k=='0'?0:k=='-'?-.1:.1);else if(k=='f')fs();else if(k=='t')$('mode').querySelector('[data-md="s"]').click();else if(k=='g')$('ins').querySelector(`[data-i="${INS=='g'?'b':'g'}"]`).click();else if(k=='i')$('mode').querySelector('[data-md="p"]').click();else if(k=='c')$('mode').querySelector('[data-md="c"]').click();else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='d')$('lvl').querySelector(`[data-l="${detOn?0:level}"]`).click()
  else if(k=='[')LA=B[bi].start;else if(k==']')LB=barEnd(bi);else if(k=='l')loopOn=!loopOn;
  else if(k==','||k=='.')setOff(OFF+(k=='.'?10:-10))

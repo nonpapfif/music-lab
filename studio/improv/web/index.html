@@ -89,8 +89,9 @@ svg{display:block;width:100%;height:auto}
 .grid i:nth-child(4n+1){background:#2a2723}.grid i.hit{background:var(--tube)}.grid i.cur{box-shadow:0 0 0 2px var(--pearl)}
 .tap{margin-left:8px}.stat.st{color:var(--ink4);font-size:12px}.hid{display:none}
 select,input{-webkit-user-select:auto;user-select:auto}.amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}[data-ins=b] .gonly{display:none}
+[data-md=c] .lanes{order:1}[data-md=c] #alp,[data-md=c] #mpp,[data-md=c] .transport{order:2}
 body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-[data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=p] .ps,[data-md=c] .ps{display:none}
+[data-md=c] .pr,[data-md=p] .pc,[data-md=s] .pc,[data-md=s] .pr:not(.stage),[data-md=s] .lanes,[data-md=p] .ps,[data-md=c] .ps{display:none}
 .sy{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;color:var(--ink1)}
 .pc{--vw:210px;--cx:calc(var(--vw) + (100% - var(--vw))*.26)}.carv{--k:.7;position:relative;height:calc(470px*var(--k));overflow:hidden}.dv{--k:.38}.car{position:absolute;left:var(--cx);top:0;height:100%;display:flex;align-items:center;transition:transform .22s cubic-bezier(.23,1,.32,1)}
 .cc{flex:none;width:calc(360px*var(--k));display:grid;justify-items:center;opacity:0;transform:scale(.3);transition:transform .22s cubic-bezier(.23,1,.32,1),opacity .22s}
@@ -148,16 +149,16 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
     <div class="next"><div class="lbl">Next</div><div class="chord" id="next"></div><div class="beats" id="beats"></div>
       <div class="land"><div class="pin" id="landpc"></div><div><div class="lbl" style="color:var(--ink2)">Land on beat 1</div><small id="landtxt"></small></div></div></div>
   </div>
-  <div class="panel lanes pr">
-    <div class="hd"><span class="lbl">Chart and detour</span>
-      <div class="hc"><div class="seg" id="lvl"><button data-l="1"><b>1</b>Inside</button><button data-l="2" class="on"><b>2</b>Dominant</button><button data-l="3"><b>3</b>Color</button><button data-l="4"><b>4</b>Outside</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
-    <div class="track" id="track"><div class="ruler" id="ruler"></div><div class="row" id="chart"></div><div class="row slim" id="boxrow"></div><div class="row" id="detour"></div><div class="loopband" id="band"></div><div class="head" id="head"></div></div>
-    <div class="why" id="why"></div>
-  </div>
   <div class="panel neck pr">
     <div class="hd"><span class="lbl">Fretboard</span><div class="hc" id="fbp"><div class="legend"><span><i style="background:var(--tube)"></i>Chord tone</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--nickel)"></i>Scale</span><span><i class="lg"></i>Landing</span></div>
       <div class="boxctl"><span class="lbl">Box</span><div class="seg" id="boxsel"></div><span class="lbl">Move</span><div class="seg" id="move"><button data-m="1">On</button><button data-m="0" class="on">Off</button></div><span class="from" id="from"></span></div></div></div>
     <div class="nk" id="nk"><svg id="neck" viewBox="0 0 900 176" role="img" aria-label="Fretboard"></svg></div>
+  </div>
+  <div class="panel lanes">
+    <div class="hd"><span class="lbl">Chart and detour</span>
+      <div class="hc"><div class="seg" id="lvl"><button data-l="1"><b>1</b>Inside</button><button data-l="2" class="on"><b>2</b>Dominant</button><button data-l="3"><b>3</b>Color</button><button data-l="4"><b>4</b>Outside</button></div><span class="lbl">Detour</span><div class="seg" id="det"><button data-x="1">On</button><button data-x="0" class="on">Off</button></div></div></div>
+    <div class="track" id="track"><div class="ruler" id="ruler"></div><div class="row" id="chart"></div><div class="row slim" id="boxrow"></div><div class="row" id="detour"></div><div class="loopband" id="band"></div><div class="head" id="head"></div></div>
+    <div class="why" id="why"></div>
   </div>
   <div class="panel pc gonly" id="chp">
     <div class="hd"><span class="lbl">Comp</span><div class="seg" id="fam"><button data-f="" class="on">Auto</button><button data-f="triad">Triad</button><button data-f="funk">Funk</button><button data-f="drop2">4-note</button><button data-f="shell">Shell</button></div></div>
@@ -191,11 +192,12 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 </div>
 <script>
 const N=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],OPEN=[40,45,50,55,59,64];
-const Q={'':[0,4,7],m:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],M7:[0,4,7,11],m7:[0,3,7,10],dim:[0,3,6],add9:[0,4,7,2],'m(M7)':[0,3,7,11]};
+const Q={'':[0,4,7],m:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],M7:[0,4,7,11],m7:[0,3,7,10],dim:[0,3,6],add9:[0,4,7,2],'m(M7)':[0,3,7,11],'-':[0,3,7],aug:[0,4,8],sus4:[0,5,7],sus2:[0,2,7],
+ '7sus4':[0,5,7,10],omit3:[0,7],'6':[0,4,7,9],m6:[0,3,7,9],dim7:[0,3,6,9]};
 const X={b5:6,'#5':8,b9:1,'9':2,'#9':3,'11':5,'13':9,b13:8};
 const pc=s=>(({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[s[0]]+(s[1]=='#')-(s[1]=='b')+12)%12;
 function parse(sym){const m=sym.match(/^([A-G][#b]?)([^/]*)/),r=pc(m[1]);let q=m[2],iv;
- if(q.startsWith('m(M7)')){iv=[...Q['m(M7)']];q=''}else{const b=q.replace(/\(.*$/,'');iv=[...Q[b]];q=q.slice(b.length)}
+ if(q.startsWith('m(M7)')){iv=[...Q['m(M7)']];q=''}else{const b=q.replace(/\(.*$/,'');iv=[...(Q[b]??Q[''])];q=q.slice(b.length)}
  (q.match(/[#b]?\d+/g)||[]).forEach(a=>{if(/5|b13/.test(a))iv=iv.filter(x=>x!=7);iv.push(X[a])});
  return{root:r,pcs:new Set(iv.map(i=>(r+i)%12)),third:(r+iv[1])%12}}
 const LVS={g:{1:'Inside',2:'Dominant',3:'Color',4:'Outside'},b:{1:'Inside',2:'Dominant',3:'Chromatic',4:'Enclosure'}},T={g:{open:OPEN,n:6,f:21,lab:['E','B','G','D','A','E'],b:0},b:{open:[23,28,33,38,43],n:5,f:22,lab:['G','D','A','E','B'],b:1}},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};

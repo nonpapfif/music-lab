@@ -41,12 +41,14 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 rows.sort(key=lambda r: (r["artist"], r["title"], r["version"]))
                 return self.reply(200, json.dumps(rows).encode())
             route = re.fullmatch(
-                r"/s/([^/]+)/(map\.json|boxes\.json|audio/full|audio/backing)", path
+                r"/s/([^/]+)/(map\.json|boxes\.json|song\.json|audio/full|audio/backing)", path
             )
             if path == "/":
                 file = web
             elif route and (entry := scan(root).get(route[1])):
                 folder, meta = entry
+                if route[2] == "song.json":
+                    return self.reply(200, json.dumps(meta | {"audio": None}).encode())
                 files = {
                     "audio/full": Path(meta["audio"]),
                     "audio/backing": folder / "backing.flac",

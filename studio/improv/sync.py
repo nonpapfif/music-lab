@@ -1,6 +1,8 @@
 import numpy as np
 from scipy import ndimage, signal
 
+from improv.theory import need
+
 RATE = 400
 
 
@@ -33,8 +35,20 @@ def local(o: np.ndarray, fr: float, period: float, origin: float, n: int) -> tup
     return max(fits, key=lambda f: f[2])
 
 
+def chroma(x: np.ndarray, sr: int) -> tuple[np.ndarray, float]:
+    f, _, z = signal.stft(x, sr, nperseg=8192, noverlap=4096)
+    keep = (f >= 30) & (f <= 400)
+    pcs = np.round(12 * np.log2(f[keep] / 440) + 69).astype(int) % 12
+    return np.eye(12)[pcs].T @ np.abs(z[keep]), sr / 4096
+
+
 def sync(
-    drums: np.ndarray, mix: np.ndarray, sr: int, chart: dict, length: float | None = None
+    drums: np.ndarray,
+    mix: np.ndarray,
+    sr: int,
+    chart: dict,
+    length: float | None = None,
+    bass: np.ndarray | None = None,
 ) -> tuple[list, dict]:
     bars, meter = chart["bars"], chart["meter"]
     env, fr = onsets(drums.mean(1) if drums.ndim > 1 else drums, sr)
@@ -54,16 +68,43 @@ def sync(
         at_bars = at_bars[at_bars < len(grid)]
         return kick[at_bars].mean() / kick.mean() - snare[at_bars].mean() / snare.mean()
 
-    down = max(range(meter), key=lead)
     loud = np.abs(mix).max(1) if mix.ndim > 1 else np.abs(mix)
     heard = np.flatnonzero(loud > loud.max() * 0.01)
     first, last = heard[0] / sr, (heard[-1] + 1) / sr
     last = min(last, first + length) if length else last
     bar = meter * period
-    cands = (phase + down * period) % bar + bar * np.arange(-1, int(end / bar) + 1)
-    cands = cands[cands >= first - bar]
-    miss = cands + beats[-1] * period - last
-    start = cands[np.argmin(np.where(miss > 0, 3 * miss, -miss))]
+
+    def fit(k0: int) -> float:
+        cands = (phase + k0 * period) % bar + bar * np.arange(-1, int(end / bar) + 1)
+        cands = cands[cands >= first - bar]
+        miss = cands + beats[-1] * period - last
+        return cands[np.argmin(np.where(miss > 0, 3 * miss, -miss))]
+
+    down, match = max(range(meter), key=lead), None
+    if bass is not None:
+        cr, cfr = chroma(bass.mean(1) if bass.ndim > 1 else bass, sr)
+        total = np.concatenate([np.zeros((12, 1)), np.cumsum(cr, 1)], 1)
+        spans = []
+        for i, b in enumerate(bars):
+            marks = [c[1] - 1 for c in b["chords"]] + [b.get("meter", meter)]
+            spans += [
+                (beats[i] + m0, beats[i] + m1, need(c[0]).bass)
+                for c, m0, m1 in zip(b["chords"], marks, marks[1:])
+                if c[0] != "N.C."
+            ]
+
+        def agree(k0: int) -> float:
+            st = fit(k0)
+            hits = []
+            for m0, m1, pc in spans:
+                i0, i1 = (np.clip(round((st + m * period) * cfr), 0, cr.shape[1]) for m in (m0, m1))
+                hits.append(i1 > i0 and np.argmax(total[:, i1] - total[:, i0]) == pc)
+            return float(np.mean(hits))
+
+        scores = [agree(k) for k in range(meter)]
+        down = int(np.argmax(scores))
+        match = round(scores[down], 3)
+    start = fit(down)
     starts = start + beats * period
     windows = []
     for t0 in np.arange(start, starts[-1], 15.0):
@@ -89,6 +130,7 @@ def sync(
         "phase": round(phase, 4),
         "downbeat_position": down + 1,
         "bar1": round(start, 4),
+        "bass_match": match,
         "windows": windows,
         "section_anchors": drift,
         "chart_length": round(beats[-1] * period, 2),

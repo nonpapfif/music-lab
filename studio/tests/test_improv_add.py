@@ -132,3 +132,21 @@ def test_extended_symbols_in_every_function() -> None:
         assert grips(a, "G#m") is not None and chord_scale("G#m", a)
         assert walk(a, b, 4, 2, "G#m") and fill(a, b, "G#m", 0)
         assert detours(a, b, 4, 0.5, "G#m") is not None
+
+
+def test_sync_bass_picks_downbeat_over_drums() -> None:
+    starts = [1.3 + 2.0 * n for n in range(17)]
+    drums = click_track(starts)
+    bars = chart(16, 120.0, ["A"] * 16)
+    for b in bars["bars"]:
+        b["chords"] = [["C", 1], ["F", 3]]
+    bass = np.zeros(len(drums))
+    for n in range(16):
+        for k, hz in enumerate((65.41, 87.31)):
+            i = int((starts[n] + 0.5 + k) * SR)
+            bass[i : i + SR] = np.sin(2 * np.pi * hz * np.arange(SR) / SR)
+    _, report = sync(drums, drums, SR, bars)
+    assert report["bass_match"] is None and report["downbeat_position"] == 3
+    anchors, report = sync(drums, drums, SR, bars, bass=bass)
+    assert report["downbeat_position"] == 4 and report["bass_match"] == 1.0
+    assert anchors[0][1] == pytest.approx(starts[0] + 0.5, abs=0.03)

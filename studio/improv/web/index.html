@@ -135,11 +135,11 @@ const $=id=>document.getElementById(id),au=$('au'),memo={},get=u=>fetch(u).then(
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
-let D,B,C,END,METER,BOX,plan,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={};
+let D,B,C,END,METER,BOX,taps=[],speed=1,level=2,view='comp',detOn=false,loopOn=false,la=null,lb=null,padOn=false,lastI=-1,ctx,padv,fam=null,rh='bk',chosen={};
 const FAM=['triad','funk','drop2','shell'],RH={bk:{hit:[4,12],mute:[]},chop:{hit:[0,3,6,10,13],mute:[2,8,11,14]},skank:{hit:[2,6,10,14],mute:[]}};
 au.preservesPitch=true;
 const barEnd=i=>i+1<B.length?B[i+1].start:END,idx=(a,t)=>Math.max(0,a.findLastIndex(x=>x.start<=t));
-let moveOn=false,fixed=0;const boxAt=bi=>moveOn?plan[Math.max(...Object.keys(plan).map(Number).filter(k=>k<=bi))]:fixed,saveBox=()=>post('/boxes',{fixed,move:moveOn,plan});
+let moveOn=false,fixed=0,AUTO=[];const autoPlan=()=>{const n=BOX.length,P=2*(n-1);let k=fixed,run=0;AUTO=B.map((b,j)=>{if(j&&(b.section!=B[j-1].section||b.pass!=B[j-1].pass)){run=0;k++}else if(j&&run%4==0)k++;run++;const q=k%P;return q<n?q:P-q})},boxAt=bi=>moveOn?AUTO[bi]:fixed,saveBox=()=>{autoPlan();post('/boxes',{fixed,move:moveOn})};
 const seek=t=>{au.currentTime=t};
 function segs(id,f){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b));f(b)})}
 async function loadMap(){D=await get('/map.json');B=D.bars;C=D.chords;END=C[C.length-1].end;
@@ -218,10 +218,9 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  $('loop').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.o=='1')==(loopOn&&ok)));
  $('band').style.cssText=loopOn&&ok&&barEnd(lb)>T0&&B[la].start<T1?`left:${pct(Math.max(B[la].start,T0))};width:${(Math.min(barEnd(lb),T1)-Math.max(B[la].start,T0))/W*100}%`:'display:none';
  const bk=boxAt(bi),bx=BOX[bk];put('boxsel',BOX.length,BOX.map((x,j)=>`<button data-b="${j}">${x.name}</button>`).join(''));
- $('boxsel').querySelectorAll('button').forEach(x=>{x.onclick=()=>setBox(+x.dataset.b);x.classList.toggle('on',+x.dataset.b==bk);x.disabled=moveOn&&Math.abs(+x.dataset.b-bk)>1});
- const ks=moveOn?Object.keys(plan).map(Number).sort((a,b)=>a-b):[0],from=Math.max(...ks.filter(k=>k<=bi));$('from').innerHTML=moveOn?`frets ${bx.lo}–${bx.hi} · set at bar <b>${B[from].m}</b>`:`frets ${bx.lo}–${bx.hi} · <b>fixed</b>`;
- const st=[p,...ks.filter(k=>k>p&&k<pe)];
- put('boxrow',[p,bi,moveOn,fixed,JSON.stringify(plan)],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
+ $('boxsel').querySelectorAll('button').forEach(x=>{x.onclick=()=>setBox(+x.dataset.b);x.classList.toggle('on',+x.dataset.b==bk)});
+ const st=[p,...Array.from({length:pe-p-1},(_,j)=>p+j+1).filter(k=>boxAt(k)!=boxAt(k-1))],nm=moveOn?B.findIndex((x,k)=>k>bi&&boxAt(k)!=bk):-1;$('from').innerHTML=`frets ${bx.lo}–${bx.hi} · <b>${moveOn?'auto':'fixed'}</b>`+(nm>0?` · next move bar ${B[nm].m}`:'');
+ put('boxrow',[p,bi,moveOn,fixed],'<span class="lbl tag" style="top:3px">Box</span>'+st.map((k,j)=>{const e=j+1<st.length?st[j+1]:pe,x=BOX[boxAt(k)];return `<div class="bx ${k<=bi&&bi<e?'cur':''}" style="left:calc(${pct(B[k].start)} + 1px);width:calc(${(barEnd(e-1)-B[k].start)/W*100}% - 2px)">Box ${x.name} · ${x.lo}–${x.hi}</div>`}).join(''));
  const comp=view=='comp';['cards','gridwrap'].forEach(x=>$(x).classList.toggle('hid',!comp));['detour','lvl','why'].forEach(x=>$(x).classList.toggle('hid',!detOn));
  let gp=null,gh=null,rk=[],dg=null;
  if(comp){rk=rank(c,boxOf(i),chosen[i-1]);const best=FAM.map(f=>rk.find(g=>g.family==f)).filter(Boolean);gp=(fam&&best.find(g=>g.family==fam))||rk[0];chosen[i]=gp;
@@ -234,7 +233,7 @@ function draw(){const t=au.currentTime,i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t
  if(i!=lastI){lastI=i;if(!au.paused&&padOn&&detOn&&d)pad(d.chords.map(([y,k])=>[y,k*(c.end-c.start)/d.chords.reduce((a,x)=>a+x[1],0)/au.playbackRate]))}
  if(au.paused)stopPad();
  if(loopOn&&ok&&!au.paused&&t>=barEnd(lb))seek(B[la].start)}
-function setBox(k){const bi=idx(B,au.currentTime);if(!moveOn)fixed=k;else{if(Math.abs(k-boxAt(bi))>1)return;plan[bi]=k;Object.keys(plan).map(Number).sort((a,b)=>a-b).reduce((q,x)=>{if(x&&plan[x]===q)delete plan[x];return plan[x]??q},undefined)}saveBox()}
+function setBox(k){fixed=k;saveBox()}
 segs('lvl',b=>level=+b.dataset.l);segs('view',b=>view=b.dataset.v);segs('det',b=>{detOn=b.dataset.x=='1';if(!detOn)stopPad()});segs('preset',b=>rh=b.dataset.r);$('cards').onclick=e=>{const g=e.target.closest('[data-f]');if(g)fam=fam==g.dataset.f?null:g.dataset.f};segs('speed',b=>au.playbackRate=speed=+b.dataset.s);segs('loop',b=>loopOn=b.dataset.o=='1');segs('pad',b=>{padOn=b.dataset.p=='1';if(!padOn)stopPad()});
 segs('mix',b=>{const t=au.currentTime,p=!au.paused;au.src='/audio/'+b.dataset.m;au.addEventListener('loadedmetadata',()=>{au.preservesPitch=true;au.playbackRate=speed;seek(t);if(p)au.play()},{once:true})});
 $('scrub').onclick=e=>{const r=$('scrub').getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||END))};
@@ -243,10 +242,10 @@ $('play').onclick=toggle;
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];tapUi();await loadMap()};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),bi=idx(B,au.currentTime);
  if(e.code=='Space'){e.preventDefault();toggle()}else if('1234'.includes(k)){{if(!detOn)$('det').querySelector('[data-x="1"]').click();$('lvl').querySelector(`[data-l="${k}"]`).click()}}
- else if(k=='b'){const c0=boxAt(bi);setBox(moveOn?(c0+1<BOX.length?c0+1:c0-1):(c0+1)%BOX.length)}else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
+ else if(k=='b')setBox((fixed+1)%BOX.length);else if(k=='v')$('view').querySelector(`[data-v="${view=='comp'?'chart':'comp'}"]`).click();else if(k=='d')$('det').querySelector(`[data-x="${detOn?0:1}"]`).click()
  else if(k=='[')la=bi;else if(k==']')lb=bi;else if(k=='l')loopOn=!loopOn;
  else if(k=='t'){taps.push([B.reduce((m,x,j)=>Math.abs(x.start-au.currentTime)<Math.abs(B[m].start-au.currentTime)?j:m,0)+1,au.currentTime]);tapUi()}
  else if(k=='arrowright'||k=='arrowleft')seek(B[Math.min(B.length-1,Math.max(0,bi+(k=='arrowright'?1:-1)))].start+.001)});
 au.addEventListener('durationchange',()=>D&&loadMap());
-Promise.all([loadMap(),get('/boxes.json')]).then(([,b])=>{plan={0:0,...(b.plan??b)};fixed=b.fixed??plan[0];moveOn=!!b.move;$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));segs('move',x=>{moveOn=x.dataset.m=='1';if(moveOn)plan={0:fixed};saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
+Promise.all([loadMap(),get('/boxes.json')]).then(([,b])=>{fixed=b.fixed??b[0]??0;moveOn=!!b.move;autoPlan();$('move').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(x.dataset.m=='1')==moveOn));segs('move',x=>{moveOn=x.dataset.m=='1';saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
 </script></body></html>

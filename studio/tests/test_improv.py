@@ -187,6 +187,27 @@ def test_backing_sums_all_but_guitar(tmp_path: Path) -> None:
     assert data.tolist() == [0.375, 0.25, 0.25]
 
 
+def test_backing_flac_gets_seektable(tmp_path: Path) -> None:
+    rng = np.random.default_rng(0)
+    paths = {n: tmp_path / f"{n}.wav" for n in ("guitar", "drums")}
+    for p in paths.values():
+        sf.write(p, rng.uniform(-0.5, 0.5, (44100 * 3, 2)), 44100, subtype="DOUBLE")
+    out = tmp_path / "out.flac"
+    backing(paths, out)
+    raw, i, blocks, end = out.read_bytes(), 4, {}, 0
+    while not end:
+        end, size = raw[i] >> 7, int.from_bytes(raw[i + 1 : i + 4])
+        blocks[raw[i] & 127], i = raw[i + 4 : i + 4 + size], i + 4 + size
+    table = blocks[3]
+    points = [
+        (int.from_bytes(table[k : k + 8]), int.from_bytes(table[k + 8 : k + 16]))
+        for k in range(0, len(table), 18)
+    ]
+    assert len(points) == 6 and points[0] == (0, 0)
+    assert all(raw[i + o : i + o + 2] == b"\xff\xf8" for _, o in points)
+    assert np.allclose(sf.read(out)[0], sf.read(paths["drums"])[0], atol=1e-4)
+
+
 def test_build_map() -> None:
     result = build(CHART, ANCHORS, home=4)
     starts = [(b["m"], b["start"]) for b in result["bars"]]

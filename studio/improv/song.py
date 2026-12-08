@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+import re
 from itertools import pairwise
 from pathlib import Path
 
@@ -32,6 +34,58 @@ def backing(paths: dict[str, Path], out: Path, skip: str = "guitar") -> None:
     reads = [sf.read(p) for name, p in paths.items() if name != skip]
     subtype = "DOUBLE" if out.suffix == ".wav" else "PCM_24"
     sf.write(out, sum(d for d, _ in reads), reads[0][1], subtype=subtype)
+    if out.suffix == ".flac":
+        seekable(out)
+
+
+def crc8(data: bytes) -> int:
+    c = 0
+    for x in data:
+        c ^= x
+        for _ in range(8):
+            c = (c << 1 ^ 7 if c & 128 else c << 1) & 255
+    return c
+
+
+def seekable(path: Path, every: float = 0.5) -> None:
+    data, i, blocks = path.read_bytes(), 4, []
+    while True:
+        last, kind, size = data[i] >> 7, data[i] & 127, int.from_bytes(data[i + 1 : i + 4])
+        blocks.append((kind, data[i + 4 : i + 4 + size]))
+        i += 4 + size
+        if last:
+            break
+    info = blocks[0][1]
+    nominal, rate = int.from_bytes(info[:2]), int.from_bytes(info[10:13]) >> 4
+    points, want, at = [], 0, 0
+    for m in re.finditer(rb"\xff[\xf8\xf9]", data[i:]):
+        h = data[i + m.start() : i + m.start() + 16]
+        n = 1 if h[4:5] < b"\x80" else next((k for k in range(2, 8) if not h[4] << k & 128), 0)
+        if len(h) < 16 or not h[2] >> 4 or not n or 128 <= h[4] < 192:
+            continue
+        code = h[2] >> 4
+        num = h[4] & (127 if n == 1 else 255 >> n + 1)
+        for x in h[5 : 4 + n]:
+            num = num << 6 | x & 63
+        j, size = 4 + n, 192 if code == 1 else 576 << code - 2 if code < 8 else 256 << code - 8
+        if code in (6, 7):
+            size, j = int.from_bytes(h[j : j + code - 5]) + 1, j + code - 5
+        j += {12: 1, 13: 2, 14: 2}.get(h[2] & 15, 0)
+        sample = num * nominal if h[1] == 0xF8 else num
+        if sample != at or crc8(h[:j]) != h[j]:
+            continue
+        if sample >= want:
+            points.append(sample.to_bytes(8) + m.start().to_bytes(8) + size.to_bytes(2))
+            want = sample + int(every * rate)
+        at = sample + size
+    blocks = [blocks[0], (3, b"".join(points))] + [b for b in blocks[1:] if b[0] != 3]
+    head = b"".join(
+        bytes([k | (n == len(blocks) - 1) << 7]) + len(d).to_bytes(3) + d
+        for n, (k, d) in enumerate(blocks)
+    )
+    tmp = path.with_name(f".{os.getpid()}-{path.name}")
+    tmp.write_bytes(b"fLaC" + head + data[i:])
+    os.replace(tmp, path)
 
 
 def grouped(

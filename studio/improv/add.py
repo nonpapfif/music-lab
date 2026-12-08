@@ -10,7 +10,7 @@ import imageio_ffmpeg
 import requests
 import soundfile as sf
 
-from improv.song import backing, bar_time, write_map
+from improv.song import backing, bar_time, seekable, write_map
 from improv.sync import sync
 
 STEPS = ["download", "stems", "backing", "anchors", "meta", "build"]
@@ -108,6 +108,8 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         entry.mkdir(exist_ok=True)
         backing(paths(), entry / "backing.flac")
         backing(paths(), entry / "backing-nobass.flac", skip="bass")
+        shutil.copyfile(bundle / "audio.flac", entry / "full.flac")
+        seekable(entry / "full.flac")
 
     def align() -> None:
         drums, sr = sf.read(paths()["drums"], dtype="float32")

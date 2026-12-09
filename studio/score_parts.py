@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import itertools
+from collections import Counter
 from hashlib import sha256
 from typing import Any
 
@@ -19,6 +21,7 @@ WORD_GAP = 4.0
 MIN_BASE = 4.5
 SHARP_DROP = 2.0
 TIE_GAP = 1.5
+HANG = 6.0
 
 X0, X1 = 30.0, 565.0
 PAD = 2.0
@@ -28,11 +31,46 @@ MARGIN = 12 * MM
 GAP = 5 * MM
 TITLE_SIZE = 14.0
 TITLE_SPACE = 24.0
+SPAN_MIN = 60.0
+LABEL_REACH = 40.0
+LABEL_GAP = 3.0
+GLYPH_TOL = 0.6
+
+GLYPHS = [
+    ("982e3dee", 1.05, 1.0, "."),
+    ("cf2d25a0", 4.22, 2.42, "1"),
+    ("6bff72b7", 4.22, 3.15, "2"),
+    ("9fe2d2c4", 4.29, 3.14, "3"),
+    ("5b4b0164", 4.2, 3.86, "B"),
+    ("e9a4b267", 4.4, 3.53, "C"),
+    ("1cb64f1a", 4.19, 4.05, "D"),
+    ("ddcda0c1", 4.19, 3.7, "E"),
+    ("003d0db3", 4.4, 3.99, "G"),
+    ("825d0b0a", 4.2, 4.37, "K"),
+    ("92e7edb6", 4.19, 3.65, "P"),
+    ("b0e0a513", 4.26, 3.99, "V"),
+    ("94b964dc", 2.9, 2.6, "c"),
+    ("705273c7", 2.9, 2.65, "e"),
+    ("f1a8149f", 4.3, 3.23, "h"),
+    ("3bf475fe", 2.9, 2.81, "o"),
+    ("6b726974", 2.89, 2.39, "r"),
+    ("2b83c1ec", 3.01, 2.44, "s"),
+    ("2578965b", 3.84, 3.08, "y"),
+]
+ROLES = {
+    "guitar": ("E.G", "A.G", "GT", "GUITAR"),
+    "bass": ("E.B", "BA", "BASS"),
+    "keys": ("KEY", "PF", "PIANO", "SYN", "ORG"),
+    "drums": ("DR", "PERC"),
+}
+PRESETS = {"Guitars": "guitar", "Keys": "keys", "Drums": "drums"}
 
 Box = tuple[float, float, float, float]
 Staff = tuple[float, float, int]
-Group = tuple[float, float, str]
+Group = tuple[float, float, str, int]
+Label = tuple[float, str]
 Classified = tuple[Any, int, str, Box]
+Part = tuple[str, list[int]]
 
 
 def staves(boxes: list[Box]) -> list[Staff]:
@@ -46,29 +84,100 @@ def staves(boxes: list[Box]) -> list[Staff]:
     return [(s[0], s[-1] + 1, len(s)) for s in out]
 
 
-def systems(st: list[Staff]) -> list[list[Staff]]:
-    bass = [i for i, s in enumerate(st) if s[2] == 4]
-    cuts = [0]
-    for a, b in itertools.pairwise(bass):
-        nxt = next(i for i in range(a + 1, b) if st[i][2] == 6)
-        cuts.append(max(range(a + 1, nxt), key=lambda i: st[i][0] - st[i - 1][1]))
-    return [st[p:q] for p, q in zip(cuts, cuts[1:] + [len(st)])]
+def system_bounds(boxes: list[Box], left: float) -> list[tuple[float, float]]:
+    found = {
+        (round(b[1], 1), round(b[3], 1))
+        for b in boxes
+        if b[2] - b[0] < 3 and b[3] - b[1] > SPAN_MIN and abs(b[0] - left) < 8
+    }
+    return sorted(
+        c
+        for c in found
+        if not any(o != c and o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in found)
+    )
 
 
-def groups(system: list[Staff]) -> list[Group]:
+def systems(st: list[Staff], bounds: list[tuple[float, float]]) -> list[list[Staff]]:
+    out = [[s for s in st if s[0] >= y0 - 2 and s[1] <= y1 + 2] for y0, y1 in bounds]
+    return [sy for sy in out if len(sy) > 1]
+
+
+def groups(system: list[Staff], labels: list[Label]) -> tuple[list[Group], list[str]]:
+    near = [
+        min(range(len(labels)), key=lambda j: abs(labels[j][0] - (s[0] + s[1]) / 2))
+        if labels
+        else i
+        for i, s in enumerate(system)
+    ]
     out: list[Group] = []
-    i, eg = 0, 0
-    while i < len(system):
-        s = system[i]
-        if i + 1 < len(system) and system[i + 1][2] in (4, 6):
-            t = system[i + 1]
-            eg += t[2] == 6
-            out.append((s[0], t[1], f"E.G.{eg}" if t[2] == 6 else "E.B."))
-            i += 2
+    names: list[str] = []
+    for j, run in itertools.groupby(zip(near, system), key=lambda p: p[0]):
+        st = [s for _, s in run]
+        out.append((st[0][0], st[-1][1], f"G{len(out)}", len(st)))
+        names.append(labels[j][1] if labels else "")
+    return out, names
+
+
+def glyph_char(obj: Any, w: float, h: float) -> str:
+    kinds = "".join(
+        "lbm"[raw.FPDFPathSegment_GetType(raw.FPDFPath_GetPathSegment(obj, i))]
+        for i in range(raw.FPDFPath_CountSegments(obj))
+    )
+    key = hashlib.sha1(kinds.encode()).hexdigest()[:8]
+    best = min(
+        ((abs(gw - w) + abs(gh - h), ch) for k, gw, gh, ch in GLYPHS if k == key),
+        default=(GLYPH_TOL, "?"),
+    )
+    return best[1] if best[0] < GLYPH_TOL else "?"
+
+
+def read_labels(page: Any, objs: list[Any], boxes: list[Box], left: float) -> list[Label]:
+    textpage = page.get_textpage()
+    height = page.get_height()
+    items: list[tuple[float, float, float, float, str]] = []
+    for o, (x0, y0, x1, y1) in zip(objs, boxes):
+        if x1 >= left - 0.5 or x0 < left - LABEL_REACH:
+            continue
+        if o.type == raw.FPDF_PAGEOBJ_TEXT:
+            text = textpage.get_text_bounded(x0, height - y1, x1, height - y0).strip()
+            if text:
+                items.append((y0, y1, x0, x1, text))
+        elif o.type == raw.FPDF_PAGEOBJ_PATH and x1 - x0 < 8 and y1 - y0 < 8:
+            items.append((y0, y1, x0, x1, glyph_char(o.raw, x1 - x0, y1 - y0)))
+    items.sort()
+    runs: list[list[tuple[float, float, float, float, str]]] = []
+    for item in items:
+        if runs and item[0] - max(i[1] for i in runs[-1]) <= LABEL_GAP:
+            runs[-1].append(item)
         else:
-            out.append((s[0], s[1], f"g{i}"))
-            i += 1
+            runs.append([item])
+    out: list[Label] = []
+    for run in runs:
+        top, bottom = min(i[0] for i in run), max(i[1] for i in run)
+        vertical = bottom - top > max(i[3] for i in run) - min(i[2] for i in run)
+        order = sorted(run, key=lambda i: -i[1]) if vertical else sorted(run, key=lambda i: i[2])
+        out.append(
+            (
+                (top + bottom) / 2,
+                " ".join(i[4] for i in order)
+                if len(order[0][4]) > 1
+                else "".join(i[4] for i in order),
+            )
+        )
     return out
+
+
+def role(name: str) -> str:
+    key = name.upper().replace(" ", "")
+    for found, prefixes in ROLES.items():
+        for prefix in prefixes:
+            if len(key) >= len(prefix) and all(a in (b, "?") for a, b in zip(key, prefix)):
+                return found
+    return ""
+
+
+def slug(name: str) -> str:
+    return "".join(ch for ch in name if ch.isalnum()) or "part"
 
 
 def gap(box: Box, others: Any) -> float:
@@ -108,16 +217,29 @@ def clusters(boxes: list[Box], linkable: Any) -> Any:
     return np.array([find(i) for i in range(n)])
 
 
-def classify(page: Any) -> tuple[list[list[Group]], list[Classified]]:
+def classify(page: Any) -> tuple[list[list[Group]], list[list[str]], list[Classified]]:
     height = page.get_height()
     objs = [o for o in page.get_objects(max_depth=10) if o.type != raw.FPDF_PAGEOBJ_FORM]
     boxes: list[Box] = []
     for o in objs:
         x0, b, x1, t = o.get_bounds()
         boxes.append((x0, height - t, x1, height - b))
-    layout = [groups(sy) for sy in systems(staves(boxes))]
-    if not any(g[2] == "E.B." for gs in layout for g in gs):
-        return [], []
+    rules = [b for b in boxes if b[2] - b[0] > 100 and b[3] - b[1] < 1.5]
+    if not rules:
+        return [], [], []
+    left = min(b[0] for b in rules)
+    stv = staves(boxes)
+    found = systems(stv, system_bounds(boxes, left))
+    if not found:
+        return [], [], []
+    tags = read_labels(page, objs, boxes, left)
+    layout: list[list[Group]] = []
+    names: list[list[str]] = []
+    for sy in found:
+        near = [lb for lb in tags if sy[0][0] - 10 <= lb[0] <= sy[-1][1] + 10]
+        gs, ns = groups(sy, near)
+        layout.append(gs)
+        names.append(ns)
     w = np.array([bx[2] - bx[0] for bx in boxes])
     h = np.array([bx[3] - bx[1] for bx in boxes])
     staff_ys = {round(b[1], 2) for b in boxes if b[2] - b[0] > 100 and b[3] - b[1] < 1.5}
@@ -159,6 +281,40 @@ def classify(page: Any) -> tuple[list[list[Group]], list[Classified]]:
             labels[r] = gs[int(np.argmax(overlap))][2]
         elif (y0 + y1) / 2 < gs[0][0]:
             labels[r] = "page" if gs[0][0] - (y0 + y1) / 2 > HEADER_MAX else "cand"
+    for k in range(1, len(layout)):
+        moved = True
+        while moved:
+            moved = False
+            ink = np.array(
+                [cb[r] for r in keys if info[r] == k - 1 and labels.get(r, "G").startswith("G")]
+                or np.zeros((0, 4))
+            )
+            for r in keys:
+                box: Box = (cb[r][0], cb[r][1], cb[r][2], cb[r][3])
+                if info[r] == k and labels.get(r) in ("cand", "page") and gap(box, ink) < HANG:
+                    info[r] = k - 1
+                    del labels[r]
+                    moved = True
+    last = len(layout) - 1
+    pending = [
+        r for r in keys if info[r] == last and r not in labels and cb[r][1] > layout[last][-1][1]
+    ]
+    reached = [
+        cb[r]
+        for r in keys
+        if info[r] == last and labels.get(r, "G").startswith("G") and r not in pending
+    ]
+    moved = True
+    while moved and pending:
+        moved = False
+        ink = np.array(reached or np.zeros((0, 4)))
+        for r in list(pending):
+            if gap((cb[r][0], cb[r][1], cb[r][2], cb[r][3]), ink) < HANG:
+                pending.remove(r)
+                reached.append(cb[r])
+                moved = True
+    for r in pending:
+        labels[r] = "page"
     stems = np.array(
         [
             bx
@@ -217,6 +373,21 @@ def classify(page: Any) -> tuple[list[list[Group]], list[Classified]]:
         dx = np.maximum(0, np.maximum(ab[m, 0] - x1, x0 - ab[m, 2]))
         dy = np.maximum(0, np.maximum(ab[m, 1] - y1, y0 - ab[m, 3]))
         labels[r] = labels[np.array(anchored)[m][int(np.argmin(np.hypot(dx, dy)))]]
+    solid = [
+        r
+        for r in keys
+        if labels.get(r, "").startswith("G")
+        and not (cb[r][2] - cb[r][0] > 6 and cb[r][3] - cb[r][1] < 3)
+    ]
+    sb = np.array([cb[r] + [info[r]] for r in solid])
+    for r in free:
+        x0, y0, x1, y1 = cb[r]
+        if x1 - x0 > 6 and y1 - y0 < 3 and len(sb):
+            m = sb[:, 4] == info[r]
+            dx = np.maximum(0, np.maximum(sb[m, 0] - x1, x0 - sb[m, 2]))
+            dy = np.maximum(0, np.maximum(sb[m, 1] - y1, y0 - sb[m, 3]))
+            if m.any():
+                labels[r] = labels[np.array(solid)[m][int(np.argmin(np.hypot(dx, dy)))]]
     words: list[list[int]] = []
     for r in free:
         x0, y0, x1, y1 = cb[r]
@@ -244,11 +415,12 @@ def classify(page: Any) -> tuple[list[list[Group]], list[Classified]]:
         k = info[word[0]]
         wy1 = max(cb[r][3] for r in word)
         below = [g for g in layout[k] if g[0] > wy1]
-        if not below or below[0][2][0] == "g" or labels[word[0]] == below[0][2]:
+        if not below or below[0][3] < 2 or labels[word[0]] == below[0][2]:
             continue
         if all(cb[r][2] - cb[r][0] > 6 and cb[r][3] - cb[r][1] < 3 for r in word):
             continue
         g = below[0]
+        inner = [t for t in stv if g[0] <= t[0] and t[1] <= g[1]]
         pool = bx[(lab == g[2]) & (sysno == k)]
         members = np.flatnonzero(np.isin(roots, word))
         hits = 0
@@ -259,13 +431,13 @@ def classify(page: Any) -> tuple[list[list[Group]], list[Classified]]:
                     (abs(pool[:, 0] - x0) < 0.5)
                     & (abs(pool[:, 2] - x1) < 0.5)
                     & (abs((pool[:, 3] - pool[:, 1]) - (y1 - y0)) < 0.3)
-                    & (pool[:, 1] > g[0])
+                    & (pool[:, 1] > inner[0][1])
+                    & (pool[:, 3] < inner[1][0] + 1)
                 )
             )
         if hits * 2 >= len(members):
             for r in word:
                 labels[r] = g[2]
-    staff_left = min(boxes[i][0] for i in np.flatnonzero(is_staff))
     result: list[Classified] = []
     for i, o in enumerate(objs):
         k, label = info[roots[i]], labels[roots[i]]
@@ -281,10 +453,10 @@ def classify(page: Any) -> tuple[list[list[Group]], list[Classified]]:
             and not touches(boxes[i], stems)
         ):
             label = "header"
-        if label == "header" and x1 < staff_left:
+        if label == "header" and x1 < left:
             label = first[2]
         result.append((o, k, label, boxes[i]))
-    return layout, result
+    return layout, names, result
 
 
 def addr(handle: Any) -> int | None:
@@ -345,23 +517,66 @@ class PageData:
         page = src[number]
         self.number = number
         self.height: float = page.get_height()
-        layout, result = classify(page)
+        layout, names, result = classify(page)
         self.systems = len(layout)
-        self.groups = [g[2] for gs in layout for g in gs]
+        self.names = names
         self.items = [(k, label, box) for _, k, label, box in result]
 
 
-def part_names(pages: list[PageData]) -> list[str]:
+def band_layout(pages: list[PageData]) -> tuple[int, list[str]]:
+    sizes = Counter(len(ns) for d in pages for ns in d.names)
+    if not sizes:
+        raise ValueError("No band-score systems found")
+    size = sizes.most_common(1)[0][0]
     names: list[str] = []
-    for data in pages:
-        for label in data.groups:
-            if (label.startswith("E.G.") or label == "E.B.") and label not in names:
-                names.append(label)
-    return names
+    for i in range(size):
+        seen = Counter(ns[i] for d in pages for ns in d.names if len(ns) == size)
+        clean = [n for n, _ in seen.most_common() if n.isprintable() and "?" not in n]
+        name = clean[0] if clean else seen.most_common(1)[0][0]
+        unique, n = name, 1
+        while unique in names:
+            n += 1
+            unique = f"{name} ({n})"
+        names.append(unique)
+    return size, names
+
+
+def default_parts(names: list[str]) -> list[Part]:
+    roles = [role(n) for n in names]
+    out: list[Part] = []
+    guitars = [i for i, r in enumerate(roles) if r == "guitar"]
+    out += [(names[i], [i]) for i in guitars]
+    if len(guitars) > 1:
+        out.append(("Guitars", guitars))
+    out += [(names[i], [i]) for i, r in enumerate(roles) if r == "bass"]
+    for preset, wanted in PRESETS.items():
+        members = [i for i, r in enumerate(roles) if r == wanted]
+        if members and wanted != "guitar":
+            out.append((preset, members))
+    return out
+
+
+def requested_parts(names: list[str], wanted: list[str]) -> list[Part]:
+    out: list[Part] = []
+    roles = [role(n) for n in names]
+    for item in wanted:
+        preset = next((k for k in PRESETS if k.lower() == item.lower()), "")
+        if preset:
+            item = preset
+            members = [i for i, r in enumerate(roles) if r == PRESETS[preset]]
+        else:
+            members = [names.index(n) for n in item.split("+") if n in names]
+            if len(members) != len(item.split("+")):
+                members = []
+        if not members:
+            raise ValueError(f"Part not found: {item}. Available: {', '.join(names)}")
+        if (item, members) not in out:
+            out.append((item, members))
+    return out
 
 
 def build_part(
-    src: pdfium.PdfDocument, pages: list[PageData], part: str, title: str
+    src: pdfium.PdfDocument, pages: list[PageData], size: int, part: Part, title: str
 ) -> tuple[pdfium.PdfDocument, int]:
     out = pdfium.PdfDocument.new()
     scratches: list[pdfium.PdfDocument] = []
@@ -373,11 +588,13 @@ def build_part(
     count = 0
     for data in pages:
         for k in range(data.systems):
+            if len(data.names[k]) != size:
+                continue
             bands: list[tuple[set[int], list[Box]]] = []
-            for label in ("header", part):
+            for label in ["header", *(f"G{i}" for i in part[1])]:
                 idx = {i for i, (s, lab, _) in enumerate(data.items) if s == k and lab == label}
                 bands.append((idx, [data.items[i][2] for i in sorted(idx)]))
-            if not bands[1][0]:
+            if not any(b[0] for b in bands[1:]):
                 continue
             count += 1
             extents = [band_extent(boxes) if boxes else None for _, boxes in bands]
@@ -387,7 +604,7 @@ def build_part(
                 created.append(current)
                 y = MARGIN
                 if len(out) == 1:
-                    write_title(out, current, f"{title} - {part}")
+                    write_title(out, current, f"{title} - {part[0]}")
                     y += TITLE_SPACE
             for (idx, _), extent in zip(bands, extents):
                 if extent is None:
@@ -419,23 +636,23 @@ def parts(args: argparse.Namespace) -> None:
     title = args.title or args.pdf.stem
     src = pdfium.PdfDocument(args.pdf)
     pages = [PageData(src, n) for n in range(len(src))]
-    skipped = [d.number + 1 for d in pages if not d.systems]
-    if len(skipped) == len(pages):
-        raise ValueError("No band-score systems with tablature found")
-    found = part_names(pages)
-    wanted = args.part or found
-    missing = [p for p in wanted if p not in found]
-    if missing:
-        raise ValueError(f"Part not found: {', '.join(missing)}. Available: {', '.join(found)}")
-    built = [(p, *build_part(src, pages, p, title)) for p in found if p in wanted]
+    size, names = band_layout(pages)
+    chosen = requested_parts(names, args.part) if args.part else default_parts(names)
+    if not chosen:
+        raise ValueError(f"No guitar, bass, keys or drums parts in: {', '.join(names)}")
+    files = [slug(name).lower() for name, _ in chosen]
+    if len(set(files)) != len(files):
+        raise ValueError(f"Parts share an output file name: {', '.join(n for n, _ in chosen)}")
+    built = [(p, *build_part(src, pages, size, p, title)) for p in chosen]
     args.output.mkdir(parents=True, exist_ok=False)
     entries = []
-    for name, doc, systems_count in built:
-        path = args.output / f"{name.replace('.', '')}.pdf"
+    for (name, members), doc, systems_count in built:
+        path = args.output / f"{slug(name)}.pdf"
         doc.save(path)
         entries.append(
             {
                 "part": name,
+                "groups": [names[i] for i in members],
                 "file": path.name,
                 "sha256": sha256(path.read_bytes()).hexdigest(),
                 "systems": systems_count,
@@ -447,8 +664,15 @@ def parts(args: argparse.Namespace) -> None:
         {
             "source": source_info(args.pdf),
             "title": title,
+            "layout": names,
             "parts": entries,
-            "skipped_pages": skipped,
+            "skipped_pages": [d.number + 1 for d in pages if not d.systems],
+            "skipped_systems": [
+                {"page": d.number + 1, "system": k + 1, "groups": ns}
+                for d in pages
+                for k, ns in enumerate(d.names)
+                if len(ns) != size
+            ],
             "review_status": "not_reviewed",
         },
     )

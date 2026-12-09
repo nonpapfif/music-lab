@@ -99,7 +99,7 @@ recognition, and it does not make unreviewed note candidates performance-ready.
 | Prepare, inspect, or resume a Music Copy run | `./mcopy run "Artist - Song" --input /path/to/mix.flac --stages source analysis`. See [Music Copy setup](docs/music-copy.md) for its separate Python, model assets, and saved runs. |
 | Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
 | Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
-| Split a band-score PDF into per-part strips | `uv run --locked --extra pdf python -m score_pdf parts /path/to/score.pdf --output runs/score/parts`. See [Part strips](docs/score-analysis.md#part-strips). |
+| Split a band-score PDF into guitar, bass, keys and drums strips | `uv run --locked --extra pdf python -m score_pdf parts /path/to/score.pdf --output runs/score/parts`. See [Part strips](docs/score-analysis.md#part-strips). |
 
 On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
 directories.

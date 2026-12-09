@@ -49,17 +49,24 @@ directory. Pass absolute input and output paths to share the same artifacts acro
 uv run --locked --extra pdf python -m score_pdf parts /path/to/band-score.pdf --output runs/score/parts
 ```
 
-`--part E.G.1 --part E.B.` limits the parts. The default is every `E.G.n` and `E.B.` part in
-score order. `--title` defaults to the PDF stem. The output directory must not exist.
+Each system is found from the vertical line that starts it. Staves are grouped by the nearest
+instrument label at the left margin. Text labels are read directly. @ELISE path labels are read
+with a small glyph table taken from its fonts, and unread glyphs become `?`. Parts are matched
+across systems by their position in the most common layout. Systems with another layout, such as
+appendix pages, are skipped and listed in the manifest.
 
-The output has one vector PDF per part, such as `EG1.pdf` and `EB.pdf`, and `manifest.json`.
-Each page stacks the chord row (key, chords, rehearsal marks) above the part's notation and TAB
-for every system on A4 pages. The manifest records the source hash, each part's file, hash,
-system and page counts, the 1-based pages skipped for having no band systems, and
-`"review_status": "not_reviewed"`.
+The default output has one PDF per guitar and bass, `Guitars` when there are two or more
+guitars, `Keys` for all keyboard staves (`Key.n`, `Pf.`), and `Drums` for drums and percussion.
+`--part` replaces the default. It takes a label (`E.G.1`), a preset (`Guitars`, `Keys`, `Drums`),
+or labels joined with `+` (`Gt. II+Ba.`). `--title` defaults to the PDF stem. The output
+directory must not exist.
 
-The layout must be an @ELISE-style band score with notation and TAB staff pairs and a bass TAB.
-A score without bass TAB fails with `No band-score systems with tablature found`.
+Each page stacks the chord row (key, chords, rehearsal marks) above the selected staves for every
+system on A4 pages. The output is vector, and objects of other staves are removed from the file.
+The manifest records the source hash, the layout labels, each part's labels, file, hash, system
+and page counts, skipped pages and systems, and `"review_status": "not_reviewed"`.
+
+Checked layouts are @ELISE band scores (Kanden, KICK BACK) and a Yamaha band score (Universe).
 The strips are a draft until a person checks them against the source PDF.
 
 ## Results and review

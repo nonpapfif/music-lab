@@ -541,7 +541,9 @@ def main() -> None:
     omr_parser.add_argument("--homr-python", type=Path, default=Path(sys.executable))
     omr_parser.add_argument("--tempo", type=positive_int)
     omr_parser.set_defaults(run=omr)
-    parts_parser = commands.add_parser("parts", help="Write one vector PDF per guitar or bass part")
+    parts_parser = commands.add_parser(
+        "parts", help="Write vector strips for guitar, bass, keys and drums"
+    )
     parts_parser.add_argument("pdf", type=Path)
     parts_parser.add_argument("--output", type=Path, required=True)
     parts_parser.add_argument("--part", action="append")

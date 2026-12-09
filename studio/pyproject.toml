@@ -28,7 +28,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 include-package-data = false
-py-modules = ["homr_offline", "score_pdf", "stem_analysis"]
+py-modules = ["homr_offline", "score_parts", "score_pdf", "stem_analysis"]
 packages = ["acoustic", "recording_timeline", "stem_separation"]
 
 [tool.setuptools.package-data]
@@ -57,7 +57,7 @@ testpaths = ["tests"]
 [[tool.mypy.overrides]]
 module = [
     "homr.main", "imageio_ffmpeg", "inference", "instrument_agnostic_amt.*", "librosa", "mido",
-    "muscriptor.*", "onnxruntime", "pdfplumber", "pretty_midi", "soundfile", "torch.*",
-    "utils.model_utils", "utils.settings", "yaml",
+    "muscriptor.*", "onnxruntime", "pdfplumber", "pretty_midi", "pypdfium2", "pypdfium2.*",
+    "soundfile", "torch.*", "utils.model_utils", "utils.settings", "yaml",
 ]
 ignore_missing_imports = true

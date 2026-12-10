@@ -1903,7 +1903,7 @@ def main() -> int:
         "--assets-root",
         type=Path,
         default=Path(
-            os.environ.get("MCOPY_ASSETS_ROOT", Path.home() / "Music/music-lab/studio")
+            os.environ.get("MCOPY_ASSETS_ROOT", Path.home() / "Projects/music/music-lab/studio")
         ),
     )
     run.add_argument("--studio-python", type=Path)

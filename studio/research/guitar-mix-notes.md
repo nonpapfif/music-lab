@@ -71,7 +71,7 @@ run, obey the reservation/queue order and release it at batch completion.
 ```sh
 R=/Volumes/external/music/experiments/accuracy-20261203
 E="$R/guitar-mix-notes"
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$R/transcription-gt/metric-env/lib/python3.12/site-packages:$PWD"
 

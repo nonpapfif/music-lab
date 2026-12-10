@@ -99,15 +99,16 @@ recognition, and it does not make unreviewed note candidates performance-ready.
 | Prepare, inspect, or resume a Music Copy run | `./mcopy run "Artist - Song" --input /path/to/mix.flac --stages source analysis`. See [Music Copy setup](docs/music-copy.md) for its separate Python, model assets, and saved runs. |
 | Inspect or resume a stem plan | `uv run --locked --no-dev python -m studio separation status --plan /path/to/separation.json`. See [local separation](docs/local-separation.md) for the existing commands and runtimes. |
 | Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
+| Split a band-score PDF into guitar, bass, keys and drums strips | `uv run --locked --extra pdf python -m score_pdf parts /path/to/score.pdf --output runs/score/parts`. See [Part strips](docs/score-analysis.md#part-strips). |
 | Build an improvisation practice map | `uv run --locked --no-dev python -m improv build chart.json anchors.json out --stems /path/to/stems/manifest.json`. `chart.json` lists bars in performed order (`m`, `section`, `key`, `chords` as `[symbol, beat]`); `anchors.json` maps performed bars to seconds. Writes `out/map.json` (per-chord time, scale, pentatonic box, chord tones, landing note, reharmonization detours by level) and `out/backing.flac` (all stems except guitar). `python -m improv add URL --slug SLUG --title T --artist A [--root ROOT] [--version V] [--until download|stems|backing|anchors|meta|build]` turns a YouTube link plus an existing `ROOT/SLUG/chart.json` (optional `labels.json`, section to name) into a served entry `ROOT/SLUG/map-v1/`: yt-dlp download (original kept in `source/`, `audio.flac`, `source.json`), the Recording Timeline and `stem_analysis separate` commands (bs-roformer, six stems), both backings, drum-stem anchors (`anchors.json`, `sync-report.json`), iTunes (jp) reference length, `song.json` and `map.json`. Every step skips when its output is newer than its inputs; `--until backing` runs without a chart. A chart bar may carry `"meter"`. Play it with `uv run --locked --no-dev python -m improv serve ROOT` and open http://127.0.0.1:8461 (local only). Every directory under ROOT (depth 3) holding `map.json` and `song.json` (`{"title","artist","version","audio"}`, `audio` = absolute path of the full mix) is a song in the picker; rescanned on each page load. Box choices go to its `boxes.json`, saved downbeat taps rebuild its `map.json`. Keep score-derived charts outside Git. Tests: `pytest tests/test_improv.py tests/test_improv_add.py`. |
 
-On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
+On this Mac, local assets are in the main checkout's Git-ignored `~/Projects/music/music-lab/studio/`
 directories.
 Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs
 are archived under `/Volumes/external/music/archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
 an existing Music Copy run root. Check recorded paths and identities before resuming.
 In the main checkout, `MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are not required. From another
-worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` to use those assets.
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"` to use those assets.
 The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
 See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 

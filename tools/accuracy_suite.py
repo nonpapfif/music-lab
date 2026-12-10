@@ -396,7 +396,9 @@ def main():
     parser.add_argument(
         "--assets",
         type=Path,
-        default=Path(os.environ.get("MCOPY_ASSETS_ROOT", "~/Music/music-lab/studio")).expanduser(),
+        default=Path(
+            os.environ.get("MCOPY_ASSETS_ROOT", "~/Projects/music/music-lab/studio")
+        ).expanduser(),
     )
     parser.add_argument(
         "--inject",

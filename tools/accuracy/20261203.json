@@ -19070,13 +19070,13 @@
       "sha256": "55b8254d7ff04cdc6d88a6604bf18008e49eac14f4cb18664a4e0b2085e4638b"
     }
   },
-  "assets": "/Users/elsholtzia/Music/music-lab/studio",
+  "assets": "/Users/elsholtzia/Projects/music/music-lab/studio",
   "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
   "baseline_source_commit": "c6d344aad53d9e26836b55f71100a7d7c99fbe55",
   "data": "/Volumes/external/music/experiments/accuracy-20261203",
   "model_sha256": {
-    "/Users/elsholtzia/Music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
-    "/Users/elsholtzia/Music/music-lab/studio/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx": "8d9ce59157bdab37fb4816d32d7f29f3da0cdbf3c7876707c819af4d1f88e6b7",
+    "/Users/elsholtzia/Projects/music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+    "/Users/elsholtzia/Projects/music/music-lab/studio/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx": "8d9ce59157bdab37fb4816d32d7f29f3da0cdbf3c7876707c819af4d1f88e6b7",
     "studio/acoustic/chord_model.py": "65b9ab9a5855d55bebfd69214e36182208452a6bba44e9e2dbb42092629c5de2",
     "studio/acoustic/key_model.py": "404cd83b8a4ef02636a31798e51821780154f61b7f2e432d7eaef002313e9e99",
     "tone/minifreak_lab/separated_ranker_v1.json": "1bddc219f224293da2fd928650aeb18a5cf4166055824d5f0c0efb347d76624d"

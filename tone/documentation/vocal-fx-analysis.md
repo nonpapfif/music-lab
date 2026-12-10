@@ -118,7 +118,7 @@ sample offsets, gains and accompaniment identity. Run the normal local default w
 installed MSST environment, then cut its wet vocal stem back into the original test clips.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 "$P" -m research.separate_vocal_fx "$E" "$E/separation-pb-f7" prepare \
   --engine pb --source "$E/renders/pb/f7_long_straight_a" --accompaniment /path/to/music.wav
 "$P" -m research.separate_vocal_fx "$E" "$E/separation-pb-f7" run \
@@ -279,7 +279,7 @@ separation route is changed. For each prepared batch under `$E/separation/{tune,
 use the established separator path:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 "$P" -m research.separate_vocal_fx "$E" /path/to/batch run \
   --studio "$(cd ../studio && pwd)" \
   --interpreter "$MCOPY_ASSETS_ROOT/environments/msst/bin/python"

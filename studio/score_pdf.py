@@ -514,6 +514,12 @@ def positive_int(value: str) -> int:
     return result
 
 
+def parts(args: argparse.Namespace) -> None:
+    from score_parts import parts as run_parts
+
+    run_parts(args)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -535,6 +541,14 @@ def main() -> None:
     omr_parser.add_argument("--homr-python", type=Path, default=Path(sys.executable))
     omr_parser.add_argument("--tempo", type=positive_int)
     omr_parser.set_defaults(run=omr)
+    parts_parser = commands.add_parser(
+        "parts", help="Write vector strips for guitar, bass, keys and drums"
+    )
+    parts_parser.add_argument("pdf", type=Path)
+    parts_parser.add_argument("--output", type=Path, required=True)
+    parts_parser.add_argument("--part", action="append")
+    parts_parser.add_argument("--title")
+    parts_parser.set_defaults(run=parts)
     analyze_parser = commands.add_parser(
         "analyze", help="Inspect draft XML and optionally export MIDI"
     )

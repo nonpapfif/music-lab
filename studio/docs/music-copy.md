@@ -6,14 +6,14 @@ resumable run state.
 
 ## Runtime and assets
 
-On this Mac, the local assets are installed in the main checkout's `~/Music/music-lab/studio/`.
+On this Mac, the local assets are installed in the main checkout's `~/Projects/music/music-lab/studio/`.
 The default assets root is the executing checkout's `studio/`. The directories below are
 ignored by Git, so other worktrees and checkouts do not contain them automatically.
 In the main checkout, run commands without setting `MCOPY_ASSETS_ROOT` or `MCOPY_PYTHON`.
 To use the installed assets from another worktree or checkout, set:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 ```
 
 The Music Copy interpreter is selected from that assets root unless `MCOPY_PYTHON` is set.

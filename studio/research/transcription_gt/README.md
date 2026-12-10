@@ -20,7 +20,7 @@ separate. No paid service or model download is needed.
 
 ```sh
 E=/Volumes/external/music/experiments/accuracy-20261203/transcription-gt
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 A="$MCOPY_ASSETS_ROOT"
 mkdir -p "$E/cache"
 export UV_CACHE_DIR="$E/cache/uv"

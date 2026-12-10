@@ -440,7 +440,7 @@ for plugin in Nolly 'Cory Wong' 'Tim Henson'; do
 done
 PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" \
   --backing /path/to/slakh-test-excerpts
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 PYTHONPATH=. uv run --locked python research/run_guitar_fx_separation.py "$experiment"
 PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --collect-separated
 PYTHONPATH=. uv run --locked python research/guitar_fx_round2_fit.py "$experiment"

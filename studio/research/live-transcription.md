@@ -51,7 +51,7 @@ for f in separation_benchmark live_separation_conditions; do
   git show "$R:studio/research/$f.py" > "$E/renderer/research/$f.py"
 done
 cd studio
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export PYTHONDONTWRITEBYTECODE=1 XDG_CACHE_HOME="$E/cache" NUMBA_CACHE_DIR="$E/cache/numba"
 export OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1
 "$PY" -m research.live_transcription "$E" prepare

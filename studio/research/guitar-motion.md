@@ -30,7 +30,7 @@ The full candidate is frozen at commit `d1b434e` (prior to independent scoring);
 rejected classes remain research only.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 D=/Volumes/external/music/experiments/accuracy-20261203/guitar-technique-2
 cd studio
 python -m research.guitar_motion_eval "$D/../guitar-technique/tune-idmt" "$D/tune-idmt"

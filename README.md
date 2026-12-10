@@ -1,7 +1,7 @@
 # Music Lab
 
 Music Lab has two on-demand toolsets, Studio for recording and score work and Tone for presets
-and measurements. They have separate environments. The main Mac checkout is `~/Music/music-lab`.
+and measurements. They have separate environments. The main Mac checkout is `~/Projects/music/music-lab`.
 Existing jobs and sessions use their recorded source and state paths.
 
 ## Code and results
@@ -46,7 +46,7 @@ separate environments, preserves structured evidence and produces a review-pendi
 It does not send audio to an LLM or overwrite an existing song note.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 python3 tools/song_agent.py run /path/to/recording.flac /path/to/new-run \
   --artist-song artist-song --version official-audio --title "Artist - Song" --kind studio
 ```
@@ -121,7 +121,7 @@ and external SSD evidence, never downloads data or refits a model, and exits non
 regression, missing input, or failed benchmark. Run from the root:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 python3 -B tools/accuracy_suite.py                 # deterministic fast subset
 python3 -B tools/accuracy_suite.py --full          # complete ordinary cohorts
 python3 -B tools/accuracy_suite.py --area synth-duration

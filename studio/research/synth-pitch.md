@@ -41,7 +41,7 @@ voicing probes. Use the installed MiniFreak V VST3 and Tone interpreter.
 ```sh
 R=/Volumes/external/music/experiments/accuracy-20261203
 D=$R/synth-pitch
-P="$HOME/Music/music-lab/tone/.venv/bin/python"
+P="$HOME/Projects/music/music-lab/tone/.venv/bin/python"
 F="/Library/Arturia/Presets/MiniFreak V/Factory/Factory/Default"
 "$P" -m research.synth_pitch_render "$D/probe-reproduction" "$F"
 "$P" -m research.synth_pitch_render "$D/probe-voicing-reproduction" "$F" --verified-voicing
@@ -55,8 +55,8 @@ manifests. Verify source/label hashes and use the baseline option state without 
 ```sh
 R=/Volumes/external/music/experiments/accuracy-20261203
 D=$R/synth-pitch
-P="$HOME/Music/music-lab/studio/.venv/bin/python"
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+P="$HOME/Projects/music/music-lab/studio/.venv/bin/python"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 "$P" -B -m research.synth_pitch baseline "$R" "$D/reproduction-tune" --split tune
 "$P" -B -m research.synth_pitch calibrate "$D/reproduction-tune" "$D/reproduction-fit.json"

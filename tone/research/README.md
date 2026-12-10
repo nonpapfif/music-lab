@@ -328,7 +328,7 @@ report-only comparison from `tone/` in the existing Tone environment. Use the sa
 root as the Studio experiment.
 
 ```sh
-P="$HOME/Music/music-lab/tone/.venv/bin/python"
+P="$HOME/Projects/music/music-lab/tone/.venv/bin/python"
 E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
 "$P" -m research.real_guitar_tone_gt "$E" --freeze
 "$P" -m research.real_guitar_tone_gt "$E" --version 1

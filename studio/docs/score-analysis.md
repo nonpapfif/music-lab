@@ -8,7 +8,7 @@ Status is on demand. See the [score glossary](../GLOSSARY.md#pdf-score-analysis)
 Run from `studio/` with Python 3.11 or later and the locked `pdf` extra.
 For OMR, use the separate `environments/score-omr/bin/python` interpreter with homr 0.7.0
 and existing OMR and OCR weights. Set `--homr-python` to its absolute path. From another
-worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` so the example
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"` so the example
 below selects the main checkout's OMR interpreter. The original smoke test used Apple Silicon
 and Python 3.12.
 Use a fresh output path for each step.
@@ -42,6 +42,32 @@ mark to the OMR XML when its value is known.
 `homr_offline.py` runs the pinned local OMR interface in the selected Python environment.
 With Studio installed in the PDF environment, `python -m score_pdf` also works from another
 directory. Pass absolute input and output paths to share the same artifacts across directories.
+
+## Part strips
+
+```sh
+uv run --locked --extra pdf python -m score_pdf parts /path/to/band-score.pdf --output runs/score/parts
+```
+
+Each system is found from the vertical line that starts it. Staves are grouped by the nearest
+instrument label at the left margin. Text labels are read directly. @ELISE path labels are read
+with a small glyph table taken from its fonts, and unread glyphs become `?`. Parts are matched
+across systems by their position in the most common layout. Systems with another layout, such as
+appendix pages, are skipped and listed in the manifest.
+
+The default output has one PDF per guitar and bass, `Guitars` when there are two or more
+guitars, `Keys` for all keyboard staves (`Key.n`, `Pf.`), and `Drums` for drums and percussion.
+`--part` replaces the default. It takes a label (`E.G.1`), a preset (`Guitars`, `Keys`, `Drums`),
+or labels joined with `+` (`Gt. II+Ba.`). `--title` defaults to the PDF stem. The output
+directory must not exist.
+
+Each page stacks the chord row (key, chords, rehearsal marks) above the selected staves for every
+system on A4 pages. The output is vector, and objects of other staves are removed from the file.
+The manifest records the source hash, the layout labels, each part's labels, file, hash, system
+and page counts, skipped pages and systems, and `"review_status": "not_reviewed"`.
+
+Checked layouts are @ELISE band scores (Kanden, KICK BACK) and a Yamaha band score (Universe).
+The strips are a draft until a person checks them against the source PDF.
 
 ## Results and review
 

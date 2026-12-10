@@ -24,7 +24,7 @@ references inside archived records may still name their original paths.
 Run from `studio/`. Tsumugi uses the existing `environments/musiccopy/bin/python` and the
 [Studio assets root](music-copy.md#runtime-and-assets). No path override is needed in the
 main checkout. From another worktree or checkout, run
-`export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`.
+`export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"`.
 The TabCNN pilot used a separate `environments/muscriptor` environment that is not installed
 on this Mac. Run its example only after restoring that optional runtime as described in
 [the pilot notes](tabcnn-pilot.md).

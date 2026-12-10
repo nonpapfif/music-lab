@@ -38,7 +38,7 @@ Use the Studio interpreter from a worktree, with the installed model assets read
 Keep the archives, extracted media, feature caches and outputs on external storage.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 D=/Volumes/external/music/experiments/accuracy-20261203/guitar-technique
 cd studio
 python -m research.guitar_technique idmt "$D/data/idmt/IDMT-SMT-GUITAR_V2/dataset2" "$D/tune-idmt" --group AR_

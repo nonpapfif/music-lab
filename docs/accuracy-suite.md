@@ -11,7 +11,7 @@ experiments. The baseline is not automatically reset when a metric changes.
 Run from the repository root, including from a secondary worktree:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 python3 -B tools/accuracy_suite.py
 python3 -B tools/accuracy_suite.py --full
 python3 -B tools/accuracy_suite.py --area vocal-fx --area guitar-fx

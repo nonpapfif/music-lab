@@ -9,8 +9,8 @@ The Music Copy environment runs plan checks, orchestration, MVSep API jobs, and 
 The separate `environments/msst/bin/python` runs the local models. The original macOS setup
 uses uv Python 3.12.15, Torch 2.11.0, and Torchaudio 2.11.0 in both environments. Restore these
 versions when reusing the original setup. Each environment has its own site-packages.
-These environments and model assets live in the main checkout's `~/Music/music-lab/studio/`.
-From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`
+These environments and model assets live in the main checkout's `~/Projects/music/music-lab/studio/`.
+From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"`
 to use them.
 
 The [packaged assets](../stem_separation/config/) include the registry, MSST requirements,

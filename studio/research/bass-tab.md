@@ -28,7 +28,7 @@ Run from `studio/` with the existing Studio interpreter. Keep datasets and outpu
 ```sh
 E=/Volumes/external/music/experiments/accuracy-20261203/bass-tab
 I=$E/datasets/extracted/idmt-bass-single-track
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 $P -m research.bass_tab tune --idmt "$I" --output "$E/tab" --split tune
 $P -m research.bass_tab oracle --idmt "$I" --output "$E/tab" --split test

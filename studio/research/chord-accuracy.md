@@ -60,7 +60,7 @@ tempo-key environment has these packages. Keep all data and caches outside Git.
 BASE=/Volumes/external/music/experiments/accuracy-20261203
 E="$BASE/chords"
 PY="$BASE/tempo-key/venv/bin/python"
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export PYTHONPYCACHEPREFIX="$E/pycache"
 export OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1
 

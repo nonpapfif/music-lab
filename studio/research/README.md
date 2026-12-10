@@ -5,7 +5,7 @@ These utilities do not change the production separation configuration. Run them 
 environment, prepared audio, model outputs, metrics, and temporary files on external storage.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export EXP=/Volumes/external/music/experiments/accuracy-20261203/separation-sdr
 UV_CACHE_DIR="$EXP/cache/uv" uv venv --python 3.12 "$EXP/eval-venv"
 UV_CACHE_DIR="$EXP/cache/uv" uv pip install --python "$EXP/eval-venv/bin/python" \
@@ -146,7 +146,7 @@ Run from `studio/` with the installed Studio interpreter. Set `TAB`, `DI`, and `
 original authored text, five-take directory, and dated Bank 7 directory. Use a new external root.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
 mkdir -p "$E"/{base,cache,tmp,logs}
@@ -194,7 +194,7 @@ hardware manually. No hardware, separation or paid service is invoked by the eva
 From the current Studio checkout, use the installed interpreter without reinstalling assets:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 KIT=/Volumes/external/music/experiments/accuracy-20261203/recording-kit
 "$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.recording_kit \
   "$KIT" "$KIT/scores-20261204" --synth-variants

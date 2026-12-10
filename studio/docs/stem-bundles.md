@@ -33,8 +33,8 @@ exit status. Stem separation and layer analysis are outside this command.
 
 Install the locked project dependencies with `uv sync --locked`. On this Mac, the
 [assets root](music-copy.md#runtime-and-assets) is the main checkout's
-`~/Music/music-lab/studio/`, containing `models/`, `vendor/msst/`, and `environments/msst/`.
-From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`
+`~/Projects/music/music-lab/studio/`, containing `models/`, `vendor/msst/`, and `environments/msst/`.
+From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"`
 or pass that directory with `--assets-root`.
 
 ```sh

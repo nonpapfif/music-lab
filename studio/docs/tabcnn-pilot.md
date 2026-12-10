@@ -25,8 +25,8 @@ uv pip check --python environments/muscriptor/bin/python
 
 ## Model and execution
 
-The linked model assets are installed under the main checkout's `~/Music/music-lab/studio/`.
-From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"`
+The linked model assets are installed under the main checkout's `~/Projects/music/music-lab/studio/`.
+From another worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"`
 to select those weights.
 
 See the [DAFx 2024 paper by Pedroza et al.](https://robust-guitar-tabs.github.io/) and the

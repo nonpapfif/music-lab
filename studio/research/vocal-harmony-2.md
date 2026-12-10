@@ -7,7 +7,7 @@ fit 0.35, and emits Mantra fields only when the confidence reaches a frozen thre
 It abstains otherwise. Default transcription and vocal FX outputs are unchanged.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 python -m acoustic.mantra_harmony lead.wav backing.wav out.json --key 7 --key-mode minor
 ```
 

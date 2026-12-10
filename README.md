@@ -8,7 +8,7 @@ Existing jobs and sessions use their recorded source and state paths.
 
 | Task | Setup, commands, and results |
 | --- | --- |
-| Recording timelines, stem separation and layer evidence, audio transcription, band arrangements and scores, Music Copy, and PDF score analysis | [Studio](studio/README.md) |
+| Recording timelines, stem separation and layer evidence, audio transcription, band arrangements and scores, Music Copy, PDF score analysis, and improvisation practice maps | [Studio](studio/README.md) |
 | MiniFreak patches and matching, Mantra preset building, vocal FX analysis and measurements, guitar effect analysis and inverse matching, Neural DSP preset editing, and native Quad Cortex planning and automation | [Tone](tone/README.md), [Quad Cortex](tone/quad_cortex/) |
 | Integrated recording-to-band evidence and draft song note | [Song agent](docs/song-agent.md), `python3 tools/song_agent.py run` |
 | Frozen accuracy regression checks across Studio and Tone | [Accuracy suite](docs/accuracy-suite.md), `python3 -B tools/accuracy_suite.py` |

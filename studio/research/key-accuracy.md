@@ -40,7 +40,7 @@ additionally uses demucs and torch, with the existing local checkpoint. Ensure f
 
 ```sh
 export E=/Volumes/external/music/experiments/accuracy-20261203/tempo-key
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export UV_CACHE_DIR="$E/cache/uv" PYTHONPYCACHEPREFIX="$E/cache/key-pycache"
 mkdir -p "$E/datasets" "$E/cache"
 uv venv --python 3.12 "$E/venv"

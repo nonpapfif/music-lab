@@ -8,7 +8,7 @@ Status is on demand. See the [score glossary](../GLOSSARY.md#pdf-score-analysis)
 Run from `studio/` with Python 3.11 or later and the locked `pdf` extra.
 For OMR, use the separate `environments/score-omr/bin/python` interpreter with homr 0.7.0
 and existing OMR and OCR weights. Set `--homr-python` to its absolute path. From another
-worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` so the example
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"` so the example
 below selects the main checkout's OMR interpreter. The original smoke test used Apple Silicon
 and Python 3.12.
 Use a fresh output path for each step.

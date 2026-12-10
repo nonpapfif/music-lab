@@ -11,7 +11,7 @@ isolated MSST interpreter. Tone's environment runs guitar and vocal FX and the
 installed MiniFreak V matcher. The root orchestrator imports neither component.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 python3 tools/song_agent.py run /path/to/reference.flac /path/to/new-run \
   --artist-song artist-song --title "Artist - Song" --version official-audio \
   --kind studio --source-url 'https://example.com/recording'

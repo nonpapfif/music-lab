@@ -17,7 +17,7 @@ per-song CRC/SHA-256 receipts. Do not use the reserved backup holdouts.
 Run from `studio/`:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export UV_PROJECT_ENVIRONMENT=/path/to/external/studio-venv
 uv sync --locked
 uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" mir_eval==0.8.2 PyYAML==6.0.3

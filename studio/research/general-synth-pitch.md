@@ -36,7 +36,7 @@ Use fresh external destinations. From `tone/`, use the existing Pedalboard 0.9.2
 ```sh
 E=/Volumes/external/music/experiments/accuracy-20261203
 D=$E/synth-pitch-2
-P="$HOME/Music/music-lab/tone/.venv/bin/python"
+P="$HOME/Projects/music/music-lab/tone/.venv/bin/python"
 "$P" -m research.general_synth_render "$D/plugins/dexed/Dexed.vst3" dexed tune "$D/dexed-tune"
 "$P" -m research.general_synth_render "$D/plugins/dexed/Dexed.vst3" dexed test "$D/dexed-test"
 "$P" -m research.general_synth_render "$D/plugins/surge/Surge XT.vst3" surge tune "$D/surge-tune"
@@ -52,7 +52,7 @@ From `studio/`, use the existing Music Copy runtime for YAML metadata inspection
 and the Studio runtime for model inference and calibration:
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 M="$MCOPY_ASSETS_ROOT/environments/musiccopy/bin/python"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"

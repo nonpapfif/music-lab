@@ -62,10 +62,10 @@ For Surge, use an experiment-local copy of its resources and isolated home
 directory via `SURGE_DATA_HOME` and `CFFIXED_USER_HOME`.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export E=/path/to/new-external-panel
 export TMPDIR="$E/tmp" PYTHONDONTWRITEBYTECODE=1
-T="$HOME/Music/music-lab/tone/.venv/bin/python"
+T="$HOME/Projects/music/music-lab/tone/.venv/bin/python"
 A="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 for engine in surge dexed timgm minifreak; do
   "$T" research/transcription_gt/synth_panel_data.py "$E" "$engine"

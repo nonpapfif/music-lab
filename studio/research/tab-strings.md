@@ -25,7 +25,7 @@ for all datasets and outputs.
 
 ```sh
 E=/Volumes/external/music/experiments/accuracy-20261203
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 export NUMBA_CACHE_DIR="$E/tab-strings/cache/numba"
 export PYTHONDONTWRITEBYTECODE=1
@@ -87,7 +87,7 @@ are read only. New source analysis runs into a fresh output path.
 
 ```sh
 E=/Volumes/external/music/experiments/accuracy-20261203/tab-strings
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 "$P" -m research.tab_strings_independent --root "$E/independent" \
   --review "$E/review" --manifest "$E/independent/manifest.json" \

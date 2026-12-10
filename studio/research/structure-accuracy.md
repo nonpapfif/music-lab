@@ -44,7 +44,7 @@ containing mir_eval 0.8.2 (the accuracy round's transcription metric environment
 
 ```sh
 experiment=/Volumes/external/music/experiments/accuracy-20261203/structure
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 export PYTHONPATH=/Volumes/external/music/experiments/accuracy-20261203/transcription-gt/metric-env/lib/python3.12/site-packages
 "$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.structure_accuracy \
   "$experiment/frozen-strict.json" "$experiment/cache" --split test \

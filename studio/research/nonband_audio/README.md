@@ -13,7 +13,7 @@ From `studio/`, use the development environment, plus PyYAML for the dataset fre
 installed model environments. Set the absolute paths explicitly.
 
 ```sh
-export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"
+export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"
 D=/Volumes/external/music/experiments/accuracy-20261203
 R="$D/nonband-audio"
 python -m research.nonband_audio.dataset "$D/separation-sdr/round2" \

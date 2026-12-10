@@ -101,13 +101,13 @@ recognition, and it does not make unreviewed note candidates performance-ready.
 | Prepare or analyze a PDF score | `uv run --locked --extra pdf python -m score_pdf prepare /path/to/score.pdf --output runs/score/prepared`. See [PDF score analysis](docs/score-analysis.md) for crops, local OMR, and draft MIDI. |
 | Split a band-score PDF into guitar, bass, keys and drums strips | `uv run --locked --extra pdf python -m score_pdf parts /path/to/score.pdf --output runs/score/parts`. See [Part strips](docs/score-analysis.md#part-strips). |
 
-On this Mac, local assets are in the main checkout's Git-ignored `~/Music/music-lab/studio/`
+On this Mac, local assets are in the main checkout's Git-ignored `~/Projects/music/music-lab/studio/`
 directories.
 Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs
 are archived under `/Volumes/external/music/archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
 an existing Music Copy run root. Check recorded paths and identities before resuming.
 In the main checkout, `MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are not required. From another
-worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Music/music-lab/studio"` to use those assets.
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"` to use those assets.
 The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
 See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 

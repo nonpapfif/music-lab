@@ -1,6 +1,6 @@
 import re
 from collections import namedtuple
-from itertools import permutations, product
+from itertools import combinations, permutations, product
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 OPEN = (40, 45, 50, 55, 59, 64)
@@ -131,16 +131,16 @@ def boxes(key: str, open: tuple[int, ...] = OPEN) -> list[list[tuple[int, int]]]
     return [[(s, f) for s, fs in enumerate(col) for f in fs] for col in cols]
 
 
-def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
+def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]], str | None]:
     chord = need(symbol)
-    found: dict[tuple[str, tuple[int | None, ...]], None] = {}
+    found: dict[tuple[str, tuple[int | None, ...]], str | None] = {}
     r, ivs = chord.root, {(p - chord.root) % 12: p for p in chord.pcs}
     third = next(ivs[i] for i in (4, 3, 5, 2, 7) if i in ivs)
     fifth = next(ivs[i] for i in (7, 6, 8) if i in ivs)
     sevths = (10, 11) + ((9,) if {3, 6, 9} <= set(ivs) else ())
     sev = next((ivs[i] for i in sevths if i in ivs), None)
 
-    def add(family: str, strings: tuple[int, ...], allowed: list, want: set[int]) -> None:
+    def add(family: str, strings: tuple[int, ...], allowed: list, want: set[int], size: int = 0) -> None:
         for lo in range(1, 20):
             opts = [
                 [
@@ -152,11 +152,11 @@ def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
             ]
             for frets in product(*opts):
                 if (
-                    len(want) == len(strings)
+                    len(want) == (size or len(strings))
                     and {(OPEN[s] + f) % 12 for s, f in zip(strings, frets)} == want
                 ):
                     played = dict(zip(strings, frets))
-                    found[family, tuple(played.get(s) for s in range(6))] = None
+                    found.setdefault((family, tuple(played.get(s) for s in range(6))), None)
 
     for tri in [(3, 4, 5), (2, 3, 4)]:
         add("triad", tri, [{r, third, fifth}] * 3, {r, third, fifth})
@@ -175,7 +175,63 @@ def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
         for s, (a, b) in product((0, 1), ((1, 2), (1, 3), (2, 3))):
             for x, y in ((third, sev), (sev, third)):
                 add("shell", (s, s + a, s + b), [{r}, {x}, {y}], {r, third, sev})
-    return list(found)
+    bass, minor = chord.bass, third == (r + 3) % 12
+    sus = not ivs.keys() & {3, 4}
+    tens = {(r + 2) % 12}
+    if minor or sus:
+        tens.add((r + 5) % 12)
+    if not minor and not sus:
+        tens.add((r + 9) % 12)
+    scl = chord_scale(key, symbol)
+    if sev is not None:
+        pair = (third, sev)
+    else:
+        pair = (third, fifth) if bass == r else (r, fifth if bass == third else third)
+    pair = (fifth, r) if third == fifth else pair
+    pair = tuple(r if p == bass else p for p in pair)
+    used = {bass, *pair}
+    layouts = [
+        (s, g1, g2, t)
+        for s, t in product((0, 1, 2), range(3, 6))
+        for g1, g2 in combinations(range(s + 1, t), 2)
+        if g1 - s < 3 and g2 - g1 < 3 and t - g2 < 3
+    ]
+    kinds = [
+        ("ct", (chord.pcs - used) & scl),
+        ("ten", (tens & scl) - used),
+        ("dbl", {p for p in (r, fifth, third) if p in used}),
+    ]
+    for kind, tier in kinds:
+        for top, lay, (x, y) in product(sorted(tier), layouts, (pair, pair[::-1])):
+            before = len(found)
+            want = {bass, x, y, top}
+            add("top", lay, [{bass}, {x}, {y}, {top}], want, len(want))
+            for key_ in list(found)[before:]:
+                midi = [OPEN[q] + f for q, f in enumerate(key_[1]) if f is not None]
+                if kind == "dbl" and (max(midi) % 12 != top or midi.count(max(midi)) > 1):
+                    del found[key_]
+                else:
+                    found[key_] = kind
+    if len({bass, *pair}) == 3:
+        for s, (g1, g2) in product((0, 1, 2), combinations(range(1, 6), 2)):
+            if g1 > s and g1 - s < 3 and g2 - g1 < 3:
+                for x, y in (pair, pair[::-1]):
+                    before = len(found)
+                    add("top", (s, g1, g2), [{bass}, {x}, {y}], {bass, x, y})
+                    for key_ in list(found)[before:]:
+                        found[key_] = "sh3"
+    return found
+
+
+def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
+    return list(grip_kinds(symbol, key))
+
+
+def grip_rows(symbol: str, key: str) -> list[dict]:
+    return [
+        {"family": f, "frets": list(g)} | ({"kind": k} if f == "top" else {})
+        for (f, g), k in grip_kinds(symbol, key).items()
+    ]
 
 
 def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = OPEN) -> list[int]:

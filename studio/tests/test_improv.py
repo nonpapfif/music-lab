@@ -23,6 +23,8 @@ from improv.theory import (
     chord_scale,
     detours,
     fill,
+    grip_kinds,
+    grip_rows,
     grips,
     group,
     need,
@@ -360,7 +362,7 @@ def test_serve_boxes_and_anchors(server: str) -> None:
 @pytest.mark.parametrize("symbol", ["G#m7", "D#7"])
 def test_grips_families_and_rules(symbol: str) -> None:
     found = grips(symbol, "G#m")
-    assert {family for family, _ in found} == {"triad", "drop2", "funk", "shell"}
+    assert {family for family, _ in found} == {"triad", "drop2", "funk", "shell", "top"}
     chord, allowed = need(symbol), chord_scale("G#m", symbol)
     third = next(p for p in ((chord.root + 4) % 12, (chord.root + 3) % 12) if p in chord.pcs)
     for family, frets in found:
@@ -372,7 +374,84 @@ def test_grips_families_and_rules(symbol: str) -> None:
         assert max(fretted, default=0) - min(fretted, default=0) <= 2
         assert third in pitch
         assert pitch <= allowed
-        assert family == "shell" or strings == list(range(strings[0], strings[-1] + 1))
+        assert family in ("shell", "top") or strings == list(range(strings[0], strings[-1] + 1))
+
+
+def top_notes(symbol: str, key: str) -> list[tuple[str, int, list[int], list[int]]]:
+    out = []
+    for (family, frets), kind in grip_kinds(symbol, key).items():
+        if family == "top":
+            played = [(s, f) for s, f in enumerate(frets) if f is not None]
+            midi = [OPEN[s] + f for s, f in played]
+            out.append((kind, played[0][0], midi, [f for _, f in played if f]))
+    return out
+
+
+@pytest.mark.parametrize(
+    ("symbol", "key", "guides"),
+    [
+        ("Dm7", "C", {5, 0}),
+        ("G7", "C", {11, 5}),
+        ("A/B", "Bm", {9, 1}),
+        ("A/E", "Bm", {1, 9}),
+        ("B/F#", "Bm", {3, 11}),
+        ("C6", "C", {4, 7}),
+    ],
+)
+def test_grips_top_family(symbol: str, key: str, guides: set[int]) -> None:
+    chord, allowed = need(symbol), chord_scale(key, symbol)
+    tens = {(chord.root + i) % 12 for i in (2, 5, 9)}
+    found = top_notes(symbol, key)
+    assert {k for k, *_ in found} <= {"ct", "ten", "dbl", "sh3"} and found
+    for kind, string, midi, fretted in found:
+        pitch = [m % 12 for m in midi]
+        assert string in (0, 1, 2) and pitch[0] == chord.bass
+        assert set(pitch[1:3]) == guides if kind != "sh3" else set(pitch[1:]) == guides
+        assert set(pitch) <= allowed and max(fretted, default=0) - min(fretted, default=0) <= 2
+        assert len(midi) == (3 if kind == "sh3" else 4)
+        if kind == "ct":
+            assert pitch[3] in chord.pcs and len(set(pitch)) == 4
+        if kind == "ten":
+            assert pitch[3] in tens - chord.pcs | (tens & chord.pcs) and len(set(pitch)) == 4
+        if kind == "dbl":
+            assert midi[3] == max(midi) and midi.count(midi[3]) == 1 and len(set(pitch)) == 3
+    assert {"ct", "sh3"} <= {k for k, *_ in found} or symbol != "Dm7"
+
+
+def test_grips_top_slash_triad_guides_are_root_and_third() -> None:
+    for symbol, tones in [("A/B", {11, 9, 1}), ("A/E", {4, 1, 9}), ("B/F#", {6, 3, 11})]:
+        key = "Bm"
+        sh3 = [m for k, _, m, _ in top_notes(symbol, key) if k == "sh3"]
+        assert sh3 and all({x % 12 for x in m} == tones for m in sh3)
+
+
+def test_grips_top_skips_at_most_one_string() -> None:
+    for symbol, key in [("A/B", "Bm"), ("Dm7", "C"), ("A", "Gm"), ("GM7/A", "Bm")]:
+        for family, frets in grip_kinds(symbol, key):
+            if family == "top":
+                played = [s for s, f in enumerate(frets) if f is not None]
+                assert all(b - a <= 2 for a, b in pairwise(played))
+
+
+def test_grips_top_bass_on_string_two() -> None:
+    assert any(string == 2 for _, string, _, _ in top_notes("A", "Gm"))
+
+
+def test_grips_top_all_kinds_for_out_of_key_triad() -> None:
+    kinds = {k for k, *_ in top_notes("A", "Gm")}
+    assert {"dbl", "sh3"} <= kinds
+
+
+def test_grips_top_gm7_over_a_has_in_box_shell() -> None:
+    assert ("top", (None, None, 7, None, 7, 7)) in grips("GM7/A", "Bm")
+    rows = grip_rows("GM7/A", "Bm")
+    assert {"family": "top", "frets": [None, None, 7, None, 7, 7], "kind": "sh3"} in rows
+    assert all("kind" not in r for r in rows if r["family"] != "top")
+
+
+@pytest.mark.parametrize(("symbol", "key"), [("Comit3", "Gm"), ("Caug", "Gm"), ("F7/A", "C")])
+def test_grips_top_exists_for_sparse_chords(symbol: str, key: str) -> None:
+    assert top_notes(symbol, key)
 
 
 def test_grips_known_triad_and_deterministic() -> None:

@@ -356,7 +356,7 @@ function chords(i,bi,c,t){const P=INS=='p',b=B[bi],bd=barEnd(bi)-b.start,spb=bd/
   $('map').innerHTML=h+'</div></div>'}
  if(kd!=DK){DK=kd;let p;DQ=C.flatMap((x,j)=>{P&&(p=SQ[j]);const d=dt(x),s=x.end-x.start,tb=d?d.chords.reduce((a,z)=>a+z[1],0):0,bj=idx(B,x.start+1e-6),sp=(barEnd(bj)-B[bj].start)/BPB,nb=e=>Math.max(1,Math.round(e/sp));let a=x.start;return d?d.chords.map(([y,n])=>{const g=P?vcs(y,x.key,p&&p.n):pick(rank({grips:D.grip_bank[y]??D.grip_bank[y.replace(/[A-G]b/g,m=>FS[m]??m)]??[]},boxOf(j),p))??SQ[j],e=a+s*n/tb,z={start:a,end:e,sym:y,g,o:0,k:d.chords.length,m:d.method,b:nb(e-a)};a=e;p=g;return z}):[{start:x.start,end:x.end,sym:x.symbol,g:p=SQ[j],o:1,k:1,b:nb(s)}]});
   $('dcar').innerHTML=DQ.map((x,j)=>`<div class="cc${x.o?' ot':''}" data-j="${j}" data-t="${x.start}"><span class="sy" style="--n:${x.sym.length}">${x.sym}</span>${dia(x.g)}<small>${'●'.repeat(x.b)}${x.k>1?` <b>×${x.k}</b> faster`:''}${x.o?' · chart':''}</small></div>`).join('')}
- const bk=boxAt(bi),bx=BOX[bk],gp=SQ[i],dgq=!DQ[idx(DQ,t)].o?DQ[idx(DQ,t)].g:null,soon=t>=c.end-bd/16;
+ const bk=boxAt(bi),bx=BOX[bk],gp=SQ[i],dgq=detOn&&!DQ[idx(DQ,t)].o?DQ[idx(DQ,t)].g:null,soon=t>=c.end-bd/16;
  if(P){const g=kgeo(s0f(c.key),37,40,20);$('cneck').setAttribute('viewBox',g.vb);put('cneck',[SK,i,soon,dgq&&dgq.n.join(),LH,g.s0,kd],kbc(g,gp,SQ[i+1],soon,dgq))}else{const cw=cv('cneck');put('cneck',[SK,NB,i,soon,dgq&&dgq.frets.join(),cw],neck(c,bx,gp,SQ[i+1],soon,dgq,0,0,cw));pan('c',bk,bx)}
  if(chg('ci',[k,i])){slide('car',i);[...$('all').children].forEach(e=>e.classList.toggle('cur',e.dataset.s==c.symbol))}
  const sx=Math.min(15,Math.floor((t-b.start)/bd*16)),di=idx(DQ,t),q=DQ[di],nx=C[i+1]??c;if(chg('di',[kd,di]))slide('dcar',di);

@@ -211,7 +211,9 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 (mapdir / f"anchors-{stamp}.json").write_text(json.dumps(data))
                 old = json.loads((mapdir / "map.json").read_text())
                 chart = json.loads(Path(old["source"]["path"]).read_text())
-                new = old | build(chart, data) | {"anchors": data}
+                file = mapdir / "notes.json"
+                notes = json.loads(file.read_text()) if file.exists() else None
+                new = old | build(chart, data, notes=notes) | {"anchors": data}
                 (mapdir / "map.json").write_text(json.dumps(new, indent=2))
             else:
                 return self.reply(400)

@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from improv.played import voicing
 from improv.serve import make_server
 from improv.song import backing, bar_time, build
 from improv.theory import (
@@ -30,6 +31,7 @@ from improv.theory import (
     need,
     parse,
     place,
+    played_rows,
     positions,
     scale,
     walk,
@@ -641,3 +643,34 @@ def test_build_groups_restart_at_sections() -> None:
     assert len(groups["1"]) == 4 and len(groups["4"]) == 2
     assert len(groups["0.5"]) == 8 and groups["0.5"][1]["start"] == groups["1"][0]["end"] / 2
     assert groups["2"][0]["line"][0][1] == 0.0 and groups["2"][0]["end"] == 4.0
+
+
+def test_voicing_threshold_range_and_cap() -> None:
+    rows = [[30, 0, 2, 1], [40, 0, 2, 1], [47, 0, 2, 0.2], [52, 0, 1, 1], [90, 0, 2, 1]]
+    assert voicing({"piano": rows}, 0, 2) == [40, 52]
+    wide = [[40 + i, 0, 1, 1 - i / 100] for i in range(8)]
+    assert voicing({"a": wide[:4], "b": wide[4:]}, 0, 1) == [40, 41, 42, 43, 44, 45]
+    assert voicing({"a": wide}, 5, 6) == []
+    assert voicing(
+        {"a": [[52, 0, 1, 1], [59, 0, 1, 1], [64, 0, 1, 1], [81, 0, 1, 1], [83, 0, 1, 1]]}, 0, 1
+    ) == [52, 59, 64]
+    assert voicing({"p": [[36, 0, 1, 1], [43, 0, 1, 1], [60, 0, 1, 1], [64, 0, 1, 1]]}, 0, 1) == [
+        36,
+        43,
+        60,
+        64,
+    ]
+
+
+def test_played_rows_slash_chord() -> None:
+    rows = played_rows("A/B", [52, 57, 61, 64])
+    assert rows and {r["family"] for r in rows} == {"played"}
+    assert {r["kind"] for r in rows} == {"full", "thin"}
+    for r in rows:
+        midi = {s: OPEN[s] + f for s, f in enumerate(r["frets"]) if f is not None}
+        low, high = min(midi), max(midi)
+        assert len(r["frets"]) == 6 and low in (0, 1, 2) and midi[low] % 12 == 11
+        assert midi[high] % 12 == 4 and midi[high] == max(midi.values())
+        mids = sorted(m % 12 for s, m in midi.items() if s not in (low, high))
+        assert mids == [1, 9] if r["kind"] == "full" else len(mids) == 1 and mids[0] in (1, 9)
+    assert played_rows("A/B", []) == [] and played_rows("A/B", [59, 71]) == []

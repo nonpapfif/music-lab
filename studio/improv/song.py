@@ -7,6 +7,7 @@ from pathlib import Path
 
 import soundfile as sf
 
+from improv.played import voicing
 from improv.theory import (
     BASS,
     block_path,
@@ -18,6 +19,7 @@ from improv.theory import (
     group,
     need,
     place,
+    played_rows,
     positions,
     walk,
 )
@@ -119,7 +121,7 @@ def grouped(
     return out
 
 
-def build(chart: dict, anchors: list, home: int = 4) -> dict:
+def build(chart: dict, anchors: list, home: int = 4, notes: dict | None = None) -> dict:
     bars, entries = chart["bars"], []
     starts = [bar_time(anchors, n) for n in range(1, len(bars) + 2)]
     for bar, a, b in zip(bars, starts, starts[1:]):
@@ -165,6 +167,9 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
                 "fill": tail,
             },
         }
+        if notes is not None:
+            row["played"] = voicing(notes, start, end)
+            row["grips"] += played_rows(symbol, row["played"])
         chords.append(row)
     key = entries[0][1]
     alt = {x for c in chords for v in c["detours"].values() for d in v for x, _ in d["chords"]}
@@ -177,6 +182,8 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
 def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:
     raw = chart.read_bytes()
     source = {"path": str(chart), "sha256": hashlib.sha256(raw).hexdigest()}
-    result = build(json.loads(raw), anchors, home) | {"source": source, "anchors": anchors}
+    file = out / "notes.json"
+    notes = json.loads(file.read_text()) if file.exists() else None
+    result = build(json.loads(raw), anchors, home, notes) | {"source": source, "anchors": anchors}
     out.mkdir(parents=True, exist_ok=True)
     (out / "map.json").write_text(json.dumps(result | {"status": "unconfirmed"}, indent=2))

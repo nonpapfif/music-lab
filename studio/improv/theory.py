@@ -1,6 +1,6 @@
 import re
 from collections import namedtuple
-from itertools import combinations, permutations, product
+from itertools import combinations, pairwise, permutations, product
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 OPEN = (40, 45, 50, 55, 59, 64)
@@ -131,6 +131,26 @@ def boxes(key: str, open: tuple[int, ...] = OPEN) -> list[list[tuple[int, int]]]
     return [[(s, f) for s, fs in enumerate(col) for f in fs] for col in cols]
 
 
+def fret_grips(
+    strings: tuple[int, ...], allowed: list, want: set[int]
+) -> list[tuple[int | None, ...]]:
+    out = []
+    for lo in range(1, 20):
+        opts = [
+            [
+                f
+                for f in ((0,) if lo <= 2 else ()) + (*range(lo, lo + 3),)
+                if (OPEN[s] + f) % 12 in a
+            ]
+            for s, a in zip(strings, allowed)
+        ]
+        for frets in product(*opts):
+            if {(OPEN[s] + f) % 12 for s, f in zip(strings, frets)} == want:
+                played = dict(zip(strings, frets))
+                out.append(tuple(played.get(s) for s in range(6)))
+    return out
+
+
 def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]], str | None]:
     chord = need(symbol)
     found: dict[tuple[str, tuple[int | None, ...]], str | None] = {}
@@ -140,23 +160,12 @@ def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]]
     sevths = (10, 11) + ((9,) if {3, 6, 9} <= set(ivs) else ())
     sev = next((ivs[i] for i in sevths if i in ivs), None)
 
-    def add(family: str, strings: tuple[int, ...], allowed: list, want: set[int], size: int = 0) -> None:
-        for lo in range(1, 20):
-            opts = [
-                [
-                    f
-                    for f in ((0,) if lo <= 2 else ()) + (*range(lo, lo + 3),)
-                    if (OPEN[s] + f) % 12 in a
-                ]
-                for s, a in zip(strings, allowed)
-            ]
-            for frets in product(*opts):
-                if (
-                    len(want) == (size or len(strings))
-                    and {(OPEN[s] + f) % 12 for s, f in zip(strings, frets)} == want
-                ):
-                    played = dict(zip(strings, frets))
-                    found.setdefault((family, tuple(played.get(s) for s in range(6))), None)
+    def add(
+        family: str, strings: tuple[int, ...], allowed: list, want: set[int], size: int = 0
+    ) -> None:
+        if len(want) == (size or len(strings)):
+            for frets in fret_grips(strings, allowed, want):
+                found.setdefault((family, frets), None)
 
     for tri in [(3, 4, 5), (2, 3, 4)]:
         add("triad", tri, [{r, third, fifth}] * 3, {r, third, fifth})
@@ -232,6 +241,30 @@ def grip_rows(symbol: str, key: str) -> list[dict]:
         {"family": f, "frets": list(g)} | ({"kind": k} if f == "top" else {})
         for (f, g), k in grip_kinds(symbol, key).items()
     ]
+
+
+def played_rows(symbol: str, notes: list[int]) -> list[dict]:
+    bass, top = need(symbol).bass, max(notes, default=0) % 12
+    mids: list[int] = []
+    for n in sorted(notes, reverse=True):
+        if n % 12 not in (top, bass, *mids):
+            mids.append(n % 12)
+    mids = mids[:2]
+    if not notes or not mids:
+        return []
+    found: dict[tuple[int | None, ...], str] = {}
+    for use in [mids, *([m] for m in mids if len(mids) > 1)]:
+        for s, t in product((0, 1, 2), range(3, 6)):
+            for mid in combinations(range(s + 1, t), len(use)):
+                if any(b - a > 2 for a, b in pairwise((s, *mid, t))):
+                    continue
+                for order in permutations(use):
+                    allowed = [{bass}, *({m} for m in order), {top}]
+                    for frets in fret_grips((s, *mid, t), allowed, {bass, top, *use}):
+                        midi = [OPEN[q] + f for q, f in enumerate(frets) if f is not None]
+                        if midi[-1] == max(midi) and midi.count(midi[-1]) == 1:
+                            found.setdefault(frets, "full" if use is mids else "thin")
+    return [{"family": "played", "frets": list(g), "kind": k} for g, k in found.items()]
 
 
 def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = OPEN) -> list[int]:

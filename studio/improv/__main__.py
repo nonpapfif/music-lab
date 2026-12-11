@@ -2,7 +2,9 @@ import argparse
 import json
 from pathlib import Path
 
+from acoustic.note_model import MODEL
 from improv.add import STEPS, add
+from improv.played import transcribe
 from improv.serve import make_server
 from improv.song import backing, write_map
 
@@ -21,6 +23,10 @@ web = subs.add_parser("serve")
 web.add_argument("root", type=Path)
 web.add_argument("--port", type=int, default=8461)
 web.add_argument("--host", default="127.0.0.1")
+hear = subs.add_parser("notes")
+hear.add_argument("manifest", type=Path)
+hear.add_argument("mapdir", type=Path)
+hear.add_argument("--model", type=Path, default=MODEL)
 for name in ("chart", "anchors", "out"):
     cmd.add_argument(name, type=Path)
 cmd.add_argument("--stems", type=Path)
@@ -28,6 +34,9 @@ cmd.add_argument("--home", type=int, default=4)
 a = p.parse_args()
 if a.command == "serve":
     make_server(a.root, a.port, a.host).serve_forever()
+    raise SystemExit
+if a.command == "notes":
+    transcribe(a.manifest, a.mapdir / "notes.json", a.model)
     raise SystemExit
 if a.command == "add":
     add(a.url, a.root / a.slug, a.title, a.artist, a.version, a.until)

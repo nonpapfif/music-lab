@@ -14,7 +14,7 @@ from improv.theory import (
     chord_scale,
     detours,
     fill,
-    grips,
+    grip_rows,
     group,
     need,
     place,
@@ -156,7 +156,7 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
             "scale": sorted(chord_scale(key, symbol)),
             "box": path[i],
             "tones": positions(need(symbol).pcs, min(frets), max(frets)),
-            "grips": [{"family": f, "frets": list(g)} for f, g in grips(symbol, key)],
+            "grips": grip_rows(symbol, key),
             "detours": {n: [d._asdict() for d in opts if d.level == n] for n in (1, 2, 3, 4)},
             "bass": {
                 "box": bpath[i],
@@ -168,7 +168,7 @@ def build(chart: dict, anchors: list, home: int = 4) -> dict:
         chords.append(row)
     key = entries[0][1]
     alt = {x for c in chords for v in c["detours"].values() for d in v for x, _ in d["chords"]}
-    bank = {x: [{"family": f, "frets": list(g)} for f, g in grips(x, key)] for x in sorted(alt)}
+    bank = {x: grip_rows(x, key) for x in sorted(alt)}
     bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
     groups = {str(n): grouped(bars, chords, starts, n, chart["meter"]) for n in (0.5, 1, 2, 4)}
     return {"bars": bars_out, "chords": chords, "grip_bank": bank, "groups": groups}

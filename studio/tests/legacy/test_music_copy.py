@@ -407,6 +407,47 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(sum(name.endswith("guide.mid") for name in members), 2)
                 self.assertFalse(any(name.endswith(stale.name) for name in members))
 
+    def test_failed_rerender_keeps_last_successful_score_and_zip(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            run = self.source_run(temp)
+            app.execute(run)
+            request = app.read_json(run / "request.json") | {
+                "stages": ["source", "score"],
+                "parts": ["guitar"],
+                "formats": ["mid", "musicxml"],
+            }
+            app.write_json(run / "request.json", request)
+            fail = False
+
+            def worker(args: list[str], _log: Path) -> None:
+                output = Path(args[args.index("--output") + 1])
+                if "transcribe" in args:
+                    app.write_json(
+                        output,
+                        {"notes": [{"pitch": 64, "start_seconds": 0.1, "end_seconds": 0.35}]},
+                    )
+                elif fail:
+                    raise RuntimeError("Engraving failed")
+                else:
+                    output.write_text("<score-partwise/>")
+                    (output.parent / "guide.mid").write_bytes(b"test MIDI fixture")
+
+            with patch.object(app, "command", side_effect=worker):
+                app.execute(run)
+                kept = sorted(run.glob("scores/guitar/*/score.musicxml"))
+                self.assertEqual(len(kept), 1)
+                with ZipFile(run / "delivery.zip") as archive:
+                    before = sorted(archive.namelist())
+                fail = True
+                app.execute(run)
+            self.assertIn(
+                "Engraving failed", app.read_json(run / "review.json")["issues"][0]["message"]
+            )
+            self.assertEqual(kept[0].read_text(), "<score-partwise/>")
+            self.assertTrue(kept[0].with_name("guide.mid").is_file())
+            with ZipFile(run / "delivery.zip") as archive:
+                self.assertEqual(sorted(archive.namelist()), before)
+
     def test_local_worker_manifest_requires_model_and_target_identity(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

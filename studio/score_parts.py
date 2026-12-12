@@ -93,7 +93,13 @@ def system_bounds(boxes: list[Box], left: float) -> list[tuple[float, float]]:
     return sorted(
         c
         for c in found
-        if not any(o != c and o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in found)
+        if not any(
+            o != c
+            and o[0] <= c[0] + 0.5
+            and c[1] <= o[1] + 0.5
+            and (o < c or o[0] < c[0] - 0.5 or o[1] > c[1] + 0.5)
+            for o in found
+        )
     )
 
 

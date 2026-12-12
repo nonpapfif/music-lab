@@ -28,7 +28,9 @@ def reference(artist: str, title: str) -> dict | None:
     params = {"term": f"{artist} {title}", "country": "jp", "media": "music", "limit": "5"}
     found = requests.get("https://itunes.apple.com/search", params=params, timeout=30).json()
     hits = found["results"]
-    hit = next((h for h in hits if title.lower() in h["trackName"].lower()), *hits[:1])
+    hit = next(
+        (h for h in hits if title.lower() in h["trackName"].lower()), hits[0] if hits else None
+    )
     return hit and {
         "source": f"iTunes Search API, {hit.get('collectionName')}",
         "length": round(hit["trackTimeMillis"] / 1000, 2),

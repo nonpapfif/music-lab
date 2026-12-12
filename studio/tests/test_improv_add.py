@@ -8,7 +8,7 @@ import pytest
 
 from improv import add
 from improv.song import bar_time, build
-from improv.sync import sync
+from improv.sync import chroma, sync
 from improv.theory import chord_scale, detours, fill, grips, need, walk
 
 SR = 44100
@@ -169,6 +169,13 @@ def test_sync_bass_picks_downbeat_over_drums() -> None:
     anchors, report = sync(drums, drums, SR, bars, bass=bass)
     assert report["downbeat_position"] == 4 and report["bass_match"] == 1.0
     assert anchors[0][1] == pytest.approx(starts[0] + 0.5, abs=0.03)
+
+
+@pytest.mark.parametrize("midi", [28, 30, 32, 35, 39])
+def test_chroma_reads_low_bass_notes(midi: int) -> None:
+    t = np.arange(2 * SR) / SR
+    cr, _ = chroma(np.sin(2 * np.pi * 440 * 2 ** ((midi - 69) / 12) * t), SR)
+    assert np.argmax(cr.sum(1)) == midi % 12
 
 
 URL = "https://example.com/v"

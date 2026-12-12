@@ -9,11 +9,14 @@ import urllib.request
 from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 import soundfile as sf
 
+from acoustic.note_model import NoteSpan
+from improv import played
 from improv.played import voicing
 from improv.serve import make_server
 from improv.song import backing, bar_time, build, write_map
@@ -792,3 +795,119 @@ def test_serve_two_distinct_bar_taps(server: str, tmp_path: Path) -> None:
     snapshots = list(entry.glob("anchors-*.json"))
     assert len(snapshots) == 1
     assert json.loads(snapshots[0].read_text()) == taps
+
+
+def test_unknown_chord_identifies_the_chart_typo() -> None:
+    with pytest.raises(ValueError, match="Unknown chord symbol: H7"):
+        parse("H7")
+
+
+def test_four_string_bass_moves_for_missing_guides_and_holds_through_rest() -> None:
+    tuning = (28, 33, 38, 43)
+    first, dominant, rest = block_path("C", 1, ["N.C.", "F7", "N.C."], open=tuning)
+    assert first != dominant == rest
+
+    def available(box: int) -> set[int]:
+        frets = [f for _, f in boxes("C", open=tuning)[box]]
+        return {(pitch + f) % 12 for pitch in tuning for f in range(min(frets), max(frets) + 1)}
+
+    assert not {9, 3} <= available(first)
+    assert {9, 3} <= available(dominant)
+
+
+def test_group_weights_brief_outside_chord_by_duration() -> None:
+    phrase = group([("C", 3), ("Gb7", 1)], "C", None)
+    assert set(phrase["safe"]) == {0, 2, 4, 5, 7, 9, 11}
+    assert set(phrase["anchors"]) == {0, 4, 7}
+    assert phrase["line"] == [(4, 0), (4, 3)]
+
+
+def test_repeat_passes_split_practice_groups_and_keep_performed_clock() -> None:
+    bar = {"m": 8, "section": "A", "key": "C", "meter": 3}
+    bars = [
+        bar | {"pass": 1, "chords": [["N.C.", 1]]},
+        bar | {"pass": 2, "chords": [["C", 1], ["G7", 2.5]]},
+    ]
+    result = build({"meter": 4, "bars": bars}, [[3, 5.0], [1, 1.25], [2, 2.75]])
+    assert [(b["m"], b["pass"], b["start"]) for b in result["bars"]] == [(8, 1, 1.25), (8, 2, 2.75)]
+    first, second = result["groups"]["4"]
+    assert first["line"] == first["anchors"] == first["safe"] == []
+    assert first["land"] is None and first["end"] == second["start"] == 2.75
+    assert [t for _, t in second["line"]] == [2.75, 3.875]
+    assert result["chords"][-1]["end"] == 5.0
+
+
+def test_write_map_assigns_played_grips_only_to_overlapping_chords(tmp_path: Path) -> None:
+    chart = tmp_path / "chart.json"
+    bar = {"m": 1, "section": "A", "key": "C", "chords": [["C", 1], ["G7", 3]]}
+    chart.write_text(json.dumps({"meter": 4, "bars": [bar]}))
+    notes = {"piano": [[48, 0, 1, 1], [52, 0, 1, 1]], "guitar": [[55, 0, 1, 1]]}
+    (tmp_path / "notes.json").write_text(json.dumps(notes))
+    write_map(chart, [[1, 0.0], [2, 2.0]], tmp_path)
+    result = json.loads((tmp_path / "map.json").read_text())
+    first, second = result["chords"]
+    assert first["played"] == [48, 52, 55] and second["played"] == []
+    assert any(g["family"] == "played" for g in first["grips"])
+    assert not any(g["family"] == "played" for g in second["grips"])
+    assert result["status"] == "unconfirmed"
+
+
+@pytest.mark.parametrize("family", ["piano", "guitar"])
+def test_transcribe_uses_present_instrument_and_mono_model_clock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, family: str
+) -> None:
+    manifest = tmp_path / "manifest.json"
+    stems = {family: {"path": "take.wav"}, "drums": {"path": "unused.wav"}}
+    manifest.write_text(json.dumps({"stems": stems}))
+    sf.write(tmp_path / "take.wav", np.tile([0.125, 0.375], (4410, 1)), 44100)
+    model = Mock()
+    model.predict.return_value = [NoteSpan(55, 0.0012, 0.0928, 0.8764)]
+    monkeypatch.setattr(played, "BasicPitch", lambda path: model)
+    out = tmp_path / "notes.json"
+    played.transcribe(manifest, out, tmp_path / "fake.onnx")
+    model.predict.assert_called_once()
+    (samples,) = model.predict.call_args.args
+    assert samples.shape == (played.RATE // 10,) and samples.dtype == np.float32
+    assert np.allclose(samples[32:-32], 0.25, atol=1e-4)
+    assert model.predict.call_args.kwargs["family"] == ("guitar" if family == "guitar" else None)
+    assert json.loads(out.read_text()) == {family: [[55, 0.001, 0.093, 0.876]]}
+
+
+def test_serve_practice_page_and_score_renderer(server: str) -> None:
+    renderer = "/vendor/alphatab/alphaTab.min.js"
+    with urllib.request.urlopen(server + "/") as page:
+        assert page.headers["Content-Type"] == "text/html"
+        assert renderer in page.read().decode()
+    with urllib.request.urlopen(server + renderer) as script:
+        assert script.headers["Content-Type"] == "text/javascript"
+        assert script.read()
+
+
+def test_serve_rescans_completed_songs_and_rejects_saves_after_removal(
+    server: str, tmp_path: Path
+) -> None:
+    entry = tmp_path / "new"
+    entry.mkdir()
+    meta = {"title": "Earlier", "artist": "A", "version": "demo", "audio": "mix.flac"}
+    (entry / "song.json").write_text(json.dumps(meta))
+
+    def ids() -> list[str]:
+        with urllib.request.urlopen(server + "/songs") as response:
+            return [row["id"] for row in json.load(response)]
+
+    assert ids() == ["artist~v1"]
+    (entry / "map.json").write_text("{}")
+    assert ids() == ["new", "artist~v1"]
+    with urllib.request.urlopen(server + "/s/new/boxes.json") as response:
+        assert json.load(response) == {}
+    (entry / "map.json").rename(entry / "map.old")
+    assert ids() == ["artist~v1"]
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(urllib.request.Request(server + "/s/new/boxes", b'{"0": 2}'))
+    assert err.value.code == 404 and not (entry / "boxes.json").exists()
+
+
+def test_serve_missing_backing_clip_does_not_fall_back_to_full_mix(server: str) -> None:
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(server + "/s/artist~v1/clip?mix=backing&start=0&end=1")
+    assert err.value.code == 404

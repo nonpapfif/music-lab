@@ -37,11 +37,6 @@ def reference(artist: str, title: str) -> dict | None:
     }
 
 
-def keep(src: str, dst: str) -> None:
-    if not Path(dst).exists():
-        shutil.move(src, dst)
-
-
 def stage(name: str, out: Path, ins: list[Path], make: Callable[[], None]) -> None:
     ins = [i for i in ins if i.exists()]
     if out.exists() and all(out.stat().st_mtime >= i.stat().st_mtime for i in ins):
@@ -111,10 +106,17 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         except BaseException:
             shutil.rmtree(fresh, ignore_errors=True)
             raise
-        if stems.exists():
-            shutil.copytree(stems, fresh, copy_function=keep, dirs_exist_ok=True)
-            shutil.rmtree(stems)
-        fresh.replace(stems)
+        if not stems.exists():
+            fresh.replace(stems)
+            return
+        files = sorted(
+            (f for f in fresh.rglob("*") if f.is_file()), key=lambda f: f.name == "manifest.json"
+        )
+        for f in files:
+            target = stems / f.relative_to(fresh)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            f.replace(target)
+        shutil.rmtree(fresh)
 
     def paths() -> dict[str, Path]:
         found = json.loads((stems / "manifest.json").read_text())["stems"]
@@ -163,7 +165,11 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         )
 
     def make() -> None:
-        write_map(chart, json.loads(anchors.read_text()), entry)
+        saved, points = entry / "map.json", json.loads(anchors.read_text())
+        old = json.loads(saved.read_text()) if saved.exists() else {}
+        if old and saved.stat().st_mtime >= anchors.stat().st_mtime:
+            points = old.get("anchors", points)
+        write_map(chart, points, entry, old.get("home", 4))
 
     jobs = [
         ("download", source, [], download),
@@ -180,5 +186,5 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
             if name == "meta" and song.exists():
                 old = json.loads(song.read_text())
                 if any(old.get(k) != v for k, v in given.items()):
-                    song.unlink()
+                    os.utime(song, (0, 0))
             stage(name, out, ins, job)

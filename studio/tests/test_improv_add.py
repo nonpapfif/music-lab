@@ -254,7 +254,7 @@ def fresh_build_home(tmp_path: Path) -> Path:
 def test_new_notes_rebuild_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = fresh_build_home(tmp_path)
     calls: list[Path] = []
-    monkeypatch.setattr(add, "write_map", lambda chart, anchors, out: calls.append(out))
+    monkeypatch.setattr(add, "write_map", lambda chart, anchors, out, home: calls.append(out))
     add.add(URL, home, "T", "A", "official audio", "build")
     assert calls == []
     touch(home / "map-v1/notes.json", 0)
@@ -304,13 +304,13 @@ def test_retry_after_failed_stem_swap_preserves_user_take(
     replace = Path.replace
 
     def fail_swap(path: Path, target: Path) -> Path:
-        if path == home / "stems.new" and target == home / "stems":
-            raise OSError("interrupted final rename")
+        if path.parent == home / "stems.new":
+            raise OSError("interrupted move")
         return replace(path, target)
 
     with monkeypatch.context() as first:
         first.setattr(Path, "replace", fail_swap)
-        with pytest.raises(OSError, match="interrupted final rename"):
+        with pytest.raises(OSError, match="interrupted move"):
             add.add(URL, home, "T", "A", "official audio", "stems")
     add.add(URL, home, "T", "A", "official audio", "stems")
     assert take.is_file() and take.read_bytes() == b"only copy of my take"

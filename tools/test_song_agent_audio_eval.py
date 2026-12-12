@@ -78,6 +78,19 @@ class ListeningScoreTests(unittest.TestCase):
         self.assertAlmostEqual(scores["mean"], 2 / 3)
 
 
+class ParseTests(unittest.TestCase):
+    def test_fenced_answers_parse_on_one_or_many_lines(self):
+        for text in (
+            '[{"id": "A"}]',
+            '```[{"id": "A"}]```',
+            '```json [{"id": "A"}]```',
+            '```json\n[{"id": "A"}]\n```',
+            '```\n[{"id": "A"}]\n```',
+        ):
+            self.assertEqual(audio_eval.parse(text), [{"id": "A"}], text)
+        self.assertIsNone(audio_eval.parse("```not json```"))
+
+
 class ListeningLogTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))

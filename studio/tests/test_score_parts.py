@@ -49,6 +49,10 @@ class ScorePartsTests(unittest.TestCase):
         boxes = [(52.0, 0.0, 52.5, 100.0), (52.0, 20.0, 52.5, 90.0), (52.0, 200.0, 52.5, 300.0)]
         self.assertEqual(score_parts.system_bounds(boxes, 52.0), [(0.0, 100.0), (200.0, 300.0)])
 
+    def test_system_bounds_keep_one_of_near_duplicates(self) -> None:
+        boxes = [(52.0, 100.0, 52.5, 200.0), (52.0, 100.2, 52.5, 200.2)]
+        self.assertEqual(score_parts.system_bounds(boxes, 52.0), [(100.0, 200.0)])
+
     def test_groups_join_staves_by_nearest_label(self) -> None:
         system = [(0.0, 10.0, 5), (20.0, 30.0, 5), (40.0, 50.0, 6), (60.0, 70.0, 5)]
         labels = [(5.0, "Vo."), (35.0, "Gt. I"), (65.0, "Dr.")]

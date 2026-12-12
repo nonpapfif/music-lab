@@ -176,7 +176,13 @@ def build(chart: dict, anchors: list, home: int = 4, notes: dict | None = None) 
     bank = {x: grip_rows(x, key) for x in sorted(alt)}
     bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
     groups = {str(n): grouped(bars, chords, starts, n, chart["meter"]) for n in (0.5, 1, 2, 4)}
-    return {"bars": bars_out, "chords": chords, "grip_bank": bank, "groups": groups}
+    return {
+        "bars": bars_out,
+        "chords": chords,
+        "grip_bank": bank,
+        "groups": groups,
+        "meter": chart["meter"],
+    }
 
 
 def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:

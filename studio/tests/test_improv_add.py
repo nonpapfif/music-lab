@@ -3,6 +3,7 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
+from improv import add
 from improv.song import bar_time, build
 from improv.sync import sync
 from improv.theory import chord_scale, detours, fill, grips, need, walk
@@ -73,6 +74,21 @@ def test_build_uses_per_bar_meter() -> None:
     rows = build(bars, anchors)["chords"]
     assert [round(r["start"], 3) for r in rows] == [0.0, 2.0, 3.0, 3.5]
     assert [round(r["end"], 3) for r in rows] == [2.0, 3.0, 3.5, 5.5]
+
+
+def test_build_reports_chart_meter() -> None:
+    bars = chart(2, 120.0, ["A"] * 2) | {"meter": 3}
+    bars["bars"][0]["chords"] = [["C", 1], ["G", 2.5]]
+    assert build(bars, [[1, 0.0], [2, 1.5], [3, 3.0]])["meter"] == 3
+
+
+def test_reference_without_hits(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Reply:
+        def json(self) -> dict:
+            return {"results": []}
+
+    monkeypatch.setattr(add.requests, "get", lambda *a, **k: Reply())
+    assert add.reference("Nobody", "Nothing") is None
 
 
 NEW_SYMBOLS = {

@@ -851,7 +851,9 @@ class Pipeline:
             window = float(
                 read(Path(calibration["path"])).get("window_seconds", window)
             )
-        if not math.isfinite(window) or window <= 0:
+        if not math.isfinite(window) or window <= 0 or (
+            kind == "guitar" and not 1 <= window <= 60
+        ):
             raise ValueError(f"Invalid window_seconds: {window}")
         windows = []
         files: list[Path] = []

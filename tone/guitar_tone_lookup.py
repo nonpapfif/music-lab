@@ -93,8 +93,9 @@ def rank_captures(reference: Audio, manifest: Path, weights: tuple[float, ...],
         raise ValueError("Limit must be positive")
     catalog = [r for r in load_catalog() if r["kind"] in ("device", "plugin")]
     known = {r["name"]: r for r in catalog}
-    ambiguous = {r["name"] for r in catalog if r["required_plugin"] is None} & {
-        r["name"] for r in catalog if r["required_plugin"] is not None}
+    ambiguous = {
+        n for n in known
+        if len({r["required_plugin"] for r in catalog if r["name"] == n}) > 1}
     target = profile(reference)
     rankings: list[tuple[float, dict[str, Any]]] = []
     best_score = float("inf")

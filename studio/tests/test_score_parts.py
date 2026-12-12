@@ -1,4 +1,5 @@
 import argparse
+import itertools
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,6 +53,12 @@ class ScorePartsTests(unittest.TestCase):
     def test_system_bounds_keep_one_of_near_duplicates(self) -> None:
         boxes = [(52.0, 100.0, 52.5, 200.0), (52.0, 100.2, 52.5, 200.2)]
         self.assertEqual(score_parts.system_bounds(boxes, 52.0), [(100.0, 200.0)])
+
+    def test_system_bounds_keep_one_of_chained_near_duplicates(self) -> None:
+        for step, k, keep in ((0.2, 2, (100.4, 200.8)), (0.4, 1, (100.0, 200.0))):
+            boxes = [(52.0, 100.0 + d * step, 52.5, 200.0 + d * step * k) for d in range(3)]
+            for order in itertools.permutations(boxes):
+                self.assertEqual(score_parts.system_bounds(list(order), 52.0), [keep])
 
     def test_groups_join_staves_by_nearest_label(self) -> None:
         system = [(0.0, 10.0, 5), (20.0, 30.0, 5), (40.0, 50.0, 6), (60.0, 70.0, 5)]

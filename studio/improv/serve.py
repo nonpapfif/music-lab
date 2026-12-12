@@ -1,4 +1,5 @@
 import gzip
+import hashlib
 import io
 import json
 import math
@@ -189,6 +190,8 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
             size = file.stat().st_size
             span = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
             lo, hi = (int(span[1] or 0), int(span[2] or size - 1)) if span else (0, size - 1)
+            if span and span[2] and not span[1]:
+                lo, hi = max(size - int(span[2]), 0), size - 1
             hi = min(hi, size - 1)
             with file.open("rb") as fh:
                 fh.seek(lo)
@@ -210,10 +213,12 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
                 (mapdir / f"anchors-{stamp}.json").write_text(json.dumps(data))
                 old = json.loads((mapdir / "map.json").read_text())
-                chart = json.loads(Path(old["source"]["path"]).read_text())
+                raw = Path(old["source"]["path"]).read_bytes()
                 file = mapdir / "notes.json"
                 notes = json.loads(file.read_text()) if file.exists() else None
-                new = old | build(chart, data, notes=notes) | {"anchors": data}
+                built = build(json.loads(raw), data, old.get("home", 4), notes)
+                source = old["source"] | {"sha256": hashlib.sha256(raw).hexdigest()}
+                new = old | built | {"anchors": data, "source": source}
                 (mapdir / "map.json").write_text(json.dumps(new, indent=2))
             else:
                 return self.reply(400)

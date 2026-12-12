@@ -1,4 +1,5 @@
 import gzip
+import hashlib
 import io
 import json
 import threading
@@ -15,7 +16,7 @@ import soundfile as sf
 
 from improv.played import voicing
 from improv.serve import make_server
-from improv.song import backing, bar_time, build
+from improv.song import backing, bar_time, build, write_map
 from improv.theory import (
     BASS,
     FRETS,
@@ -347,6 +348,31 @@ def test_serve_range(server: str) -> None:
         urllib.request.Request(server + "/s/artist~v1/audio/full", headers={"Range": "bytes=2-5"})
     ) as r:
         assert (r.status, r.read()) == (206, bytes([2, 3, 4, 5]))
+
+
+def test_serve_suffix_range(server: str) -> None:
+    req = urllib.request.Request(server + "/s/artist~v1/audio/full", headers={"Range": "bytes=-3"})
+    with urllib.request.urlopen(req) as r:
+        assert (r.status, r.read()) == (206, bytes([37, 38, 39]))
+        assert r.headers["Content-Range"] == "bytes 37-39/40"
+
+
+def test_anchor_save_keeps_home_and_hash(tmp_path: Path) -> None:
+    chart = tmp_path / "chart.json"
+    chart.write_text(json.dumps(CHART))
+    entry = tmp_path / "artist" / "v1"
+    write_map(chart, ANCHORS, entry, home=10)
+    (entry / "song.json").write_text(json.dumps({"title": "T", "artist": "A", "version": "v1"}))
+    chart.write_text(json.dumps(CHART | {"tempo": 90}))
+    srv = make_server(tmp_path, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/s/artist~v1/anchors"
+    urllib.request.urlopen(urllib.request.Request(url, json.dumps([[1, 0.0], [5, 9.0]]).encode()))
+    srv.shutdown()
+    saved = json.loads((entry / "map.json").read_text())
+    expect = build(CHART, [[1, 0.0], [5, 9.0]], home=10)
+    assert [c["box"] for c in saved["chords"]] == [c["box"] for c in expect["chords"]]
+    assert saved["source"]["sha256"] == hashlib.sha256(chart.read_bytes()).hexdigest()
 
 
 def test_serve_boxes_and_anchors(server: str) -> None:

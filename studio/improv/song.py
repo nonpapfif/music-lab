@@ -198,6 +198,7 @@ def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:
     source = {"path": str(chart), "sha256": hashlib.sha256(raw).hexdigest()}
     file = out / "notes.json"
     notes = json.loads(file.read_text()) if file.exists() else None
-    result = build(json.loads(raw), anchors, home, notes) | {"source": source, "anchors": anchors}
+    extra = {"source": source, "anchors": anchors, "home": home}
+    result = build(json.loads(raw), anchors, home, notes) | extra
     out.mkdir(parents=True, exist_ok=True)
     (out / "map.json").write_text(json.dumps(result | {"status": "unconfirmed"}, indent=2))

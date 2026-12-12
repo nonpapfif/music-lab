@@ -79,6 +79,10 @@ class ListeningScoreTests(unittest.TestCase):
 
 
 class ParseTests(unittest.TestCase):
+    def test_multiline_media_type_fence_preserves_json_payload(self):
+        text = '```application/json\n[{"id":"A","answer":"bass"}]\n```'
+        self.assertEqual(audio_eval.parse(text), [{"id": "A", "answer": "bass"}])
+
     def test_fenced_answers_parse_on_one_or_many_lines(self):
         for text in (
             '[{"id": "A"}]',

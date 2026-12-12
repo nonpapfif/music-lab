@@ -77,6 +77,17 @@ class ReampDatasetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input provenance mismatch"):
             self.dataset()
 
+    def test_analog_plugin_claim_must_match_the_receipt(self) -> None:
+        self.block["name"] = "Harmonic Tremolo"
+        receipt = self.root / "receipt.json"
+        observed = json.loads(receipt.read_text())
+        observed["blocks"] = [self.block]
+        receipt.write_text(json.dumps(observed))
+        self.row["capture"]["readback_receipt_sha256"] = sha256(receipt)
+        self.row["capture"]["catalog_plugin"] = "Archetype: John Mayer X"
+        with self.assertRaisesRegex(ValueError, "plugin identity"):
+            self.dataset()
+
     def test_exact_capture(self) -> None:
         dataset = self.dataset()
         block = Block.parse(self.block)

@@ -718,3 +718,77 @@ def test_serve_non_ascii_song_id(tmp_path: Path) -> None:
         assert json.load(urllib.request.urlopen(url)) == {"ok": 1}
     finally:
         srv.shutdown()
+
+
+def test_picker_resolves_non_ascii_fragment_before_previous_song() -> None:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Need Node's URL implementation for the browser fragment test")
+    html = (Path(__file__).parents[1] / "improv/web/index.html").read_text()
+    picker = html.split("fetch('/songs').then(r=>r.json()).then(", 1)[1].split(
+        ").then(()=>Promise.all([loadMap()", 1
+    )[0]
+    # Run the actual picker callback with an in-memory URL and controls, no browser or HTTP.
+    script = (
+        """
+    const location = new URL("https://example.invalid/");
+    location.hash = "연습곡~map-v1";
+    const stored = {song: "previous~v1"};
+    const localStorage = {getItem: k => stored[k], setItem: (k,v) => stored[k]=v};
+    const controls = {}, $ = k => controls[k] ??= {}, au = {}, srcUrl = () => "";
+    let base;
+    const choose = """
+        + picker
+        + """;
+    choose([{id: "previous~v1"}, {id: "연습곡~map-v1"}]);
+    console.log(controls.pick.value);
+    """
+    )
+    result = subprocess.run([node, "-e", script], text=True, capture_output=True, check=True)
+    assert result.stdout.strip() == "연습곡~map-v1"
+
+
+def test_serve_range_at_eof(server: str) -> None:
+    req = urllib.request.Request(server + "/s/artist~v1/audio/full", headers={"Range": "bytes=40-"})
+    with pytest.raises(urllib.error.HTTPError) as err, urllib.request.urlopen(req, timeout=5):
+        pass
+    assert err.value.code == 416
+    assert err.value.headers["Content-Range"] == "bytes */40"
+
+
+def test_serve_rejects_two_taps_in_one_bar(server: str, tmp_path: Path) -> None:
+    # Two presses of K close together can refer to the same nearest downbeat.
+    chart = tmp_path / "chart.json"
+    chart.write_text(json.dumps(CHART))
+    entry = tmp_path / "artist" / "v1"
+    write_map(chart, ANCHORS, entry, home=7)
+    before = (entry / "map.json").read_bytes()
+    data = json.dumps([[1, 0.12], [1, 0.32]]).encode()
+    req = urllib.request.Request(server + "/s/artist~v1/anchors", data)
+    with pytest.raises(urllib.error.HTTPError) as err, urllib.request.urlopen(req, timeout=5):
+        pass
+    assert err.value.code == 400
+    assert (entry / "map.json").read_bytes() == before
+    assert not list(entry.glob("anchors-*.json"))
+
+
+def test_serve_two_distinct_bar_taps(server: str, tmp_path: Path) -> None:
+    chart = tmp_path / "chart.json"
+    chart.write_text(json.dumps(CHART))
+    entry = tmp_path / "artist" / "v1"
+    write_map(chart, ANCHORS, entry, home=7)
+    taps = [[1, 0.125], [4, 6.125]]
+    url = server + "/s/artist~v1/"
+    req = urllib.request.Request(url + "anchors", json.dumps(taps).encode())
+    with urllib.request.urlopen(req, timeout=5) as response:
+        assert response.status == 200
+    with urllib.request.urlopen(url + "map.json", timeout=5) as response:
+        saved = json.load(response)
+    assert saved["anchors"] == taps
+    assert [b["start"] for b in saved["bars"]] == [0.125, 2.125, 4.125, 6.125]
+    snapshots = list(entry.glob("anchors-*.json"))
+    assert len(snapshots) == 1
+    assert json.loads(snapshots[0].read_text()) == taps

@@ -277,6 +277,11 @@ def inspect_score(args: argparse.Namespace) -> None:
         harmonies = []
         measures = list(part.getElementsByClass(stream.Measure))
         event_ids: dict[int, str] = {}
+        key_positions = {
+            id(item): position
+            for position, measure in enumerate(measures)
+            for item in measure.recurse().getElementsByClass(key.KeySignature)
+        }
         for position, measure in enumerate(measures):
             for event_index, event in enumerate(measure.recurse().notesAndRests, 1):
                 event_ids[id(event)] = f"p{index}-m{position + 1}-e{event_index}"
@@ -422,25 +427,16 @@ def inspect_score(args: argparse.Namespace) -> None:
                 "key_signatures": [
                     {
                         "measure": item.measureNumber,
-                        "measure_index": next(
-                            (
-                                i + 1
-                                for i, m in enumerate(measures)
-                                if m.number == item.measureNumber
-                            ),
-                            None,
-                        ),
+                        "measure_index": position + 1 if position is not None else None,
                         "offset_in_measure": float(
                             item.getOffsetInHierarchy(
-                                next(
-                                    (m for m in measures if m.number == item.measureNumber),
-                                    part,
-                                )
+                                measures[position] if position is not None else part
                             )
                         ),
                         "sharps": item.sharps,
                     }
                     for item in part.recurse().getElementsByClass(key.KeySignature)
+                    for position in [key_positions.get(id(item))]
                 ],
                 "context_changes": [
                     {"measure_index": i + 1, "measure": measure.number, **change}

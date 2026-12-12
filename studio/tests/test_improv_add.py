@@ -1,4 +1,7 @@
+import json
+import os
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -166,3 +169,119 @@ def test_sync_bass_picks_downbeat_over_drums() -> None:
     anchors, report = sync(drums, drums, SR, bars, bass=bass)
     assert report["downbeat_position"] == 4 and report["bass_match"] == 1.0
     assert anchors[0][1] == pytest.approx(starts[0] + 0.5, abs=0.03)
+
+
+URL = "https://example.com/v"
+
+
+def touch(path: Path, age: int, text: str = "{}") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    stamp = 2_000_000_000 - age
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def stale_stems_home(tmp_path: Path) -> Path:
+    touch(tmp_path / "source.json", 100, json.dumps({"url": URL}))
+    touch(tmp_path / "audio.flac", 90)
+    touch(tmp_path / "timeline/manifest.json", 10)
+    touch(tmp_path / "stems/manifest.json", 50)
+    touch(tmp_path / "stems/vocals.flac", 50)
+    touch(tmp_path / "stems/my_edited_guitar.flac", 50)
+    touch(tmp_path / "stems/notes/take.flac", 50)
+    return tmp_path
+
+
+def fake_separate(monkeypatch: pytest.MonkeyPatch, fail: bool = False) -> None:
+    def run(*argv: object) -> None:
+        out = Path(str(argv[5]))
+        touch(out / "manifest.json", 0, '{"new": true}')
+        touch(out / "vocals.flac", 0, "new")
+        if fail:
+            raise RuntimeError("separation failed")
+
+    monkeypatch.setattr(add, "run", run)
+
+
+def test_resume_separation_keeps_user_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = stale_stems_home(tmp_path)
+    fake_separate(monkeypatch)
+    add.add(URL, home, "T", "A", "official audio", "stems")
+    assert json.loads((home / "stems/manifest.json").read_text()) == {"new": True}
+    assert (home / "stems/vocals.flac").read_text() == "new"
+    assert (home / "stems/my_edited_guitar.flac").exists()
+    assert (home / "stems/notes/take.flac").exists()
+    assert not (home / "stems.new").exists()
+
+
+def test_failed_separation_keeps_previous_stems(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = stale_stems_home(tmp_path)
+    fake_separate(monkeypatch, fail=True)
+    with pytest.raises(RuntimeError):
+        add.add(URL, home, "T", "A", "official audio", "stems")
+    assert (home / "stems/manifest.json").read_text() == "{}"
+    assert (home / "stems/vocals.flac").read_text() == "{}"
+    assert (home / "stems/my_edited_guitar.flac").exists()
+    assert not (home / "stems.new").exists()
+
+
+def fresh_build_home(tmp_path: Path) -> Path:
+    song = {"title": "T", "artist": "A", "version": "official audio", "labels_status": "x"}
+    touch(tmp_path / "source.json", 100, json.dumps({"url": URL}))
+    touch(tmp_path / "audio.flac", 90)
+    touch(tmp_path / "timeline/manifest.json", 80)
+    touch(tmp_path / "stems/manifest.json", 70)
+    touch(tmp_path / "map-v1/backing-nobass.flac", 60)
+    touch(tmp_path / "anchors.json", 50)
+    touch(tmp_path / "chart.json", 50)
+    touch(tmp_path / "map-v1/song.json", 40, json.dumps(song))
+    touch(tmp_path / "map-v1/map.json", 30)
+    return tmp_path
+
+
+def test_new_notes_rebuild_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = fresh_build_home(tmp_path)
+    calls: list[Path] = []
+    monkeypatch.setattr(add, "write_map", lambda chart, anchors, out: calls.append(out))
+    add.add(URL, home, "T", "A", "official audio", "build")
+    assert calls == []
+    touch(home / "map-v1/notes.json", 0)
+    add.add(URL, home, "T", "A", "official audio", "build")
+    assert calls == [home / "map-v1"]
+
+
+def test_changed_arguments_rewrite_song(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = fresh_build_home(tmp_path)
+    touch(home / "chart.json", 50, json.dumps(chart(1, 120.0, ["A"])))
+    touch(home / "anchors.json", 50, json.dumps([[1, 0.0], [2, 2.0]]))
+    monkeypatch.setattr(add, "reference", lambda *a: None)
+    monkeypatch.setattr(add.sf, "info", lambda *a: type("I", (), {"duration": 10.0})())
+    add.add(URL, home, "T", "A", "official audio", "meta")
+    assert json.loads((home / "map-v1/song.json").read_text())["labels_status"] == "x"
+    add.add(URL, home, "T", "A", "live 2020", "meta")
+    song = json.loads((home / "map-v1/song.json").read_text())
+    assert song["version"] == "live 2020" and song["labels_status"] == "candidate"
+
+
+def test_sync_without_bass_evidence_keeps_drum_downbeat() -> None:
+    starts = [1.3 + 2.0 * n for n in range(9)]
+    drums = click_track(starts)
+    bars = chart(8, 120.0, ["A"] * 8)
+    quiet = np.zeros(len(drums))
+    brief = quiet.copy()
+    brief[: int(0.1 * SR)] = np.sin(2 * np.pi * 65.41 * np.arange(int(0.1 * SR)) / SR)
+    for bass in (None, quiet, brief):
+        anchors, _ = sync(drums, drums, SR, bars, bass=bass)
+        assert anchors[0][1] == pytest.approx(1.3, abs=0.03)
+
+
+def test_build_spreads_sparse_anchors_over_meter_change() -> None:
+    bars = chart(3, 120.0, ["A"] * 3)
+    bars["bars"][1]["meter"] = 3
+    rows = build(bars, [[1, 0.0], [3, 3.5]])["chords"]
+    assert [round(r["start"], 3) for r in rows] == [0.0, 2.0, 3.5]

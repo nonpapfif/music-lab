@@ -50,3 +50,24 @@ def test_aligned_excerpt(tmp_path: Path) -> None:
     ]
     assert elapsed == 2.0
     assert source.read_bytes() == original
+
+
+def test_synth_family_layer_names(tmp_path: Path) -> None:
+    source = tmp_path / "synth.flac"
+    audio = np.sin(np.arange(4 * 44100) * (2 * np.pi * 220 / 44100)) * 0.2
+    sf.write(source, np.column_stack((audio, audio)), 44100)
+    for index, name in enumerate(["synth-pad-2", "synthesizer", "synth-lead"]):
+        notes = tmp_path / f"{index}.notes.json"
+        notes.write_text(
+            json.dumps(
+                {
+                    "layer_id": name,
+                    "coordinate_system": "prepared-audio-seconds",
+                    "notes": [
+                        {"pitch": 60, "start_seconds": 0.5, "end_seconds": 1.5, "score": 0.8}
+                    ],
+                }
+            )
+        )
+        excerpt(source, notes, tmp_path / f"out{index}", 0, 2)
+        assert (tmp_path / f"out{index}" / "reference.wav").is_file()

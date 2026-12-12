@@ -54,6 +54,34 @@ class ScorePdfTests(unittest.TestCase):
             [("clef", 0.0), ("key", 0.0), ("time", 0.0), ("clef", 2.0), ("key", 2.0)],
         )
 
+    def test_duplicate_measure_numbers_use_actual_containing_measure(self) -> None:
+        source = (FIXTURES / "mid_measure_context.musicxml").read_text()
+        start = source.index("<measure ")
+        end = source.index("</measure>") + len("</measure>")
+        second = source[start:end].replace('number="1"', 'number="1a"')
+        (self.root / "duplicate_numbers.musicxml").write_text(source[:end] + second + source[end:])
+        output = self.root / "duplicate-out"
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "score_pdf",
+                "analyze",
+                str(self.root / "duplicate_numbers.musicxml"),
+                "--output",
+                str(output),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        keys = json.loads((output / "xml-analysis.json").read_bytes())["parts"][0]["key_signatures"]
+        self.assertEqual(
+            [(k["measure_index"], k["offset_in_measure"]) for k in keys],
+            [(1, 0.0), (1, 2.0), (2, 0.0), (2, 2.0)],
+        )
+
     def test_draft_midi_preserves_unverified_playback_status(self) -> None:
         result = self.analyze("repeat", midi=True)
         self.assertEqual(result["midi"]["status"], "draft")

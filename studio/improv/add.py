@@ -37,6 +37,11 @@ def reference(artist: str, title: str) -> dict | None:
     }
 
 
+def keep(src: str, dst: str) -> None:
+    if not Path(dst).exists():
+        shutil.move(src, dst)
+
+
 def stage(name: str, out: Path, ins: list[Path], make: Callable[[], None]) -> None:
     ins = [i for i in ins if i.exists()]
     if out.exists() and all(out.stat().st_mtime >= i.stat().st_mtime for i in ins):
@@ -98,9 +103,18 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         run(sys.executable, "-m", "recording_timeline", bundle, *args, "--source-url", url)
 
     def separate() -> None:
-        shutil.rmtree(stems, ignore_errors=True)
-        args = [bundle / "manifest.json", stems, "--model", MODEL, "--targets", *TARGETS]
-        run(sys.executable, "-m", "stem_analysis", "separate", *args)
+        fresh = stems.with_name("stems.new")
+        shutil.rmtree(fresh, ignore_errors=True)
+        args = [bundle / "manifest.json", fresh, "--model", MODEL, "--targets", *TARGETS]
+        try:
+            run(sys.executable, "-m", "stem_analysis", "separate", *args)
+        except BaseException:
+            shutil.rmtree(fresh, ignore_errors=True)
+            raise
+        if stems.exists():
+            shutil.copytree(stems, fresh, copy_function=keep, dirs_exist_ok=True)
+            shutil.rmtree(stems)
+        fresh.replace(stems)
 
     def paths() -> dict[str, Path]:
         found = json.loads((stems / "manifest.json").read_text())["stems"]
@@ -158,8 +172,13 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         ("backing", entry / "backing-nobass.flac", [stems / "manifest.json"], mix),
         ("anchors", anchors, [stems / "manifest.json", chart], align),
         ("meta", song, [anchors, chart, labels], describe),
-        ("build", entry / "map.json", [anchors, chart], make),
+        ("build", entry / "map.json", [anchors, chart, entry / "notes.json"], make),
     ]
+    given = {"title": title, "artist": artist, "version": version}
     for name, out, ins, job in jobs:
         if STEPS.index(name) <= STEPS.index(until):
+            if name == "meta" and song.exists():
+                old = json.loads(song.read_text())
+                if any(old.get(k) != v for k, v in given.items()):
+                    song.unlink()
             stage(name, out, ins, job)

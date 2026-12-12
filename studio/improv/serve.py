@@ -153,7 +153,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 path,
             )
             wav = re.fullmatch(r"/s/([^/]+)/clip", path)
-            if wav and (entry := scan(root).get(wav[1])):
+            if wav and (entry := scan(root).get(unquote(wav[1]))):
                 return self.send_clip(*entry, query)
             if path == "/":
                 file = web
@@ -161,7 +161,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 file = (vendor / unquote(path[8:])).resolve()
                 if not file.is_relative_to(vendor) or file.suffix not in TYPES:
                     return self.reply(404)
-            elif route and (entry := scan(root).get(route[1])):
+            elif route and (entry := scan(root).get(unquote(route[1]))):
                 folder, meta = entry
                 if route[2] == "song.json":
                     return self.reply(
@@ -199,7 +199,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
         def do_POST(self) -> None:
             data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             route = re.fullmatch(r"/s/([^/]+)/(boxes|anchors)", self.path)
-            if not (route and (entry := scan(root).get(route[1]))):
+            if not (route and (entry := scan(root).get(unquote(route[1])))):
                 return self.reply(404)
             mapdir = entry[0]
             if route[2] == "boxes":

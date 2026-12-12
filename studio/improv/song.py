@@ -2,7 +2,7 @@ import hashlib
 import json
 import os
 import re
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
 
 import soundfile as sf
@@ -123,7 +123,15 @@ def grouped(
 
 def build(chart: dict, anchors: list, home: int = 4, notes: dict | None = None) -> dict:
     bars, entries = chart["bars"], []
-    starts = [bar_time(anchors, n) for n in range(1, len(bars) + 2)]
+    cum = [0, *accumulate(b.get("meter", chart["meter"]) for b in bars)]
+
+    def beat(n: float) -> float:
+        k = int(n) - 1
+        j = min(max(k, 0), len(cum) - 1)
+        return cum[j] + (k - j) * chart["meter"]
+
+    pts = [[beat(n), t] for n, t in anchors]
+    starts = [bar_time(pts, beat(n)) for n in range(1, len(bars) + 2)]
     for bar, a, b in zip(bars, starts, starts[1:]):
         spb = (b - a) / bar.get("meter", chart["meter"])
         entries += [

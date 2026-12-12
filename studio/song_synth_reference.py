@@ -2,11 +2,19 @@
 
 import argparse
 import json
+import re
 import subprocess
 from pathlib import Path
 
 from acoustic.note_model import NoteSpan
 from acoustic.source_midi import SourceMidiWriter
+
+SYNTH_LABELS = {"synth", "synthesizer", "synthesiser", "synth lead", "synth pad"}
+
+
+def is_synth_layer(layer_id: str) -> bool:
+    label = re.sub(r" \d+$", "", " ".join(re.split(r"[-_\s]+", layer_id.lower())).strip())
+    return label in SYNTH_LABELS
 
 
 def excerpt(
@@ -19,7 +27,7 @@ def excerpt(
     end = start + length
     recording = json.loads(notes.read_text())
     if (
-        recording["layer_id"] != "synth"
+        not is_synth_layer(recording["layer_id"])
         or recording["coordinate_system"] != "prepared-audio-seconds"
     ):
         raise ValueError("An aligned synth note candidate file is required")

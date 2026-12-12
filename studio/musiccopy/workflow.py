@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -660,25 +661,31 @@ def score_stage(run: Path, request: dict) -> dict:
                     "formats": formats,
                 },
             )
-            for path in paths:
-                path.unlink(missing_ok=True)
-            command(
-                [
-                    sys.executable,
-                    "-m",
-                    "musiccopy.transcription.audio_worker",
-                    "engrave",
-                    "--input",
-                    str(folder),
-                    "--output",
-                    str(folder / "score.musicxml"),
-                ],
-                run / "logs" / f"engrave-{part}.log",
-            )
-            if any(
-                not path.is_file() or path.is_symlink() or not path.stat().st_size for path in paths
-            ):
-                raise Blocked("Requested score outputs missing")
+            with tempfile.TemporaryDirectory(dir=folder) as staging_name:
+                staging = Path(staging_name)
+                for name in ("section-0000.json", "score-manifest.json"):
+                    shutil.copy2(folder / name, staging / name)
+                command(
+                    [
+                        sys.executable,
+                        "-m",
+                        "musiccopy.transcription.audio_worker",
+                        "engrave",
+                        "--input",
+                        str(staging),
+                        "--output",
+                        str(staging / "score.musicxml"),
+                    ],
+                    run / "logs" / f"engrave-{part}.log",
+                )
+                rendered = [staging / path.name for path in paths]
+                if any(
+                    not path.is_file() or path.is_symlink() or not path.stat().st_size
+                    for path in rendered
+                ):
+                    raise Blocked("Requested score outputs missing")
+                for source_path, path in zip(rendered, paths, strict=True):
+                    source_path.replace(path)
             artifacts.extend(str(path) for path in paths)
             parts[part] = {
                 "input_sha256": input_hashes[part],
@@ -696,6 +703,10 @@ def score_stage(run: Path, request: dict) -> dict:
             }
         except (OSError, ValueError, RuntimeError) as error:
             issues.append({"part": part, "message": str(error)})
+            if all(
+                path.is_file() and not path.is_symlink() and path.stat().st_size for path in paths
+            ):
+                artifacts.extend(str(path) for path in paths)
     result = {
         "status": "partial" if artifacts else "blocked",
         "artifacts": artifacts,

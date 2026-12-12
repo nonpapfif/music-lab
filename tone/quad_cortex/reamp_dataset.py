@@ -147,6 +147,10 @@ class ReampDataset:
                     ))
                     or tuple(Block.parse(block) for block in observed["blocks"]) != blocks):
                     raise ValueError("Readback receipt does not match capture")
+                if observed.get("catalog_plugin") != capture.get("catalog_plugin"):
+                    raise ValueError("Catalog plugin identity mismatch")
+                if "catalog_plugin" in capture:
+                    _text(capture["catalog_plugin"])
                 if self.measurement_route == DIGITAL_ROUTE:
                     for key in ("raw_stereo", "raw_stereo_sha256", "channel_reduction"):
                         _text(capture[key])
@@ -179,10 +183,6 @@ class ReampDataset:
                     capture["latency_source"] = "initial_bypass_calibration"
                     if self.timing_calibration is not None:
                         capture["timing_calibration"] = self.timing_calibration
-                    if observed.get("catalog_plugin") != capture.get("catalog_plugin"):
-                        raise ValueError("Catalog plugin identity mismatch")
-                    if "catalog_plugin" in capture:
-                        _text(capture["catalog_plugin"])
                 else:
                     source = data["inputs"].get(item["input_id"])
                     if source is None:

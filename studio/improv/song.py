@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import os
 import re
 from itertools import accumulate, pairwise
@@ -126,9 +127,10 @@ def build(chart: dict, anchors: list, home: int = 4, notes: dict | None = None) 
     cum = [0, *accumulate(b.get("meter", chart["meter"]) for b in bars)]
 
     def beat(n: float) -> float:
-        k = int(n) - 1
+        k = math.floor(n) - 1
         j = min(max(k, 0), len(cum) - 1)
-        return cum[j] + (k - j) * chart["meter"]
+        size = bars[k].get("meter", chart["meter"]) if 0 <= k < len(bars) else chart["meter"]
+        return cum[j] + (k - j) * chart["meter"] + (n - k - 1) * size
 
     pts = [[beat(n), t] for n, t in anchors]
     starts = [bar_time(pts, beat(n)) for n in range(1, len(bars) + 2)]

@@ -143,6 +143,23 @@ class ToneMatchTests(unittest.TestCase):
                 self.assertEqual(ranked[0]["duration_s"], 1.5)
                 self.assertIsNone(ranked[0]["required_plugin"])
 
+    def test_plugin_only_collision_does_not_depend_on_catalog_order(self) -> None:
+        x = dry()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write(folder/"clean.wav", x)
+            manifest = folder/"captures.json"
+            rows = [{"device": "Clean Amp", "settings": {}, "path": "clean.wav",
+                     "start_s": 0., "duration_s": 2.}]
+            manifest.write_text(json.dumps({"schema": 1, "captures": rows}))
+            catalog = load_catalog()
+            plugins = []
+            for order in (catalog, catalog[::-1]):
+                with patch("guitar_tone_lookup.load_catalog", return_value=order):
+                    ranked, _ = rank_captures(x, manifest, (1.,)*5)
+                plugins.append(ranked[0]["required_plugin"])
+            self.assertEqual(plugins, [None, None])
+
     def test_known_original_di_is_excluded_before_library_ranking(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

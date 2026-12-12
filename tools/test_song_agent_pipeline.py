@@ -65,6 +65,29 @@ class PipelineTests(unittest.TestCase):
             ):
                 self.runner.fx(self.root, "guitar")
 
+    def test_guitar_fx_rejects_subsecond_model_before_skipping_all_windows(self):
+        calibration = self.root / "calibration.json"
+        calibration.write_text(json.dumps({"window_seconds": 0.5}))
+        self.runner.config["guitar_calibration"] = agent.file_record(calibration)
+        self.runner.results["separation"] = {
+            "data": {"stem_paths": {"guitar": "guitar.flac"}}
+        }
+        self.runner.results["recording"] = {
+            "data": {"audio": {"duration_seconds": 24.0}}
+        }
+        with patch.object(self.runner, "command") as worker:
+            self.runner.stage(
+                "guitar_fx",
+                (),
+                "guitar_fx",
+                [],
+                lambda work: self.runner.fx(work, "guitar"),
+            )
+        worker.assert_not_called()
+        receipt = self.runner.results["guitar_fx"]
+        self.assertEqual(receipt["status"], "failed")
+        self.assertIn("window_seconds", receipt["reason"])
+
     def test_missing_runtime_delivers_retryable_draft_without_measurements(self):
         output = self.root / "run"
         missing = str(self.root / "missing")

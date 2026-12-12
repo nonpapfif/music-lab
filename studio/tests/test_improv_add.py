@@ -254,7 +254,7 @@ def fresh_build_home(tmp_path: Path) -> Path:
 def test_new_notes_rebuild_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = fresh_build_home(tmp_path)
     calls: list[Path] = []
-    monkeypatch.setattr(add, "write_map", lambda chart, anchors, out: calls.append(out))
+    monkeypatch.setattr(add, "write_map", lambda chart, anchors, out, home: calls.append(out))
     add.add(URL, home, "T", "A", "official audio", "build")
     assert calls == []
     touch(home / "map-v1/notes.json", 0)
@@ -292,3 +292,70 @@ def test_build_spreads_sparse_anchors_over_meter_change() -> None:
     bars["bars"][1]["meter"] = 3
     rows = build(bars, [[1, 0.0], [3, 3.5]])["chords"]
     assert [round(r["start"], 3) for r in rows] == [0.0, 2.0, 3.5]
+
+
+def test_retry_after_failed_stem_swap_preserves_user_take(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = stale_stems_home(tmp_path)
+    fake_separate(monkeypatch)
+    take = home / "stems/notes/take.flac"
+    take.write_bytes(b"only copy of my take")
+    replace = Path.replace
+
+    def fail_swap(path: Path, target: Path) -> Path:
+        if path.parent == home / "stems.new":
+            raise OSError("interrupted move")
+        return replace(path, target)
+
+    with monkeypatch.context() as first:
+        first.setattr(Path, "replace", fail_swap)
+        with pytest.raises(OSError, match="interrupted move"):
+            add.add(URL, home, "T", "A", "official audio", "stems")
+    add.add(URL, home, "T", "A", "official audio", "stems")
+    assert take.is_file() and take.read_bytes() == b"only copy of my take"
+
+
+def test_failed_meta_refresh_keeps_previous_song(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = fresh_build_home(tmp_path)
+    touch(home / "chart.json", 50, json.dumps(chart(1, 120.0, ["A"])))
+    touch(home / "anchors.json", 50, json.dumps([[1, 0.0], [2, 2.0]]))
+    song = home / "map-v1/song.json"
+    previous = song.read_bytes()
+
+    def timeout(*args: object) -> None:
+        raise add.requests.Timeout("synthetic timeout")
+
+    monkeypatch.setattr(add, "reference", timeout)
+    with pytest.raises(add.requests.Timeout):
+        add.add(URL, home, "T", "A", "live", "meta")
+    assert song.is_file() and song.read_bytes() == previous
+
+
+def test_notes_only_refresh_keeps_saved_anchor_adjustments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = fresh_build_home(tmp_path)
+    entry = home / "map-v1"
+    source = touch(home / "chart.json", 50, json.dumps(chart(2, 120.0, ["A", "A"])))
+    touch(home / "anchors.json", 50, json.dumps([[1, 0.0], [3, 4.0]]))
+    # Saving a manual correction writes a timestamped snapshot and updates map.json,
+    # not the automatic anchors.json produced by the alignment stage.
+    adjusted = [[1, 0.25], [3, 4.25]]
+    touch(entry / "anchors-20260102T030405000000Z.json", 30, json.dumps(adjusted))
+    add.write_map(source, adjusted, entry, home=10)
+    os.utime(entry / "map.json", (1_999_999_970, 1_999_999_970))
+    touch(entry / "notes.json", 0, '{"guitar": [[60, 0.5, 1.0, 0.8]]}')
+    monkeypatch.setattr(add, "reference", lambda *args: None)
+    add.add(URL, home, "T", "A", "official audio", "build")
+    current = json.loads((entry / "map.json").read_text())
+    assert current["chords"][0]["played"] == [60]
+    assert (current["anchors"], current["home"]) == (adjusted, 10)
+
+
+def test_build_keeps_fractional_anchor_positions() -> None:
+    bars = chart(2, 120.0, ["A", "A"])
+    result = build(bars, [[1, 0.0], [1.5, 1.0], [3, 4.0]])
+    assert [b["start"] for b in result["bars"]] == pytest.approx([0.0, 2.0])

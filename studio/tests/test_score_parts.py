@@ -60,6 +60,18 @@ class ScorePartsTests(unittest.TestCase):
             for order in itertools.permutations(boxes):
                 self.assertEqual(score_parts.system_bounds(list(order), 52.0), [keep])
 
+    def test_chained_duplicates_with_shorter_middle_line_make_one_system(self) -> None:
+        lines = [(100.0, 200.0), (100.4, 200.3), (100.8, 200.8)]
+        boxes = [(52.0, top, 52.5, bottom) for top, bottom in lines]
+        bounds = score_parts.system_bounds(boxes, 52.0)
+        staves = [(105.0, 120.0, 5), (155.0, 170.0, 5)]
+        self.assertEqual(score_parts.systems(staves, bounds), [staves])
+
+    def test_short_line_inside_a_duplicate_cluster_is_dropped(self) -> None:
+        lines = [(100.0, 200.2), (99.6, 199.7), (99.3, 170.0)]
+        boxes = [(52.0, top, 52.5, bottom) for top, bottom in lines]
+        self.assertEqual(score_parts.system_bounds(boxes, 52.0), [(100.0, 200.2)])
+
     def test_groups_join_staves_by_nearest_label(self) -> None:
         system = [(0.0, 10.0, 5), (20.0, 30.0, 5), (40.0, 50.0, 6), (60.0, 70.0, 5)]
         labels = [(5.0, "Vo."), (35.0, "Gt. I"), (65.0, "Dr.")]

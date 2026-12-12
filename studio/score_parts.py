@@ -93,10 +93,22 @@ def system_bounds(boxes: list[Box], left: float) -> list[tuple[float, float]]:
         },
         key=lambda c: (round(c[0] - c[1], 1), c),
     )
+    reps: list[tuple[float, float]] = []
+    seen: set[tuple[float, float]] = set()
+    for c in found:
+        if c in seen:
+            continue
+        cluster = [c]
+        for m in cluster:
+            for o in found:
+                if o not in seen and abs(o[0] - m[0]) <= 0.5 and abs(o[1] - m[1]) <= 0.5:
+                    seen.add(o)
+                    cluster.append(o)
+        reps.append(c)
     return sorted(
         c
-        for i, c in enumerate(found)
-        if not any(o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in found[:i])
+        for c in reps
+        if not any(o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in found[: found.index(c)])
     )
 
 

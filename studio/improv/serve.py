@@ -192,6 +192,8 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
             lo, hi = (int(span[1] or 0), int(span[2] or size - 1)) if span else (0, size - 1)
             if span and span[2] and not span[1]:
                 lo, hi = max(size - int(span[2]), 0), size - 1
+            if span and lo >= size:
+                return self.reply(416, b"", file.suffix, **{"Content-Range": f"bytes */{size}"})
             hi = min(hi, size - 1)
             with file.open("rb") as fh:
                 fh.seek(lo)
@@ -210,8 +212,8 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 tmp.write_text(json.dumps(data))
                 os.replace(tmp, mapdir / "boxes.json")
             elif isinstance(data, list) and len(data) >= 2:
-                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-                (mapdir / f"anchors-{stamp}.json").write_text(json.dumps(data))
+                if len({a[0] for a in data}) != len(data):
+                    return self.reply(400)
                 old = json.loads((mapdir / "map.json").read_text())
                 raw = Path(old["source"]["path"]).read_bytes()
                 file = mapdir / "notes.json"
@@ -219,6 +221,8 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 built = build(json.loads(raw), data, old.get("home", 4), notes)
                 source = old["source"] | {"sha256": hashlib.sha256(raw).hexdigest()}
                 new = old | built | {"anchors": data, "source": source}
+                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+                (mapdir / f"anchors-{stamp}.json").write_text(json.dumps(data))
                 (mapdir / "map.json").write_text(json.dumps(new, indent=2))
             else:
                 return self.reply(400)

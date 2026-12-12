@@ -148,7 +148,7 @@ def prepare(root: Path, output: Path) -> None:
 def parse(text: str) -> Any:
     text = text.strip()
     if text.startswith("```") and text.endswith("```"):
-        text = re.sub(r"^```[A-Za-z]*", "", text[:-3]).strip()
+        text = re.sub(r"^[A-Za-z][\w+./-]*", "", text[3:-3]).strip()
     try:
         return json.loads(text)
     except ValueError:

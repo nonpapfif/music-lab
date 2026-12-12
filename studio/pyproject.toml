@@ -10,13 +10,13 @@ demucs = ["demucs==4.0.1", "torch==2.5.1", "torchaudio==2.5.1"]
 separation = ["rearrange-studio[demucs]", "onnxruntime"]
 youtube = ["yt-dlp"]
 measurements = ["librosa"]
-pdf = ["pdfplumber", "music21"]
+pdf = ["pdfplumber", "music21", "pypdfium2"]
 
 [dependency-groups]
 dev = [
     "pytest", "mypy", "ruff", "scipy-stubs",
     "librosa", "music21", "onnxruntime",
-    "pretty-midi", "requests", "types-requests",
+    "pretty-midi", "pypdfium2", "requests", "types-requests",
 ]
 studio = [
     "pydantic>=2,<3", "reportlab", "verovio", "resvg-py", "pypdf", "mido",

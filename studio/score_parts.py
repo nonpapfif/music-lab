@@ -107,8 +107,8 @@ def system_bounds(boxes: list[Box], left: float) -> list[tuple[float, float]]:
         reps.append(c)
     return sorted(
         c
-        for i, c in enumerate(reps)
-        if not any(o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in reps[:i])
+        for c in reps
+        if not any(o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in found[: found.index(c)])
     )
 
 

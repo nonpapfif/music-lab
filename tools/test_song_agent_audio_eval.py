@@ -83,6 +83,14 @@ class ParseTests(unittest.TestCase):
         text = '```application/json\n[{"id":"A","answer":"bass"}]\n```'
         self.assertEqual(audio_eval.parse(text), [{"id": "A", "answer": "bass"}])
 
+    def test_fence_keeps_payload_on_the_first_line(self):
+        for text, want in (
+            ('```{"a":\n1}```', {"a": 1}),
+            ('```json {"a":\n1}\n```', {"a": 1}),
+            ("```123```", 123),
+        ):
+            self.assertEqual(audio_eval.parse(text), want)
+
     def test_fenced_answers_parse_on_one_or_many_lines(self):
         for text in (
             '[{"id": "A"}]',

@@ -26,6 +26,7 @@ from guitar_tone_match import (
     sha,
     write,
 )
+from quad_cortex.qc_catalog import load_catalog
 from research.guitar_tone_evaluate import errors, paired
 
 
@@ -125,6 +126,22 @@ class ToneMatchTests(unittest.TestCase):
                 {"kind": "historical_scene"}]}))
             with self.assertRaisesRegex(ValueError, "historical test scenes"):
                 rank_captures(dark, manifest, (1.,)*5)
+
+    def test_manual_lookup_reports_used_duration_and_ambiguous_plugin(self) -> None:
+        x = dry()[:, :RATE*3//2]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write(folder/"short.wav", x)
+            manifest = folder/"short.json"
+            rows = [{"device": "Harmonic Tremolo", "settings": {}, "path": "short.wav",
+                     "start_s": 0., "duration_s": 4.}]
+            manifest.write_text(json.dumps({"schema": 1, "captures": rows}))
+            catalog = load_catalog()
+            for rows_in_order in (catalog, catalog[::-1]):
+                with patch("guitar_tone_lookup.load_catalog", return_value=rows_in_order):
+                    ranked, _ = rank_captures(x, manifest, (1.,)*5)
+                self.assertEqual(ranked[0]["duration_s"], 1.5)
+                self.assertIsNone(ranked[0]["required_plugin"])
 
     def test_known_original_di_is_excluded_before_library_ranking(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

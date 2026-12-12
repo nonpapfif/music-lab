@@ -183,6 +183,13 @@ class ReampDataset:
                         raise ValueError("Catalog plugin identity mismatch")
                     if "catalog_plugin" in capture:
                         _text(capture["catalog_plugin"])
+                else:
+                    source = data["inputs"].get(item["input_id"])
+                    if source is None:
+                        raise ValueError("Unknown DI identity")
+                    if any(x.get("source_input_sha256") != source["sha256"]
+                           for x in (capture, observed)):
+                        raise ValueError("Input provenance mismatch")
             elif blocks or capture.get("readback_verified") is not False:
                 raise ValueError("Historical scenes cannot claim verified block parameters")
             row = Render(_text(item["id"]), kind, _text(item["input_id"]),

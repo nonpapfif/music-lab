@@ -37,12 +37,14 @@ class ReampDatasetTest(unittest.TestCase):
                         capture=dict(readback_verified=True, firmware="4.1.0",
                                      cortex_control_version="4.1.0", master=50,
                                      route="In 1 -> Out 3", readback_receipt="receipt.json",
-                                     latency_frames=123))
+                                     latency_frames=123,
+                                     source_input_sha256=self.asset["sha256"]))
 
         receipt = self.root / "receipt.json"
         receipt.write_text(json.dumps(dict(slot="8A", blocks=[self.block],
                                           firmware="4.1.0", cortex_control_version="4.1.0",
-                                          master=50, route="In 1 -> Out 3")))
+                                          master=50, route="In 1 -> Out 3",
+                                          source_input_sha256=self.asset["sha256"])))
         self.row["capture"]["readback_receipt_sha256"] = sha256(receipt)
 
     def dataset(self) -> ReampDataset:
@@ -58,6 +60,22 @@ class ReampDatasetTest(unittest.TestCase):
         cells = sum(len(entry["cabs"]) for entry in frozen["stock"]) * 5 * 2
         self.assertEqual(cells, 380)
         self.assertEqual(frozen["status"], "planned_not_measured")
+
+    def test_analog_input_identity(self) -> None:
+        other = self.root / "other.wav"
+        with AudioFile(str(other), "w", 48000, 1) as stream:
+            stream.write(self.audio[:, ::-1].copy())
+        inputs = {"p1": self.asset, "p3": dict(self.asset, path="other.wav",
+                                               sha256=sha256(other))}
+        self.row["input_id"] = "p3"
+        self.manifest.write_text(json.dumps(dict(schema_version=1, inputs=inputs,
+                                                 renders=[self.row])))
+        with self.assertRaisesRegex(ValueError, "Input provenance mismatch"):
+            ReampDataset(self.manifest)
+        del self.row["capture"]["source_input_sha256"]
+        self.row["input_id"] = "p1"
+        with self.assertRaisesRegex(ValueError, "Input provenance mismatch"):
+            self.dataset()
 
     def test_exact_capture(self) -> None:
         dataset = self.dataset()

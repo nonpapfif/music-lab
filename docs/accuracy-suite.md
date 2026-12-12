@@ -45,7 +45,8 @@ based on the current prediction.
 The default data root is `/Volumes/external/music/experiments/accuracy-20261203`.
 All paths in this table are relative to that root. `tools/accuracy/20261203.json`
 contains the two frozen selections' baseline means and counts, SHA-256 of each
-external immutable inventory, and model hashes. The referenced inventories
+external immutable inventory, and model hashes. Its `moved_from` map rewrites checkout paths
+recorded in those inventories after the checkout moved; hashes are still compared. The referenced inventories
 contain the complete case IDs, exact per-case recorded metrics, and SHA-256 of
 the source/label manifests, actual files, frozen prediction or feature receipts,
 and external calibration models used. They are intentionally stored on the SSD.

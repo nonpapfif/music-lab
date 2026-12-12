@@ -19074,6 +19074,9 @@
   "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
   "baseline_source_commit": "c6d344aad53d9e26836b55f71100a7d7c99fbe55",
   "data": "/Volumes/external/music/experiments/accuracy-20261203",
+  "moved_from": {
+    "/Users/elsholtzia/Music/music-lab": "/Users/elsholtzia/Projects/music/music-lab"
+  },
   "model_sha256": {
     "/Users/elsholtzia/Projects/music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
     "/Users/elsholtzia/Projects/music/music-lab/studio/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx": "8d9ce59157bdab37fb4816d32d7f29f3da0cdbf3c7876707c819af4d1f88e6b7",

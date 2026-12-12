@@ -266,3 +266,22 @@ def test_changed_arguments_rewrite_song(tmp_path: Path, monkeypatch: pytest.Monk
     add.add(URL, home, "T", "A", "live 2020", "meta")
     song = json.loads((home / "map-v1/song.json").read_text())
     assert song["version"] == "live 2020" and song["labels_status"] == "candidate"
+
+
+def test_sync_without_bass_evidence_keeps_drum_downbeat() -> None:
+    starts = [1.3 + 2.0 * n for n in range(9)]
+    drums = click_track(starts)
+    bars = chart(8, 120.0, ["A"] * 8)
+    quiet = np.zeros(len(drums))
+    brief = quiet.copy()
+    brief[: int(0.1 * SR)] = np.sin(2 * np.pi * 65.41 * np.arange(int(0.1 * SR)) / SR)
+    for bass in (None, quiet, brief):
+        anchors, _ = sync(drums, drums, SR, bars, bass=bass)
+        assert anchors[0][1] == pytest.approx(1.3, abs=0.03)
+
+
+def test_build_spreads_sparse_anchors_over_meter_change() -> None:
+    bars = chart(3, 120.0, ["A"] * 3)
+    bars["bars"][1]["meter"] = 3
+    rows = build(bars, [[1, 0.0], [3, 3.5]])["chords"]
+    assert [round(r["start"], 3) for r in rows] == [0.0, 2.0, 3.5]

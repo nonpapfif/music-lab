@@ -93,16 +93,21 @@ def sync(
                 if c[0] != "N.C."
             ]
 
+        floor = 0.1 * cr.sum(0).max()
+
         def agree(k0: int) -> float:
             st = fit(k0)
             hits = []
             for m0, m1, pc in spans:
                 i0, i1 = (np.clip(round((st + m * period) * cfr), 0, cr.shape[1]) for m in (m0, m1))
-                hits.append(i1 > i0 and np.argmax(total[:, i1] - total[:, i0]) == pc)
+                got = total[:, i1] - total[:, i0]
+                hits.append(i1 > i0 and got.sum() > floor * (i1 - i0) and np.argmax(got) == pc)
             return float(np.mean(hits))
 
         scores = [agree(k) for k in range(meter)]
-        down = int(np.argmax(scores))
+        top = max(scores)
+        if sum(abs(x - top) < 1e-9 for x in scores) == 1:
+            down = scores.index(top)
         match = round(scores[down], 3)
     start = fit(down)
     starts = start + beats * period

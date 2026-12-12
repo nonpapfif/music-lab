@@ -3,6 +3,7 @@ import io
 import json
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from itertools import pairwise
@@ -674,3 +675,20 @@ def test_played_rows_slash_chord() -> None:
         mids = sorted(m % 12 for s, m in midi.items() if s not in (low, high))
         assert mids == [1, 9] if r["kind"] == "full" else len(mids) == 1 and mids[0] in (1, 9)
     assert played_rows("A/B", []) == [] and played_rows("A/B", [59, 71]) == []
+
+
+def test_serve_non_ascii_song_id(tmp_path: Path) -> None:
+    entry = tmp_path / "연습곡" / "map-v1"
+    entry.mkdir(parents=True)
+    (entry / "map.json").write_text('{"ok": 1}')
+    meta = {"title": "T", "artist": "A", "version": "v1", "audio": "x.flac"}
+    (entry / "song.json").write_text(json.dumps(meta))
+    srv = make_server(tmp_path, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        ident = json.load(urllib.request.urlopen(base + "/songs"))[0]["id"]
+        url = f"{base}/s/{urllib.parse.quote(ident)}/map.json"
+        assert json.load(urllib.request.urlopen(url)) == {"ok": 1}
+    finally:
+        srv.shutdown()

@@ -77,11 +77,12 @@ def _capture_rows(manifest: Path, reference: Audio,
         duration = float(row["duration_s"])
         if start < 0 or not 1 <= duration <= 20:
             raise ValueError(f"Invalid capture window: {path}")
+        samples = read(path, start, duration)
         yield {"device": row["device"], "settings": row["settings"],
-               "path": str(path), "sha256": sha(path), "start_s": start, "duration_s": duration,
+               "path": str(path), "sha256": sha(path), "start_s": start,
+               "duration_s": samples.shape[1]/RATE,
                "basis": "User-supplied capture, readback provenance unverified",
-               "di": row.get("di"), "capture_context": row.get("context")}, read(
-                   path, start, duration)
+               "di": row.get("di"), "capture_context": row.get("context")}, samples
 
 
 def rank_captures(reference: Audio, manifest: Path, weights: tuple[float, ...],
@@ -92,6 +93,8 @@ def rank_captures(reference: Audio, manifest: Path, weights: tuple[float, ...],
         raise ValueError("Limit must be positive")
     catalog = [r for r in load_catalog() if r["kind"] in ("device", "plugin")]
     known = {r["name"]: r for r in catalog}
+    ambiguous = {r["name"] for r in catalog if r["required_plugin"] is None} & {
+        r["name"] for r in catalog if r["required_plugin"] is not None}
     target = profile(reference)
     rankings: list[tuple[float, dict[str, Any]]] = []
     best_score = float("inf")
@@ -111,10 +114,12 @@ def rank_captures(reference: Audio, manifest: Path, weights: tuple[float, ...],
             if len(matches) != 1:
                 raise ValueError(f"Unverified QC plugin identity: {block}, {plugin}")
             device = matches[0]
+        required_plugin = None if plugin is None and block in ambiguous else device[
+            "required_plugin"]
         audio = normalize(output_channels(samples, reference), .1)
         score = distance(target, profile(audio), weights)
         rankings.append((score, row | {"loss": score,
-                                       "required_plugin": device["required_plugin"]}))
+                                       "required_plugin": required_plugin}))
         if score < best_score:
             best_score, best_audio = score, audio
     if best_audio is None:

@@ -45,6 +45,26 @@ class PipelineTests(unittest.TestCase):
             "test-song",
         ]
 
+    def test_guitar_fx_rejects_non_positive_or_non_finite_window(self):
+        tone = self.root / "tone"
+        tone.mkdir()
+        (tone / "guitar_fx.py").write_text("")
+        self.runner.results["separation"] = {
+            "data": {"stem_paths": {"guitar": "guitar.flac"}}
+        }
+        self.runner.results["recording"] = {
+            "data": {"audio": {"duration_seconds": 24.0}}
+        }
+        for value in (0, -1, "inf", "nan"):
+            calibration = self.root / "calibration.json"
+            calibration.write_text(json.dumps({"window_seconds": value}))
+            self.runner.config["guitar_calibration"] = agent.file_record(calibration)
+            with (
+                patch.object(agent, "TONE", tone),
+                self.assertRaisesRegex(ValueError, "window_seconds"),
+            ):
+                self.runner.fx(self.root, "guitar")
+
     def test_missing_runtime_delivers_retryable_draft_without_measurements(self):
         output = self.root / "run"
         missing = str(self.root / "missing")

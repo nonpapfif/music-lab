@@ -3,6 +3,7 @@
 import argparse
 import importlib
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -147,7 +148,7 @@ def prepare(root: Path, output: Path) -> None:
 def parse(text: str) -> Any:
     text = text.strip()
     if text.startswith("```") and text.endswith("```"):
-        text = text[text.index("\n") + 1 : -3].strip()
+        text = re.sub(r"^```[A-Za-z]*", "", text[:-3]).strip()
     try:
         return json.loads(text)
     except ValueError:

@@ -85,21 +85,18 @@ def staves(boxes: list[Box]) -> list[Staff]:
 
 
 def system_bounds(boxes: list[Box], left: float) -> list[tuple[float, float]]:
-    found = {
-        (round(b[1], 1), round(b[3], 1))
-        for b in boxes
-        if b[2] - b[0] < 3 and b[3] - b[1] > SPAN_MIN and abs(b[0] - left) < 8
-    }
+    found = sorted(
+        {
+            (round(b[1], 1), round(b[3], 1))
+            for b in boxes
+            if b[2] - b[0] < 3 and b[3] - b[1] > SPAN_MIN and abs(b[0] - left) < 8
+        },
+        key=lambda c: (round(c[0] - c[1], 1), c),
+    )
     return sorted(
         c
-        for c in found
-        if not any(
-            o != c
-            and o[0] <= c[0] + 0.5
-            and c[1] <= o[1] + 0.5
-            and (o < c or o[0] < c[0] - 0.5 or o[1] > c[1] + 0.5)
-            for o in found
-        )
+        for i, c in enumerate(found)
+        if not any(o[0] <= c[0] + 0.5 and c[1] <= o[1] + 0.5 for o in found[:i])
     )
 
 

@@ -108,12 +108,13 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         args = [bundle / "manifest.json", fresh, "--model", MODEL, "--targets", *TARGETS]
         try:
             run(sys.executable, "-m", "stem_analysis", "separate", *args)
-            if stems.exists():
-                shutil.copytree(stems, fresh, copy_function=keep, dirs_exist_ok=True)
-                shutil.rmtree(stems)
-            fresh.replace(stems)
-        finally:
+        except BaseException:
             shutil.rmtree(fresh, ignore_errors=True)
+            raise
+        if stems.exists():
+            shutil.copytree(stems, fresh, copy_function=keep, dirs_exist_ok=True)
+            shutil.rmtree(stems)
+        fresh.replace(stems)
 
     def paths() -> dict[str, Path]:
         found = json.loads((stems / "manifest.json").read_text())["stems"]

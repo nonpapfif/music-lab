@@ -406,7 +406,7 @@ def test_grips_families_and_rules(symbol: str) -> None:
         assert family in ("shell", "top") or strings == list(range(strings[0], strings[-1] + 1))
 
 
-def top_notes(symbol: str, key: str) -> list[tuple[str, int, list[int], list[int]]]:
+def top_notes(symbol: str, key: str) -> list[tuple[str | None, int, list[int], list[int]]]:
     out = []
     for (family, frets), kind in grip_kinds(symbol, key).items():
         if family == "top":

@@ -2740,6 +2740,7 @@ measurements = [
 pdf = [
     { name = "music21" },
     { name = "pdfplumber" },
+    { name = "pypdfium2" },
 ]
 separation = [
     { name = "demucs" },
@@ -2759,6 +2760,7 @@ dev = [
     { name = "mypy" },
     { name = "onnxruntime" },
     { name = "pretty-midi" },
+    { name = "pypdfium2" },
     { name = "pytest" },
     { name = "requests" },
     { name = "ruff" },
@@ -2784,6 +2786,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "onnxruntime", marker = "extra == 'separation'" },
     { name = "pdfplumber", marker = "extra == 'pdf'" },
+    { name = "pypdfium2", marker = "extra == 'pdf'" },
     { name = "rearrange-studio", extras = ["demucs"], marker = "extra == 'separation'" },
     { name = "requests" },
     { name = "scipy" },
@@ -2801,6 +2804,7 @@ dev = [
     { name = "mypy" },
     { name = "onnxruntime" },
     { name = "pretty-midi" },
+    { name = "pypdfium2" },
     { name = "pytest" },
     { name = "requests" },
     { name = "ruff" },

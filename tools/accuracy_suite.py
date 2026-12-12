@@ -102,6 +102,11 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
         if digest(path) != entry["sha256"]:
             raise ValueError(f"Frozen inventory changed: {path}")
         previous = load(path)
+        for old, new in load(LOCK).get("moved_from", {}).items():
+            previous["files"] = {
+                new + k[len(old) :] if k.startswith(old + "/") else k: v
+                for k, v in previous["files"].items()
+            }
         if not refresh:
             lock = previous
             lock["noise"] = entry["noise"]

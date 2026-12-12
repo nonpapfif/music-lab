@@ -2,9 +2,11 @@ import json
 import os
 from itertools import pairwise
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
+import soundfile as sf
 
 from improv import add
 from improv.song import bar_time, build
@@ -359,3 +361,162 @@ def test_build_keeps_fractional_anchor_positions() -> None:
     bars = chart(2, 120.0, ["A", "A"])
     result = build(bars, [[1, 0.0], [1.5, 1.0], [3, 4.0]])
     assert [b["start"] for b in result["bars"]] == pytest.approx([0.0, 2.0])
+
+
+@pytest.mark.parametrize(
+    ("title", "album", "seconds"), [("sun", "Live", 123.46), ("Moon", "Demo", 4.0)]
+)
+def test_reference_prefers_title_match_then_first_hit(
+    title: str, album: str, seconds: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = Mock()
+    search.return_value.json.return_value = {
+        "results": [
+            {"trackName": "Other", "collectionName": "Demo", "trackTimeMillis": 4000},
+            {"trackName": "SUN (Live)", "collectionName": "Live", "trackTimeMillis": 123456},
+        ]
+    }
+    monkeypatch.setattr(add.requests, "get", search)
+    assert add.reference("Artist", title) == {
+        "source": f"iTunes Search API, {album}",
+        "length": seconds,
+    }
+    assert search.call_args.kwargs["params"]["term"] == f"Artist {title}"
+    assert search.call_args.kwargs["params"]["country"] == "jp"
+
+
+def test_download_preserves_original_and_resumes_without_another_fetch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = tmp_path / "source" / "demo.webm"
+    raw.parent.mkdir()
+    raw.write_bytes(b"original")
+    info = {
+        "id": "demo",
+        "title": "Title",
+        "duration": 3.25,
+        "description": "first\nsecond",
+        "requested_downloads": [{"filepath": str(raw)}],
+    }
+    commands = Mock()
+    commands.check_output.return_value = "progress\n" + json.dumps(info)
+
+    def convert(argv: list[str], *, check: bool) -> None:
+        assert check and argv[argv.index("-i") + 1] == str(raw)
+        assert argv[-5:-1] == ["-ar", "44100", "-ac", "2"]
+        Path(argv[-1]).write_bytes(b"converted")
+
+    commands.run.side_effect = convert
+    monkeypatch.setattr(add, "subprocess", commands)
+    monkeypatch.setattr(add.imageio_ffmpeg, "get_ffmpeg_exe", lambda: "fake-ffmpeg")
+    for _ in range(2):
+        add.add(URL, tmp_path, "T", "A", "demo", "download")
+    commands.check_output.assert_called_once()
+    commands.run.assert_called_once()
+    assert raw.read_bytes() == b"original"
+    assert (tmp_path / "audio.flac").read_bytes() == b"converted"
+    assert not (tmp_path / "audio.part.flac").exists()
+    assert not (tmp_path / "timeline").exists()
+    assert json.loads((tmp_path / "source.json").read_text()) == {
+        "url": URL,
+        "id": "demo",
+        "title": "Title",
+        "duration": 3.25,
+        "description": "first",
+        "uploader": None,
+    }
+
+
+def test_different_source_cannot_replace_existing_song(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = fresh_build_home(tmp_path)
+    commands = Mock()
+    monkeypatch.setattr(add, "subprocess", commands)
+    with pytest.raises(SystemExit, match="already holds another source"):
+        add.add(URL + "2", home, "Other", "A", "demo", "build")
+    assert commands.mock_calls == []
+    assert json.loads((home / "source.json").read_text())["url"] == URL
+    assert json.loads((home / "map-v1/song.json").read_text())["title"] == "T"
+
+
+def test_backing_stage_needs_no_chart_and_keeps_distinct_practice_mixes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path
+    (home / "source.json").write_text(json.dumps({"url": URL}))
+    sf.write(home / "audio.flac", np.full(8000, 0.375), 8000)
+    calls = []
+
+    def render(*args: object) -> None:
+        calls.append(args[2])
+        if args[2] == "recording_timeline":
+            folder = Path(str(args[3]))
+            folder.mkdir()
+            assert args[args.index("--source-url") + 1] == URL
+            assert args[args.index("--version") + 1] == "demo"
+            (folder / "audio.flac").write_bytes((home / "audio.flac").read_bytes())
+            (folder / "manifest.json").write_text("{}")
+        else:
+            assert args[2:4] == ("stem_analysis", "separate")
+            folder = Path(str(args[5]))
+            folder.mkdir()
+            parts = {"guitar": 0.25, "bass": 0.125}
+            for name, gain in parts.items():
+                sf.write(folder / f"{name}.flac", np.full(8000, gain), 8000)
+            stems = {name: {"path": f"{name}.flac"} for name in parts}
+            (folder / "manifest.json").write_text(json.dumps({"stems": stems}))
+
+    monkeypatch.setattr(add, "run", render)
+    monkeypatch.setattr(add, "reference", Mock(side_effect=AssertionError("early metadata lookup")))
+    for _ in range(2):
+        add.add(URL, home, "T", "A", "demo", "backing")
+    assert calls == ["recording_timeline", "stem_analysis"]
+    entry = home / "map-v1"
+    for name, gain in [("full", 0.375), ("backing", 0.125), ("backing-nobass", 0.25)]:
+        samples, rate = sf.read(entry / f"{name}.flac")
+        assert rate == 8000 and len(samples) == 8000 and np.allclose(samples, gain)
+    assert not (home / "anchors.json").exists() and not (entry / "song.json").exists()
+
+
+def test_add_resumes_at_anchors_then_builds_labeled_map_without_realigning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    starts = [0.5 + 2 * n for n in range(9)]
+    audio = click_track(starts) * 0.5
+    data = chart(8, 120, ["A"] * 4 + ["B"] * 4)
+    home = tmp_path
+    entry = home / "map-v1"
+    entry.mkdir()
+    (home / "stems").mkdir()
+    (home / "timeline").mkdir()
+    (home / "source.json").write_text(json.dumps({"url": URL}))
+    (home / "audio.flac").write_bytes(b"seed")
+    sf.write(home / "timeline/audio.flac", np.column_stack((audio, audio)), SR)
+    (home / "timeline/manifest.json").write_text("{}")
+    sf.write(home / "stems/drums.flac", np.column_stack((audio, audio)), SR)
+    sf.write(home / "stems/bass.flac", np.zeros((len(audio), 2)), SR)
+    stems = {name: {"path": f"{name}.flac"} for name in ("drums", "bass")}
+    (home / "stems/manifest.json").write_text(json.dumps({"stems": stems}))
+    (entry / "backing-nobass.flac").write_bytes(b"seed")
+    (home / "chart.json").write_text(json.dumps(data))
+    (home / "labels.json").write_text(json.dumps({"labels": {"A": "Verse"}}))
+    monkeypatch.setattr(add, "reference", lambda *a: {"length": 16.0, "source": "fixture"})
+    monkeypatch.setattr(add, "run", Mock(side_effect=AssertionError("unexpected rebuild")))
+    add.add(URL, home, "T", "A", "demo", "anchors")
+    assert not (entry / "song.json").exists()
+    report = json.loads((home / "sync-report.json").read_text())
+    assert report["reference_length"] == 16
+    assert report["audio_last_sound"] == pytest.approx(16.5, abs=0.01)
+    assert report["bass_match"] == 0
+    anchors = json.loads((home / "anchors.json").read_text())
+    assert [t for _, t in anchors] == pytest.approx([0.5, 16.5], abs=0.03)
+
+    monkeypatch.setattr(add, "sync", Mock(side_effect=AssertionError("recomputed alignment")))
+    add.add(URL, home, "T", "A", "demo", "build")
+    song = json.loads((entry / "song.json").read_text())
+    assert song["labels"] == {"A": "Verse", "B": "B"}
+    assert song["end"] == pytest.approx(18.5, abs=0.03)
+    result = json.loads((entry / "map.json").read_text())
+    assert result["anchors"] == anchors
+    assert [row["start"] for row in result["bars"]] == pytest.approx(starts[:-1], abs=0.03)

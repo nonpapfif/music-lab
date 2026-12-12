@@ -36,10 +36,10 @@ def local(o: np.ndarray, fr: float, period: float, origin: float, n: int) -> tup
 
 
 def chroma(x: np.ndarray, sr: int) -> tuple[np.ndarray, float]:
-    f, _, z = signal.stft(x, sr, nperseg=8192, noverlap=4096)
+    f, _, z = signal.stft(x, sr, nperseg=16384, noverlap=8192)
     keep = (f >= 30) & (f <= 400)
     pcs = np.round(12 * np.log2(f[keep] / 440) + 69).astype(int) % 12
-    return np.eye(12)[pcs].T @ np.abs(z[keep]), sr / 4096
+    return np.eye(12)[pcs].T @ np.abs(z[keep]), sr / 8192
 
 
 def sync(

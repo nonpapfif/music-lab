@@ -4,7 +4,7 @@ from pathlib import Path
 
 from acoustic.note_model import MODEL
 from improv.add import STEPS, add
-from improv.played import transcribe
+from improv.played import melody, transcribe
 from improv.serve import make_server
 from improv.song import backing, write_map
 
@@ -27,6 +27,10 @@ hear = subs.add_parser("notes")
 hear.add_argument("manifest", type=Path)
 hear.add_argument("mapdir", type=Path)
 hear.add_argument("--model", type=Path, default=MODEL)
+tune = subs.add_parser("melody")
+tune.add_argument("manifest", type=Path)
+tune.add_argument("mapdir", type=Path)
+tune.add_argument("--model", type=Path, default=MODEL)
 for name in ("chart", "anchors", "out"):
     cmd.add_argument(name, type=Path)
 cmd.add_argument("--stems", type=Path)
@@ -37,6 +41,9 @@ if a.command == "serve":
     raise SystemExit
 if a.command == "notes":
     transcribe(a.manifest, a.mapdir / "notes.json", a.model)
+    raise SystemExit
+if a.command == "melody":
+    melody(a.manifest, a.mapdir / "melody.json", a.model)
     raise SystemExit
 if a.command == "add":
     add(a.url, a.root / a.slug, a.title, a.artist, a.version, a.until)

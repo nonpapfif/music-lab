@@ -17,6 +17,7 @@ import soundfile as sf
 
 from acoustic.note_model import NoteSpan
 from improv import played
+from improv.played import line as reduce_line
 from improv.played import voicing
 from improv.serve import make_server
 from improv.song import backing, bar_time, build, write_map
@@ -239,6 +240,37 @@ def test_build_map() -> None:
     assert set(chords[2]["detours"]) == {1, 2, 3, 4}
     for level, found in chords[2]["detours"].items():
         assert found and {d["level"] for d in found} == {level}
+
+
+def test_melody_line_filters_and_resolves_overlaps() -> None:
+    rows = [
+        [60, 1.0, 1.5, 0.9],
+        [62, 0.0, 0.5, 0.5],
+        [64, 0.4, 0.9, 0.5],
+        [65, 0.46, 0.9, 0.2],
+        [47, 2.0, 2.5, 0.9],
+        [85, 2.0, 2.5, 0.9],
+        [67, 2.0, 2.05, 0.9],
+        [69, 3.0, 3.5, 0.35],
+        [70, 1.49, 2.0, 0.4],
+        [72, 1.3, 1.8, 0.95],
+    ]
+    assert reduce_line(rows) == [[62, 0.0, 0.5], [72, 1.3, 1.8]]
+    assert reduce_line([[60, 0, 1, 1], [62, 0.97, 2, 1]]) == [[60, 0, 1], [62, 0.97, 2]]
+    assert reduce_line([[60, 0, 1, 0.5], [62, 0.9, 2, 0.9]]) == [[62, 0.9, 2]]
+
+
+def test_build_motifs_from_melody() -> None:
+    notes = [[60 + k, 0.125 * s, 0.125 * s + 0.1] for k, s in enumerate((0, 4, 6, 6))]
+    notes += [[70, 2.0, 2.2], [72, 2.5, 2.6], [68, 3.0, 3.4], [50, 4.0, 4.1], [52, 4.5, 4.6]]
+    notes += [[55, 6.0, 6.2], [57, 7.0, 7.1], [59, 7.5, 7.9], [61, 7.99, 8.1]]
+    result = build(CHART, ANCHORS, melody=notes)
+    assert result["motifs"] == [
+        {"bar": 0, "on": [0, 4, 6], "len": [1, 1, 1], "iv": [1, 1]},
+        {"bar": 1, "on": [0, 4, 8], "len": [2, 1, 3], "iv": [2, -4]},
+        {"bar": 3, "on": [0, 8, 12], "len": [2, 1, 3], "iv": [2, 2]},
+    ]
+    assert "motifs" not in build(CHART, ANCHORS)
 
 
 def test_chord_scale_keeps_out_of_key_chord_tones() -> None:

@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import imageio_ffmpeg
 
-from improv.song import build, seekable
+from improv.song import build, saved, seekable
 
 TYPES = {
     ".html": "text/html",
@@ -216,9 +216,8 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                     return self.reply(400)
                 old = json.loads((mapdir / "map.json").read_text())
                 raw = Path(old["source"]["path"]).read_bytes()
-                file = mapdir / "notes.json"
-                notes = json.loads(file.read_text()) if file.exists() else None
-                built = build(json.loads(raw), data, old.get("home", 4), notes)
+                notes, melody = saved(mapdir / "notes.json"), saved(mapdir / "melody.json")
+                built = build(json.loads(raw), data, old.get("home", 4), notes, melody)
                 source = old["source"] | {"sha256": hashlib.sha256(raw).hexdigest()}
                 new = old | built | {"anchors": data, "source": source}
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")

@@ -5,6 +5,7 @@ import os
 import re
 from itertools import accumulate, pairwise
 from pathlib import Path
+from typing import Any
 
 import soundfile as sf
 
@@ -122,7 +123,39 @@ def grouped(
     return out
 
 
-def build(chart: dict, anchors: list, home: int = 4, notes: dict | None = None) -> dict:
+def saved(path: Path) -> Any:
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def motifs(melody: list, starts: list[float], meters: list[int]) -> list[dict]:
+    out = []
+    for i, (a, b, m) in enumerate(zip(starts, starts[1:], meters)):
+        step = (b - a) / (m * 4)
+        got: dict[int, tuple[int, float]] = {}
+        for pitch, s, e in melody:
+            if a - step / 2 <= s < b - step / 2:
+                got.setdefault(min(max(round((s - a) / step), 0), m * 4 - 1), (pitch, e - s))
+        if len(got) >= 3:
+            on = sorted(got)
+            pitches = [got[k][0] for k in on]
+            out.append(
+                {
+                    "bar": i,
+                    "on": on,
+                    "len": [max(1, round(got[k][1] / step)) for k in on],
+                    "iv": [y - x for x, y in pairwise(pitches)],
+                }
+            )
+    return out
+
+
+def build(
+    chart: dict,
+    anchors: list,
+    home: int = 4,
+    notes: dict | None = None,
+    melody: list | None = None,
+) -> dict:
     bars, entries = chart["bars"], []
     cum = [0, *accumulate(b.get("meter", chart["meter"]) for b in bars)]
 
@@ -186,21 +219,24 @@ def build(chart: dict, anchors: list, home: int = 4, notes: dict | None = None) 
     bank = {x: grip_rows(x, key) for x in sorted(alt)}
     bars_out = [{**b, "start": s} for b, s in zip(bars, starts)]
     groups = {str(n): grouped(bars, chords, starts, n, chart["meter"]) for n in (0.5, 1, 2, 4)}
-    return {
+    result = {
         "bars": bars_out,
         "chords": chords,
         "grip_bank": bank,
         "groups": groups,
         "meter": chart["meter"],
     }
+    if melody is not None:
+        meters = [b.get("meter", chart["meter"]) for b in bars]
+        result["motifs"] = motifs(melody, starts, meters)
+    return result
 
 
 def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:
     raw = chart.read_bytes()
     source = {"path": str(chart), "sha256": hashlib.sha256(raw).hexdigest()}
-    file = out / "notes.json"
-    notes = json.loads(file.read_text()) if file.exists() else None
+    notes, melody = saved(out / "notes.json"), saved(out / "melody.json")
     extra = {"source": source, "anchors": anchors, "home": home}
-    result = build(json.loads(raw), anchors, home, notes) | extra
+    result = build(json.loads(raw), anchors, home, notes, melody) | extra
     out.mkdir(parents=True, exist_ok=True)
     (out / "map.json").write_text(json.dumps(result | {"status": "unconfirmed"}, indent=2))

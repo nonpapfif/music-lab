@@ -107,3 +107,15 @@ def test_arrange_changes_only_bass_positions() -> None:
     assert result[0]["technique"][0]["string_fret"] == [[4, 5]]
     tied = result[1]["technique"]
     assert tied[0]["string_fret"] == tied[1]["string_fret"]
+
+
+def test_impossible_low_double_stop_keeps_root_and_restarts_after_silence() -> None:
+    low = phrase("low", [[28, 29], [28, 33], [], [28]], [[], [], [], []], 1)
+    reply = phrase("answer", [[33], [], [38], []], [[], [], [], []], 3)
+    source = {"title": "Low E", "tempo": 100, "phrases": [reply, low]}
+    first, last = arrange(source, profile())
+    assert first["cells"][:2] == [[28], [28, 33]]
+    assert first["changes"] == ["chord reduced"]
+    assert first["technique"][1]["string_fret"] == [[4, 0], [3, 0]]
+    solo = arrange({**source, "phrases": [reply]}, profile())[0]
+    assert last["technique"] == solo["technique"]

@@ -124,3 +124,26 @@ def test_native_alias_does_not_get_a_false_rearrangement_cue() -> None:
         )
     )
     assert not any("Arranged from:" in (n.text or "") for n in xml.findall(".//words"))
+
+
+def test_combined_organ_and_strings_stay_on_one_physical_staff(tmp_path: Path) -> None:
+    from arrangement.engine import render_arrangement
+
+    source = {
+        "title": "Three layers",
+        "tempo": 100,
+        "phrases": [
+            {**phrase("piano", [[60], [], [], []]), "importance": 5},
+            phrase("organ", [[64], [], [], []]),
+            phrase("strings", [[67], [], [], []]),
+        ],
+    }
+    report = render_arrangement(source, keys_profile(), tmp_path)
+    assert "heuristic" in report["allocation"]["status"]
+    piano, organ, strings = report["decisions"]
+    assert piano["shared_cover"] == strings["shared_cover"] == ["piano", "strings"]
+    assert piano["shared_layers"] == organ["shared_layers"] == ["piano", "organ"]
+    assert piano["layer_performance"] == piano["cover_performance"]
+    assert len(report["practice_tracks"]) == 1
+    song = mido.MidiFile(tmp_path / "guide.mid")
+    assert [m.note for m in song if m.type == "note_on" and m.velocity] == [60, 64, 67]

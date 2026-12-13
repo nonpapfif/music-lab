@@ -409,3 +409,19 @@ def test_studio_delegates_without_importing_arrangement(
     assert (
         "delegated to Music Copy" if action == "copy" else "separation_orchestrator.py"
     ) in result
+
+
+def test_keep_awake_ends_with_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import Mock
+
+    spawn = Mock()
+    monkeypatch.setattr(runtime.shutil, "which", Mock(return_value="caffeinate"))
+    monkeypatch.setattr(runtime.subprocess, "Popen", spawn)
+    runtime.keep_awake_until_exit(123)
+    spawn.assert_called_once_with(
+        ["caffeinate", "-i", "-w", "123"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )

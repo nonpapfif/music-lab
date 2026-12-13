@@ -230,7 +230,10 @@ def prepare() -> None:
                 or not selected
                 or stem not in selected
                 or any(
-                    not isinstance(s, str) or not re.fullmatch(r"[a-z0-9_-]+", s) for s in selected
+                    not isinstance(s, str)
+                    or not re.fullmatch(r"[a-z0-9_-]+", s)
+                    or s != s.strip("-")
+                    for s in selected
                 )
                 or len(set(selected)) != len(selected)
             ):
@@ -253,6 +256,29 @@ def can_submit(state: dict, max_paid_jobs: int) -> bool:
         for job in state.get("jobs", [])
     )
     return used < max_paid_jobs
+
+
+def finalize_downloaded(state: dict) -> bool:
+    jobs = state.get("jobs", [])
+    if state.get("status") == "complete" or not jobs:
+        return False
+    for job in jobs:
+        if job["status"] != "downloaded" or not job.get("outputs"):
+            return False
+        verify_saved_request(job, state)
+        track = state["tracks"][job["song"]]
+        selected = job.get("selected_outputs", [job["stem"]])
+        saved = {item["stem"]: item for item in job["outputs"]}
+        if not set(selected) <= saved.keys():
+            return False
+        for item in job["outputs"]:
+            if item["stem"] in selected or Path(item["path"]).exists():
+                validate_output(Path(item["path"]), track, item.get("sha256"))
+    state.update({"status": "complete", "worker_pid": None})
+    state["completed_at"] = now()
+    save(state)
+    log("complete", jobs=len(jobs))
+    return True
 
 
 def can_run(state: dict, max_paid_jobs: int) -> bool:
@@ -420,7 +446,7 @@ def run(max_paid_jobs: int = 0, *, inherited_lock: int | None = None) -> None:
         except BlockingIOError:
             raise RuntimeError("A batch worker is already running") from None
         state = json.loads(STATE.read_text())
-        if state.get("status") == "complete":
+        if state.get("status") == "complete" or finalize_downloaded(state):
             return
         if not can_run(state, max_paid_jobs):
             log("no_authorized_paid_jobs")
@@ -493,6 +519,8 @@ def launch(max_paid_jobs: int = 0) -> None:
         state = json.loads(STATE.read_text())
         if state.get("status") == "complete":
             raise RuntimeError("Batch is already complete")
+        if finalize_downloaded(state):
+            return
         if not can_run(state, max_paid_jobs):
             log("no_authorized_paid_jobs")
             return

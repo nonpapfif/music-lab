@@ -115,8 +115,12 @@ def test_live_profile_uses_fixed_routing_and_average(
         bundle._extract_live_profile(source, work, ["keys", "synth"], file_sha256(source))
 
 
-def test_live_profile_rejects_misaligned_component(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [("short", "sample clocks"), ("absent", "Missing live-profile"), ("nan", "non-finite")],
+)
+def test_live_profile_rejects_invalid_component(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, message: str
 ) -> None:
     source = tmp_path / "mix.wav"
     sf.write(source, np.full((1000, 2), 0.125), 44100, subtype="FLOAT")
@@ -126,14 +130,21 @@ def test_live_profile_rejects_misaligned_component(
     ) -> tuple[dict[str, Path], dict[str, str]]:
         name = targets[0]
         path = work / f"{name}.wav"
-        frames = 1000 if model == "bs-roformer-sw-fixed-installed" else 999
-        sf.write(path, np.full((frames, 2), 0.1), 44100, subtype="FLOAT")
+        data = np.full((1000, 2), 0.1)
+        if model == "mvsep-mega-53":
+            if fault == "absent":
+                return {}, {"id": model}
+            if fault == "short":
+                data = data[:-1]
+            if fault == "nan":
+                data[-1, 1] = np.nan
+        sf.write(path, data, 44100, subtype="FLOAT")
         return {name: path}, {"id": model}
 
     monkeypatch.setattr(bundle, "_extract", extract)
     work = tmp_path / "work"
     work.mkdir()
-    with pytest.raises(RuntimeError, match="sample clocks"):
+    with pytest.raises(RuntimeError, match=message):
         bundle._extract_live_profile(source, work, ["keys"], file_sha256(source))
 
 
@@ -379,3 +390,117 @@ def test_rejects_conflicting_or_unavailable_outputs_before_worker(
         with pytest.raises(ValueError, match=message):
             bundle.separate_bundle(reference, output, model, targets)
         assert not output.exists() and not list(tmp_path.glob(".separated-*"))
+
+
+def test_demucs_requires_a_stable_checkpoint_and_inspectable_stems(
+    recording: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from audio_transcription import inspect_stems
+    from stem_analysis import inspect_timeline
+    from stem_separation.demucs import EvidenceTrack
+
+    record = inspect_timeline(recording)
+    model = "htdemucs_6s"
+    monkeypatch.setenv("TORCH_HOME", str(tmp_path))
+    checkpoint = tmp_path / "hub/checkpoints" / bundle.DEMUCS_MODELS[model]
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_bytes(b"fixture")
+    output = tmp_path / "stems"
+
+    def extract(source: Path, work: Path) -> list[EvidenceTrack]:
+        data, rate = sf.read(source)
+        path = work / "piano.wav"
+        sf.write(path, data, rate, subtype="FLOAT")
+        if change:
+            checkpoint.write_bytes(b"replacement")
+        return [EvidenceTrack("piano", path, "fixture")]
+
+    monkeypatch.setattr(bundle, "DemucsSeparator", Mock(return_value=Mock(extract=extract)))
+    change = True
+    with pytest.raises(RuntimeError, match="checkpoint changed"):
+        bundle.separate_bundle(record, output, model, ["piano"])
+    assert not output.exists()
+    change = False
+    with pytest.raises(RuntimeError, match="Missing requested stems: bass"):
+        bundle.separate_bundle(record, output, model, ["bass", "piano"])
+    assert not output.exists()
+    result = bundle.separate_bundle(record, output, model, ["piano"])
+    assert result["model"]["sha256"] == file_sha256(checkpoint)
+    path = output / "manifest.json"
+    checked = inspect_stems(path, recording)
+    piano = Path(checked["stem_paths"]["piano"])
+    data, rate = sf.read(piano)
+    sf.write(piano, -data, rate)
+    with pytest.raises(ValueError, match=r"stems.piano.sha256"):
+        inspect_stems(path, recording)
+    piano.unlink()
+    with pytest.raises(FileNotFoundError):
+        inspect_stems(path, recording)
+
+
+def test_guitar_worker_checks_asset_and_prediction_before_publishing(
+    recording: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+    from types import SimpleNamespace
+
+    from audio_transcription import inspect_stems
+    from stem_analysis import inspect_timeline
+
+    record = inspect_timeline(recording)
+    output = tmp_path / "stems"
+    asset = tmp_path / "checkpoint"
+    asset.write_bytes(b"model")
+    model = {
+        "id": bundle.GUITAR_MODEL,
+        "targets": ["Lead"],
+        "environment": "fake",
+        "runner": "msst",
+        "input_role": "guitar-stem",
+        "assets": [{"path": asset.name, "sha256": file_sha256(asset)}],
+    }
+    (tmp_path / "guitar-models.json").write_text(json.dumps({"models": [model]}))
+    python = tmp_path / "environments/fake/bin/python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.setattr(bundle, "RESOURCES", tmp_path)
+    fault = "valid"
+
+    def worker(args: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+        job = json.loads(Path(args[-1]).read_text())
+        assert Path(args[0]) == python
+        assert job["selected_outputs"] == ["Lead"]
+        data, rate = sf.read(job["input"])
+        lead = data / 4
+        if fault == "nan":
+            lead[-1, 1] = np.nan
+        if fault == "short":
+            lead = lead[:-1]
+        sf.write(Path(job["output"]) / "Lead.wav", lead, rate, subtype="FLOAT")
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(
+        bundle,
+        "subprocess",
+        SimpleNamespace(run=worker, DEVNULL=subprocess.DEVNULL, STDOUT=subprocess.STDOUT),
+    )
+    targets = list(bundle.GUITAR_TARGETS)
+    asset.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="recorded hash"):
+        bundle.separate_bundle(record, output, bundle.GUITAR_MODEL, targets)
+    asset.write_bytes(b"model")
+    for fault, message in [("short", "sample clock"), ("nan", "non-finite")]:
+        with pytest.raises(RuntimeError, match=message):
+            bundle.separate_bundle(record, output, bundle.GUITAR_MODEL, targets)
+        assert not output.exists()
+    fault = "valid"
+    bundle.separate_bundle(record, output, bundle.GUITAR_MODEL, targets)
+    checked = inspect_stems(output / "manifest.json", recording)
+    assert checked["model"]["input_role"] == "guitar-stem"
+    assert checked["stems"]["lead-guitar"]["model_output"] == "Lead"
+    assert checked["stems"]["rhythm-guitar"]["model_output"] == "input-minus-lead"
+    lead, rhythm = (sf.read(checked["stem_paths"][name])[0] for name in targets)
+    np.testing.assert_allclose(lead + rhythm, sf.read(record["audio_path"])[0], atol=1e-6)

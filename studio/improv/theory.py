@@ -182,7 +182,7 @@ def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]]
             for t, base in product(tones, (r, fifth)):
                 want = {third, sev, t, base}
                 add("funk", strings, [want] * 4, want)
-        for s, (a, b) in product((0, 1), ((1, 2), (1, 3), (2, 3))):
+        for s, (a, b) in product((0, 1), ((1, 2), (2, 3))):
             for x, y in ((third, sev), (sev, third)):
                 add("shell", (s, s + a, s + b), [{r}, {x}, {y}], {r, third, sev})
     bass, minor = chord.bass, third == (r + 3) % 12
@@ -204,7 +204,7 @@ def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]]
         (s, g1, g2, t)
         for s, t in product((0, 1, 2), range(3, 6))
         for g1, g2 in combinations(range(s + 1, t), 2)
-        if g1 - s < 3 and g2 - g1 < 3 and t - g2 < 3
+        if g1 - s < 3 and g2 - g1 == 1 and t - g2 == 1
     ]
     kinds = [
         ("ct", (chord.pcs - used) & scl),
@@ -224,7 +224,7 @@ def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]]
                     found[key_] = kind
     if len({bass, *pair}) == 3:
         for s, (g1, g2) in product((0, 1, 2), combinations(range(1, 6), 2)):
-            if g1 > s and g1 - s < 3 and g2 - g1 < 3:
+            if g1 > s and g1 - s < 3 and g2 - g1 == 1:
                 for x, y in (pair, pair[::-1]):
                     before = len(found)
                     add("top", (s, g1, g2), [{bass}, {x}, {y}], {bass, x, y})
@@ -257,7 +257,7 @@ def voiced(bass: int, upper: tuple[int, ...]) -> list[tuple[tuple[int | None, ..
         for use in combinations([u for u in upper if u != top], size):
             for s, t in product((0, 1, 2), range(3, 6)):
                 for mid in combinations(range(s + 1, t), size):
-                    if any(b - a > 2 for a, b in pairwise((s, *mid, t))):
+                    if mid[0] - s > 2 or any(b - a > 1 for a, b in pairwise((*mid, t))):
                         continue
                     for order in permutations(use):
                         allowed = [{bass}, *({m} for m in order), {top}]

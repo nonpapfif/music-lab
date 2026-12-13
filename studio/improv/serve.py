@@ -103,6 +103,22 @@ def scan(root: Path) -> dict[str, tuple[Path, dict[str, str]]]:
     return found
 
 
+def modes(folder: Path, meta: dict) -> list[str]:
+    if "modes" in meta:
+        return list(meta["modes"])
+    chords = json.loads((folder / "map.json").read_text()).get("chords", [])
+    score = folder / "score.atex"
+    tracks = re.findall(r'\\track "([^"]*)"', score.read_text()) if score.is_file() else []
+    played = any(c["symbol"] != "N.C." for c in chords)
+    return [
+        *(["gi", "gc"] if played else []),
+        *(["gt"] if any(t != "Bass" for t in tracks) else []),
+        *(["bi"] if played else []),
+        *(["bt"] if "Bass" in tracks else []),
+        *(["pc"] if played else []),
+    ]
+
+
 def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     vendor = (Path(__file__).parent / "web" / "vendor").resolve()
     web = vendor.parent / "index.html"
@@ -173,6 +189,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                                 "audio": None,
                                 "nobass": (folder / "backing-nobass.flac").is_file(),
                                 "tab": (folder / "score.atex").is_file(),
+                                "modes": modes(folder, meta),
                             }
                         ).encode(),
                     )

@@ -46,7 +46,15 @@ def stage(name: str, out: Path, ins: list[Path], make: Callable[[], None]) -> No
     print(f"{name}: wrote {out}", flush=True)
 
 
-def add(url: str, home: Path, title: str, artist: str, version: str, until: str) -> None:
+def add(
+    url: str,
+    home: Path,
+    title: str,
+    artist: str,
+    version: str,
+    until: str,
+    modes: list[str] | None = None,
+) -> None:
     os.environ.setdefault("MCOPY_ASSETS_ROOT", str(ASSETS))
     source, audio, entry = home / "source.json", home / "audio.flac", home / "map-v1"
     bundle, stems, chart = home / "timeline", home / "stems", home / "chart.json"
@@ -159,7 +167,8 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
                     "labels": {s: names.get("labels", names).get(s, s) for s in sections},
                     "labels_status": "candidate",
                     "nobass": True,
-                },
+                }
+                | ({"modes": modes} if modes is not None else {}),
                 indent=2,
             )
         )
@@ -190,6 +199,8 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         if STEPS.index(name) <= STEPS.index(until):
             if name == "meta" and song.exists():
                 old = json.loads(song.read_text())
-                if any(old.get(k) != v for k, v in given.items()):
+                if any(old.get(k) != v for k, v in given.items()) or (
+                    modes is not None and old.get("modes") != modes
+                ):
                     os.utime(song, (0, 0))
             stage(name, out, ins, job)

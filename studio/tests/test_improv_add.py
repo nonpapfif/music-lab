@@ -277,6 +277,20 @@ def test_changed_arguments_rewrite_song(tmp_path: Path, monkeypatch: pytest.Monk
     assert song["version"] == "live 2020" and song["labels_status"] == "candidate"
 
 
+def test_modes_flag_is_stored_only_when_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = fresh_build_home(tmp_path)
+    touch(home / "chart.json", 50, json.dumps(chart(1, 120.0, ["A"])))
+    touch(home / "anchors.json", 50, json.dumps([[1, 0.0], [2, 2.0]]))
+    monkeypatch.setattr(add, "reference", lambda *a: None)
+    monkeypatch.setattr(add.sf, "info", lambda *a: type("I", (), {"duration": 10.0})())
+    add.add(URL, home, "T", "A", "official audio", "meta")
+    assert "modes" not in json.loads((home / "map-v1/song.json").read_text())
+    add.add(URL, home, "T", "A", "official audio", "meta", ["gt", "bt"])
+    assert json.loads((home / "map-v1/song.json").read_text())["modes"] == ["gt", "bt"]
+
+
 def test_sync_without_bass_evidence_keeps_drum_downbeat() -> None:
     starts = [1.3 + 2.0 * n for n in range(9)]
     drums = click_track(starts)

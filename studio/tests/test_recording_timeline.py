@@ -751,3 +751,18 @@ def test_live_grid_rejects_a_meter_map_without_beat_times(tmp_path: Path, mappin
         prepare(
             tmp_path / "out", title="T", original=source, live_clock="beat-this", meter_map=mapping
         )
+
+
+def test_live_grid_with_bpm_keeps_manual_clock_and_meter_map(tmp_path: Path) -> None:
+    source = tmp_path / "tone.wav"
+    t = np.arange(5 * 44100) / 44100
+    sf.write(source, np.stack([np.sin(2 * np.pi * 220 * t)] * 2, 1) * 0.3, 44100)
+    result = prepare(
+        tmp_path / "out",
+        title="T",
+        original=source,
+        bpm=120,
+        live_clock="beat-this",
+        meter_map={"swing": 0.6},
+    )
+    assert result["timeline"]["tempo"] == 120

@@ -238,11 +238,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/alias-equivalence/result.json",
-        "sha256": "7cab731fa67ae653aa3e107fa67fa9fa5b035c70e489bb7a41c9cd26b1abd5a5"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/alias-equivalence/result.json",
+        "sha256": "7d7c086d0207ee42cf664e138da112f8c91cc18ad2dd9402edaab68c349e8131"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/alias-equivalence/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/alias-equivalence/inventory.json",
       "noise": {
         "guitar/bleed": 1e-09,
         "guitar/decisions": 1e-09,
@@ -274,7 +274,7 @@
         "synth/validity": 1e-09
       },
       "noise_basis": "Exact semantic alias equality; no tolerance for label-independent output changes.",
-      "sha256": "f17d75e47d907f3fe305a175b6a2c7fcd665869eb78eea0d99124e0ba9ab9098"
+      "sha256": "9bab4f315214084005b1cf028b8c34c7949849f04285ce10adfb6f82ab3554ab"
     },
     "arrangement-cover": {
       "baseline": {
@@ -354,11 +354,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/arrangement-cover/result.json",
-        "sha256": "684e95bfc7fee05fb1baece5ef1e955b4ccab7051a9572b7a1a298784fbc4002"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/arrangement-cover/result.json",
+        "sha256": "26dc9f7bf3a7d1d0908e597d6598bc7df22bdb9b12f33ada9b30b803443e4d1b"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/arrangement-cover/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/arrangement-cover/inventory.json",
       "noise": {
         "band-live/core/50ms_matches": 1e-09,
         "band-live/core/exact_f1": 1e-09,
@@ -642,11 +642,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/chords/result.json",
-        "sha256": "94eabbd30ef76da59a44be9feee74b1941b75e30529de1edbe35729eae3a83f4"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/chords/result.json",
+        "sha256": "b72e41419accf3f7563b5d121678fb39641f1940f56a416aed849d3176d0fbb8"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/chords/inventory-regenerated-20261213.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/chords/inventory.json",
       "noise": {
         "guitar-auto4/majmin": 1e-09,
         "guitar-auto4/root": 1e-09,
@@ -6898,11 +6898,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/guitar-fx/result.json",
-        "sha256": "7b668970f8e128bfe84779590f0bd75127ff1a698a38e9f8af7328a562423b6b"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/guitar-fx/result.json",
+        "sha256": "103b84a2b05471aac727ab71a0479a6daa3c2da3c43d22c560e063318153a71b"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/guitar-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-fx/inventory.json",
       "noise": {
         "au/balanced/presence_compression": 1e-09,
         "au/balanced/presence_delay": 1e-09,
@@ -7820,11 +7820,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/guitar-mix/result.json",
-        "sha256": "910591287ad35abb8558050c90ad2642000928009d449a467b9ec2cf1f482f7f"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/guitar-mix/result.json",
+        "sha256": "8617150af7f1734626681687cf825347efb7060958018459e0c7796e57f112d5"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/guitar-mix/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-mix/inventory.json",
       "noise": {
         "techs-mirror/gain/offset_f1": 1e-09,
         "techs-mirror/gain/onset_f1": 1e-09,
@@ -7838,7 +7838,7 @@
         "techs-music/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "ce1984ccdc8d20437ccfebd0a44cd5289e18275054d64563d8e7e3092c27912d"
+      "sha256": "40247ad2695a20361fd66a7fe92c6541fc5139d96ee9771d9c5380746f62dd27"
     },
     "guitar-technique": {
       "baseline": {
@@ -8834,11 +8834,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/guitar-technique/result.json",
-        "sha256": "053374842a1f49f0cc72fba9197111335545810aab42aaadf2106b33b54a35bb"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/guitar-technique/result.json",
+        "sha256": "89c073f350e481446510fa3f14ef19bbd22f2610bf546fc55a58ace48c9e9846"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/guitar-technique/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-technique/inventory.json",
       "noise": {
         "actual-route/route_equal": 1e-09,
         "broader/agpt/on/negative_fn": 1e-09,
@@ -9189,11 +9189,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/guitar-tone/result.json",
-        "sha256": "ec303d83346c81aa25932b28b906ed80da6b8672764d0413ee124bde403c5d95"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/guitar-tone/result.json",
+        "sha256": "c1d18837c5ecb42d767e41bdd68411ba54d5c33269a5c73abb5d9b088f22cdba"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/guitar-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-tone/inventory.json",
       "noise": {
         "qc-transfer/gain/negative_logmel_db": 1e-09,
         "qc-transfer/gain/negative_profile_distance": 1e-09,
@@ -9488,11 +9488,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/live-release/result.json",
-        "sha256": "440be87c5429e37997e3c462ab95a344348aaf66f4dc1ef322912ffaeca7f8e2"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/live-release/result.json",
+        "sha256": "d1d6c77bec9fdb73b88d2b7b45748df0a6c5866b9a28b827bc9d7824d487a186"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/live-release/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/live-release/inventory.json",
       "noise": {
         "guitarset/bleed/gain/offset_f1": 1e-09,
         "guitarset/bleed/gain/onset_f1": 1e-09,
@@ -9528,7 +9528,7 @@
         "key-schedule/live/key_schedule_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "37ada4f484f7a4107d04bdf943bd58163c432e62f90df50c13365a543f0dfbc8"
+      "sha256": "f958b1dcf50310f635dc6844ebb81560576c8e11bf32951ca6383f8a98fd4608"
     },
     "live-separation": {
       "baseline": {
@@ -9664,11 +9664,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/live-separation/result.json",
-        "sha256": "381a0b88a365091d1b2cc11d052e724a45823c0610e76b7f32705f050101819a"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/live-separation/result.json",
+        "sha256": "28897fa729f849fdaedf05680629e3560d839a9152666531791080a9e587dde1"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/live-separation/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/live-separation/inventory.json",
       "noise": {
         "round2/no-synth/gain/sdr_db": 1e-09,
         "round2/no-synth/gain/si_sdr_db": 1e-09,
@@ -9776,11 +9776,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/minifreak-match/result.json",
-        "sha256": "3a65def09f71d0c7268c1bcc49fa5ee3c4fd2694e3a6b61d76df4821beb813e1"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/minifreak-match/result.json",
+        "sha256": "d6f7156238bee9403b94495e9db00921e85527d2b76e8da2948cc742a00786ee"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/minifreak-match/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/minifreak-match/inventory.json",
       "noise": {
         "real-reload-partitions/eligible": 1e-09,
         "real-reload-partitions/negative_false_failure": 1e-09,
@@ -9960,11 +9960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/nonband-audio/result.json",
-        "sha256": "c127c7f326df10e827a6963f36af7bc06b49be5a7531b25079b7f89f4ca20ed7"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/nonband-audio/result.json",
+        "sha256": "f751c965b548a8b30896a1bda8d78897e7f3d4ed241c6e6f9500aee75fe7f722"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/nonband-audio/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/nonband-audio/inventory.json",
       "noise": {
         "combined/test/gain/core_raw_matches": 1e-09,
         "combined/test/gain/negative_estimates": 1e-09,
@@ -9997,7 +9997,7 @@
         "residual/test/on/removed_core_duplicates": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "a3c3dea8365b6a5ad5e014acd44db3fa4aed09e90c11c5e30f949a1901cde654"
+      "sha256": "77049d52e55edce63782ee607bec890598bff61d250f8b8225d7e83b01b68095"
     },
     "score-loss": {
       "baseline": {
@@ -10589,11 +10589,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/score-loss/result.json",
-        "sha256": "fd0421e314deaf1aeba66deb9062781c02703b1b180206c0f75cf83f18c090f8"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/score-loss/result.json",
+        "sha256": "2f48991bdd23ddbf81d12ea2f7e3a742bc656efb8427d7d89655a3fd8a6eee59"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/score-loss/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/score-loss/inventory.json",
       "noise": {
         "bass/band-live/attack_group_onset": 1e-09,
         "bass/band-live/chord_jaccard": 1e-09,
@@ -11257,11 +11257,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/song-agent/result.json",
-        "sha256": "3dbe8c9d8f034439f51e3288dac7dc529a519573821f772efb808002c1b9cff8"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/song-agent/result.json",
+        "sha256": "52ba757182c5823209a6b2aee088a189f0b55a8572bab0d30b968461218aa17f"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/song-agent/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/song-agent/inventory.json",
       "noise": {
         "arrangement/core/f1": 1e-09,
         "arrangement/nonband/f1": 1e-09,
@@ -11354,7 +11354,7 @@
         "vocal_fx/positive/tune": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "50bf0affc832db71fead7b184f7d8fff951a694e6bcb60c90feacedcc584d962"
+      "sha256": "df9d586fc12ff03a313cafeed224f83c08671aa8a73eb18896683dcec02a759c"
     },
     "structure": {
       "baseline": {
@@ -11694,11 +11694,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/structure/result.json",
-        "sha256": "bc4018b06ca49d9afdf319ffe649557c1b2a6b0e90f4a5bb2d12fa074867ec79"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/structure/result.json",
+        "sha256": "9746957bd3b6410f4eb7ad2d5f0a8a403a708d264d8a7410f488cd9781a2bcdf"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/structure/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/structure/inventory.json",
       "noise": {
         "harmonix/gain/boundary_0.5_f": 1e-09,
         "harmonix/gain/boundary_3.0_f": 1e-09,
@@ -12015,11 +12015,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/synth-duration/result.json",
-        "sha256": "24a6be87e338723efdf4955b1016f93ee6e2e67799a7863c775de2c94925648e"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/synth-duration/result.json",
+        "sha256": "33dd86bef9cd523d854a1578593ffafb5b9df2ad47d3c98fbecc72567e4074f8"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/synth-duration/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/synth-duration/inventory.json",
       "noise": {
         "lead/band-live/guide_midi/duration_mae": 1e-09,
         "lead/band-live/guide_midi/offset_f1": 1e-09,
@@ -12055,7 +12055,7 @@
         "pad/six-piece/raw/sustain_iou": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "28fd6ef6a51d93a8bc1b65caa10548a249d68206f0c40d2dad99bcf7f3290647"
+      "sha256": "5fcc8d2277345a2bc7e7217337968f702b02e2f6b4b51988e5c48e8556e8a5bd"
     },
     "synth-panel": {
       "baseline": {
@@ -12838,11 +12838,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/synth-panel/result.json",
-        "sha256": "70633ab2691950a79216f0c4f38ed3b712f167017ec6d90b63580e2fc45468c8"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/synth-panel/result.json",
+        "sha256": "2c6383fbaa9fba5bbf555381da8ea22a15dd056cc3b1e2b5e9e82cae5a50e294"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/synth-panel/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/synth-panel/inventory.json",
       "noise": {
         "automatic-alias/parity": 1e-09,
         "automatic-alias/route_equal": 1e-09,
@@ -13038,7 +13038,7 @@
         "separated/pluck/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "088e07ede9465ff57668d2f4fcb927e7bea2642ca0b2a8c0903394a399c476a1"
+      "sha256": "6b4b378dd3042cf7b835e4ff998fb5b60d0175a0fda70670f2309483851a89e6"
     },
     "synth-pitch": {
       "baseline": {
@@ -14174,11 +14174,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/synth-pitch/result.json",
-        "sha256": "0c38b34f547b47e5032860dbd164bf9252fbcc459b23a76b553ae85a5c75bf27"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/synth-pitch/result.json",
+        "sha256": "4e86829e81d110660794f481f2a3dab0c9a95e6ec8d9f5cab2309f4164509eb4"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/synth-pitch/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/synth-pitch/inventory.json",
       "noise": {
         "combined/cli-route/notes_equal": 1e-09,
         "combined/cli-route/route_equal": 1e-09,
@@ -14397,7 +14397,7 @@
         "ranker/verified/mf-verified-probe/on/onset_f1": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "ebcbebc7b6c7e2c16b3c8d2f36c8b85a313be75ba9eace5a624b9e97b5832aaa"
+      "sha256": "8ec40195e9fc5a61cecd9f9a61d508a68637d6c43b898754eb9995b27312ad71"
     },
     "synth-tone": {
       "baseline": {
@@ -15141,11 +15141,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/synth-tone/result.json",
-        "sha256": "c66d885ace41ca904c5a4e284c1e8055ef65548ff5b541368b2f86cba92dead3"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/synth-tone/result.json",
+        "sha256": "0ff0e1cf57f3c52c28b3f9900e8f5b1fe30b322b067c2aaba6ab45fb812ccad1"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/synth-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/synth-tone/inventory.json",
       "noise": {
         "fresh/baseline/clean_mfcc_l1": 1e-09,
         "fresh/baseline/clean_spectral_distance": 1e-09,
@@ -15281,11 +15281,11 @@
           "metrics": {
             "eg-grid2/egset12/band-live/conditional_exact": {
               "n": 3,
-              "value": 0.5543833928267891
+              "value": 0.5627167261601224
             },
             "eg-grid2/egset12/band-live/negative_fret_mae": {
               "n": 3,
-              "value": -2.6270015298317184
+              "value": -2.5895015298317183
             },
             "eg-grid2/egset12/band-live/pitch_f1": {
               "n": 3,
@@ -15293,11 +15293,11 @@
             },
             "eg-grid2/egset12/band-live/tab_f1": {
               "n": 3,
-              "value": 0.37730570915909184
+              "value": 0.38483866584459087
             },
             "eg-grid2/egset12/band-live/tab_interval_f1": {
               "n": 3,
-              "value": 0.19887416330488744
+              "value": 0.20264064164763698
             },
             "eg-grid2/egset12/band-live/violations": {
               "n": 3,
@@ -15305,11 +15305,11 @@
             },
             "eg-grid2/egset12/six-piece/conditional_exact": {
               "n": 3,
-              "value": 0.5588878973312935
+              "value": 0.5672212306646269
             },
             "eg-grid2/egset12/six-piece/negative_fret_mae": {
               "n": 3,
-              "value": -2.543668196498385
+              "value": -2.5061681964983853
             },
             "eg-grid2/egset12/six-piece/pitch_f1": {
               "n": 3,
@@ -15317,11 +15317,11 @@
             },
             "eg-grid2/egset12/six-piece/tab_f1": {
               "n": 3,
-              "value": 0.3806557929111857
+              "value": 0.3881887495966847
             },
             "eg-grid2/egset12/six-piece/tab_interval_f1": {
               "n": 3,
-              "value": 0.19887416330488744
+              "value": 0.20264064164763698
             },
             "eg-grid2/egset12/six-piece/violations": {
               "n": 3,
@@ -15425,11 +15425,11 @@
             },
             "grid4/techs-music/band-live/conditional_exact": {
               "n": 3,
-              "value": 0.854672484654021
+              "value": 0.8488245314376468
             },
             "grid4/techs-music/band-live/negative_fret_mae": {
               "n": 3,
-              "value": -0.6502960857669071
+              "value": -0.6795358518487784
             },
             "grid4/techs-music/band-live/pitch_f1": {
               "n": 3,
@@ -15437,7 +15437,7 @@
             },
             "grid4/techs-music/band-live/tab_f1": {
               "n": 3,
-              "value": 0.3766842252449261
+              "value": 0.37388310479674686
             },
             "grid4/techs-music/band-live/tab_interval_f1": {
               "n": 3,
@@ -15449,11 +15449,11 @@
             },
             "grid4/techs-music/six-piece/conditional_exact": {
               "n": 3,
-              "value": 0.8371286250048983
+              "value": 0.8312806717885239
             },
             "grid4/techs-music/six-piece/negative_fret_mae": {
               "n": 3,
-              "value": -0.7263194775797727
+              "value": -0.755559243661644
             },
             "grid4/techs-music/six-piece/pitch_f1": {
               "n": 3,
@@ -15461,7 +15461,7 @@
             },
             "grid4/techs-music/six-piece/tab_f1": {
               "n": 3,
-              "value": 0.36828086390038833
+              "value": 0.365479743452209
             },
             "grid4/techs-music/six-piece/tab_interval_f1": {
               "n": 3,
@@ -15477,7 +15477,7 @@
             },
             "micamp-grid4/techs-micamp/band-live/negative_fret_mae": {
               "n": 3,
-              "value": -3.8338177241778935
+              "value": -3.919287809647979
             },
             "micamp-grid4/techs-micamp/band-live/pitch_f1": {
               "n": 3,
@@ -15622,11 +15622,11 @@
           "metrics": {
             "eg-grid2/egset12/band-live/conditional_exact": {
               "n": 12,
-              "value": 0.7531640727569106
+              "value": 0.7377416560263542
             },
             "eg-grid2/egset12/band-live/negative_fret_mae": {
               "n": 12,
-              "value": -1.312015593742481
+              "value": -1.394670011353294
             },
             "eg-grid2/egset12/band-live/pitch_f1": {
               "n": 12,
@@ -15634,11 +15634,11 @@
             },
             "eg-grid2/egset12/band-live/tab_f1": {
               "n": 12,
-              "value": 0.4430414112073942
+              "value": 0.4355907969392245
             },
             "eg-grid2/egset12/band-live/tab_interval_f1": {
               "n": 12,
-              "value": 0.2671512989431533
+              "value": 0.26556766600358817
             },
             "eg-grid2/egset12/band-live/violations": {
               "n": 12,
@@ -15646,11 +15646,11 @@
             },
             "eg-grid2/egset12/six-piece/conditional_exact": {
               "n": 12,
-              "value": 0.7536148406495389
+              "value": 0.7401304084151066
             },
             "eg-grid2/egset12/six-piece/negative_fret_mae": {
               "n": 12,
-              "value": -1.2964970360727606
+              "value": -1.3694615312029532
             },
             "eg-grid2/egset12/six-piece/pitch_f1": {
               "n": 12,
@@ -15658,11 +15658,11 @@
             },
             "eg-grid2/egset12/six-piece/tab_f1": {
               "n": 12,
-              "value": 0.4429153669542102
+              "value": 0.436699320587275
             },
             "eg-grid2/egset12/six-piece/tab_interval_f1": {
               "n": 12,
-              "value": 0.2671512989431533
+              "value": 0.26556766600358817
             },
             "eg-grid2/egset12/six-piece/violations": {
               "n": 12,
@@ -15670,11 +15670,11 @@
             },
             "grid4/egset12/band-live/conditional_exact": {
               "n": 12,
-              "value": 0.7484760352571229
+              "value": 0.7415666048182806
             },
             "grid4/egset12/band-live/negative_fret_mae": {
               "n": 12,
-              "value": -1.3491712768585589
+              "value": -1.3814152855731558
             },
             "grid4/egset12/band-live/pitch_f1": {
               "n": 12,
@@ -15682,11 +15682,11 @@
             },
             "grid4/egset12/band-live/tab_f1": {
               "n": 12,
-              "value": 0.5368722356707188
+              "value": 0.5313476246638774
             },
             "grid4/egset12/band-live/tab_interval_f1": {
               "n": 12,
-              "value": 0.3642068367127274
+              "value": 0.36119478851995634
             },
             "grid4/egset12/band-live/violations": {
               "n": 12,
@@ -15694,11 +15694,11 @@
             },
             "grid4/egset12/six-piece/conditional_exact": {
               "n": 12,
-              "value": 0.7486776761971868
+              "value": 0.7476972840403241
             },
             "grid4/egset12/six-piece/negative_fret_mae": {
               "n": 12,
-              "value": -1.3322056253497283
+              "value": -1.341029154761493
             },
             "grid4/egset12/six-piece/pitch_f1": {
               "n": 12,
@@ -15706,7 +15706,7 @@
             },
             "grid4/egset12/six-piece/tab_f1": {
               "n": 12,
-              "value": 0.5371451435740482
+              "value": 0.5363033927322974
             },
             "grid4/egset12/six-piece/tab_interval_f1": {
               "n": 12,
@@ -15718,11 +15718,11 @@
             },
             "grid4/techs-mirror/band-live/conditional_exact": {
               "n": 28,
-              "value": 0.5756793519445121
+              "value": 0.5753111634319937
             },
             "grid4/techs-mirror/band-live/negative_fret_mae": {
               "n": 28,
-              "value": -2.358661592227186
+              "value": -2.3621184732613867
             },
             "grid4/techs-mirror/band-live/pitch_f1": {
               "n": 28,
@@ -15730,7 +15730,7 @@
             },
             "grid4/techs-mirror/band-live/tab_f1": {
               "n": 28,
-              "value": 0.2777854993051732
+              "value": 0.27768738313562846
             },
             "grid4/techs-mirror/band-live/tab_interval_f1": {
               "n": 28,
@@ -15742,11 +15742,11 @@
             },
             "grid4/techs-mirror/six-piece/conditional_exact": {
               "n": 28,
-              "value": 0.5712682004288441
+              "value": 0.5709000119163257
             },
             "grid4/techs-mirror/six-piece/negative_fret_mae": {
               "n": 28,
-              "value": -2.3962907480919218
+              "value": -2.401220383176196
             },
             "grid4/techs-mirror/six-piece/pitch_f1": {
               "n": 28,
@@ -15754,7 +15754,7 @@
             },
             "grid4/techs-mirror/six-piece/tab_f1": {
               "n": 28,
-              "value": 0.2770536311518824
+              "value": 0.27695551498233767
             },
             "grid4/techs-mirror/six-piece/tab_interval_f1": {
               "n": 28,
@@ -15766,11 +15766,11 @@
             },
             "grid4/techs-music/band-live/conditional_exact": {
               "n": 12,
-              "value": 0.545211200606084
+              "value": 0.5413580642718971
             },
             "grid4/techs-music/band-live/negative_fret_mae": {
               "n": 12,
-              "value": -2.4309926570399387
+              "value": -2.481520211275991
             },
             "grid4/techs-music/band-live/pitch_f1": {
               "n": 12,
@@ -15778,11 +15778,11 @@
             },
             "grid4/techs-music/band-live/tab_f1": {
               "n": 12,
-              "value": 0.24133570239951027
+              "value": 0.2394648573633198
             },
             "grid4/techs-music/band-live/tab_interval_f1": {
               "n": 12,
-              "value": 0.10821065828117304
+              "value": 0.10666889810832657
             },
             "grid4/techs-music/band-live/violations": {
               "n": 12,
@@ -15790,11 +15790,11 @@
             },
             "grid4/techs-music/six-piece/conditional_exact": {
               "n": 12,
-              "value": 0.5332319163516249
+              "value": 0.5285851292237873
             },
             "grid4/techs-music/six-piece/negative_fret_mae": {
               "n": 12,
-              "value": -2.5124889991369517
+              "value": -2.55498667475489
             },
             "grid4/techs-music/six-piece/pitch_f1": {
               "n": 12,
@@ -15802,11 +15802,11 @@
             },
             "grid4/techs-music/six-piece/tab_f1": {
               "n": 12,
-              "value": 0.23494787943851697
+              "value": 0.23270583915362567
             },
             "grid4/techs-music/six-piece/tab_interval_f1": {
               "n": 12,
-              "value": 0.10382577813631776
+              "value": 0.10265356711350822
             },
             "grid4/techs-music/six-piece/violations": {
               "n": 12,
@@ -15814,11 +15814,11 @@
             },
             "micamp-grid4/techs-micamp/band-live/conditional_exact": {
               "n": 12,
-              "value": 0.5372807613833652
+              "value": 0.5307158190430908
             },
             "micamp-grid4/techs-micamp/band-live/negative_fret_mae": {
               "n": 12,
-              "value": -2.5004444715348777
+              "value": -2.5762677906059857
             },
             "micamp-grid4/techs-micamp/band-live/pitch_f1": {
               "n": 12,
@@ -15826,11 +15826,11 @@
             },
             "micamp-grid4/techs-micamp/band-live/tab_f1": {
               "n": 12,
-              "value": 0.2292928174853011
+              "value": 0.22647783839019506
             },
             "micamp-grid4/techs-micamp/band-live/tab_interval_f1": {
               "n": 12,
-              "value": 0.10832196286719749
+              "value": 0.10693676688126387
             },
             "micamp-grid4/techs-micamp/band-live/violations": {
               "n": 12,
@@ -15838,11 +15838,11 @@
             },
             "micamp-grid4/techs-micamp/six-piece/conditional_exact": {
               "n": 12,
-              "value": 0.5283681133326182
+              "value": 0.5261273088291477
             },
             "micamp-grid4/techs-micamp/six-piece/negative_fret_mae": {
               "n": 12,
-              "value": -2.58993257913784
+              "value": -2.611561807973168
             },
             "micamp-grid4/techs-micamp/six-piece/pitch_f1": {
               "n": 12,
@@ -15850,11 +15850,11 @@
             },
             "micamp-grid4/techs-micamp/six-piece/tab_f1": {
               "n": 12,
-              "value": 0.22588805876609622
+              "value": 0.2248773946153686
             },
             "micamp-grid4/techs-micamp/six-piece/tab_interval_f1": {
               "n": 12,
-              "value": 0.1029052334940566
+              "value": 0.10189456934332897
             },
             "micamp-grid4/techs-micamp/six-piece/violations": {
               "n": 12,
@@ -15960,11 +15960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/tab-strings/result.json",
-        "sha256": "5ffde1de904013c2caa972f30748ed9efe62e8b39e458ee5e369314bb64b3d49"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/tab-strings/result.json",
+        "sha256": "81b7bf49e26ae98dbb0c3de35803f15df3599c679326bad8c8fff8da51b6a339"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/tab-strings/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/tab-strings/inventory.json",
       "noise": {
         "eg-grid2/egset12/band-live/conditional_exact": 1e-09,
         "eg-grid2/egset12/band-live/negative_fret_mae": 1e-09,
@@ -16052,7 +16052,7 @@
         "raw/techs-music/six-piece/violations": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "ed8d0630bb3a7a8c95eaf490958d95697308102d916e2517ddf32a7045df30ed"
+      "sha256": "8fe6eca0d5879e7f01cf818e151157bbad0523a0a5c9a3f4c6ee5d4378db4502"
     },
     "tempo-key": {
       "baseline": {
@@ -16172,11 +16172,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/tempo-key/result.json",
-        "sha256": "1af53e7f742106461a63a3844f7388a994094bf6cd8a3500528cbe39b175eb8d"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/tempo-key/result.json",
+        "sha256": "b4ea76d7a7eb0f4a600da99d9f537a21c4002f2cb20b60999a737e503a0c9726"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/tempo-key/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/tempo-key/inventory.json",
       "noise": {
         "giantsteps/exact": 1e-09,
         "giantsteps/weighted": 1e-09,
@@ -16456,11 +16456,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/transcription-gt/result.json",
-        "sha256": "00055bb3f9dd41a6240c7c8baffee475bcb4db0c5fe6c9ef256e0eaf792df4d3"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/transcription-gt/result.json",
+        "sha256": "2df0d66ccb11f9f79039cfb5985b3a15ecaf362002902b57063e2fa9d39387f9"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/transcription-gt/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/transcription-gt/inventory.json",
       "noise": {
         "guitarset/guitar/offset_f1": 1e-09,
         "guitarset/guitar/offset_precision": 1e-09,
@@ -16494,7 +16494,7 @@
         "slakh/guitar/onset_recall": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "38bf1b62c53ec9a703e3e890cb80e497da91f1bb84dd59916edfa8eba4b7094b"
+      "sha256": "b2017bdce97d0a04a512dc30785177301655d179b50c895ab7fe1274d0e29c28"
     },
     "tsumugi": {
       "baseline": {
@@ -16625,11 +16625,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/tsumugi/result.json",
-        "sha256": "c97c4dd21a0af3c842e23933121be70a7459c8a978006bae1a3a9819df9e244b"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/tsumugi/result.json",
+        "sha256": "4218f96cdeb1d08f4cb6b3a1996196d1ddcc214700c4dc5e9ce7938c61597bf3"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/tsumugi/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/tsumugi/inventory.json",
       "noise": {
         "bass/gain/folded_offset_f1": 1e-09,
         "bass/gain/folded_onset_f1": 1e-09,
@@ -16662,7 +16662,7 @@
         "synth-pad/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "6026f862649fa542a1ec2adf1f76c7b56f8fe1743fc01a8f1162b75d822e9854"
+      "sha256": "b0be1750ad61731b871be42eb8a83e79c4470238e7675a94e32f9efdbd01e745"
     },
     "vocal-fx": {
       "baseline": {
@@ -18782,11 +18782,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-        "path": "accuracy-suite/baselines/c6d344a/vocal-fx/result.json",
-        "sha256": "2f94da6326954cfb63b20c4f4be88d0642a14d3733200b8857ac4289bf2f3001"
+        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+        "path": "accuracy-suite/baselines/6c67c6f/vocal-fx/result.json",
+        "sha256": "698d56283aa1c434e8ef7ad3e1a39ef47cbbb9cdbb4ba4f869772217fe426be7"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/vocal-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/6c67c6f/vocal-fx/inventory.json",
       "noise": {
         "fresh-full/joint_harmony": 1e-09,
         "fresh-separated/joint_harmony": 1e-09,
@@ -19071,17 +19071,17 @@
     }
   },
   "assets": "/Users/elsholtzia/Projects/music/music-lab/studio",
-  "baseline_commit": "7883fefc3e7c91d4d8a70ad5a85402cdcd364cc5",
-  "baseline_source_commit": "c6d344aad53d9e26836b55f71100a7d7c99fbe55",
+  "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
+  "baseline_source_commit": "6c67c6fd25abac73039873bcdbdf519def05a38d",
   "data": "/Volumes/external/music/experiments/accuracy-20261203",
-  "moved_from": {
-    "/Users/elsholtzia/Music/music-lab": "/Users/elsholtzia/Projects/music/music-lab"
-  },
   "model_sha256": {
     "/Users/elsholtzia/Projects/music/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
     "/Users/elsholtzia/Projects/music/music-lab/studio/models/transcription/tabcnn-gpfx/tabcnn-gpfx.onnx": "8d9ce59157bdab37fb4816d32d7f29f3da0cdbf3c7876707c819af4d1f88e6b7",
     "studio/acoustic/chord_model.py": "65b9ab9a5855d55bebfd69214e36182208452a6bba44e9e2dbb42092629c5de2",
     "studio/acoustic/key_model.py": "404cd83b8a4ef02636a31798e51821780154f61b7f2e432d7eaef002313e9e99",
     "tone/minifreak_lab/separated_ranker_v1.json": "1bddc219f224293da2fd928650aeb18a5cf4166055824d5f0c0efb347d76624d"
+  },
+  "moved_from": {
+    "/Users/elsholtzia/Music/music-lab": "/Users/elsholtzia/Projects/music/music-lab"
   }
 }

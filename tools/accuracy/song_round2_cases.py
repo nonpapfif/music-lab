@@ -4,6 +4,7 @@ The plugin and separator render stages are deliberately not called.
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 from unittest.mock import patch
@@ -64,13 +65,26 @@ def current_direct(command, target, substitutions, *, inject=False):
     import song_agent as agent
     from song_agent_eval import direct
 
-    # Saved commands name the predecessor checkout. Execute the working tree,
-    # with the exact old argv and only the documented output substitutions.
+    # Saved commands name the predecessor checkout. Execute the working tree with
+    # the installed environments and models, the old argv otherwise unchanged, and
+    # only the documented output substitutions.
     cwd = Path(command["cwd"])
     if cwd.name not in ("studio", "tone"):
         raise ValueError(f"Unsupported saved producer working directory: {cwd}")
+    lock = load(Path(__file__).with_name("20261203.json"))
+    olds = [f"{cwd.parent}/", *(f"{k}/" for k in lock.get("moved_from", {}))]
+    installed = Path(os.environ.get("MCOPY_ASSETS_ROOT", agent.STUDIO)).parent
+
+    def moved(value):
+        old = next((o for o in olds if value.startswith(o)), None)
+        if old is None:
+            return value
+        rest = value[len(old) :]
+        return str(agent.ROOT / rest if (agent.ROOT / rest).exists() else installed / rest)
+
     command = {
         **command,
+        "argv": [moved(v) for v in command["argv"]],
         "cwd": str(agent.STUDIO if cwd.name == "studio" else agent.TONE),
     }
     result = direct(command, target, substitutions)
@@ -121,7 +135,9 @@ def replay_bundle(assets, output, previous, expected_counts):
     config = load(previous / "run.json")
     record = agent.load_evidence(next((previous / "recording").glob("*/evidence.json")), config)
     sep = agent.load_evidence(next((previous / "separation").glob("*/evidence.json")), config)
+    checkpoint = Path(config["checkpoint"]["path"]).relative_to(config["assets"])
     config.update(
+        checkpoint={**config["checkpoint"], "path": str(assets / checkpoint)},
         recording_bundle=agent.file_record(Path(record["data"]["manifest_path"])),
         stem_bundle=agent.file_record(Path(sep["data"]["manifest_path"])),
         assets=str(assets),

@@ -1,5 +1,6 @@
 """Estimate a beat grid from spectral flux and local onset alignment."""
 
+import math
 from itertools import pairwise
 from typing import Any
 
@@ -379,6 +380,7 @@ def recording_grid(
         if seconds - beats[-1] > 2 * terminal_spacing:
             raise ValueError("Meter-map beat_times must cover the recording to its final beat")
         tempo = bpm or float(60 / median_spacing)
+        tempo = 300.0 if math.isclose(tempo, 300) else tempo
         if not 4 <= tempo <= 300:
             raise ValueError("Meter-map tempo must be in 4..300 BPM")
         downbeat = downbeat_candidate(x, _onsets(x), 60 / tempo, initial_meter, beats[0])

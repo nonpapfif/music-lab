@@ -90,6 +90,8 @@ def _timing(
     samples = decode_reference(target)
     if live_clock not in (None, "auto", "onset", "beat-this"):
         raise ValueError("Unsupported live grid method")
+    if live_clock is not None and meter_map is not None and "beat_times" not in meter_map:
+        raise ValueError("A live grid needs a meter map with beat_times, or no meter map")
     if live_clock is not None and bpm is None and first_downbeat is None and meter_map is None:
         tempo, beats, candidates, tempo_source, downbeat = live_grid(
             samples, target, meter, live_clock

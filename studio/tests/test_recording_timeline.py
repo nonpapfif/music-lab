@@ -725,3 +725,29 @@ def test_never_publish_audio_changed_during_render_or_prepared_copy(
         prepare(imported, title="Copy", original=flac, prepared_source=source)
     assert not imported.exists() and not list(tmp_path.glob(".recording-*"))
     assert audio.file_hash(flac) == digest
+
+
+def test_tiny_trim_offsets_reach_ffmpeg_without_exponents() -> None:
+    from acoustic.legacy_audio import reference_flac_command
+
+    args = reference_flac_command("ffmpeg", Path("a.wav"), Path("b.flac"), 1 / 44100, 1e-5)
+    assert "e" not in args[args.index("-ss") + 1] and "e" not in args[args.index("-t") + 1]
+
+
+def test_beat_map_at_exactly_300_bpm_keeps_300() -> None:
+    from acoustic.rhythm import recording_grid
+
+    x = np.zeros(int(1.6 * RATE))
+    tempo, *_ = recording_grid(x, None, 4, None, 4, {"beat_times": [i / 5 for i in range(8)]})
+    assert tempo == 300.0
+
+
+@pytest.mark.parametrize("mapping", [{}, {"swing": 0.6}, {"changes": [{"measure": 1, "beats": 3}]}])
+def test_live_grid_rejects_a_meter_map_without_beat_times(tmp_path: Path, mapping: dict) -> None:
+    source = tmp_path / "tone.wav"
+    t = np.arange(5 * 44100) / 44100
+    sf.write(source, np.stack([np.sin(2 * np.pi * 220 * t)] * 2, 1) * 0.3, 44100)
+    with pytest.raises(ValueError, match="beat_times"):
+        prepare(
+            tmp_path / "out", title="T", original=source, live_clock="beat-this", meter_map=mapping
+        )

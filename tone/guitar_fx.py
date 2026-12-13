@@ -72,7 +72,10 @@ def features(audio: Audio) -> tuple[list[float], dict[str, Any]]:
     levels = _db(rms + 1e-12)
     freq = np.fft.rfftfreq(n, 1 / SR)
     spectrum = powers[active].mean(axis=0)
-    spectrum /= spectrum.sum()
+    total = float(spectrum.sum())
+    if not total > 0:
+        raise ValueError("Windowed spectrum has no energy")
+    spectrum /= total
     centroid = float(np.sum(freq * spectrum))
     abs_x = np.abs(x)
     crest = float(20 * np.log10(np.quantile(abs_x, .999) + 1e-10))
@@ -327,7 +330,7 @@ def delay_note(ms: float, bpm: float) -> str | None:
 
 def analyze(path: Path, start: float, duration: float, model: dict[str, Any] | None = None,
             bpm: float | None = None) -> dict[str, Any]:
-    if not 1 <= duration <= 60 or start < 0 or (bpm is not None and bpm <= 0):
+    if not 1 <= duration <= 60 or start < 0 or (bpm is not None and not 0 < bpm < np.inf):
         raise ValueError("Use positive BPM, nonnegative start and duration of 1–60 seconds")
     audio = read_audio(path, start, duration)
     vector, measured = features(audio)

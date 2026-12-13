@@ -200,7 +200,6 @@ class CaptureContracts(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, reason):
                     ReampDataset(self.manifest)
 
-    @unittest.expectedFailure
     def test_explicit_analog_receipt_latency_must_agree_with_lookup_crop(self) -> None:
         self.row["capture"]["latency_frames"] += 1
         self.save()
@@ -292,7 +291,6 @@ class OfflinePlanContracts(unittest.TestCase):
             describe_chain(target, self.assets)
         self.assertEqual(target.read_text(), "previous")
 
-    @unittest.expectedFailure
     def test_native_phaser_is_not_hidden_by_same_named_plugin(self) -> None:
         self.assets[0]["blocks"].append({"name": "Phaser", "settings": {}})
         target = self.root / "chain.md"
@@ -416,7 +414,6 @@ class PresetContracts(unittest.TestCase):
                 build_mantra(self.source, self.target, {"scale": "1", key: "3"})
             self.assertEqual(self.target.read_bytes(), b"previous")
 
-    @unittest.expectedFailure
     def test_qualified_reverb_size_overrides_default_like_plain_field(self) -> None:
         build_mantra(self.source, self.target, {"parameters.reverbSize": "3"})
         self.assertEqual(load(self.target, "mantra").field("reverbSize")[1], "3")
@@ -467,13 +464,12 @@ class EffectContracts(unittest.TestCase):
                     fx.analyze(Path("unused"), start, duration, bpm=bpm)
             read.assert_not_called()
 
-    @unittest.expectedFailure
     def test_nonfinite_bpm_must_not_produce_a_non_json_number(self) -> None:
         wave = np.sin(np.arange(fx.SR) * 0.02).astype(np.float32)[None, :]
-        with patch("guitar_fx.read_audio", return_value=wave), self.assertRaises(ValueError):
-            fx.analyze(Path("synthetic"), 0, 1, bpm=float("nan"))
+        for bpm in (float("nan"), float("inf")):
+            with patch("guitar_fx.read_audio", return_value=wave), self.assertRaises(ValueError):
+                fx.analyze(Path("synthetic"), 0, 1, bpm=bpm)
 
-    @unittest.expectedFailure
     def test_zero_windowed_energy_is_rejected_or_produces_finite_measurements(self) -> None:
         impulse = np.zeros((1, fx.SR), np.float32)
         impulse[0, 0] = 0.5

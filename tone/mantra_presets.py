@@ -39,6 +39,8 @@ def build_mantra(source: Path, target: Path, edits: dict[str, str]) -> None:
         if mirror in edits and edits[mirror] != edits["parameters.scale"]:
             raise ValueError("Conflicting Mantra scale edits")
         edits[mirror] = edits["parameters.scale"]
-    if preset.field("reverbSize")[1] == "0" and "reverbSize" not in edits:
+    if preset.field("reverbSize")[1] == "0" and not any(
+        key.rsplit(".", 1)[-1] == "reverbSize" for key in edits
+    ):
         edits = {**edits, "reverbSize": "1"}
     write_preset(preset, target, edits)

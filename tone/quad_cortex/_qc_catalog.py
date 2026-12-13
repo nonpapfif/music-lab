@@ -67,7 +67,9 @@ def describe_chain(
     cortex_labels: dict[str, str],
     require_observed_mics: bool,
 ) -> None:
-    devices = {entry["name"]: entry for entry in catalog}
+    ranked = sorted(catalog, key=lambda e: e["kind"] != "device" or bool(e["required_plugin"]),
+                    reverse=True)
+    devices = {entry["name"]: entry for entry in ranked}
     text = list(setup_text["instructions"])
     for row in rows:
         signal_path = " → ".join(

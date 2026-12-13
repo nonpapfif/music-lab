@@ -448,15 +448,20 @@ def maintain_holds(rows: list[Record]) -> None:
 
 
 def free_cells(rows: list[Record]) -> Iterator[tuple[Record, list[int], Record]]:
+    staves = [
+        (row, part)
+        for row in rows
+        if row["status"] == "assigned"
+        for part in (row, row.get("cover_performance"), row.get("layer_performance"))
+        if part and part.get("cells") and part.get("technique")
+    ]
     held = {
-        (r["player"], r["bar"]) for r in rows if r.get("continuations") and r["continuations"][0]
+        (row["player"], row["bar"]) for row, part in staves if (part["continuations"] or [[]])[0]
     }
-    for row in rows:
-        if row["status"] != "assigned" or not row.get("cells") or not row.get("technique"):
-            continue
-        holds = row["continuations"] or [[] for _ in row["cells"]]
+    for row, part in staves:
+        holds = part["continuations"] or [[] for _ in part["cells"]]
         tail = (row["player"], row["bar"] + 1) in held
-        for i, (cell, shape) in enumerate(zip(row["cells"], row["technique"])):
+        for i, (cell, shape) in enumerate(zip(part["cells"], part["technique"])):
             following = holds[i + 1] if i + 1 < len(holds) else tail
             if cell and not holds[i] and not following:
                 yield row, cell, shape
@@ -481,5 +486,6 @@ def tidy_shapes(rows: list[Record], setups: dict[tuple[str, int], InstrumentSetu
                 max_fingers=4,
                 near=min(frets),
             )
-            if better and fretted_width(better) <= 2:
+            moved = [f for _, f in better or [] if f]
+            if better and fretted_width(better) <= 2 and abs(min(moved or [0]) - min(frets)) <= 2:
                 shape["string_fret"] = better

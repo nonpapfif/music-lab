@@ -239,3 +239,12 @@ def test_write_map_drops_stale_score_when_bar_counts_differ(tmp_path: Path, caps
     write_map(home / "chart.json", [[1, 0.0], [3, 4.0]], home / "map")
     assert not (home / "map" / "score.atex").exists()
     assert "warning" in capsys.readouterr().out
+
+
+def test_bass_part_gets_a_bass_clef_and_guitar_does_not() -> None:
+    data = tab([row(1, gt=notes((1.0, 4.0, 2, 3)))])
+    data["parts"]["bass"] = {"tuning": [43, 38, 33, 28, 23], "offset": 0}
+    data["bars"][0]["parts"]["bass"] = notes((1.0, 4.0, 5, 4))
+    lines = atex(data).splitlines()
+    assert lines.count("\\clef F4") == 1
+    assert lines[lines.index('\\track "Bass"') + 2] == "\\clef F4"

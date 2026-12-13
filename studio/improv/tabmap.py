@@ -192,6 +192,7 @@ def atex(tab: dict[str, Any]) -> str:
     out = ["\\tempo " + str(tab["tempo"] or 120)]
     for k, (name, part) in enumerate(tab["parts"].items()):
         out += [f'\\track "{name.capitalize()}"', "\\staff {score tabs}"]
+        out += ["\\clef F4"] * name.startswith("bass")
         out.append("\\tuning (" + " ".join(note_name(t) for t in part["tuning"]) + ")")
         lines: list[str] = []
         past: list[dict[str, Any]] = []

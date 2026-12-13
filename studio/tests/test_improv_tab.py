@@ -202,3 +202,22 @@ def test_chord_beat_snaps_to_a_column_else_interpolates_inside_the_bar() -> None
     assert beat_at(cols, 40.0, 0.0, 100.0, 4.0) == 2.0
     assert beat_at([], 50.0, 0.0, 100.0, 4.0) == 3.0
     assert beat_at(cols, 5.0, 0.0, 100.0, 4.0) == 1.0
+
+
+def test_overlapping_heads_on_one_step_are_a_chord_with_the_second_one_step_lower() -> None:
+    gl = [head(10.0, 4), head(14.6, 4), *digit(10.0, 1, "5"), *digit(10.0, 2, "7")]
+    gl += [rest(60.0, 0xEE), rest(80.0, 0xCE)]
+    info = bar(gl, [stem(14.6, 4)])
+    assert len({n[0] for n in info["notes"]}) == 1
+
+
+def test_sextuplet_mark_scales_sixteenths_to_one_beat() -> None:
+    gl: list[Glyph] = []
+    sh = [beam(14.0, 70.0, 100.0), beam(14.0, 70.0, 103.0)]
+    for i in range(6):
+        x = 10.0 + 10.0 * i
+        gl += [head(x), *digit(x, 4)]
+        sh.append(stem(x))
+    gl.append(Glyph("6", "TimesNewRoman-Italic", 40.0, 125.0, 4.0, 5.0))
+    info = bar(gl, sh)
+    assert round(sum(n[1] for n in info["notes"]), 2) == 1.0

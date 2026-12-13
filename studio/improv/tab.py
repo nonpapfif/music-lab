@@ -281,6 +281,15 @@ def layout(pg: Page) -> list[System]:
                 and note.ys[0] <= g.y <= s.ys[-1]
             ]
             label = "".join(r.text for r in runs(tag, 4.0, 3.0))
+            under = [
+                g
+                for g in pg.gl
+                if isinstance(g.code, str)
+                and note.x0 <= g.x <= note.x1
+                and note.ys[-1] < g.y < s.ys[0]
+            ]
+            named = [r.text for r in runs(under, 4.0, 3.0) if re.fullmatch(r"<Gt\.?\s?\d>", r.text)]
+            label = label or "".join(named[:1])
             sy.parts.append(
                 Part(
                     label,
@@ -298,7 +307,7 @@ def layout(pg: Page) -> list[System]:
 
 def bar_ranges(pg: Page, sy: System) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
     ref, solo = sy.ref, not sy.parts
-    flat = lambda s: abs(s.y0 - ref.ys[0]) < 1.5 and abs(s.y1 - ref.ys[-1]) < 1.5
+    flat = lambda s: -1.5 < s.y0 - ref.ys[0] < -0.3 and 0.3 < s.y1 - ref.ys[-1] < 1.5
     cand = sorted(
         (s.x0, s.x1)
         for s in pg.sh
@@ -442,7 +451,9 @@ def columns(items: list[dict[str, Any]], pg: Page) -> list[list[dict[str, Any]]]
         for col in cols:
             dx = abs(it["x"] - col[0]["x"])
             if it["grace"] == col[0]["grace"] and (
-                dx <= 0.6 * pg.hw or (dx <= 1.3 * pg.hw and second(col, it))
+                dx <= 0.6 * pg.hw
+                or (dx <= 1.3 * pg.hw and second(col, it))
+                or (dx < 0.95 * it["w"] and any(c["head"] and c["step"] == it["step"] for c in col))
             ):
                 col.append(it)
                 break
@@ -472,9 +483,9 @@ def claim(
     )
     out: dict[int, list[int]] = {}
     cursor, filled = 0, set()
-    for k in sorted(
-        (k for k, n in enumerate(nums) if (n.h < 0.9 * dh) == grace), key=lambda k: nums[k].x0
-    ):
+    kin = lambda n: [c["grace"] for c in cols if abs(c["cx"] - (n.x0 + n.x1) / 2) <= REACH]
+    small = lambda n: n.h < 0.9 * dh or (n.text == "x" and bool(kin(n)) and all(kin(n)))
+    for k in sorted((k for k, n in enumerate(nums) if small(n) == grace), key=lambda k: nums[k].x0):
         cx = (nums[k].x0 + nums[k].x1) / 2
         near = [
             (abs(slots[i][0] - cx), i)
@@ -560,8 +571,14 @@ def read_bar(
         )
     tuplets(
         cols,
-        [g.x for g in pg.gl if g.code == "3" and "Italic" in g.font and inside(g, xa, xb, *band)],
+        [
+            g.x
+            for g in pg.gl
+            if g.code in ("3", "6") and "Italic" in g.font and inside(g, xa, xb, *band)
+        ],
     )
+    if len(cols) == 1 and cols[0]["heads"] and all(h["kind"] == "x" for h in cols[0]["heads"]):
+        cols[0]["dur"] = max(cols[0]["dur"], beats)
     total = sum(c["dur"] for c in cols)
     cells = [
         g._replace(code="x") if g.code == 0xC0 else g
@@ -582,12 +599,16 @@ def read_bar(
     state: dict[int, int] = {}
     pitched = good = 0
     diffs: list[int] = []
-    beat = 1.0 + (beats - total if pickup and total < beats - 0.01 else 0.0)
+    beat = begin = 1.0 + (beats - total if pickup and total < beats - 0.01 else 0.0)
     for ci, c in enumerate(cols):
+        if ci and beat + c["dur"] > begin + beats + 0.01 and c["dur"] == cols[ci - 1]["dur"]:
+            beat -= c["dur"]
         spots.append((c["x"], beat))
         heads = sorted(c["heads"], key=lambda h: -h["step"])
         ps: list[int | None] = []
-        for h in heads:
+        base = [h["step"] for h in heads]
+        for k, h in enumerate(heads):
+            h["step"] -= base[k] in base[:k] and base[k] - 1 not in base
             d = CLEFS[part.clef] + h["step"]
             state[d] = h["acc"] if h["acc"] is not None else state.get(d, kmap.get(d % 7, 0))
             ps.append(
@@ -625,6 +646,7 @@ def read_bar(
                 notes.append([b, q, 0, 0, "?"])
                 bad.append("count")
         beat += c["dur"]
+    total = beat - begin
     rhythm = any(g.code in (0xD5, 0xF3) for g in mine)
     kind = (
         "simile"
@@ -654,16 +676,19 @@ def read_bar(
 def spans_of(pg: Page, part: Part) -> list[tuple[float, float]]:
     out = []
     for g in (g for g in pg.gl if g.code == 0xC3 and part.band[0] <= g.y < part.notation.ys[0]):
-        dash = [
-            s.x1
+        dash = sorted(
+            (s.x0, s.x1)
             for s in pg.sh
             if s.x0 >= g.x - g.w / 2
-            and s.x0 - (g.x + g.w / 2) < 14
             and s.y1 - s.y0 < 2
             and abs((s.y0 + s.y1) / 2 - g.y) < 6
-            and s.x1 - s.x0 > 8
-        ]
-        out += [(g.x - g.w / 2 - 4, max(dash))] if dash else []
+            and s.x1 - s.x0 > 2
+        )
+        end = g.x + g.w / 2
+        for x0, x1 in dash:
+            if x0 - end < (14 if end == g.x + g.w / 2 else 8):
+                end = max(end, x1)
+        out += [(g.x - g.w / 2 - 4, end)] if end > g.x + g.w / 2 + 8 else []
     return out
 
 
@@ -700,9 +725,9 @@ def marks_of(
             for s in pg.sh
             if not s.fill
             and 15 < s.x1 - s.x0 < 530
-            and 6 < s.y1 - s.y0 < 20
+            and 6 < s.y1 - s.y0 < 24
             and s.x0 >= sy.staves[0].x0 - 2
-            and sy.top - 36 <= s.y1 <= sy.top - 2
+            and sy.top - 36 <= s.y1 <= sy.top + 1
         ),
         key=lambda s: s.x0,
     ):
@@ -835,11 +860,23 @@ def parse(path: Path, shift: dict[str, int] | None = None) -> dict[str, Any]:
     bars: list[dict[str, Any]] = []
     problems: list[str] = []
     st: dict[str, Any] = {"meter": (4, 4), "key": 0, "roster": [], "last": {}}
-    tempo, tuning = None, {}
+    tempo, tuning, cur = None, {}, 0
     for number in range(len(pdf)):
         pg = page_of(glyphs(pdf[number]), shapes(pdf[number]))
         tempo = tempo or tempo_of(pg)
         for si, sy in enumerate(layout(pg)):
+            num = [
+                g
+                for g in pg.gl
+                if isinstance(g.code, str)
+                and g.code.isdigit()
+                and "Times" in g.font
+                and sy.staves[0].x0 - 8 <= g.x <= sy.staves[0].x0 + 16
+                and sy.top - 16 <= g.y + g.h / 2 <= sy.top + 1
+            ]
+            named = [re.sub(r"\W", "", p.label).lower() for p in sy.parts if p.label]
+            if bars and not num and named and all(n not in tuning for n in named):
+                st["roster"], st["volta"], cur = [], "", 0
             for k, p in enumerate(sy.parts):
                 known = st["roster"][k] if k < len(st["roster"]) else ""
                 ordinal = sum(q.clef == p.clef for q in sy.parts[:k])
@@ -859,44 +896,41 @@ def parse(path: Path, shift: dict[str, int] | None = None) -> dict[str, Any]:
             st["volta"] = "" if "repeat_end" in last else tail
             spans = {p.name: spans_of(pg, p) for p in sy.parts}
             wide = {round(b, 1): b - a > 3.5 for a, b in cuts}
-            num = [
-                g
-                for g in pg.gl
-                if isinstance(g.code, str)
-                and g.code.isdigit()
-                and "Times" in g.font
-                and sy.staves[0].x0 - 8 <= g.x <= sy.staves[0].x0 + 16
-                and sy.top - 16 <= g.y + g.h / 2 <= sy.top + 1
-            ]
-            if num and int(runs(num)[0].text) != len(bars) + 1:
+            if num and int(runs(num)[0].text) != cur + 1:
                 problems.append(
-                    f"p{number + 1} s{si}: printed {runs(num)[0].text} expected {len(bars) + 1}"
+                    f"p{number + 1} s{si}: printed {runs(num)[0].text} expected {cur + 1}"
                 )
             note_staff = sy.parts[0].notation if sy.parts else sy.staves[0]
             for bi, (xa, xb) in enumerate(ranges):
-                st["meter"], st["key"] = signs(
-                    pg,
-                    note_staff,
-                    xa,
-                    xb,
-                    st["meter"],
-                    st["key"],
-                    bi == 0 or wide.get(round(xa, 1), False),
-                    bi == 0,
-                )
-                beats = st["meter"][0] * 4 / st["meter"][1]
-                row: dict[str, Any] = {
-                    "m": len(bars) + 1,
+                row = bars[cur] if cur < len(bars) else None
+                if row:
+                    meter, key = tuple(row["meter"]), row["key"]
+                else:
+                    meter, key = signs(
+                        pg,
+                        note_staff,
+                        xa,
+                        xb,
+                        st["meter"],
+                        st["key"],
+                        bi == 0 or wide.get(round(xa, 1), False),
+                        bi == 0,
+                    )
+                    st["meter"], st["key"] = meter, key
+                beats = meter[0] * 4 / meter[1]
+                new: dict[str, Any] = {
+                    "m": cur + 1,
                     "page": number + 1,
                     "sys": si,
                     "x": [round(xa, 1), round(xb, 1)],
-                    "meter": list(st["meter"]),
-                    "key": st["key"],
+                    "meter": list(meter),
+                    "key": key,
                     "section": "",
                     "chords": [],
                     "marks": marks[bi],
                     "parts": {},
                 }
+                row = row or new
                 cols: list[tuple[float, float]] = []
                 for p in sy.parts:
                     info = read_bar(
@@ -904,18 +938,32 @@ def parse(path: Path, shift: dict[str, int] | None = None) -> dict[str, Any]:
                         p,
                         xa,
                         xb,
-                        st["meter"],
-                        st["key"],
+                        meter,
+                        key,
                         not bars,
                         st["last"].setdefault(p.name, {}),
                         spans[p.name],
                     )
                     cols = cols or info["_cols"]
                     row["parts"][p.name] = {k: v for k, v in info.items() if k != "_cols"}
-                row["chords"] = [
-                    [t, beat_at(cols, x, xa, xb, beats)] for x, t in chords if xa - 4 <= x < xb
-                ]
-                bars.append(row)
+                if row is new:
+                    row["chords"] = [
+                        [t, beat_at(cols, x, xa, xb, beats)] for x, t in chords if xa - 4 <= x < xb
+                    ]
+                    bars.append(row)
+                cur += 1
+    tag = ""
+    pend: list[dict[str, Any]] = []
+    for row in bars:
+        own = next((x for x in row["marks"] if x[:5] == "volta"), "")
+        if own:
+            tag, pend = own, []
+        elif tag:
+            pend.append(row)
+        if "repeat_end" in row["marks"]:
+            for r in pend:
+                r["marks"].append(tag)
+            tag, pend = "", []
     data = finish(path, bars, problems, tempo, tuning, shift)
     found = {n: c["offset"] for n, c in data["check"].items() if c["offset"]}
     return parse(path, found) if found and not shift else data

@@ -1,10 +1,14 @@
 import argparse
 import itertools
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 import pypdfium2 as pdfium
+from pypdf import PdfReader
+from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
 
 import score_parts
 
@@ -123,7 +127,175 @@ class ScorePartsTests(unittest.TestCase):
 
     def test_layout_names_stay_unique(self) -> None:
         page = argparse.Namespace(names=[["A", "A", "A"]], number=0, systems=1)
-        self.assertEqual(score_parts.band_layout([page]), (3, ["A", "A (2)", "A (3)"]))  # type: ignore[list-item]
+        found = score_parts.band_layout([page])  # type: ignore[list-item]
+        self.assertEqual(found, (3, ["A", "A (2)", "A (3)"], ["A", "A", "A"]))
+
+    def test_system_bounds_reject_short_wide_and_interior_marks(self) -> None:
+        boxes = [
+            (60.0, 10.0, 60.5, 70.0),  # Exactly 60 points: not a full-system bar.
+            (60.0, 90.0, 63.0, 190.0),  # A wide brace.
+            (68.0, 280.0, 68.5, 380.0),  # Too far right of the stave origin.
+            (67.9, 425.0, 68.4, 510.0),
+        ]
+        self.assertEqual(score_parts.system_bounds(boxes, 60.0), [(425.0, 510.0)])
+
+    def test_two_point_staff_tolerance_is_inclusive_at_both_ends(self) -> None:
+        staves = [(98.0, 111.0, 5), (130.0, 146.0, 6), (192.0, 202.0, 4)]
+        self.assertEqual(score_parts.systems(staves, [(100.0, 200.0)]), [staves])
+        self.assertEqual(score_parts.systems(staves, [(100.1, 200.0)]), [staves[1:]])
+        self.assertEqual(score_parts.systems(staves, [(100.0, 199.9)]), [staves[:2]])
+        self.assertEqual(score_parts.systems(staves, [(100.1, 199.9)]), [])
+
+    def test_unlabelled_system_keeps_each_staff_separate(self) -> None:
+        groups, names = score_parts.groups([(0.0, 13.0, 5), (56.0, 72.0, 6)], [])
+        self.assertEqual(names, ["", ""])
+        self.assertEqual(groups, [(0.0, 13.0, "G0", 1), (56.0, 72.0, "G1", 1)])
+
+    def form_pdf(self, labels: tuple[str, str], *, nested: bool = False) -> Path:
+        path = self.root / "form.pdf"
+        canvas = Canvas(str(path), pagesize=(595, 842), invariant=1)
+        canvas.beginForm("system")
+        canvas.setFont("Helvetica", 8)
+        canvas.rect(60, 500, 0.5, 222, stroke=0, fill=1)
+        for label, y, cue in zip(labels, (722, 512), ("upper", "lower")):
+            for i in range(5):
+                canvas.rect(60, y - 3 * i - 0.3, 470, 0.3, stroke=0, fill=1)
+            canvas.drawRightString(55, y - 9, label)
+            canvas.drawString(180, y - 9, cue)
+        canvas.endForm()
+        if nested:
+            canvas.beginForm("wrapper")
+            canvas.doForm("system")
+            canvas.endForm()
+        canvas.doForm("wrapper" if nested else "system")
+        canvas.showPage()
+        canvas.save()
+        return path
+
+    def test_fragmented_labels_and_dynamics_stay_with_the_correct_part(self) -> None:
+        pdf = self.root / "duo.pdf"
+        canvas = Canvas(str(pdf), pagesize=(595, 842), invariant=1)
+        canvas.setFont("Helvetica", 8)
+        canvas.rect(60, 500, 0.5, 222, stroke=0, fill=1)
+        for y in (722, 540, 512):
+            for i in range(5):
+                canvas.rect(60, y - 3 * i - 0.3, 470, 0.3, stroke=0, fill=1)
+        canvas.drawString(6, 713, "99")  # Outside the left-label region.
+        canvas.drawString(39, 713, "Gt.")
+        canvas.drawString(54, 713, "I")
+        canvas.rect(36, 531, 3, 5, stroke=0, fill=1)  # Unrecognized first glyph of "Key."
+        canvas.drawString(41, 531, "ey.")
+        canvas.drawString(222, 683, "lyric")
+        canvas.drawString(238, 683, "s")
+        canvas.rect(225, 680, 18, 0.5, stroke=0, fill=1)
+        canvas.drawString(300, 520, "mf")  # Between the two keyboard staves.
+        canvas.drawString(110, 491, "dim")  # Just below the bottom staff.
+        canvas.drawString(250, 38, "Footer")
+        canvas.showPage()
+        canvas.save()
+
+        output = self.root / "duo"
+        score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=None, title=None))
+        manifest = json.loads((output / "manifest.json").read_bytes())
+        self.assertEqual(manifest["layout"], ["Gt. I", "?ey."])
+        self.assertEqual([p["part"] for p in manifest["parts"]], ["Gt. I", "Keys"])
+        guitar = PdfReader(output / "GtI.pdf").pages[0].extract_text()
+        keys = PdfReader(output / "Keys.pdf").pages[0].extract_text()
+        self.assertIn("lyric", guitar)
+        self.assertNotIn("lyric", keys)
+        for dynamic in ("mf", "dim"):
+            self.assertIn(dynamic, keys)
+            self.assertNotIn(dynamic, guitar)
+        self.assertNotIn("Footer", guitar + keys)
+
+    def system_pdf(self, pages: list[tuple[str, str]]) -> Path:
+        path = self.root / "systems.pdf"
+        canvas = Canvas(str(path), pagesize=(595, 842), invariant=1)
+        for number, labels in enumerate(pages, 1):
+            canvas.setFont("Helvetica", 8)
+            canvas.rect(60, 500, 0.5, 222, stroke=0, fill=1)
+            for label, y, cue in zip(labels, (722, 512), ("guitar", "bass")):
+                for i in range(5):
+                    canvas.rect(60, y - 3 * i - 0.3, 470, 0.3, stroke=0, fill=1)
+                canvas.drawRightString(55, y - 9, label)
+                canvas.drawString(180, y - 9, f"{cue}{number}")
+            canvas.showPage()
+        canvas.save()
+        return path
+
+    def run_parts(self, pdf: Path, part: list[str] | None = None) -> tuple[Path, dict[str, Any]]:
+        output = self.root / "out"
+        score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=part, title=None))
+        return output, json.loads((output / "manifest.json").read_bytes())
+
+    def page_text(self, path: Path) -> str:
+        return "".join(p.extract_text() for p in PdfReader(path).pages)
+
+    def test_labels_printed_only_on_the_first_page_name_every_system(self) -> None:
+        pdf = self.system_pdf([("Gt. I", "Ba."), ("", ""), ("", "")])
+        output, manifest = self.run_parts(pdf)
+        self.assertEqual(manifest["layout"], ["Gt. I", "Ba."])
+        self.assertEqual(
+            [(p["part"], p["systems"]) for p in manifest["parts"]], [("Gt. I", 3), ("Ba.", 3)]
+        )
+        self.assertEqual(manifest["skipped_systems"], [])
+        guitar = self.page_text(output / "GtI.pdf")
+        bass = self.page_text(output / "Ba.pdf")
+        for n in (1, 2, 3):
+            self.assertIn(f"guitar{n}", guitar)
+            self.assertNotIn(f"bass{n}", guitar)
+            self.assertIn(f"bass{n}", bass)
+
+    def test_system_with_swapped_labels_is_skipped(self) -> None:
+        pdf = self.system_pdf([("Gt. I", "Ba."), ("Gt. I", "Ba."), ("Ba.", "Gt. I")])
+        output, manifest = self.run_parts(pdf, ["Gt. I"])
+        guitar = self.page_text(output / "GtI.pdf")
+        self.assertIn("guitar1", guitar)
+        self.assertIn("guitar2", guitar)
+        self.assertNotIn("guitar3", guitar)
+        self.assertNotIn("bass", guitar)
+        self.assertEqual(manifest["parts"][0]["systems"], 2)
+        self.assertEqual(
+            manifest["skipped_systems"], [{"page": 3, "system": 1, "groups": ["Ba.", "Gt. I"]}]
+        )
+
+    def test_fuller_or_unread_labels_still_fit_the_layout(self) -> None:
+        bases = ["Gt. I", "Ba."]
+        fit = score_parts.fits
+        self.assertTrue(fit(["Electric Guitar", "?a."], bases))
+        self.assertTrue(fit(["", "Ba."], bases))
+        self.assertFalse(fit(["Ba.", "Gt. I"], bases))
+        self.assertFalse(fit(["Gt. I"], bases))
+
+    def test_no_default_instrument_does_not_create_empty_output(self) -> None:
+        pdf = self.form_pdf(("Vo.", "Cho."))
+        output = self.root / "out"
+        with self.assertRaisesRegex(ValueError, "No guitar, bass, keys or drums"):
+            score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=None, title=None))
+        self.assertFalse(output.exists())
+
+    def test_form_strips_remove_the_other_instrument(self) -> None:
+        pdf = self.form_pdf(("Gt. I", "Ba."))
+        output = self.root / "out"
+        score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=["Ba."], title=None))
+        text = PdfReader(output / "Ba.pdf").pages[0].extract_text()
+        self.assertIn("lower", text)
+        self.assertNotIn("upper", text)
+        self.assertNotIn("Gt. I", text)
+
+    def test_deeply_nested_form_is_refused_before_publication(self) -> None:
+        pdf = self.form_pdf(("Gt. I", "Ba."), nested=True)
+        output = self.root / "out"
+        with self.assertRaisesRegex(ValueError, "Form nesting"):
+            score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=None, title=None))
+        self.assertFalse(output.exists())
+
+    def test_distinct_labels_with_colliding_file_names_do_not_overwrite(self) -> None:
+        pdf = self.form_pdf(("Gt. I", "Gt I"))
+        output = self.root / "out"
+        with self.assertRaisesRegex(ValueError, "Parts share an output file name"):
+            score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=None, title=None))
+        self.assertFalse(output.exists())
 
     def test_blank_pdf_has_no_systems(self) -> None:
         args = argparse.Namespace(

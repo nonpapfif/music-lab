@@ -205,3 +205,133 @@ class InspectTimelineTests(unittest.TestCase):
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "Unsupported manifest schema_version"):
             inspect_timeline(self.manifest)
+
+    def assert_rejected_fields(
+        self, cases: list[tuple[dict[str, Any], dict[str, Any], str]]
+    ) -> None:
+        for target, patch, reason in cases:
+            with self.subTest(patch=patch):
+                previous = target.copy()
+                try:
+                    target.update(patch)
+                    self.write_manifest()
+                    with self.assertRaisesRegex(ValueError, reason):
+                        inspect_timeline(self.manifest)
+                finally:
+                    target.clear()
+                    target.update(previous)
+
+    def test_identity_source_and_stream_must_agree_before_inspection(self) -> None:
+        cases: list[tuple[dict[str, Any], dict[str, Any], str]] = [
+            (self.document, {"title": " "}, "title"),
+            (self.document, {"recording_id": "missing"}, "recording_id"),
+            (self.document["audio"], {"sample_rate": 48000}, "44100"),
+            (self.document["audio"], {"channels": 1}, "two channels"),
+            (self.document["audio"], {"frames": 0}, "positive"),
+            (self.document["audio"], {"duration_seconds": 1.1}, "does not match"),
+            (self.document["source"], {"kind": "unknown"}, "source.kind"),
+            (self.document["source"], {"version": 3}, "source.version"),
+            (self.document["source"], {"identity_basis": "url"}, "identity_basis"),
+            (self.document["source"], {"boundary_verified": 1}, "boundary_verified"),
+            (self.document["source"], {"kind": "local", "gain_db": -3}, "gain_db"),
+            (self.document["source"], {"original_duration_seconds": 1.4}, "exceeds"),
+            (self.document["source"], {"trim_offset_seconds": False}, "finite number"),
+        ]
+        self.assert_rejected_fields(cases)
+
+    def test_revised_timeline_rejects_impossible_bar_and_section_coordinates(self) -> None:
+        clock = self.document["timeline"]
+        bar = clock["bars"][0]
+        section = clock["sections"][0]
+        cases: list[tuple[dict[str, Any], dict[str, Any], str]] = [
+            (clock, {"coordinate_system": "original-seconds"}, "coordinate_system"),
+            (clock, {"tempo": 301}, "tempo"),
+            (clock, {"beats_per_bar": 0}, "beats_per_bar"),
+            (clock, {"steps_per_beat": 3}, "steps_per_beat"),
+            (clock, {"first_downbeat": {"seconds": 1.0}}, "first_downbeat"),
+            (clock, {"bars": []}, "nonempty array"),
+            (bar, {"bar": 0}, "must be 1"),
+            (bar, {"end": 0}, "nonempty interval"),
+            (bar, {"beat_clock": "automatic"}, "declared"),
+            (bar, {"beats_per_bar": 1}, "beats exceeds"),
+            (bar, {"beats_per_bar": 2, "cell_starts": [0, 0.1, 0.2, 0.3, 0.4]}, "cell_starts"),
+            (section, {"end_bar": 2}, "valid start_bar"),
+            (section, {"end": 0.75}, "times must match"),
+            (clock, {"key_sections": []}, "key_sections"),
+        ]
+        self.assert_rejected_fields(cases)
+
+    def test_key_windows_can_differ_from_sections_but_cannot_drop_the_last_bar(self) -> None:
+        timeline = self.document["timeline"]
+        timeline["bars"] = [
+            {"bar": 1, "start": 0, "end": 0.5, "beats": [0], "cell_starts": [0, 0.25]},
+            {"bar": 2, "start": 0.5, "end": 1, "beats": [0.5], "cell_starts": [0.5, 0.75]},
+        ]
+        timeline["sections"][0]["end_bar"] = 2
+        timeline["key_sections"] = [{"start_bar": 1, "end_bar": 1}]
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, "cover all bars"):
+            inspect_timeline(self.manifest)
+        timeline["key_sections"].append({"start_bar": 2, "end_bar": 2})
+        self.write_manifest()
+        checked = inspect_timeline(self.manifest)["timeline"]
+        self.assertEqual(len(checked["sections"]), 1)
+        self.assertEqual(len(checked["key_sections"]), 2)
+
+    def test_inspector_reports_bad_structure_and_duplicate_fields_without_rewriting(self) -> None:
+        self.document["timeline"]["sections"] = {}
+        self.write_manifest()
+        with self.assertRaisesRegex(TypeError, "sections must be an array"):
+            inspect_timeline(self.manifest)
+        self.manifest.write_text('{"schema_version": 1, "schema_version": 2}')
+        original = self.manifest.read_bytes()
+        result = subprocess.run(
+            [sys.executable, "-m", "stem_analysis", "inspect-timeline", str(self.manifest)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout)
+        self.assertIn("Duplicate manifest field", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(self.manifest.read_bytes(), original)
+
+    def test_layer_inventory_retains_user_labels_review_and_original_evidence(self) -> None:
+        path = self.bundle / "instrument-map.json"
+        item = {
+            "review": "manual",
+            "layers": [
+                {"layer_id": "guitar", "presence": "heard", "label": "기타"},
+                {"layer_id": "keys", "presence": "unresolved"},
+                {"layer_id": "bass", "presence": "heard"},
+            ],
+        }
+        path.write_text(json.dumps(item, ensure_ascii=False))
+        original = path.read_bytes()
+        result = subprocess.run(
+            [sys.executable, "-m", "stem_analysis", "inspect-layer-map", str(path)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        inventory = json.loads(result.stdout)
+        self.assertEqual(inventory["instrument_map"], item)
+        self.assertEqual(inventory["presence_counts"], {"heard": 2, "unresolved": 1})
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_ambiguous_layer_inventories_are_not_counted(self) -> None:
+        from stem_analysis import inspect_layer_map
+
+        path = self.bundle / "instrument-map.json"
+        voice = {"layer_id": "voice", "presence": "heard"}
+        for layers, reason in [
+            ([], "at least one"),
+            ([voice, voice], "distinct"),
+            ([{"layer_id": "voice"}], "presence"),
+            ([None], "object"),
+        ]:
+            with self.subTest(layers=layers):
+                path.write_text(json.dumps({"layers": layers}))
+                with self.assertRaisesRegex((TypeError, ValueError), reason):
+                    inspect_layer_map(path)

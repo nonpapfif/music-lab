@@ -202,3 +202,180 @@ def test_bundle_publishes_one_bass_layer_at_the_timeline_bars(
     assert [
         (row["bar"], row["start_seconds"], row["end_seconds"]) for row in bass[0]["regions"]
     ] == [(4, 0.0, 0.1), (5, 0.1, 0.2)]
+
+
+@pytest.fixture
+def recording(tmp_path: Path) -> Path:
+    from recording_timeline.bundle import prepare
+
+    source = tmp_path / "tone.wav"
+    t = np.arange(44100 * 3) / 44100
+    tone = 0.375 * np.sin(2 * np.pi * 220 * t)
+    sf.write(source, np.column_stack((tone, tone)), 44100)
+    folder = tmp_path / "recording"
+    prepare(folder, title="Tone", original=source, start=0.25, end=2.75, bpm=120, first_downbeat=0)
+    return folder / "manifest.json"
+
+
+def test_separate_cli_retries_partial_workers_and_measures_raw_before_delivery_gain(
+    recording: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import subprocess
+    import sys
+    from types import SimpleNamespace
+
+    from audio_transcription import inspect_stems
+    from stem_analysis import main
+
+    assets = tmp_path / "assets"
+    runtime = assets / "environments/msst/bin/python"
+    runtime.parent.mkdir(parents=True)
+    runtime.touch()
+    registry = assets / "registry.json"
+    model = {
+        "id": "msst-6",
+        "targets": ["vocals", "other"],
+        "runner": "msst",
+        "environment": "msst",
+        "assets": [],
+    }
+    registry.write_text(json.dumps({"models": [model]}))
+    monkeypatch.setattr(bundle, "PACKAGED_REGISTRY", registry)
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path / "unselected"))
+    output = tmp_path / "extracted"
+    args = [
+        "stem_analysis",
+        "separate",
+        str(recording),
+        str(output),
+        "--model",
+        "msst-6",
+        "--targets",
+        "vocals",
+        "other",
+        "--assets-root",
+        str(assets),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    prepared = recording.parent / "audio.flac"
+    before = prepared.read_bytes()
+    original = json.loads(recording.read_text())
+    samples, rate = sf.read(prepared)
+
+    def worker(args: list[str], *, stdout: Any, **kwargs: object) -> subprocess.CompletedProcess:
+        assert Path(args[0]) == runtime
+        job = json.loads(Path(args[-1]).read_text())
+        assert job["targets"] == ["vocals", "other"]
+        assert job["input_sha256"] == original["audio"]["sha256"]
+        assert Path(job["input"]).read_bytes() == before
+        work = Path(job["output"])
+        sf.write(work / "vocals.wav", 6 * samples, rate, subtype="FLOAT")
+        if fault == "crash":
+            stdout.write("starting\ninterrupted after vocals\n")
+            return subprocess.CompletedProcess(args, 7)
+        if fault != "missing":
+            other = -5 * samples
+            if fault == "mono":
+                other = other[:, 0]
+            sf.write(work / "other.wav", other, 48000 if fault == "rate" else rate, subtype="FLOAT")
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(
+        bundle,
+        "subprocess",
+        SimpleNamespace(run=worker, DEVNULL=subprocess.DEVNULL, STDOUT=subprocess.STDOUT),
+    )
+    for fault, reason in [
+        ("crash", "interrupted after vocals"),
+        ("missing", "Missing requested stems: other"),
+        ("mono", "sample clock: other"),
+        ("rate", "sample clock: other"),
+    ]:
+        with pytest.raises(SystemExit) as exited:
+            main()
+        assert exited.value.code != 0
+        streams = capsys.readouterr()
+        assert not streams.out and reason in streams.err
+        assert not output.exists() and not list(tmp_path.glob(".extracted-*"))
+        assert prepared.read_bytes() == before
+
+    fault = "none"
+    main()
+    assert Path(capsys.readouterr().out.strip()) == output / "manifest.json"
+    moved = output.rename(tmp_path / "relocated")
+    checked = inspect_stems(moved / "manifest.json", recording)
+    assert checked["recording_id"] == original["recording_id"]
+    assert checked["timeline_revision"] == original["timeline_revision"]
+    assert checked["frames"] == len(samples)
+    assert set(checked["stems"]) == {"vocals", "other"}
+    assert checked["stems"]["vocals"]["listening_gain"] == pytest.approx(
+        0.98 / np.max(abs(6 * samples))
+    )
+    delivered, delivered_rate = sf.read(checked["stem_paths"]["vocals"])
+    assert delivered_rate == rate and delivered.shape == samples.shape
+    assert np.max(abs(delivered)) == pytest.approx(0.98, abs=2e-5)
+    evidence = json.loads((moved / checked["layer_map"]["path"]).read_text())
+    assert evidence["review"] == "not_reviewed"
+    assert evidence["mix_minus_selected_stems_db"] < -95
+    voice = next(layer for layer in evidence["layers"] if layer["layer_id"] == "vocals")
+    assert voice["presence"] == "unresolved"
+    assert [(r["start_seconds"], r["end_seconds"]) for r in voice["regions"]] == [(0, 2), (2, 2.5)]
+    for region in voice["regions"]:
+        assert region["relative_mix_db"] == pytest.approx(20 * np.log10(6), abs=0.02)
+    monkeypatch.setattr(sys, "argv", [str(moved) if arg == str(output) else arg for arg in args])
+    with pytest.raises(SystemExit) as refused:
+        main()
+    assert refused.value.code != 0 and "already exists" in capsys.readouterr().err
+    assert inspect_stems(moved / "manifest.json", recording) == checked
+
+
+def test_separation_refuses_reference_replaced_after_worker_started(
+    recording: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from stem_analysis import inspect_timeline
+
+    reference = inspect_timeline(recording)
+    output = tmp_path / "separated"
+
+    def extract(
+        source: Path, work: Path, model: str, targets: list[str], digest: str
+    ) -> tuple[dict[str, Path], dict[str, str]]:
+        data, rate = sf.read(source)
+        stem = work / "vocals.wav"
+        sf.write(stem, data, rate, subtype="FLOAT")
+        sf.write(source, -data, rate)
+        return {"vocals": stem}, {"id": model}
+
+    monkeypatch.setattr(bundle, "_extract", extract)
+    with pytest.raises(RuntimeError, match="Reference audio changed"):
+        bundle.separate_bundle(reference, output, "msst-6", ["vocals"])
+    assert not output.exists() and not list(tmp_path.glob(".separated-*"))
+
+
+def test_rejects_conflicting_or_unavailable_outputs_before_worker(
+    recording: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from stem_analysis import inspect_timeline
+
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.setenv("TORCH_HOME", str(tmp_path))
+    reference = inspect_timeline(recording)
+    output = tmp_path / "separated"
+    for model, targets, message in [
+        ("msst-6", ["vocals", "vocals"], "unique"),
+        ("mvsep-mega-53", ["bowed_strings", "strings"], "duplicate layer"),
+        ("mvsep-mega-53", ["snare"], "Unsupported targets"),
+        ("htdemucs", ["piano"], "Unsupported targets"),
+        ("htdemucs_6s", ["piano"], "Missing Demucs checkpoint"),
+        (bundle.GUITAR_MODEL, ["guitar"], "lead-guitar"),
+        (bundle.LIVE_MODEL, ["other"], "Unsupported target"),
+        (bundle.LIVE_MODEL, ["keys", "piano"], "overlaps"),
+        ("unknown", ["vocals"], "Unknown local model"),
+        ("msst-6", ["vocals"], "Missing model or runtime"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            bundle.separate_bundle(reference, output, model, targets)
+        assert not output.exists() and not list(tmp_path.glob(".separated-*"))

@@ -97,10 +97,10 @@ def reference_flac_command(
 ) -> list[str]:
     args = [ffmpeg, "-nostdin", "-v", "error", "-y"]
     if start is not None:
-        args += ["-ss", str(start)]
+        args += ["-ss", f"{start:.9f}"]
     args += ["-i", str(source)]
     if duration is not None:
-        args += ["-t", str(duration)]
+        args += ["-t", f"{duration:.9f}"]
     if first_stream:
         args += ["-map", "0:a:0"]
     return args + [

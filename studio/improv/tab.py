@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import statistics
+from collections import Counter
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
@@ -12,6 +13,8 @@ from typing import Any, NamedTuple
 
 import pypdfium2 as pdfium
 from pypdfium2 import raw
+
+from improv.tabmap import unroll
 
 MAC = {ord(bytes([b]).decode("mac_roman")): b for b in range(256)}
 HEADS = {0xCF: "f", 0xFA: "h", 0x77: "w", 0xC0: "x", 0xF3: "s"}
@@ -578,6 +581,7 @@ def read_bar(
     spots: list[tuple[float, float]] = []
     state: dict[int, int] = {}
     pitched = good = 0
+    diffs: list[int] = []
     beat = 1.0 + (beats - total if pickup and total < beats - 0.01 else 0.0)
     for ci, c in enumerate(cols):
         spots.append((c["x"], beat))
@@ -612,6 +616,7 @@ def read_bar(
                 if p is not None:
                     last[p] = (hit[0], int(hit[1]))
                     pitched += 1
+                    diffs.append(p - part.tuning[hit[0] - 1] - int(hit[1]))
                     good += part.tuning[hit[0] - 1] + int(hit[1]) == p
                     bad += ["pitch"] * (part.tuning[hit[0] - 1] + int(hit[1]) != p)
             elif p in last:
@@ -641,6 +646,7 @@ def read_bar(
         "_cols": spots,
         "_n": pitched,
         "_ok": good,
+        "_d": diffs,
     }
     return out | ({"of": simile} if simile else {})
 
@@ -666,6 +672,7 @@ def marks_of(
     sy: System,
     cuts: list[tuple[float, float]],
     ranges: list[tuple[float, float]],
+    carry: str = "",
 ) -> list[list[str]]:
     marks: list[list[str]] = [[] for _ in ranges]
     ref = sy.ref
@@ -677,6 +684,8 @@ def marks_of(
             marks[left].append("repeat_end")
         if sum(x >= (xl + xr) / 2 for x in dots) >= 2 and right is not None:
             marks[right].append("repeat_start")
+        if xr - xl > 3.5 and not dots and xl > ref.x0 + 8 and right is not None:
+            marks[right].append("double")
     text = runs(
         [g for g in pg.gl if sy.top - 36 <= g.y <= sy.top - 2 and "Times" in g.font], 4.0, 3.0
     )
@@ -684,16 +693,20 @@ def marks_of(
         count, i = re.fullmatch(r"<(\d+)x>", r.text), at((r.x0 + r.x1) / 2)
         if count and i is not None:
             marks[i].append(f"times:{count[1]}")
-    for box in (
-        s
-        for s in pg.sh
-        if not s.fill
-        and 15 < s.x1 - s.x0 < 530
-        and 6 < s.y1 - s.y0 < 20
-        and s.x0 >= sy.staves[0].x0 - 2
-        and sy.top - 36 <= s.y1 <= sy.top - 2
+    label, edge = carry, sy.staves[0].x0 - 4
+    for box in sorted(
+        (
+            s
+            for s in pg.sh
+            if not s.fill
+            and 15 < s.x1 - s.x0 < 530
+            and 6 < s.y1 - s.y0 < 20
+            and s.x0 >= sy.staves[0].x0 - 2
+            and sy.top - 36 <= s.y1 <= sy.top - 2
+        ),
+        key=lambda s: s.x0,
     ):
-        label = next(
+        own = next(
             (
                 ",".join(re.findall(r"\d+", r.text))
                 for r in text
@@ -703,8 +716,9 @@ def marks_of(
             ),
             "",
         )
+        label, edge = own or (label if box.x0 - edge <= 8 else ""), box.x1
         for i, (a, b) in enumerate(ranges):
-            if label and b > box.x0 - 1 and a < box.x1:
+            if label and min(b, box.x1) - max(a, box.x0) > 3:
                 marks[i].append(f"volta:{label}")
     return marks
 
@@ -724,7 +738,13 @@ def chords_of(pg: Page, sy: System) -> list[tuple[float, str]]:
             out[-1][1:] = [out[-1][1] + r.text, r.x1]
         else:
             out.append([r.x0, r.text, r.x1])
-    return [(x, t) for x, t, _ in out]
+    found: list[tuple[float, str]] = []
+    for x0, text, x1 in out:
+        at = 0
+        for part in re.split(r"(?<=/[A-G])(?=[A-G])|(?<=/[A-G][#b])(?=[A-G])", text):
+            found.append((x0 + (x1 - x0) * at / len(text), part))
+            at += len(part)
+    return found
 
 
 def beat_at(cols: list[tuple[float, float]], x: float, xa: float, xb: float, beats: float) -> float:
@@ -753,6 +773,7 @@ def finish(
     problems: list[str],
     tempo: int | None,
     tuning: dict[str, list[int]],
+    shift: dict[str, int],
 ) -> dict[str, Any]:
     first: dict[int, str] = {}
     for row in bars:
@@ -779,23 +800,28 @@ def finish(
                     "pitch_good": 0,
                     "sum_bad": 0,
                     "bad_bars": [],
+                    "diffs": Counter(),
                 },
             )
             c["bars"] += 1
             c["notes"] += len(info["notes"])
             c["pitched"] += info.pop("_n", 0)
             c["pitch_good"] += info.pop("_ok", 0)
+            c["diffs"].update(info.pop("_d", []))
             c["sum_bad"] += "sum" in info["bad"]
             info["ok"] = not info["bad"]
             c["bad_bars"] += [[row["m"], row["page"], info["bad"]]] * bool(info["bad"])
     for c in check.values():
         c["sum_ok"] = round(1 - c.pop("sum_bad") / c["bars"], 4)
         c["pitch_ok"] = round(c.pop("pitch_good") / c["pitched"], 4) if c["pitched"] else 1.0
+        seen = c.pop("diffs")
+        best = max(range(-2, 3), key=lambda o: seen[o])
+        c["offset"] = best if c["pitched"] and seen[best] >= 0.97 * c["pitched"] else 0
     source = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     return {
         "source": source,
         "tempo": tempo,
-        "parts": {n: {"tuning": t} for n, t in tuning.items()},
+        "parts": {n: {"tuning": t, "offset": shift.get(n, 0)} for n, t in tuning.items()},
         "bars": bars,
         "order": [],
         "check": check,
@@ -803,7 +829,8 @@ def finish(
     }
 
 
-def parse(path: Path) -> dict[str, Any]:
+def parse(path: Path, shift: dict[str, int] | None = None) -> dict[str, Any]:
+    shift = shift or {}
     pdf = pdfium.PdfDocument(str(path))
     bars: list[dict[str, Any]] = []
     problems: list[str] = []
@@ -822,10 +849,14 @@ def parse(path: Path) -> dict[str, Any]:
                     or ("bass" if p.clef == 0x3F else "guitar")
                     + (str(ordinal + 1) if ordinal else "")
                 )
+                p.tuning = [t + shift.get(p.name, 0) for t in p.tuning]
                 tuning[p.name] = p.tuning
             st["roster"] += [p.name for p in sy.parts][len(st["roster"]) :]
             cuts, ranges = bar_ranges(pg, sy)
-            marks, chords = marks_of(pg, sy, cuts, ranges), chords_of(pg, sy)
+            marks, chords = marks_of(pg, sy, cuts, ranges, st.get("volta", "")), chords_of(pg, sy)
+            last = marks[-1] if marks else []
+            tail = next((m[6:] for m in last if m[:5] == "volta"), "")
+            st["volta"] = "" if "repeat_end" in last else tail
             spans = {p.name: spans_of(pg, p) for p in sy.parts}
             wide = {round(b, 1): b - a > 3.5 for a, b in cuts}
             num = [
@@ -885,11 +916,19 @@ def parse(path: Path) -> dict[str, Any]:
                     [t, beat_at(cols, x, xa, xb, beats)] for x, t in chords if xa - 4 <= x < xb
                 ]
                 bars.append(row)
-    return finish(path, bars, problems, tempo, tuning)
+    data = finish(path, bars, problems, tempo, tuning, shift)
+    found = {n: c["offset"] for n, c in data["check"].items() if c["offset"]}
+    return parse(path, found) if found and not shift else data
 
 
 def write_tab(path: Path, home: Path) -> dict[str, Any]:
     data = parse(path)
     home.mkdir(parents=True, exist_ok=True)
-    (home / "tab.json").write_text(json.dumps(data, indent=1))
+    file = home / "tab.json"
+    old = json.loads(file.read_text()) if file.exists() else {}
+    auto = unroll(data["bars"])
+    edited = old.get("order") not in (None, old.get("auto_order", old.get("order")))
+    data["order"] = old["order"] if edited else auto
+    data["auto_order"] = auto
+    file.write_text(json.dumps(data, indent=1))
     return data

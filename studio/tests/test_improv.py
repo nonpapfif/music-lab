@@ -369,6 +369,14 @@ def test_serve_songs(server: str) -> None:
         urllib.request.urlopen(server + "/s/nope/map.json")
 
 
+def test_serve_song_json_flags_tab_by_score_file(server: str, tmp_path: Path) -> None:
+    url = server + "/s/artist~v1/song.json"
+    assert json.load(urllib.request.urlopen(url))["tab"] is False
+    (tmp_path / "artist" / "v1" / "score.atex").write_text("\\tempo 100\n")
+    assert json.load(urllib.request.urlopen(url))["tab"] is True
+    assert urllib.request.urlopen(server + "/s/artist~v1/score.atex").status == 200
+
+
 def test_serve_gzips_large_json(server: str, tmp_path: Path) -> None:
     (tmp_path / "artist" / "v1" / "map.json").write_text(json.dumps({"x": [0] * 9000}))
     req = urllib.request.Request(server + "/s/artist~v1/map.json")

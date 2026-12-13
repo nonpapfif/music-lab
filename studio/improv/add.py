@@ -178,7 +178,12 @@ def add(url: str, home: Path, title: str, artist: str, version: str, until: str)
         ("backing", entry / "backing-nobass.flac", [stems / "manifest.json"], mix),
         ("anchors", anchors, [stems / "manifest.json", chart], align),
         ("meta", song, [anchors, chart, labels], describe),
-        ("build", entry / "map.json", [anchors, chart, entry / "notes.json"], make),
+        (
+            "build",
+            entry / "map.json",
+            [anchors, chart, entry / "notes.json", entry / "melody.json", home / "tab.json"],
+            make,
+        ),
     ]
     given = {"title": title, "artist": artist, "version": version}
     for name, out, ins, job in jobs:

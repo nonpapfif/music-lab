@@ -1,5 +1,6 @@
 import re
 from collections import namedtuple
+from functools import cache
 from itertools import combinations, pairwise, permutations, product
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -244,27 +245,27 @@ def grip_rows(symbol: str, key: str) -> list[dict]:
 
 
 def played_rows(symbol: str, notes: list[int]) -> list[dict]:
-    bass, top = need(symbol).bass, max(notes, default=0) % 12
-    mids: list[int] = []
-    for n in sorted(notes, reverse=True):
-        if n % 12 not in (top, bass, *mids):
-            mids.append(n % 12)
-    mids = mids[:2]
-    if not notes or not mids:
-        return []
+    bass = need(symbol).bass
+    upper = tuple(dict.fromkeys(n % 12 for n in sorted(notes, reverse=True) if n % 12 != bass))
+    return [{"family": "played", "frets": list(g), "kind": k} for g, k in voiced(bass, upper)]
+
+
+@cache
+def voiced(bass: int, upper: tuple[int, ...]) -> list[tuple[tuple[int | None, ...], str]]:
     found: dict[tuple[int | None, ...], str] = {}
-    for use in [mids, *([m] for m in mids if len(mids) > 1)]:
-        for s, t in product((0, 1, 2), range(3, 6)):
-            for mid in combinations(range(s + 1, t), len(use)):
-                if any(b - a > 2 for a, b in pairwise((s, *mid, t))):
-                    continue
-                for order in permutations(use):
-                    allowed = [{bass}, *({m} for m in order), {top}]
-                    for frets in fret_grips((s, *mid, t), allowed, {bass, top, *use}):
-                        midi = [OPEN[q] + f for q, f in enumerate(frets) if f is not None]
-                        if midi[-1] == max(midi) and midi.count(midi[-1]) == 1:
-                            found.setdefault(frets, "full" if use is mids else "thin")
-    return [{"family": "played", "frets": list(g), "kind": k} for g, k in found.items()]
+    for top, size in product(upper, (2, 1)):
+        for use in combinations([u for u in upper if u != top], size):
+            for s, t in product((0, 1, 2), range(3, 6)):
+                for mid in combinations(range(s + 1, t), size):
+                    if any(b - a > 2 for a, b in pairwise((s, *mid, t))):
+                        continue
+                    for order in permutations(use):
+                        allowed = [{bass}, *({m} for m in order), {top}]
+                        for frets in fret_grips((s, *mid, t), allowed, {bass, top, *use}):
+                            midi = [OPEN[q] + f for q, f in enumerate(frets) if f is not None]
+                            if midi[-1] == max(midi) and midi.count(midi[-1]) == 1:
+                                found.setdefault(frets, "full" if size == 2 else "thin")
+    return list(found.items())
 
 
 def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = OPEN) -> list[int]:

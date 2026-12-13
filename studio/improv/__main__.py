@@ -7,6 +7,7 @@ from improv.add import STEPS, add
 from improv.played import melody, transcribe
 from improv.serve import make_server
 from improv.song import backing, write_map
+from improv.tab import write_tab
 
 p = argparse.ArgumentParser(prog="improv")
 subs = p.add_subparsers(dest="command", required=True)
@@ -27,6 +28,9 @@ hear = subs.add_parser("notes")
 hear.add_argument("manifest", type=Path)
 hear.add_argument("mapdir", type=Path)
 hear.add_argument("--model", type=Path, default=MODEL)
+sheet = subs.add_parser("tab")
+sheet.add_argument("pdf", type=Path)
+sheet.add_argument("home", type=Path)
 tune = subs.add_parser("melody")
 tune.add_argument("manifest", type=Path)
 tune.add_argument("mapdir", type=Path)
@@ -42,6 +46,11 @@ if a.command == "serve":
 if a.command == "notes":
     transcribe(a.manifest, a.mapdir / "notes.json", a.model)
     raise SystemExit
+if a.command == "tab":
+    result = write_tab(a.pdf, a.home)
+    print(json.dumps({"check": result["check"], "problems": result["problems"]}))
+    failed = [n for n, c in result["check"].items() if c["sum_ok"] < 0.95 or c["pitch_ok"] < 0.97]
+    raise SystemExit(bool(failed or result["problems"]))
 if a.command == "melody":
     melody(a.manifest, a.mapdir / "melody.json", a.model)
     raise SystemExit

@@ -646,7 +646,7 @@
         "path": "accuracy-suite/baselines/c6d344a/chords/result.json",
         "sha256": "94eabbd30ef76da59a44be9feee74b1941b75e30529de1edbe35729eae3a83f4"
       },
-      "inventory": "accuracy-suite/baselines/c6d344a/chords/inventory.json",
+      "inventory": "accuracy-suite/baselines/c6d344a/chords/inventory-regenerated-20261213.json",
       "noise": {
         "guitar-auto4/majmin": 1e-09,
         "guitar-auto4/root": 1e-09,
@@ -694,7 +694,7 @@
         "slakh-dsp4/sevenths": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "aadf8a3f8d6455335a032d251f9329bfa5e5d6eb774a04d20b12da7399a6658d"
+      "sha256": "e8a55556a98e8e78718f0bce828c8d10d4c4d6e3a548e6d1276a4c681b43794d"
     },
     "guitar-fx": {
       "baseline": {

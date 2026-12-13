@@ -255,7 +255,9 @@ def source_stage(run: Path, request: dict) -> dict:
         result["issues"].append(
             {
                 "code": "UNVERIFIED_MUSIC_BOUNDARY",
-                "message": "Full recording retained; trim not listening-verified",
+                "message": "Full recording retained; trim not listening-verified"
+                if start is None and end is None
+                else "Trimmed recording boundary not listening-verified",
             }
         )
     write_json(run / "source.json", result)
@@ -571,6 +573,10 @@ def score_stage(run: Path, request: dict) -> dict:
     grid_seconds = GRID * 60 / bpm
     notation_duration = math.ceil(duration / grid_seconds) * grid_seconds
     inputs = select_score_inputs(run, request)
+    review_path = run / "review.json"
+    previous_review = read_json(review_path) if review_path.is_file() else {}
+    manifest_path = run / "delivery-manifest.json"
+    verified = read_json(manifest_path).get("artifacts", {}) if manifest_path.is_file() else {}
     candidates = {}
     input_hashes = {}
     for part, path in inputs.items():
@@ -703,15 +709,22 @@ def score_stage(run: Path, request: dict) -> dict:
             }
         except (OSError, ValueError, RuntimeError) as error:
             issues.append({"part": part, "message": str(error)})
+            names = [str(path.relative_to(run)) for path in paths]
             if all(
-                path.is_file() and not path.is_symlink() and path.stat().st_size for path in paths
+                path.is_file() and not path.is_symlink() and file_hash(path) == verified.get(name)
+                for path, name in zip(paths, names, strict=True)
             ):
                 artifacts.extend(str(path) for path in paths)
+                if previous_review.get("revision") == revision:
+                    kept = previous_review.get("parts", {}).get(part)
+                    if kept:
+                        parts[part] = kept
     result = {
         "status": "partial" if artifacts else "blocked",
         "artifacts": artifacts,
         "source_sha256": source["sha256"],
         "revision": revision,
+        "request_sha256": fingerprint(request),
         "parts": parts,
         "timeline": {
             "source_offset_seconds": source["start_seconds"],
@@ -739,8 +752,10 @@ def effects_stage(run: Path, request: dict) -> dict:
     if features.get("source_sha256") != source["sha256"]:
         raise Blocked("Measured audio features unavailable for the current source")
     review = read_json(run / "review.json") if (run / "review.json").is_file() else {}
-    if review.get("source_sha256") != source["sha256"] or "score" not in (
-        request.get("stages") or DEFAULT_STAGES
+    if (
+        review.get("source_sha256") != source["sha256"]
+        or review.get("request_sha256") != fingerprint(request)
+        or "score" not in (request.get("stages") or DEFAULT_STAGES)
     ):
         review = {}
     data = {
@@ -875,6 +890,9 @@ def execute(run: Path) -> dict:
         stages = request.get("stages") or DEFAULT_STAGES
         state["stages"].pop("orchestrator", None)
         state.pop("delivery", None)
+        state.pop("delivery_error", None)
+        state.pop("finished_at", None)
+        state["status"] = "running"
         artifacts = {}
         for stage in STAGES:
             previous = state["stages"].get(stage, {})

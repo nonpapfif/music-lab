@@ -1028,11 +1028,6 @@ def test_cli_background_worker_and_status_use_same_run_root(tmp_path: Path) -> N
     assert json.loads(status.stdout) == app.read_json(run / "workflow.json")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Failed engraving adopts altered prior bytes as verified",
-)
 def test_failed_rerender_never_publishes_a_truncated_cached_score(job: CopyRun) -> None:
     job.resume()
     files = job.delivery()
@@ -1043,11 +1038,6 @@ def test_failed_rerender_never_publishes_a_truncated_cached_score(job: CopyRun) 
     assert job.delivery().get(name) in (None, files[name])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Fallback keeps the score but drops its part provenance",
-)
 def test_kept_score_retains_its_verified_part_evidence(job: CopyRun) -> None:
     job.resume()
     before = json.loads(job.delivery()["review.json"])
@@ -1060,11 +1050,6 @@ def test_kept_score_retains_its_verified_part_evidence(job: CopyRun) -> None:
         assert kept.get(key) == expected[key]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Effects links to a previous score after review write fails",
-)
 def test_effects_cannot_claim_a_failed_score_revision(job: CopyRun) -> None:
     job.resume(stages=["source", "analysis", "score", "effects"])
     (job.run / "review.tmp").mkdir()
@@ -1076,9 +1061,6 @@ def test_effects_cannot_claim_a_failed_score_revision(job: CopyRun) -> None:
     assert effects["timeline"] == delivered.get("timeline")
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="A successful retry retains the old delivery error"
-)
 def test_successful_resume_clears_obsolete_delivery_error(job: CopyRun) -> None:
     output = job.run / "delivery.zip"
     output.mkdir()
@@ -1088,11 +1070,6 @@ def test_successful_resume_clears_obsolete_delivery_error(job: CopyRun) -> None:
     assert state["status"] == "completed" and not state.get("delivery_error")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Resume publishes the last completed status during work",
-)
 def test_running_resume_does_not_report_completion_from_previous_attempt(job: CopyRun) -> None:
     job.resume(stages=["source"])
     write_tone(job.original, 330)
@@ -1101,13 +1078,16 @@ def test_running_resume_does_not_report_completion_from_previous_attempt(job: Co
     assert active["status"] != "completed" and not active.get("finished_at")
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="A one-sided crop is reported as the full recording"
-)
 def test_unverified_partial_crop_does_not_claim_the_full_recording(job: CopyRun) -> None:
     job.resume(stages=["source"], start=0.25, end=None)
     source = json.loads(job.delivery()["source.json"])
     assert "Full recording retained" not in source["issues"][0]["message"]
+
+
+def test_untrimmed_source_still_reports_the_full_recording(job: CopyRun) -> None:
+    job.resume(stages=["source"], start=None, end=None)
+    source = json.loads(job.delivery()["source.json"])
+    assert "Full recording retained" in source["issues"][0]["message"]
 
 
 if __name__ == "__main__":

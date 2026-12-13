@@ -13,6 +13,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from musiccopy import workflow as app
@@ -506,6 +507,604 @@ class PipelineTests(unittest.TestCase):
                 app.write_json(manifest_path, manifest)
                 self.assertEqual(app.separation_stage(run, request)["status"], "completed")
                 self.assertEqual(worker.call_count, 2)
+
+
+def write_tone(path: Path, frequency: float, seconds: float = 1.0) -> None:
+    samples = np.arange(round(16000 * seconds)) / 16000
+    sf.write(path, 0.2 * np.sin(2 * np.pi * frequency * samples), 16000)
+
+
+class CopyRun:
+    def __init__(self, root: Path) -> None:
+        self.original = root / "tone.wav"
+        write_tone(self.original, 220)
+        self.run = app.initialize(
+            Namespace(
+                song="Tone",
+                input=str(self.original),
+                url=None,
+                start=0.0,
+                end=1.0,
+                models=None,
+                stages=["source", "score"],
+                parts=["guitar"],
+                formats=["mid"],
+                run_root=str(root),
+            )
+        )
+        self.inputs: dict[str, Path] = {}
+        self.states: list[dict] = []
+        self.fail = ""
+        self.bpm = 96
+        self.separations = 0
+
+    def resume(self, **changes: Any) -> dict:
+        self.inputs.clear()
+        self.states.clear()
+        request = self.run / "request.json"
+        if changes:
+            app.write_json(request, app.read_json(request) | changes)
+        return app.execute(self.run)
+
+    def delivery(self) -> dict[str, bytes]:
+        import hashlib
+
+        with ZipFile(self.run / "delivery.zip") as archive:
+            names = archive.namelist()
+            assert len(names) == len(set(names))
+            assert archive.testzip() is None
+            index = json.loads(archive.read("delivery-manifest.json"))
+            assert index == app.read_json(self.run / "delivery-manifest.json")
+            files = {name: archive.read(name) for name in names if name != "delivery-manifest.json"}
+        assert index["artifacts"] == {
+            name: hashlib.sha256(payload).hexdigest() for name, payload in files.items()
+        }
+        return files
+
+    def command(self, args: list[str], log: Path) -> None:
+        self.states.append(app.read_json(self.run / "workflow.json"))
+        if self.fail and self.fail in args:
+            raise RuntimeError(f"{self.fail} failed")
+        if "yt_dlp" in args:
+            template = args[args.index("--output") + 1]
+            write_tone(Path(template.replace("%(ext)s", "wav")), 220)
+            return
+        if "-i" in args:
+            data, rate = sf.read(args[args.index("-i") + 1])
+            start = round(float(args[args.index("-ss") + 1]) * rate) if "-ss" in args else 0
+            size = round(float(args[args.index("-t") + 1]) * rate) if "-t" in args else len(data)
+            sf.write(args[-1], data[start : start + size], rate)
+            return
+        source = Path(args[args.index("--input") + 1])
+        target = Path(args[args.index("--output") + 1])
+        if "features" in args:
+            section = {"start_seconds": 0, "rms": 0.12, "spectral_centroid_hz": 440}
+            app.write_json(
+                target,
+                {
+                    "estimated_bpm": self.bpm,
+                    "duration_seconds": sf.info(source).duration,
+                    "sections": [section],
+                },
+            )
+        elif "transcribe" in args:
+            part = args[args.index("--part") + 1]
+            self.inputs[part] = source
+            pitches = {"guitar": [64], "keyboard": [48, 60], "bass": [36]}[part]
+            notes = [{"pitch": p, "start_seconds": 0, "end_seconds": 0.25} for p in pitches]
+            app.write_json(target, {"notes": notes})
+        elif "engrave" in args:
+            manifest = app.read_json(source / "score-manifest.json")
+            for name in manifest["formats"]:
+                if name != self.fail:
+                    (source / app.SCORE_FORMATS[name]).write_text(f"{manifest['part']} {name}")
+        elif "local_separate" in args:
+            self.separations += 1
+            self.separate(source, target, args[args.index("--targets") + 1 :])
+        else:
+            pytest.fail(f"Unexpected worker for {log.name}")
+
+    def separate(self, source: Path, folder: Path, targets: list[str]) -> None:
+        from stem_separation.separation_model_worker import model_sha256
+
+        folder.mkdir(parents=True)
+        model = fixture_model()
+        stems = []
+        for i, name in enumerate(targets):
+            item: dict[str, Any] = {"name": name, "duration_seconds": 1}
+            for ext in ("flac", "mp3"):
+                path = folder / f"{name}.{ext}"
+                write_tone(path, 110 * (i + 1))
+                item[ext] = str(path)
+                item[ext + "_sha256"] = app.file_hash(path)
+            stems.append(item)
+        app.write_json(
+            folder / "manifest.json",
+            {
+                "input_sha256": app.file_hash(source),
+                "model_sha256": model_sha256(model),
+                "targets": targets,
+                "status": "completed",
+                "stems": stems,
+            },
+        )
+
+
+def fixture_model() -> dict:
+    models = app.read_models(app.ROOT / "config/separation-models.json")
+    return next(item for item in models if item["id"] == "bs-roformer-sw-fixed-installed")
+
+
+@pytest.fixture
+def job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> CopyRun:
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.setenv("MCOPY_CONFIG", str(app.ROOT / "config.json"))
+    copy = CopyRun(tmp_path)
+    monkeypatch.setattr(app, "command", copy.command)
+    return copy
+
+
+@pytest.fixture
+def separated(job: CopyRun, tmp_path: Path) -> CopyRun:
+    model = fixture_model()
+    assets = [model["config"], model["checkpoint"], *(a["path"] for a in model["assets"])]
+    for path in [tmp_path / "environments/msst/bin/python", *map(Path, assets)]:
+        assert path.resolve().is_relative_to(tmp_path.resolve())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"synthetic")
+    job.resume(stages=["source", "separation", "score"], parts=["keyboard"])
+    return job
+
+
+def test_keyboard_uses_piano_and_auxiliary_bass_but_only_delivers_requested_score(
+    separated: CopyRun,
+) -> None:
+    job = separated
+    assert job.resume()["stages"]["separation"]["status"] == "completed"
+    assert job.separations == 1
+    assert {key: path.name for key, path in job.inputs.items()} == {
+        "keyboard": "piano.flac",
+        "bass": "bass.flac",
+    }
+    files = job.delivery()
+    review = json.loads(files["review.json"])
+    prefix = f"scores/keyboard/{review['revision']}"
+    assert set(review["parts"]) == {"keyboard"}
+    assert review["parts"]["keyboard"]["retained_events"] == 1
+    section = json.loads(files[f"{prefix}/section-0000.json"])
+    assert [event["pitches"] for event in section["events"]] == [[60]]
+    assert set(files) == {
+        "source.json",
+        "separation.json",
+        "review.json",
+        f"{prefix}/guide.mid",
+        f"{prefix}/score-manifest.json",
+        f"{prefix}/section-0000.json",
+        *(str(path.with_suffix(".mp3").relative_to(job.run)) for path in job.inputs.values()),
+    }
+
+
+def test_stem_override_replaces_only_requested_input(separated: CopyRun, tmp_path: Path) -> None:
+    supplied = tmp_path / "keys.flac"
+    write_tone(supplied, 262)
+    bass = separated.inputs["bass"]
+    separated.resume(stems={"keyboard": str(supplied)})
+    assert separated.inputs == {"keyboard": supplied, "bass": bass}
+    part = json.loads(separated.delivery()["review.json"])["parts"]["keyboard"]
+    assert part["input_kind"] == "stem"
+    assert part["input_sha256"] == app.file_hash(supplied)
+
+
+@pytest.mark.parametrize("fault", ["digest", "duration"])
+def test_failed_separation_retry_preserves_only_valid_stems(separated: CopyRun, fault: str) -> None:
+    job = separated
+    piano = job.inputs["keyboard"]
+    kept = piano.with_suffix(".mp3")
+    snapshot = (piano.read_bytes(), kept.read_bytes())
+    if fault == "digest":
+        write_tone(job.inputs["bass"], 440)
+    else:
+        path = piano.parent / "manifest.json"
+        manifest = app.read_json(path)
+        next(stem for stem in manifest["stems"] if stem["name"] == "bass")["duration_seconds"] = 2
+        app.write_json(path, manifest)
+    job.fail = "local_separate"
+    state = job.resume()
+    assert state["status"] == state["stages"]["separation"]["status"] == "partial"
+    files = job.delivery()
+    model = json.loads(files["separation.json"])["models"]["guitar-bsroformer"]
+    assert model["status"] == "partial" and model["error"] == "local_separate failed"
+    assert [s["name"] for s in model["stems"]] == ["piano"]
+    assert [name for name in files if name.endswith(".mp3")] == [str(kept.relative_to(job.run))]
+    assert (piano.read_bytes(), files[str(kept.relative_to(job.run))]) == snapshot
+    assert job.inputs == {"keyboard": piano, "bass": job.run / "source/input.flac"}
+
+
+def test_missing_model_and_unsupported_vocals_never_report_completion(job: CopyRun) -> None:
+    state = job.resume(stages=["source", "separation", "score"], parts=["vocals"])
+    assert state["status"] == "partial"
+    assert state["stages"]["score"]["status"] == "blocked"
+    files = job.delivery()
+    assert set(files) == {"source.json", "separation.json", "review.json"}
+    assert (
+        json.loads(files["separation.json"])["models"]["guitar-bsroformer"]["status"] == "blocked"
+    )
+    assert json.loads(files["review.json"])["issues"][0]["part"] == "vocals"
+    assert not job.inputs
+
+
+def test_input_replacement_invalidates_prepared_source_stems_features_and_delivery(
+    separated: CopyRun,
+) -> None:
+    job = separated
+    job.resume(stages=list(app.STAGES))
+    before = job.delivery()
+    old_review = json.loads(before["review.json"])
+    old_stems = list(job.inputs.values())
+    write_tone(job.original, 523)
+    state = job.resume(stages=["source", "score", "effects"])
+    assert state["stages"]["effects"]["status"] == "blocked"
+    files = job.delivery()
+    current = json.loads(files["review.json"])
+    assert current["revision"] != old_review["revision"]
+    assert current["source_sha256"] != old_review["source_sha256"]
+    assert current["timeline"]["bpm"] == 120
+    assert current["parts"]["keyboard"]["input_kind"] == "full_mix"
+    assert set(job.inputs.values()) == {job.run / "source/input.flac"}
+    assert set(files) & set(before) == {"source.json", "review.json"}
+    assert all(path.is_file() for path in old_stems)
+    assert all(Path(path).is_file() for path in old_review["artifacts"])
+
+
+def test_changed_tempo_and_format_publish_new_revision_then_skip_score(job: CopyRun) -> None:
+    stages = ["source", "analysis", "score", "effects"]
+    job.resume(stages=stages)
+    first = json.loads(job.delivery()["review.json"])
+    job.bpm = 110
+    job.resume()
+    files = job.delivery()
+    second = json.loads(files["review.json"])
+    effects = json.loads(files["effects.json"])
+    assert first["revision"] != second["revision"] == effects["score_revision"]
+    assert effects["timeline"]["bpm"] == 110
+    assert effects["sections"][0]["end_seconds"] == 1
+    job.resume(formats=["musicxml"])
+    files = job.delivery()
+    third = json.loads(files["review.json"])
+    assert third["revision"] != second["revision"]
+    assert [
+        name for name in files if name.startswith("scores/") and not name.endswith(".json")
+    ] == [f"scores/guitar/{third['revision']}/score.musicxml"]
+    job.resume(stages=["source", "effects"])
+    files = job.delivery()
+    assert set(files) == {"source.json", "effects.json"}
+    assert json.loads(files["effects.json"])["score_revision"] is None
+
+
+def test_incomplete_new_render_does_not_borrow_prior_files(job: CopyRun) -> None:
+    job.resume()
+    old = Path(json.loads(job.delivery()["review.json"])["artifacts"][0])
+    saved = old.read_bytes()
+    job.fail = "musicxml"
+    state = job.resume(formats=["mid", "musicxml"])
+    assert state["stages"]["score"]["status"] == "blocked"
+    files = job.delivery()
+    assert set(files) == {"source.json", "review.json"}
+    assert "outputs missing" in json.loads(files["review.json"])["issues"][0]["message"]
+    assert old.read_bytes() == saved
+
+
+def test_bad_explicit_stem_duration_blocks_only_that_part(job: CopyRun, tmp_path: Path) -> None:
+    short = tmp_path / "short.flac"
+    write_tone(short, 440, 0.3)
+    state = job.resume(parts=["guitar", "bass"], stems={"guitar": str(short)})
+    assert state["stages"]["score"]["status"] == "partial"
+    review = json.loads(job.delivery()["review.json"])
+    assert list(review["parts"]) == ["bass"]
+    assert "duration" in review["issues"][0]["message"]
+    assert set(job.inputs) == {"bass"}
+
+
+def test_stem_changed_during_transcription_cannot_supply_a_score(job: CopyRun) -> None:
+    stem = job.original.with_suffix(".flac")
+    write_tone(stem, 110)
+
+    def change_stem(args: list[str], log: Path) -> None:
+        job.command(args, log)
+        if "transcribe" in args:
+            write_tone(stem, 330)
+
+    with patch.object(app, "command", side_effect=change_stem):
+        state = job.resume(stems={"guitar": str(stem)})
+    assert state["stages"]["score"]["status"] == "blocked"
+    review = json.loads(job.delivery()["review.json"])
+    assert not review["artifacts"] and "input changed" in review["issues"][0]["message"]
+
+
+def test_crop_change_replaces_source_but_interrupted_prepare_keeps_last_flac(job: CopyRun) -> None:
+    job.resume(stages=["source"])
+    old = json.loads(job.delivery()["source.json"])
+    job.resume(start=0.25, end=0.75)
+    current = json.loads(job.delivery()["source.json"])
+    assert old["sha256"] != current["sha256"] and current["audio"]["duration_seconds"] == 0.5
+
+    def interrupt(args: list[str], log: Path) -> None:
+        job.command(args, log)
+        write_tone(job.original, 555)
+
+    with patch.object(app, "command", side_effect=interrupt):
+        state = job.resume(start=0.1)
+    assert state["stages"]["source"]["status"] == "blocked"
+    assert app.file_hash(Path(current["file"])) == current["sha256"]
+    assert not job.delivery()
+
+
+def test_unverified_url_source_reuses_download_on_recrop(job: CopyRun) -> None:
+    url = "https://youtu.be/synthetic"
+    job.resume(stages=["source"], input=None, url=url, start=None, end=None)
+    first = json.loads(job.delivery()["source.json"])
+    assert first["status"] == "partial" and not first["boundary_verified"]
+    job.fail = "yt_dlp"
+    state = job.resume(start=0.1, end=0.9)
+    assert state["status"] == "completed"
+    source = json.loads(job.delivery()["source.json"])
+    assert source["original_sha256"] == first["original_sha256"]
+    assert source["sha256"] != first["sha256"]
+
+
+def test_packaging_failure_preserves_prior_verified_archive(job: CopyRun) -> None:
+    job.resume()
+    saved = (job.run / "delivery.zip").read_bytes()
+    index = app.read_json(job.run / "delivery-manifest.json")["artifacts"]
+    (job.run / "review.json").write_text("{}")
+    with pytest.raises(app.Blocked, match="changed after stage validation"):
+        app.package(job.run, index)
+    assert (job.run / "delivery.zip").read_bytes() == saved
+    assert json.loads(job.delivery()["review.json"])["artifacts"]
+
+
+def test_reduction_handles_duplicates_last_grid_and_unplayable_notes() -> None:
+    def note(pitch: int, start: float, end: float) -> dict:
+        return {"pitch": pitch, "start_seconds": start, "end_seconds": end}
+
+    notes = [
+        note(64, 0, 0.1),
+        note(64, 0.001, 0.25),
+        note(11, 0.5, 0.7),
+        note(65, 0.999, 1.2),
+        note(68, 1.0, 1.1),
+    ]
+    events, edits = app.reduce_notes("guitar", notes, [], 120, 1)
+    assert [e["pitches"] for e in events] == [[64], [65]]
+    assert events[0]["duration_beats"] == 0.5
+    assert events[-1]["start_beat"] + events[-1]["duration_beats"] == 2
+    for reason in ("duplicate attack", "below standard tuning", "out-of-bounds"):
+        assert any(reason in edit for edit in edits)
+    assert not app.score_evidence_errors(arrangement(events=events, bpm=120), "guitar", notes, 1)
+
+
+def test_playability_rejects_invalid_tab_timing_pitch_and_recording_boundary() -> None:
+    score = arrangement()
+    score.events[0].strings = [0]
+    score.events[0].start_beat = -1
+    score.events[0].pitches = [130, 47]
+    errors = app.score_errors(score)
+    for reason in ("invalid string", "missing TAB", "invalid timing", "invalid MIDI"):
+        assert any(reason in error for error in errors)
+    assert "Invalid tempo or meter" in app.score_errors(arrangement(bpm=0))
+    assert "No playable" in app.score_errors(arrangement(events=[]))[0]
+    errors = app.score_evidence_errors(arrangement(), "guitar", [], 0.1)
+    assert "Event crosses the recording boundary" in errors
+
+
+def test_no_playable_candidates_block_score_without_engraving(job: CopyRun) -> None:
+    def silent(args: list[str], log: Path) -> None:
+        if "transcribe" in args:
+            app.write_json(Path(args[args.index("--output") + 1]), {"notes": []})
+        elif "engrave" in args:
+            pytest.fail("No playable evidence to engrave")
+        else:
+            job.command(args, log)
+
+    with patch.object(app, "command", side_effect=silent):
+        state = job.resume()
+    assert state["stages"]["score"]["status"] == "blocked"
+    files = job.delivery()
+    assert set(files) == {"source.json", "review.json"}
+    assert "No playable" in json.loads(files["review.json"])["issues"][0]["message"]
+
+
+def test_competing_resume_does_not_overwrite_workflow_or_archive(job: CopyRun) -> None:
+    job.resume(stages=["source"])
+    status = job.run / "workflow.json"
+    archive = job.run / "delivery.zip"
+    before = (status.read_bytes(), archive.read_bytes())
+    with app.run_lock(job.run), pytest.raises(app.Blocked, match="Another worker"):
+        app.execute(job.run)
+    assert (status.read_bytes(), archive.read_bytes()) == before
+
+
+def test_source_crop_has_same_identity_without_optional_timeline_package(job: CopyRun) -> None:
+    job.resume(stages=["source"], start=0.1, end=0.5)
+    expected = json.loads(job.delivery()["source.json"])
+    job.resume(end=0.7)
+    with patch.object(app, "find_spec", return_value=None):
+        job.resume(end=0.5)
+    assert json.loads(job.delivery()["source.json"]) == expected
+
+
+@pytest.mark.parametrize("url", [None, "https://example.invalid/unsupported"])
+def test_unavailable_input_blocks_before_worker_start(job: CopyRun, url: str | None) -> None:
+    state = job.resume(stages=["source"], input=None, url=url)
+    assert state["stages"]["source"]["status"] == "blocked"
+    assert not job.states and not job.delivery()
+
+
+def test_cli_rejects_conflicting_references_and_duplicate_stem_labels(tmp_path: Path) -> None:
+    start = ["music_copy.py", "run", "Tone", "--run-root", str(tmp_path)]
+    for flags, message in [
+        (["--input", "tone.wav", "--url", "https://youtu.be/synthetic"], "one reference"),
+        (["--stem", "bass=a.flac", "--stem", "bass=b.flac"], "one --stem"),
+    ]:
+        with patch("sys.argv", start + flags), pytest.raises(ValueError, match=message):
+            app.main()
+    assert not list(tmp_path.iterdir())
+
+
+def test_unplayable_two_note_grip_keeps_one_pitch_with_omission_evidence() -> None:
+    notes = [{"pitch": pitch, "start_seconds": 0, "end_seconds": 1} for pitch in (40, 41)]
+    events, changes = app.reduce_notes("guitar", notes, [], 120, 1)
+    assert len(events) == len(changes) == 1
+    assert "omitted" in changes[0]
+    assert not app.score_evidence_errors(arrangement(events=events, bpm=120), "guitar", notes, 1)
+
+
+def test_runtime_preserves_arguments_and_launches_only_configured_interpreter(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from musiccopy import runtime
+
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.delenv("MCOPY_PYTHON", raising=False)
+    with pytest.raises(FileNotFoundError, match="MCOPY_PYTHON"):
+        runtime.launch("copy", ["doctor"])
+    monkeypatch.setenv("MCOPY_PYTHON", sys.executable)
+    args = ["status", "0123456789", "--run-root", str(tmp_path / "test runs")]
+    with patch.object(runtime.subprocess, "call", return_value=7) as call:
+        assert runtime.launch("copy", args) == 7
+        call.assert_called_once_with([sys.executable, str(app.ROOT / "music_copy.py"), *args])
+        call.reset_mock()
+        assert runtime.launch("separation", ["check"]) == 7
+        argv = call.call_args.args[0]
+        assert argv[:2] == [sys.executable, "-I"] and argv[-2:] == [
+            "separation_orchestrator",
+            "check",
+        ]
+
+
+def test_cli_background_worker_and_status_use_same_run_root(tmp_path: Path) -> None:
+    import os
+
+    args = [
+        "music_copy.py",
+        "run",
+        "Synthetic",
+        "--run-root",
+        str(tmp_path),
+        "--background",
+        "--parts",
+        "guitar",
+        "guitar",
+        "--formats",
+        "mid",
+        "mid",
+        "--stem",
+        "guitar=tone.flac",
+    ]
+    out = StringIO()
+    with (
+        patch("sys.argv", args),
+        patch.object(app.subprocess, "Popen") as worker,
+        redirect_stdout(out),
+    ):
+        worker.return_value.pid = 123
+        app.main()
+    result = json.loads(out.getvalue())
+    run = Path(result["path"])
+    assert run.parent == tmp_path and result["pid"] == 123
+    assert worker.call_args.args[0][-4:] == ["worker", run.name, "--run-root", str(tmp_path)]
+    request = app.read_json(run / "request.json")
+    assert request["parts"] == ["guitar"] and request["formats"] == ["mid"]
+    assert request["stems"] == {"guitar": str(Path("tone.flac").resolve())}
+    status = subprocess.run(
+        [sys.executable, "-m", "studio", "copy", "status", run.name, "--run-root", str(tmp_path)],
+        env={**os.environ, "MCOPY_PYTHON": sys.executable},
+        cwd=app.ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(status.stdout) == app.read_json(run / "workflow.json")
+
+
+def test_failed_rerender_never_publishes_a_truncated_cached_score(job: CopyRun) -> None:
+    job.resume()
+    files = job.delivery()
+    name = next(name for name in files if name.endswith(".mid"))
+    (job.run / name).write_bytes(files[name][:1])
+    job.fail = "engrave"
+    job.resume()
+    assert job.delivery().get(name) in (None, files[name])
+
+
+def test_kept_score_retains_its_verified_part_evidence(job: CopyRun) -> None:
+    job.resume()
+    before = json.loads(job.delivery()["review.json"])
+    job.fail = "engrave"
+    job.resume()
+    after = json.loads(job.delivery()["review.json"])
+    expected = before["parts"]["guitar"]
+    kept = after["parts"].get("guitar", {})
+    for key in ("input_sha256", "input_kind", "tuning", "omissions"):
+        assert kept.get(key) == expected[key]
+
+
+def test_effects_cannot_claim_a_failed_score_revision(job: CopyRun) -> None:
+    job.resume(stages=["source", "analysis", "score", "effects"])
+    (job.run / "review.tmp").mkdir()
+    job.resume(parts=["bass"])
+    files = job.delivery()
+    effects = json.loads(files["effects.json"])
+    delivered = json.loads(files.get("review.json", b"{}"))
+    assert effects["score_revision"] == delivered.get("revision")
+    assert effects["timeline"] == delivered.get("timeline")
+
+
+def test_effects_drop_a_stale_score_after_same_request_failure(job: CopyRun) -> None:
+    job.resume(stages=["source", "analysis", "score", "effects"])
+    (job.run / "review.tmp").mkdir()
+    job.resume()
+    files = job.delivery()
+    effects = json.loads(files["effects.json"])
+    assert "review.json" not in files and effects["score_revision"] is None
+
+
+def test_unreadable_previous_review_does_not_block_score(job: CopyRun) -> None:
+    job.resume(stages=["source", "analysis", "score"])
+    (job.run / "review.json").write_text("{")
+    (job.run / "delivery-manifest.json").write_text("[")
+    job.resume()
+    assert json.loads(job.delivery()["review.json"])["parts"]
+
+
+def test_successful_resume_clears_obsolete_delivery_error(job: CopyRun) -> None:
+    output = job.run / "delivery.zip"
+    output.mkdir()
+    job.resume(stages=["source"])
+    output.rename(job.run / "parked")
+    state = job.resume()
+    assert state["status"] == "completed" and not state.get("delivery_error")
+
+
+def test_running_resume_does_not_report_completion_from_previous_attempt(job: CopyRun) -> None:
+    job.resume(stages=["source"])
+    write_tone(job.original, 330)
+    job.resume()
+    active = job.states[-1]
+    assert active["status"] != "completed" and not active.get("finished_at")
+
+
+def test_unverified_partial_crop_does_not_claim_the_full_recording(job: CopyRun) -> None:
+    job.resume(stages=["source"], start=0.25, end=None)
+    source = json.loads(job.delivery()["source.json"])
+    assert "Full recording retained" not in source["issues"][0]["message"]
+
+
+def test_untrimmed_source_still_reports_the_full_recording(job: CopyRun) -> None:
+    job.resume(stages=["source"], start=None, end=None)
+    source = json.loads(job.delivery()["source.json"])
+    assert "Full recording retained" in source["issues"][0]["message"]
 
 
 if __name__ == "__main__":

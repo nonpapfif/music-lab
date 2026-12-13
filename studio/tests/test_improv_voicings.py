@@ -297,3 +297,105 @@ def test_no_played_grip_from_silence_bass_alone_or_unsourced_fingering() -> None
     for symbol, notes in [("C", []), ("C", [48, 60]), ("C/F#", [48, 52, 55])]:
         assert played_rows(symbol, notes) == []
         assert played_source(symbol, notes) == "none"
+
+
+@pytest.mark.parametrize(
+    ("symbol", "shape"),
+    [
+        ("GM7/A", "x00002"),
+        ("A/B", "x22220"),
+        ("Em7/A", "x00000"),
+        ("Ebm7/Ab", "411122"),
+        ("Comit3", "x3x01x"),
+        ("Dbomit3", "x4x12x"),
+        ("Fm", "xx3114"),
+        ("Fm7", "131114"),
+    ],
+)
+def test_documented_open_and_closed_options_preserve_all_requested_notes(
+    symbol: str, shape: str, origins: Origins
+) -> None:
+    chord = need(symbol)
+    frets = tuple(None if x == "x" else int(x) for x in shape)
+    assert frets in origins
+    assert ("top", frets) in grip_kinds(symbol, "C")
+    assert min(midi(frets)) % 12 == chord.bass
+    assert {n % 12 for n in midi(frets)} == chord.pcs | {chord.bass}
+
+
+def test_browser_plans_phrases_without_relaxing_slashes_or_played() -> None:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Need Node to exercise the browser's guitar selector")
+    symbols = [
+        "N.C.",
+        "B/F#",
+        "GM7/A",
+        "A/B",
+        "N.C.",
+        "B/F#",
+        "N.C.",
+        "Em7/A",
+        "N.C.",
+        "Abm",
+        "Gm",
+        "Am",
+        "N.C.",
+        "N.C.",
+        "C#m7",
+        "D#7",
+        "N.C.",
+    ]
+    chart = []
+    for symbol in symbols:
+        rows = []
+        if symbol != "N.C.":
+            rows = grip_rows(symbol, "C") + played_rows(symbol, list(need(symbol).pcs))
+        chart.append({"symbol": symbol, "grips": rows})
+
+    # Use the shipped SQ assignment, parser and selectors with one fixed Position.
+    html = files("improv").joinpath("web", "index.html").read_text(encoding="utf-8")
+    script = (
+        html[html.index("const N=['C'") : html.index("const au=")]
+        + html[html.index("const mean=g=>") : html.index("const dia=")]
+        + """
+        const C=JSON.parse(require('fs').readFileSync(0,'utf8'));
+        const idx=()=>0,B=[],boxAt=()=>0,BOX=[{lo:0,hi:3}],FAM=['top'];
+        function run(f) {fam=f;let SQ;const P=false;
+        """
+        + html[html.index("let p;SQ=P?") : html.index("UQ=C.map")]
+        + """
+        return SQ}
+        let fam;
+        console.log(JSON.stringify([run(null),run('played'),run('top'),run(null)]));
+        """
+    )
+    result = subprocess.run(
+        [node, "-e", script], input=json.dumps(chart), capture_output=True, text=True, check=True
+    )
+    auto, played, manual, again = json.loads(result.stdout)
+    assert auto == again
+    for i, symbol in enumerate(symbols):
+        if symbol == "N.C.":
+            assert auto[i] is played[i] is manual[i] is None
+            continue
+        chord = need(symbol)
+        for selected in (auto[i], played[i], manual[i]):
+            assert selected in chart[i]["grips"]
+            notes = midi(checked_frets(selected))
+            if selected["family"] in {"played", "top"} or "/" in symbol:
+                assert min(notes) % 12 == chord.bass
+            else:
+                assert {n % 12 for n in notes} == chord.pcs
+        assert played[i]["family"] == "played"
+        assert manual[i]["family"] == "top"
+        assert auto[i]["family"] != "played"
+
+    # Look ahead to avoid a 15-semitone leap, but never carry that choice across N.C.
+    assert max(midi(auto[1]["frets"])) == max(midi(auto[2]["frets"])) == 66
+    assert max(midi(auto[5]["frets"])) == max(midi(manual[1]["frets"])) == 51
+    assert auto[7]["frets"] == [None, 0, 0, 0, 0, 0]
+    assert min(midi(auto[10]["frets"])) % 12 != need("Gm").root

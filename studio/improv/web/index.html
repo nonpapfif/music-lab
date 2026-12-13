@@ -333,8 +333,56 @@ const mean=g=>{const f=g.frets.filter(x=>x>0);return f.length?f.reduce((a,b)=>a+
  rank=(c,bx,prev)=>c.grips.map(g=>[g,Math.round(Math.abs(mean(g)-(bx.lo+bx.hi)/2)),vl(g,prev)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]),
  boxOf=j=>BOX[boxAt(idx(B,C[j].start+1e-6))],
  best=rk=>FAM.map(f=>rk.find(g=>g.family==f)).filter(Boolean),tn=g=>Math.max(...g.frets.map((f,s)=>f==null?-1:OPEN[s]+f)),
- auto=(c,bx,p,f='top')=>{const t=c.grips.filter(g=>g.family==f),mid=(bx.lo+bx.hi)/2,d=g=>Math.round(Math.abs(mean(g)-mid));if(!t.length)return;let L=t.filter(g=>g.frets.every(f=>!f||f>=bx.lo&&f<=bx.hi));if(!L.length){const m=Math.min(...t.map(d));L=t.filter(g=>d(g)==m)}const PN={ct:0,sh3:3,ten:1.5,dbl:2.5,thin:1.5};return L.map(g=>[g,(p?Math.abs(tn(g)-tn(p))+.3*vl(g,p):d(g))+(PN[g.kind]??0),d(g)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2])[0][0]},
+ PN={ct:0,sh3:3,ten:1.5,dbl:2.5,thin:1.5},
+ auto=(c,bx,p,f='top')=>{const t=c.grips.filter(g=>g.family==f),mid=(bx.lo+bx.hi)/2,d=g=>Math.round(Math.abs(mean(g)-mid));if(!t.length)return;let L=t.filter(g=>g.frets.every(f=>!f||f>=bx.lo&&f<=bx.hi));if(!L.length){const m=Math.min(...t.map(d));L=t.filter(g=>d(g)==m)}return L.map(g=>[g,(p?Math.abs(tn(g)-tn(p))+.3*vl(g,p):d(g))+(PN[g.kind]??0),d(g)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2])[0][0]},
  pick=(c,bx,p)=>{const rk=rank(c,bx,p);return fam=='played'?auto(c,bx,p,fam)||auto(c,bx,p)||rk[0]:fam?best(rk).find(g=>g.family==fam)||rk[0]:auto(c,bx,p)||rk[0]};
+// Auto may use a complete inversion, but never reinterpret a slash bass or
+// borrow a Played fragment. The latter already has its own pitch-match tier.
+function guitarPool(c,bx){
+ const played=fam=='played'&&c.grips.some(g=>g.family=='played');
+ const chord=!played&&!c.symbol.includes('/')?parse(c.symbol):null;
+ const pool=c.grips.filter(g=>{
+  if(played)return g.family=='played';
+  if(g.family=='top')return true;
+  if(!chord||g.family=='played')return false;
+  const notes=g.frets.flatMap((f,s)=>f==null?[]:[OPEN[s]+f]),pcs=new Set(notes.map(n=>n%12));
+  return Math.min(...notes)%12!=chord.root&&pcs.size==chord.pcs.size&&[...pcs].every(n=>chord.pcs.has(n))
+ });
+ if(!pool.length&&c.grips.length)pool.push(rank(c,bx)[0]); // old maps without a top
+ const {lo,hi}=bx,mid=(lo+hi)/2;
+ const rows=pool.map(g=>{
+  const gap=Math.max(0,...g.frets.filter(f=>f>0).map(f=>Math.max(lo-f,f-hi)));
+  const penalty=g.family=='top'||g.family=='played'?(PN[g.kind]??0)/2:2;
+  return {g,gap,top:tn(g),cost:20*((gap?10+gap:0)+penalty)+5*Math.round(Math.abs(mean(g)-mid))}
+ });
+ // At most one fret beyond the closest available reach, at a steep cost.
+ const limit=Math.min(...rows.map(r=>r.gap))+1;
+ return rows.filter(r=>r.gap<=limit)
+}
+// Optimize whole phrases instead of committing to the first locally good top.
+// Integer twentieths keep ties stable: 1 per semitone, .3 per common-string fret.
+function gseq(){
+ const out=Array(C.length).fill(undefined);
+ let paths=[];
+ for(let j=0;j<=C.length;j++){
+  const rows=j<C.length?guitarPool(C[j],boxOf(j)):[];
+  if(!rows.length){ // N.C. or end: trace back the phrase and reset
+   let end=paths.reduce((a,b)=>!a||b.cost<a.cost?b:a,null);
+   for(let k=j;end;end=end.prev)out[--k]=end.g;
+   paths=[];
+   continue
+  }
+  paths=rows.map(({g,top,cost})=>{
+   let prev=null,best=Infinity;
+   for(const p of paths){
+    const step=p.cost+20*Math.abs(top-p.top)+6*vl(g,p.g);
+    if(step<best){best=step;prev=p}
+   }
+   return {g,top,prev,cost:cost+(prev?best:0)}
+  })
+ }
+ return out
+}
 const dia=g=>INS=='p'?pk(g):gd(g);function gd(g){if(!g)return'';const pl=g.frets.filter(f=>f>0),lo=pl.length?Math.min(...pl):1,b=lo>2||Math.max(...pl)>4?lo:1,rows=Math.max(4,...pl.map(f=>f-b+1)),dy=52/rows;let h=`<svg viewBox="0 0 64 74">`;
  for(let r=0;r<=rows;r++)h+=`<line x1="10" x2="50" y1="${18+r*dy}" y2="${18+r*dy}" stroke="#8b867f" stroke-width="${r||b>1?1:3}" opacity=".7"/>`;
  g.frets.forEach((f,k)=>{const x=10+k*8;h+=`<line x1="${x}" x2="${x}" y1="18" y2="70" stroke="#c9c2b6" stroke-width="1" opacity=".6"/>`;
@@ -388,7 +436,7 @@ function draw(){const nw=now(),t=vt(nw);lkstep(t,nw);const i=idx(C,t),c=C[i],nx=
  loopStep()}
 const cv=id=>{const w=matchMedia('(max-width:700px),(max-height:500px)').matches?900:1300;$(id).setAttribute('viewBox',`0 0 ${w} ${56+24*(I.n-1)}`);return w},pan=(p,bk,bx)=>{const w=$(p+'neck').viewBox.baseVal.width;chg(p+'nb',bk+$('app').dataset.md+w)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*((w-52)/I.f))*$(p+'neck').clientWidth/w-24)},cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==(detOn?level:0)))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
 function chords(i,bi,c,t){const P=INS=='p',b=B[bi],bd=barEnd(bi)-b.start,bpb=b.meter||METER,spb=bd/bpb,bt=Math.min(bpb-1,Math.floor((t-b.start)/spb)),k=[moveOn,fixed,ONB,fam,C.length,END,INS,LH].join(),kd=k+level;
- if(k!=SK){SK=k;let p;SQ=P?pseq():C.map((x,j)=>p=pick(x,boxOf(j),p));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>P?SQ[j]:pick(C[j],boxOf(j),null));
+ if(k!=SK){SK=k;let p;SQ=P?pseq():fam&&fam!='played'?C.map((x,j)=>p=pick(x,boxOf(j),p)):gseq();UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>P?SQ[j]:pick(C[j],boxOf(j),null));
   $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}" data-t="${x.start}"><span class="sy" style="--n:${x.symbol.length}">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
   $('all').innerHTML=UQ.map((j,n)=>`<div class="card" data-s="${C[j].symbol}" data-t="${C[j].start}"><span class="sy">${C[j].symbol}</span>${dia(AQ[n])}</div>`).join('');
   let g,h='';B.forEach((b,m)=>{if(b.section+b.pass!=g){h+=(g?'</div></div>':'')+`<div class="mr"><span class="lbl">${lab(b.section)} · ${b.pass}</span><div class="mb">`;g=b.section+b.pass}

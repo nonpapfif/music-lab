@@ -117,6 +117,15 @@ Played selects exact heard pitch classes first, then maximum overlap among shape
 using only the detected notes, chord tones and required bass. It never generates
 a fingering. The original detected MIDI notes remain in the map for piano.
 
+In the guitar chart, Auto and Played plan each uninterrupted phrase together;
+N.C. resets the path. Auto also considers sourced inversions of unslashed chords
+only when every requested pitch class sounds. It favors root bass. Played keeps
+its bass and pitch-match tier, falling back to Auto only when no Played grip is
+available. The planner weighs top-note motion and shared-string movement against
+Position: it can reach one fret beyond the closest available option to avoid a
+large leap. The individual family buttons, single-chord reference and detour
+picker keep their local ranking. Select Shell+top to stick to the chart bass.
+
 On this Mac, local assets are in the main checkout's Git-ignored `~/Projects/music/music-lab/studio/`
 directories.
 Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs

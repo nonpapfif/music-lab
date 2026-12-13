@@ -1,6 +1,7 @@
 """Instrument-specific voicing, fingering and skill adjustments."""
 
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass
 from math import isfinite
 
@@ -57,39 +58,45 @@ def fret_assignment(
     *,
     max_fret: int = 24,
     max_fingers: int | None = None,
+    near: int | None = None,
 ) -> list[list[int]] | None:
     """Return distinct string/fret pairs in pitch order."""
 
-    def place(
-        index: int, used: set[int], shape: list[list[int]], ceiling: int
-    ) -> list[list[int]] | None:
+    found: list[list[list[int]]] = []
+
+    def place(index: int, used: set[int], shape: list[list[int]]) -> None:
         if index == len(notes):
-            if max_fingers is not None and fretting_fingers(shape) > max_fingers:
-                return None
-            return shape
+            if max_fingers is None or fretting_fingers(shape) <= max_fingers:
+                found.append(shape)
+            return
         for string, open_note in enumerate(tuning):
             if fixed and notes[index] in fixed and fixed[notes[index]] != len(tuning) - string:
                 continue
             fret = notes[index] - open_note
-            if string in used or not 0 <= fret <= ceiling:
+            if string in used or not 0 <= fret <= max_fret:
                 continue
             frets = [f for _, f in shape if f] + ([fret] if fret else [])
             if frets and max(frets) - min(frets) > span:
                 continue
-            result = place(
-                index + 1, used | {string}, [*shape, [len(tuning) - string, fret]], ceiling
-            )
-            if result is not None:
-                return result
-        return None
+            place(index + 1, used | {string}, [*shape, [len(tuning) - string, fret]])
 
     if len(notes) > len(tuning):
         return None
-    for ceiling in range(max_fret + 1):
-        result = place(0, set(), [], ceiling)
-        if result is not None:
-            return result
-    return None
+    place(0, set(), [])
+
+    def key(shape: list[list[int]]) -> tuple[bool, int, int]:
+        frets = [f for _, f in shape if f] or [0]
+        top = max(f for _, f in shape) if shape else 0
+        if near is None:
+            return False, 0, top
+        return max(frets) - min(frets) > 2, abs(min(frets) - near), top
+
+    return min(found, key=key, default=None)
+
+
+def fretted_width(shape: list[list[int]]) -> int:
+    frets = [f for _, f in shape if f]
+    return max(frets) - min(frets) if frets else 0
 
 
 def hand_span(level: int) -> int:
@@ -438,3 +445,47 @@ def maintain_holds(rows: list[Record]) -> None:
                 row["changes"].append("held note rearticulated for a position change")
             last = positions
         previous[staff] = (bar, instrument, role, source, last)
+
+
+def free_cells(rows: list[Record]) -> Iterator[tuple[Record, list[int], Record]]:
+    staves = [
+        (row, part)
+        for row in rows
+        if row["status"] == "assigned"
+        for part in (row, row.get("cover_performance"), row.get("layer_performance"))
+        if part and part.get("cells") and part.get("technique")
+    ]
+    held = {
+        (row["player"], row["bar"]) for row, part in staves if (part["continuations"] or [[]])[0]
+    }
+    for row, part in staves:
+        holds = part["continuations"] or [[] for _ in part["cells"]]
+        tail = (row["player"], row["bar"] + 1) in held
+        for i, (cell, shape) in enumerate(zip(part["cells"], part["technique"])):
+            following = holds[i + 1] if i + 1 < len(holds) else tail
+            if cell and not holds[i] and not following:
+                yield row, cell, shape
+
+
+def tidy_shapes(rows: list[Record], setups: dict[tuple[str, int], InstrumentSetup]) -> None:
+    for row, cell, shape in list(free_cells(rows)):
+        if "hands" in shape:
+            if len(cell) <= MAX_HAND_NOTES and max(cell) - min(cell) <= hand_span(
+                row["player_level"]
+            ):
+                side = int(2 * sum(n >= 60 for n in cell) >= len(cell))
+                shape["hands"] = [[], sorted(cell)] if side else [sorted(cell), []]
+        elif row["instrument"] == "guitar" and fretted_width(shape.get("string_fret", [])) > 2:
+            setup = setups[row["player"], row["_setup_index"]]
+            frets = [f for _, f in shape["string_fret"] if f]
+            better = fret_assignment(
+                cell,
+                (40, 45, 50, 55, 59, 64),
+                3 if setup.level < 3 else 5,
+                max_fret=setup.max_fret,
+                max_fingers=4,
+                near=min(frets),
+            )
+            moved = [f for _, f in better or [] if f]
+            if better and fretted_width(better) <= 2 and abs(min(moved or [0]) - min(frets)) <= 4:
+                shape["string_fret"] = better

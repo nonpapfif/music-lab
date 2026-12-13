@@ -538,22 +538,29 @@ class PageData:
         self.items = [(k, label, box) for _, k, label, box in result]
 
 
-def band_layout(pages: list[PageData]) -> tuple[int, list[str]]:
+def fits(ns: list[str], bases: list[str]) -> bool:
+    return len(ns) == len(bases) and all(n == b or n not in bases for n, b in zip(ns, bases))
+
+
+def band_layout(pages: list[PageData]) -> tuple[int, list[str], list[str]]:
     sizes = Counter(len(ns) for d in pages for ns in d.names)
     if not sizes:
         raise ValueError("No band-score systems found")
     size = sizes.most_common(1)[0][0]
     names: list[str] = []
+    bases: list[str] = []
     for i in range(size):
         seen = Counter(ns[i] for d in pages for ns in d.names if len(ns) == size)
-        clean = [n for n, _ in seen.most_common() if n.isprintable() and "?" not in n]
-        name = clean[0] if clean else seen.most_common(1)[0][0]
+        common = [n for n, _ in seen.most_common()]
+        clean = [n for n in common if n.strip() and n.isprintable() and "?" not in n]
+        name = clean[0] if clean else ([n for n in common if n.strip()] or common)[0]
+        bases.append(name)
         unique, n = name, 1
         while unique in names:
             n += 1
             unique = f"{name} ({n})"
         names.append(unique)
-    return size, names
+    return size, names, bases
 
 
 def default_parts(names: list[str]) -> list[Part]:
@@ -591,7 +598,7 @@ def requested_parts(names: list[str], wanted: list[str]) -> list[Part]:
 
 
 def build_part(
-    src: pdfium.PdfDocument, pages: list[PageData], size: int, part: Part, title: str
+    src: pdfium.PdfDocument, pages: list[PageData], bases: list[str], part: Part, title: str
 ) -> tuple[pdfium.PdfDocument, int]:
     out = pdfium.PdfDocument.new()
     scratches: list[pdfium.PdfDocument] = []
@@ -603,7 +610,7 @@ def build_part(
     count = 0
     for data in pages:
         for k in range(data.systems):
-            if len(data.names[k]) != size:
+            if not fits(data.names[k], bases):
                 continue
             bands: list[tuple[set[int], list[Box]]] = []
             for label in ["header", *(f"G{i}" for i in part[1])]:
@@ -651,14 +658,14 @@ def parts(args: argparse.Namespace) -> None:
     title = args.title or args.pdf.stem
     src = pdfium.PdfDocument(args.pdf)
     pages = [PageData(src, n) for n in range(len(src))]
-    size, names = band_layout(pages)
+    _, names, bases = band_layout(pages)
     chosen = requested_parts(names, args.part) if args.part else default_parts(names)
     if not chosen:
         raise ValueError(f"No guitar, bass, keys or drums parts in: {', '.join(names)}")
     files = [slug(name).lower() for name, _ in chosen]
     if len(set(files)) != len(files):
         raise ValueError(f"Parts share an output file name: {', '.join(n for n, _ in chosen)}")
-    built = [(p, *build_part(src, pages, size, p, title)) for p in chosen]
+    built = [(p, *build_part(src, pages, bases, p, title)) for p in chosen]
     args.output.mkdir(parents=True, exist_ok=False)
     entries = []
     for (name, members), doc, systems_count in built:
@@ -686,7 +693,7 @@ def parts(args: argparse.Namespace) -> None:
                 {"page": d.number + 1, "system": k + 1, "groups": ns}
                 for d in pages
                 for k, ns in enumerate(d.names)
-                if len(ns) != size
+                if not fits(ns, bases)
             ],
             "review_status": "not_reviewed",
         },

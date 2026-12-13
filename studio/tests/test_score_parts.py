@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 import pypdfium2 as pdfium
 from pypdf import PdfReader
@@ -126,7 +127,8 @@ class ScorePartsTests(unittest.TestCase):
 
     def test_layout_names_stay_unique(self) -> None:
         page = argparse.Namespace(names=[["A", "A", "A"]], number=0, systems=1)
-        self.assertEqual(score_parts.band_layout([page]), (3, ["A", "A (2)", "A (3)"]))  # type: ignore[list-item]
+        found = score_parts.band_layout([page])  # type: ignore[list-item]
+        self.assertEqual(found, (3, ["A", "A (2)", "A (3)"], ["A", "A", "A"]))
 
     def test_system_bounds_reject_short_wide_and_interior_marks(self) -> None:
         boxes = [
@@ -205,6 +207,65 @@ class ScorePartsTests(unittest.TestCase):
             self.assertIn(dynamic, keys)
             self.assertNotIn(dynamic, guitar)
         self.assertNotIn("Footer", guitar + keys)
+
+    def system_pdf(self, pages: list[tuple[str, str]]) -> Path:
+        path = self.root / "systems.pdf"
+        canvas = Canvas(str(path), pagesize=(595, 842), invariant=1)
+        for number, labels in enumerate(pages, 1):
+            canvas.setFont("Helvetica", 8)
+            canvas.rect(60, 500, 0.5, 222, stroke=0, fill=1)
+            for label, y, cue in zip(labels, (722, 512), ("guitar", "bass")):
+                for i in range(5):
+                    canvas.rect(60, y - 3 * i - 0.3, 470, 0.3, stroke=0, fill=1)
+                canvas.drawRightString(55, y - 9, label)
+                canvas.drawString(180, y - 9, f"{cue}{number}")
+            canvas.showPage()
+        canvas.save()
+        return path
+
+    def run_parts(self, pdf: Path, part: list[str] | None = None) -> tuple[Path, dict[str, Any]]:
+        output = self.root / "out"
+        score_parts.parts(argparse.Namespace(pdf=pdf, output=output, part=part, title=None))
+        return output, json.loads((output / "manifest.json").read_bytes())
+
+    def page_text(self, path: Path) -> str:
+        return "".join(p.extract_text() for p in PdfReader(path).pages)
+
+    def test_labels_printed_only_on_the_first_page_name_every_system(self) -> None:
+        pdf = self.system_pdf([("Gt. I", "Ba."), ("", ""), ("", "")])
+        output, manifest = self.run_parts(pdf)
+        self.assertEqual(manifest["layout"], ["Gt. I", "Ba."])
+        self.assertEqual(
+            [(p["part"], p["systems"]) for p in manifest["parts"]], [("Gt. I", 3), ("Ba.", 3)]
+        )
+        self.assertEqual(manifest["skipped_systems"], [])
+        guitar = self.page_text(output / "GtI.pdf")
+        bass = self.page_text(output / "Ba.pdf")
+        for n in (1, 2, 3):
+            self.assertIn(f"guitar{n}", guitar)
+            self.assertNotIn(f"bass{n}", guitar)
+            self.assertIn(f"bass{n}", bass)
+
+    def test_system_with_swapped_labels_is_skipped(self) -> None:
+        pdf = self.system_pdf([("Gt. I", "Ba."), ("Gt. I", "Ba."), ("Ba.", "Gt. I")])
+        output, manifest = self.run_parts(pdf, ["Gt. I"])
+        guitar = self.page_text(output / "GtI.pdf")
+        self.assertIn("guitar1", guitar)
+        self.assertIn("guitar2", guitar)
+        self.assertNotIn("guitar3", guitar)
+        self.assertNotIn("bass", guitar)
+        self.assertEqual(manifest["parts"][0]["systems"], 2)
+        self.assertEqual(
+            manifest["skipped_systems"], [{"page": 3, "system": 1, "groups": ["Ba.", "Gt. I"]}]
+        )
+
+    def test_fuller_or_unread_labels_still_fit_the_layout(self) -> None:
+        bases = ["Gt. I", "Ba."]
+        fit = score_parts.fits
+        self.assertTrue(fit(["Electric Guitar", "?a."], bases))
+        self.assertTrue(fit(["", "Ba."], bases))
+        self.assertFalse(fit(["Ba.", "Gt. I"], bases))
+        self.assertFalse(fit(["Gt. I"], bases))
 
     def test_no_default_instrument_does_not_create_empty_output(self) -> None:
         pdf = self.form_pdf(("Vo.", "Cho."))

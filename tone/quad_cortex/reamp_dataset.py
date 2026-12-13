@@ -190,6 +190,9 @@ class ReampDataset:
                     if any(x.get("source_input_sha256") != source["sha256"]
                            for x in (capture, observed)):
                         raise ValueError("Input provenance mismatch")
+                    if observed.get("latency_frames", capture["latency_frames"]) != (
+                            capture["latency_frames"]):
+                        raise ValueError("Latency receipt mismatch")
             elif blocks or capture.get("readback_verified") is not False:
                 raise ValueError("Historical scenes cannot claim verified block parameters")
             row = Render(_text(item["id"]), kind, _text(item["input_id"]),

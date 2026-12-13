@@ -221,3 +221,29 @@ def test_competing_aliases_keep_identical_assignment_and_numbered_rests(label: s
         [phrase("line", f"{label}_2", "harmony", [[], [60], [], [60]])],
         share_layers=True,
     ) == {"keys": {0, 2}, "keys 2": {0, 2}}
+
+
+def refitted_bars(incoming: bool) -> tuple[Record, Record]:
+    held = [67] if incoming else [48]
+    chord = [48, 64, 79]
+    a = phrase("a", "keys", "harmony", [[], [], [], held if incoming else chord])
+    b = phrase("b", "keys", "harmony", [held, [], chord if incoming else [], []])
+    b.update(bar=2, continuations=[held, [], [], []])
+    first, second = arrange(passage(a, b), live_profile())
+    return first, second
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Refit discards the incoming G4 tie")
+def test_refitting_a_later_chord_does_not_reattack_a_held_key() -> None:
+    first, second = refitted_bars(incoming=True)
+    assert first["cells"][-1] == second["cells"][0] == [67]
+    assert first["technique"][-1] == second["technique"][0]
+    assert second["continuations"][0] == [67]
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="Refit leaves a stale outgoing C3 tie"
+)
+def test_refitted_chord_cannot_tie_a_note_that_no_longer_sounds() -> None:
+    first, second = refitted_bars(incoming=False)
+    assert set(second["continuations"][0]) <= set(first["cells"][-1])

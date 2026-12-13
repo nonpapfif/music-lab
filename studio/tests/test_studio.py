@@ -674,3 +674,176 @@ def test_backing_staff_and_practice_manifest_preserve_same_owner(tmp_path: Path)
         assert "staves" not in service.repo.state(job.key)["arrangements"][0]
     finally:
         service.jobs.close()
+
+
+def test_reviewed_sustain_edit_keeps_original_evidence_and_unedited_ties(tmp_path: Path) -> None:
+    from rearrange_studio.workflow import reviewed_source
+
+    cells = [[60], [60], [62], [62]]
+    line = {
+        "id": "piano",
+        "bar": 1,
+        "level": 1,
+        "cells": cells,
+        "continuations": [[], [60], [], [62]],
+        "cell_states": ["pitched"] * 4,
+    }
+    path = tmp_path / "source.json"
+    path.write_text(json.dumps({"tempo": 120, "phrases": [line]}))
+    original = path.read_bytes()
+    edit = {"id": "piano", "bar": 1, "cells": [[64, 67], [60], [62], [62]], "required": True}
+    state = {"source": path.name}
+    assert reviewed_source(tmp_path, state, [])["phrases"] == [line]
+    revised = reviewed_source(tmp_path, state, [edit, edit])
+    row = revised["phrases"][0]
+    assert row["original_cells"] == cells
+    assert row["musician_edited_steps"] == [0]
+    assert row["level"] == 2 and row["required"]
+    assert row["continuations"] == [[], [], [], [62]]
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("bar", True, "phrase ID and bar"),
+        ("id", "stale-take", "Unknown or incomplete"),
+        ("cells", [[60], [], [128], []], "valid MIDI"),
+        ("cells", [[60], [], [True], []], "valid MIDI"),
+        ("required", 1, "Required must be true or false"),
+    ],
+)
+def test_invalid_review_never_stages_a_variant(
+    tmp_path: Path, field: str, value: object, message: str
+) -> None:
+    from rearrange_studio.workflow import reviewed_source
+
+    path = tmp_path / "input.json"
+    phrase = {"bar": 1, "id": "take", "level": 1, "cells": [[60], [], [], []], "required": True}
+    path.write_text(json.dumps({"tempo": 100, "phrases": [phrase]}))
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match=message):
+        reviewed_source(tmp_path, {"source": path.name}, [{**phrase, field: value}])
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == original
+
+
+def test_analysis_midi_stays_bound_to_its_original_revision(tmp_path: Path) -> None:
+    from rearrange_studio.store import RunRepository
+
+    repo = RunRepository(tmp_path)
+    key, first, second = "1" * 32, "a" * 32, "b" * 32
+    folder, _ = repo.create("Piano revisions", key)
+    analyses = []
+    for revision in (first, second):
+        (folder / revision).mkdir()
+        (folder / revision / "keys.mid").write_bytes(b"MThd" + revision.encode())
+        tracks = {"keys": {"path": "keys.mid"}, "synth": {"path": "absent.mid"}}
+        analyses.append({"id": revision, "midi": tracks})
+    repo.update(folder, analysis_id=second, analyses=analyses)
+    assert repo.analysis_file(key, first, "keys") == folder / first / "keys.mid"
+    assert repo.analysis_file(key, second, "keys") == folder / second / "keys.mid"
+    for invalid in ("", "c" * 32):
+        with pytest.raises(KeyError, match="Unknown analysis"):
+            repo.analysis_file(key, invalid, "keys")
+    with pytest.raises(KeyError, match="Missing source artifact"):
+        repo.analysis_file(key, first, "synth")
+    with pytest.raises(KeyError, match="Unknown source MIDI"):
+        repo.analysis_file(key, first, "guitar")
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (AnalysisOptions(meter=17), "meter"),
+        (AnalysisOptions(steps_per_beat=3), "steps per beat"),
+        (AnalysisOptions(bpm=301), "Tempo"),
+        (AnalysisOptions(first_downbeat=-0.1), "downbeat"),
+        (
+            AnalysisOptions(prepared_reference={"title": "Take"}, meter_map={"swing": 0.6}),
+            "not both",
+        ),
+    ],
+)
+def test_bad_grid_fails_before_reading_the_mix(
+    tmp_path: Path, options: AnalysisOptions, message: str
+) -> None:
+    service = StudioService(tmp_path)
+    stream = BytesIO(b"fixture")
+    try:
+        with pytest.raises(ValueError, match=message):
+            service.import_audio(Recording("mix.wav", stream), [], options)
+        assert stream.tell() == 0 and not service.library()
+        assert not service.jobs.reserved
+        assert read(tmp_path / "audit.jsonl")["operation"] == "import"
+    finally:
+        service.jobs.close()
+
+
+@pytest.mark.parametrize(
+    ("labels", "limit", "reason"),
+    [
+        (["guitar", "guitar"], 10, "unique label"),
+        (["keys", "bass"], 2, "upload limit"),
+        ([f"track{i}" for i in range(9)], 10, "at most eight"),
+    ],
+)
+def test_rejected_stems_leave_no_partial_session_audio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, labels: list[str], limit: int, reason: str
+) -> None:
+    monkeypatch.setattr(studio_service, "MAX_BYTES", limit)
+    service = StudioService(tmp_path)
+    stems = [(name, Recording(f"{name}.wav", BytesIO(b"x"))) for name in labels]
+    try:
+        with pytest.raises(ValueError, match=reason):
+            service.import_audio(Recording("mix.wav", BytesIO(b"x")), stems, AnalysisOptions())
+        (entry,) = service.library()
+        folder = service.repo.folder(entry["id"])
+        assert entry["status"] == "failed" and entry["revision"] == 0
+        assert list(folder.iterdir()) == [folder / "session.json"]
+        with pytest.raises(RuntimeError, match="unprocessed reference"):
+            service.retry(entry["id"])
+        with pytest.raises(RuntimeError, match="uploaded reference"):
+            service.reanalyze(entry["id"], 0, AnalysisOptions())
+    finally:
+        service.jobs.close()
+
+
+def test_reopening_an_unfinished_render_does_not_publish_it(tmp_path: Path) -> None:
+    service = StudioService(tmp_path)
+    try:
+        key = "a" * 32
+        folder, _ = service.repo.create("Unfinished", key)
+        service.repo.update(folder, status="rendering", revision=4)
+        state = service.detail(key)
+        assert state["status"] == "interrupted" and state["revision"] == 4
+        assert not state["arrangements"]
+        assert service.repo.state(key)["status"] == "rendering"
+    finally:
+        service.jobs.close()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (["--stem", "guitar"], "NAME=PATH"),
+        (["--stem", "guitar=riff.wav", "--stem-bundle", "stems.json"], "not both"),
+    ],
+)
+def test_cli_rejects_ambiguous_stems_before_opening_audio(
+    tmp_path: Path, arguments: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["run", str(tmp_path / "mix.wav"), str(tmp_path), *arguments]) == 1
+    assert message in capsys.readouterr().err
+    assert message in read(tmp_path / "audit.jsonl")["message"]
+    assert not list(tmp_path.glob("*/session.json"))
+
+
+def test_cli_reports_a_missing_music_copy_environment_without_launching_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "absent-python"
+    monkeypatch.setenv("MCOPY_PYTHON", str(missing))
+    assert main(["copy", "--help"]) == 1
+    error = capsys.readouterr().err
+    assert "MCOPY_PYTHON" in error and str(missing) not in error

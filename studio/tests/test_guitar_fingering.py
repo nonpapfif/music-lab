@@ -173,3 +173,17 @@ def test_long_score_only_passage_preserves_existing_fret_assignment() -> None:
         Cell((71,), (), ((1, 7),), {}),
     ]
     assert optimize(cells, 5, 21, True) == [c.baseline for c in cells]
+
+
+def test_string_confidence_cannot_extend_a_live_guitar_past_fret_21() -> None:
+    weak = Cell((64,), (), ((1, 0),), {64: [0, 0, 0, 0, 0.04, 0]})
+    high = Cell((85,), (), ((1, 21),), {85: [0, 1, 0, 0, 0, 0]})
+    assert optimize([weak, high], 5, 21, True) == [((1, 0),), ((1, 21),)]
+
+
+def test_truncated_or_extra_string_scores_cannot_create_notes() -> None:
+    line = make_phrase("riff", [[64], []], [[], []], 1)
+    line["guitar_string_evidence"] = {"model_sha256": MODEL_SHA256, "scores": [{}]}
+    assert evidence_at(line, 1) == {}
+    line["guitar_string_evidence"]["scores"].extend([{}, {"64": [1, 0, 0, 0, 0, 0]}])
+    assert evidence_at(line, 2) == {}

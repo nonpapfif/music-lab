@@ -171,3 +171,20 @@ def test_numbered_sources_busy_players_and_alternate_resources() -> None:
     line["instrument"] = "guitar"
     source["phrases"].append({**phrase(1, [[]] * 4), "id": "guitar-rest", "instrument": "guitar_2"})
     assert len(arrange(source, roster)) == 2
+
+
+@pytest.mark.parametrize("restriction", [{"range": [70, 85]}, {"level": 1}])
+def test_independent_riff_needs_a_spare_who_can_play_it(restriction: Record) -> None:
+    cells = [[48, 64], [48, 65], [50, 62], [50, 64]] * 2
+    source = {
+        "title": "Counterpoint",
+        "tempo": 180,
+        "steps_per_beat": 2,
+        "phrases": [phrase(1, cells)],
+    }
+    spare = guitarist("Partner")
+    roster = {"name": "Duo", "players": [guitarist("Guitar"), spare]}
+    assert {r["player"] for r in arrange(source, roster)} == {"Guitar", "Partner"}
+    spare.update(restriction)
+    (solo,) = arrange(source, roster)
+    assert solo["player"] == "Guitar" and solo["cells"] == cells

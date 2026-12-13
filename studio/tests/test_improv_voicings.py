@@ -370,14 +370,19 @@ def test_browser_plans_phrases_without_relaxing_slashes_or_played() -> None:
         + """
         return SQ}
         let fam;
-        console.log(JSON.stringify([run(null),run('played'),run('top'),run(null)]));
+        const options=guitarPool(C[3],BOX[0]).map(x=>x.g.frets);
+        console.log(JSON.stringify([run(null),run('played'),run('top'),run(null),options]));
         """
     )
     result = subprocess.run(
         [node, "-e", script], input=json.dumps(chart), capture_output=True, text=True, check=True
     )
-    auto, played, manual, again = json.loads(result.stdout)
+    auto, played, manual, again, options = json.loads(result.stdout)
     assert auto == again
+    # A/B in 0–3 has a local grip and one whose highest fret is 5. Fret 7 is too far.
+    assert [None, 2, 2, 2, 2, 0] in options
+    assert [None, 2, 2, 2, 2, 5] in options
+    assert all(max(f or 0 for f in grip) <= 5 for grip in options)
     for i, symbol in enumerate(symbols):
         if symbol == "N.C.":
             assert auto[i] is played[i] is manual[i] is None

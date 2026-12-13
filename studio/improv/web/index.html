@@ -353,10 +353,10 @@ function guitarPool(c,bx){
  const rows=pool.map(g=>{
   const gap=Math.max(0,...g.frets.filter(f=>f>0).map(f=>Math.max(lo-f,f-hi)));
   const penalty=g.family=='top'||g.family=='played'?(PN[g.kind]??0)/2:2;
-  return {g,gap,top:tn(g),cost:20*((gap?10+gap:0)+penalty)+5*Math.round(Math.abs(mean(g)-mid))}
+  return {g,gap,top:tn(g),cost:20*((gap?7+gap:0)+penalty)+5*Math.round(Math.abs(mean(g)-mid))}
  });
- // At most one fret beyond the closest available reach, at a steep cost.
- const limit=Math.min(...rows.map(r=>r.gap))+1;
+ // Pay to reach at most a whole step beyond the closest available position.
+ const limit=Math.min(...rows.map(r=>r.gap))+2;
  return rows.filter(r=>r.gap<=limit)
 }
 // Optimize whole phrases instead of committing to the first locally good top.

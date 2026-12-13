@@ -1,12 +1,11 @@
 import re
 from collections import namedtuple
-from functools import cache
-from itertools import combinations, pairwise, permutations, product
+from itertools import combinations, permutations, product
+
+from improv.voicings import FRETS, OPEN, Kinds, comp, kinds, played
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-OPEN = (40, 45, 50, 55, 59, 64)
 BASS = (23, 28, 33, 38, 43)
-FRETS = 22
 SHAPE = {"": [0, 4, 7], "maj": [0, 4, 7], "m": [0, 3, 7], "-": [0, 3, 7], "dim": [0, 3, 6]}
 SHAPE |= {"7": [0, 4, 7, 10], "m7": [0, 3, 7, 10], "M7": [0, 4, 7, 11], "maj7": [0, 4, 7, 11]}
 SHAPE["add9"] = [0, 2, 4, 7]
@@ -133,14 +132,14 @@ def boxes(key: str, open: tuple[int, ...] = OPEN) -> list[list[tuple[int, int]]]
 
 
 def fret_grips(
-    strings: tuple[int, ...], allowed: list, want: set[int]
+    strings: tuple[int, ...], allowed: list, want: set[int], span: int = 2
 ) -> list[tuple[int | None, ...]]:
     out = []
     for lo in range(1, 20):
         opts = [
             [
                 f
-                for f in ((0,) if lo <= 2 else ()) + (*range(lo, lo + 3),)
+                for f in ((0,) if lo <= 2 else ()) + (*range(lo, lo + span + 1),)
                 if (OPEN[s] + f) % 12 in a
             ]
             for s, a in zip(strings, allowed)
@@ -152,9 +151,9 @@ def fret_grips(
     return out
 
 
-def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]], str | None]:
+def _legacy_grip_kinds(symbol: str, key: str, span: int = 2) -> Kinds:
     chord = need(symbol)
-    found: dict[tuple[str, tuple[int | None, ...]], str | None] = {}
+    found: Kinds = {}
     r, ivs = chord.root, {(p - chord.root) % 12: p for p in chord.pcs}
     third = next(ivs[i] for i in (4, 3, 5, 2, 7) if i in ivs)
     fifth = next(ivs[i] for i in (7, 6, 8) if i in ivs)
@@ -165,7 +164,7 @@ def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]]
         family: str, strings: tuple[int, ...], allowed: list, want: set[int], size: int = 0
     ) -> None:
         if len(want) == (size or len(strings)):
-            for frets in fret_grips(strings, allowed, want):
+            for frets in fret_grips(strings, allowed, want, span):
                 found.setdefault((family, frets), None)
 
     for tri in [(3, 4, 5), (2, 3, 4)]:
@@ -233,6 +232,35 @@ def grip_kinds(symbol: str, key: str) -> dict[tuple[str, tuple[int | None, ...]]
     return found
 
 
+def grip_source(symbol: str, key: str) -> str:
+    return comp(need(symbol), "/" in symbol)[0]
+
+
+def grip_counts(song_map: dict) -> dict[str, int]:
+    counts = {"exact": 0, "subset": 0, "legacy": 0}
+    for row in song_map["chords"]:
+        if row["symbol"] != "N.C.":
+            counts[grip_source(row["symbol"], row["key"])] += 1
+    return counts
+
+
+def grip_kinds(symbol: str, key: str) -> Kinds:
+    chord = need(symbol)
+    source, shapes = comp(chord, "/" in symbol)
+    if source != "legacy":
+        return kinds(shapes, chord.bass)
+    found: Kinds = {}
+    for span in (2, 3):
+        for (family, frets), kind in _legacy_grip_kinds(symbol, key, span).items():
+            midi = [o + f for o, f in zip(OPEN, frets) if f is not None]
+            pcs = {m % 12 for m in midi}
+            if min(midi) % 12 == chord.bass and chord.guide <= pcs <= chord.pcs | {chord.bass}:
+                found[family, frets] = kind
+        if found:
+            break
+    return found
+
+
 def grips(symbol: str, key: str) -> list[tuple[str, tuple[int | None, ...]]]:
     return list(grip_kinds(symbol, key))
 
@@ -244,28 +272,13 @@ def grip_rows(symbol: str, key: str) -> list[dict]:
     ]
 
 
+def played_source(symbol: str, notes: list[int]) -> str:
+    return played(need(symbol), frozenset(n % 12 for n in notes))[0]
+
+
 def played_rows(symbol: str, notes: list[int]) -> list[dict]:
-    bass = need(symbol).bass
-    upper = tuple(dict.fromkeys(n % 12 for n in sorted(notes, reverse=True) if n % 12 != bass))
-    return [{"family": "played", "frets": list(g), "kind": k} for g, k in voiced(bass, upper)]
-
-
-@cache
-def voiced(bass: int, upper: tuple[int, ...]) -> list[tuple[tuple[int | None, ...], str]]:
-    found: dict[tuple[int | None, ...], str] = {}
-    for top, size in product(upper, (2, 1)):
-        for use in combinations([u for u in upper if u != top], size):
-            for s, t in product((0, 1, 2), range(3, 6)):
-                for mid in combinations(range(s + 1, t), size):
-                    if mid[0] - s > 2 or any(b - a > 1 for a, b in pairwise((*mid, t))):
-                        continue
-                    for order in permutations(use):
-                        allowed = [{bass}, *({m} for m in order), {top}]
-                        for frets in fret_grips((s, *mid, t), allowed, {bass, top, *use}):
-                            midi = [OPEN[q] + f for q, f in enumerate(frets) if f is not None]
-                            if midi[-1] == max(midi) and midi.count(midi[-1]) == 1:
-                                found.setdefault(frets, "full" if size == 2 else "thin")
-    return list(found.items())
+    _, matches = played(need(symbol), frozenset(n % 12 for n in notes))
+    return [{"family": "played", "frets": list(g), "kind": k} for g, k in matches]
 
 
 def block_path(key: str, home: int, chords: list[str], open: tuple[int, ...] = OPEN) -> list[int]:

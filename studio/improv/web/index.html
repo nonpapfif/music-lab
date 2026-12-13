@@ -212,7 +212,7 @@ function parse(sym){const m=sym.match(/^([A-G][#b]?)([^/]*)/);if(!m)return{root:
  if(q.startsWith('m(M7)')){iv=[...Q['m(M7)']];q=''}else{const b=q.replace(/\(.*$/,'');iv=[...(Q[b]??Q[''])];q=q.slice(b.length)}
  (q.match(/M7|[#b]?\d+/g)||[]).forEach(a=>{if(/5|b13/.test(a))iv=iv.filter(x=>x!=7);if(a=='M7')iv=iv.filter(x=>x!=10);iv.push(X[a])});
  return{root:r,pcs:new Set(iv.map(i=>(r+i)%12)),third:(r+iv[1])%12}}
-const LVS={g:{0:'Off',1:'Inside',2:'Dominant',3:'Color',4:'Outside'},b:{0:'Off',1:'Inside',2:'Dominant',3:'Chromatic',4:'Enclosure'}},T={g:{open:OPEN,n:6,f:21,lab:['E','B','G','D','A','E'],b:0},b:{open:[23,28,33,38,43],n:5,f:22,lab:['G','D','A','E','B'],b:1}},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};
+const LVS={g:{0:'Off',1:'Inside',2:'Dominant',3:'Color',4:'Outside'},b:{0:'Off',1:'Inside',2:'Dominant',3:'Chromatic',4:'Enclosure'}},T={g:{open:OPEN,n:6,f:22,lab:['E','B','G','D','A','E'],b:0},b:{open:[23,28,33,38,43],n:5,f:22,lab:['G','D','A','E','B'],b:1}},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};
 const au=document.getElementById('au');const $=id=>document.getElementById(id),memo={},get=u=>fetch(base+u).then(r=>r.json());
 const post=(u,b)=>fetch(base+u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),lab=s=>S.labels?.[s]??s,LEN=()=>S.end||au.duration*speed||END;
@@ -313,7 +313,7 @@ function neck(c,bx,gp,gh,soon,dg,line,bw,VW,lk){const DM=I.b&&BS==4,dm=s=>DM&&!s
  if(gh)gh.frets.forEach((f,s)=>{if(f==null)return;const cx=xf(f),cy=y(s),cf=gp&&gp.frets[s],a=soon?.7:.4;h+=`<g${dm(s)}>`;
   if(cf!=null&&cf!==f)h+=`<line x1="${xf(cf)}" x2="${cx}" y1="${cy}" y2="${cy}" stroke="rgba(239,232,218,${a/2})" stroke-width="1.5" stroke-dasharray="2 4"/>`;
   if(cf===f)h+=ping(cx,cy,12,'#f0a03c',a);
-  if(soon&&f>0&&f<21)h+=`<circle cx="${xf(f+1)}" cy="${cy}" r="8" fill="none" stroke="rgba(240,160,60,.4)" stroke-dasharray="2 3"/>`;
+  if(soon&&f>0&&f<F)h+=`<circle cx="${xf(f+1)}" cy="${cy}" r="8" fill="none" stroke="rgba(240,160,60,.4)" stroke-dasharray="2 3"/>`;
   h+=`<circle cx="${cx}" cy="${cy}" r="12" fill="rgba(19,18,17,.6)" stroke="rgba(239,232,218,${a})" stroke-width="1.5"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="10" font-weight="600" fill="rgba(239,232,218,${a})" font-family="Barlow">${N[(I.open[s]+f)%12]}</text>`;h+="</g>"});
  if(gp){
   gp.frets.forEach((f,s)=>{const cx=xf(f),cy=y(s);h+=`<g${dm(s)}>`;
@@ -333,13 +333,56 @@ const mean=g=>{const f=g.frets.filter(x=>x>0);return f.length?f.reduce((a,b)=>a+
  rank=(c,bx,prev)=>c.grips.map(g=>[g,Math.round(Math.abs(mean(g)-(bx.lo+bx.hi)/2)),vl(g,prev)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]),
  boxOf=j=>BOX[boxAt(idx(B,C[j].start+1e-6))],
  best=rk=>FAM.map(f=>rk.find(g=>g.family==f)).filter(Boolean),tn=g=>Math.max(...g.frets.map((f,s)=>f==null?-1:OPEN[s]+f)),
- auto=(c,bx,p,f='top')=>{const t=c.grips.filter(g=>g.family==f),mid=(bx.lo+bx.hi)/2,d=g=>Math.round(Math.abs(mean(g)-mid));if(!t.length)return;let L=t.filter(g=>g.frets.every(f=>!f||f>=bx.lo&&f<=bx.hi));if(!L.length){const m=Math.min(...t.map(d));L=t.filter(g=>d(g)==m)}const PN={ct:0,sh3:3,ten:1.5,dbl:2.5,thin:1.5};return L.map(g=>[g,(p?Math.abs(tn(g)-tn(p))+.3*vl(g,p):d(g))+(PN[g.kind]??0),d(g)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2])[0][0]},
+ PN={ct:0,sh3:3,ten:1.5,dbl:2.5,thin:1.5},
+ auto=(c,bx,p,f='top')=>{const t=c.grips.filter(g=>g.family==f),mid=(bx.lo+bx.hi)/2,d=g=>Math.round(Math.abs(mean(g)-mid));if(!t.length)return;let L=t.filter(g=>g.frets.every(f=>!f||f>=bx.lo&&f<=bx.hi));if(!L.length){const m=Math.min(...t.map(d));L=t.filter(g=>d(g)==m)}return L.map(g=>[g,(p?Math.abs(tn(g)-tn(p))+.3*vl(g,p):d(g))+(PN[g.kind]??0),d(g)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2])[0][0]},
  pick=(c,bx,p)=>{const rk=rank(c,bx,p);return fam=='played'?auto(c,bx,p,fam)||auto(c,bx,p)||rk[0]:fam?best(rk).find(g=>g.family==fam)||rk[0]:auto(c,bx,p)||rk[0]};
-const dia=g=>INS=='p'?pk(g):gd(g);function gd(g){if(!g)return'';const pl=g.frets.filter(f=>f>0),lo=pl.length?Math.min(...pl):1,b=lo>2?lo:1;let h=`<svg viewBox="0 0 64 74">`;
- for(let r=0;r<=4;r++)h+=`<line x1="10" x2="50" y1="${18+r*13}" y2="${18+r*13}" stroke="#8b867f" stroke-width="${r||b>1?1:3}" opacity=".7"/>`;
+function guitarPool(c,bx){
+ const played=fam=='played'&&c.grips.some(g=>g.family=='played');
+ const chord=!played&&!c.symbol.includes('/')?parse(c.symbol):null;
+ const pool=c.grips.filter(g=>{
+  if(played)return g.family=='played';
+  if(g.family=='top')return true;
+  if(!chord||g.family=='played')return false;
+  const notes=g.frets.flatMap((f,s)=>f==null?[]:[OPEN[s]+f]),pcs=new Set(notes.map(n=>n%12));
+  return Math.min(...notes)%12!=chord.root&&pcs.size==chord.pcs.size&&[...pcs].every(n=>chord.pcs.has(n))
+ });
+ if(!pool.length&&c.grips.length)pool.push(rank(c,bx)[0]);
+ const {lo,hi}=bx,mid=(lo+hi)/2;
+ const rows=pool.map(g=>{
+  const gap=Math.max(0,...g.frets.filter(f=>f>0).map(f=>Math.max(lo-f,f-hi)));
+  const penalty=g.family=='top'||g.family=='played'?(PN[g.kind]??0)/2:2;
+  return {g,gap,top:tn(g),cost:20*((gap?7+gap:0)+penalty)+5*Math.round(Math.abs(mean(g)-mid))}
+ });
+ const limit=Math.min(...rows.map(r=>r.gap))+2;
+ return rows.filter(r=>r.gap<=limit)
+}
+function gseq(){
+ const out=Array(C.length).fill(undefined);
+ let paths=[];
+ for(let j=0;j<=C.length;j++){
+  const rows=j<C.length?guitarPool(C[j],boxOf(j)):[];
+  if(!rows.length){
+   let end=paths.reduce((a,b)=>!a||b.cost<a.cost?b:a,null);
+   for(let k=j;end;end=end.prev)out[--k]=end.g;
+   paths=[];
+   continue
+  }
+  paths=rows.map(({g,top,cost})=>{
+   let prev=null,best=Infinity;
+   for(const p of paths){
+    const step=p.cost+20*Math.abs(top-p.top)+6*vl(g,p.g);
+    if(step<best){best=step;prev=p}
+   }
+   return {g,top,prev,cost:cost+(prev?best:0)}
+  })
+ }
+ return out
+}
+const dia=g=>INS=='p'?pk(g):gd(g);function gd(g){if(!g)return'';const pl=g.frets.filter(f=>f>0),lo=pl.length?Math.min(...pl):1,b=lo>2||Math.max(...pl)>4?lo:1,rows=Math.max(4,...pl.map(f=>f-b+1)),dy=52/rows;let h=`<svg viewBox="0 0 64 74">`;
+ for(let r=0;r<=rows;r++)h+=`<line x1="10" x2="50" y1="${18+r*dy}" y2="${18+r*dy}" stroke="#8b867f" stroke-width="${r||b>1?1:3}" opacity=".7"/>`;
  g.frets.forEach((f,k)=>{const x=10+k*8;h+=`<line x1="${x}" x2="${x}" y1="18" y2="70" stroke="#c9c2b6" stroke-width="1" opacity=".6"/>`;
   if(f==null)h+=`<text x="${x}" y="13" text-anchor="middle" font-size="9" fill="rgba(244,240,233,.5)">x</text>`;else if(!f)h+=`<circle cx="${x}" cy="9" r="2.6" fill="none" stroke="#f0a03c"/>`;
-  else h+=`<circle cx="${x}" cy="${18+(f-b+.5)*13}" r="3.6" fill="#f0a03c"/>`});
+  else h+=`<circle cx="${x}" cy="${18+(f-b+.5)*dy}" r="3.6" fill="#f0a03c"/>`});
  return h+(b>1?`<text x="62" y="29" text-anchor="end" font-size="9" fill="rgba(244,240,233,.5)">${b}</text>`:'')+'</svg>'}
 const stepOf=(c,t)=>{const w=c.bass.walk[level],e=(t-c.start)/(c.end-c.start)*w.reduce((a,x)=>a+x[2],0);let a=0;const j=w.findIndex(x=>(a+=x[2])>e);return j<0?w.length-1:j},
  bplace=(c,bx)=>BP[[c.start,level,bx.lo,bx.hi]]??=(()=>{const O=T.b.open,w=c.bass.walk[level],f=c.bass.fill||[];let ps=2,pf=(bx.lo+bx.hi)/2;const r=[...w,...f].map(([s,fr,d])=>{const P=O[s]+fr,[ns,nf]=O.flatMap((o,t)=>[0,12].map(k=>[t,((P-o)%12+12)%12+k])).filter(([,x])=>x<=T.b.f).map(x=>[x,Math.max(bx.lo-x[1],x[1]-bx.hi,0),Math.abs(O[x[0]]+x[1]-P),2*Math.abs(x[0]-ps)+Math.abs(x[1]-pf)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[3]-b[3])[0][0];ps=ns;pf=nf;return[ns,nf,d]});return{w:r.slice(0,w.length),f:f.length?r.slice(w.length):null}})(),
@@ -388,7 +431,7 @@ function draw(){const nw=now(),t=vt(nw);lkstep(t,nw);const i=idx(C,t),c=C[i],nx=
  loopStep()}
 const cv=id=>{const w=matchMedia('(max-width:700px),(max-height:500px)').matches?900:1300;$(id).setAttribute('viewBox',`0 0 ${w} ${56+24*(I.n-1)}`);return w},pan=(p,bk,bx)=>{const w=$(p+'neck').viewBox.baseVal.width;chg(p+'nb',bk+$('app').dataset.md+w)&&($(p+'nk').scrollLeft=(44+(bx.lo-1)*((w-52)/I.f))*$(p+'neck').clientWidth/w-24)},cells=st=>Array.from({length:16},(_,k)=>`<i class="${RH[rh].hit.includes(k)?'hit':''} ${k==st?'cur':''}">${RH[rh].mute.includes(k)?'x':''}</i>`).join(''),slide=(id,i)=>{const e=$(id);[...e.children].forEach(x=>x.dataset.d=x.dataset.j-i);e.style.transform=`translateX(${-(i+.5)*e.firstChild.offsetWidth}px)`},sync=()=>['lvl'].forEach(id=>$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.l==(detOn?level:0)))),chg=(k,v)=>memo[k]!==String(v)&&(memo[k]=String(v),true);
 function chords(i,bi,c,t){const P=INS=='p',b=B[bi],bd=barEnd(bi)-b.start,bpb=b.meter||METER,spb=bd/bpb,bt=Math.min(bpb-1,Math.floor((t-b.start)/spb)),k=[moveOn,fixed,ONB,fam,C.length,END,INS,LH].join(),kd=k+level;
- if(k!=SK){SK=k;let p;SQ=P?pseq():C.map((x,j)=>p=pick(x,boxOf(j),p));UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>P?SQ[j]:pick(C[j],boxOf(j),null));
+ if(k!=SK){SK=k;let p;SQ=P?pseq():fam&&fam!='played'?C.map((x,j)=>p=pick(x,boxOf(j),p)):gseq();UQ=C.map((_,j)=>j).filter(j=>C.findIndex(x=>x.symbol==C[j].symbol)==j);AQ=UQ.map(j=>P?SQ[j]:pick(C[j],boxOf(j),null));
   $('car').innerHTML=C.map((x,j)=>`<div class="cc" data-j="${j}" data-t="${x.start}"><span class="sy" style="--n:${x.symbol.length}">${x.symbol}</span>${dia(SQ[j])}</div>`).join('');
   $('all').innerHTML=UQ.map((j,n)=>`<div class="card" data-s="${C[j].symbol}" data-t="${C[j].start}"><span class="sy">${C[j].symbol}</span>${dia(AQ[n])}</div>`).join('');
   let g,h='';B.forEach((b,m)=>{if(b.section+b.pass!=g){h+=(g?'</div></div>':'')+`<div class="mr"><span class="lbl">${lab(b.section)} · ${b.pass}</span><div class="mb">`;g=b.section+b.pass}

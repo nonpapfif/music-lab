@@ -25,6 +25,7 @@ from improv.theory import (
     BASS,
     FRETS,
     OPEN,
+    _legacy_grip_kinds,
     block_path,
     boxes,
     chord_scale,
@@ -458,8 +459,9 @@ def test_serve_boxes_and_anchors(server: str) -> None:
 
 
 @pytest.mark.parametrize("symbol", ["G#m7", "D#7"])
-def test_grips_families_and_rules(symbol: str) -> None:
-    found = grips(symbol, "G#m")
+def test_legacy_grips_families_and_rules(symbol: str) -> None:
+    # Only the final fallback enumerates arbitrary grips in a three-fret window.
+    found = _legacy_grip_kinds(symbol, "G#m")
     assert {family for family, _ in found} == {"triad", "drop2", "funk", "shell", "top"}
     chord, allowed = need(symbol), chord_scale("G#m", symbol)
     third = next(p for p in ((chord.root + 4) % 12, (chord.root + 3) % 12) if p in chord.pcs)
@@ -475,9 +477,12 @@ def test_grips_families_and_rules(symbol: str) -> None:
         assert family in ("shell", "top") or strings == list(range(strings[0], strings[-1] + 1))
 
 
-def top_notes(symbol: str, key: str) -> list[tuple[str | None, int, list[int], list[int]]]:
+def top_notes(
+    symbol: str, key: str, *, legacy: bool = False
+) -> list[tuple[str | None, int, list[int], list[int]]]:
     out = []
-    for (family, frets), kind in grip_kinds(symbol, key).items():
+    lookup = _legacy_grip_kinds if legacy else grip_kinds
+    for (family, frets), kind in lookup(symbol, key).items():
         if family == "top":
             played = [(s, f) for s, f in enumerate(frets) if f is not None]
             midi = [OPEN[s] + f for s, f in played]
@@ -496,10 +501,10 @@ def top_notes(symbol: str, key: str) -> list[tuple[str | None, int, list[int], l
         ("C6", "C", {4, 7}),
     ],
 )
-def test_grips_top_family(symbol: str, key: str, guides: set[int]) -> None:
+def test_legacy_grips_top_family(symbol: str, key: str, guides: set[int]) -> None:
     chord, allowed = need(symbol), chord_scale(key, symbol)
     tens = {(chord.root + i) % 12 for i in (2, 5, 9)}
-    found = top_notes(symbol, key)
+    found = top_notes(symbol, key, legacy=True)
     assert {k for k, *_ in found} <= {"ct", "ten", "dbl", "sh3"} and found
     for kind, string, midi, fretted in found:
         pitch = [m % 12 for m in midi]
@@ -516,10 +521,10 @@ def test_grips_top_family(symbol: str, key: str, guides: set[int]) -> None:
     assert {"ct", "sh3"} <= {k for k, *_ in found} or symbol != "Dm7"
 
 
-def test_grips_top_slash_triad_guides_are_root_and_third() -> None:
+def test_legacy_grips_top_slash_triad_guides_are_root_and_third() -> None:
     for symbol, tones in [("A/B", {11, 9, 1}), ("A/E", {4, 1, 9}), ("B/F#", {6, 3, 11})]:
         key = "Bm"
-        sh3 = [m for k, _, m, _ in top_notes(symbol, key) if k == "sh3"]
+        sh3 = [m for k, _, m, _ in top_notes(symbol, key, legacy=True) if k == "sh3"]
         assert sh3 and all({x % 12 for x in m} == tones for m in sh3)
 
 
@@ -545,11 +550,13 @@ def test_grips_top_all_kinds_for_out_of_key_triad() -> None:
     assert {"dbl", "sh3"} <= kinds
 
 
-def test_grips_top_gm7_over_a_has_in_box_shell() -> None:
-    assert ("top", (None, None, 7, None, 7, 7)) in grips("GM7/A", "Bm")
+def test_grips_top_gm7_over_a_uses_source_instead_of_generated_shell() -> None:
+    generated = ("top", (None, None, 7, None, 7, 7))
+    assert generated in _legacy_grip_kinds("GM7/A", "Bm")
     rows = grip_rows("GM7/A", "Bm")
-    assert {"family": "top", "frets": [None, None, 7, None, 7, 7], "kind": "sh3"} in rows
-    assert all("kind" not in r for r in rows if r["family"] != "top")
+    assert rows and generated not in grips("GM7/A", "Bm")
+    assert any(r["frets"] == [5, None, 5, 7, 7, 7] for r in rows)
+    assert all(("kind" in r) == (r["family"] == "top") for r in rows)
 
 
 @pytest.mark.parametrize(("symbol", "key"), [("Comit3", "Gm"), ("Caug", "Gm"), ("F7/A", "C")])
@@ -766,16 +773,13 @@ def test_voicing_threshold_range_and_cap() -> None:
 def test_played_rows_slash_chord() -> None:
     rows = played_rows("A/B", [52, 57, 61, 64])
     assert rows and {r["family"] for r in rows} == {"played"}
-    assert {r["kind"] for r in rows} == {"full", "thin"}
+    # All three heard pitch classes fit above B; a thinner subset cannot compete.
+    assert {r["kind"] for r in rows} == {"full"}
     for r in rows:
-        midi = {s: OPEN[s] + f for s, f in enumerate(r["frets"]) if f is not None}
-        low, high = min(midi), max(midi)
-        assert len(r["frets"]) == 6 and low in (0, 1, 2) and midi[low] % 12 == 11
-        assert midi[high] % 12 in (1, 4, 9) and midi[high] == max(midi.values())
-        mids = {m % 12 for s, m in midi.items() if s not in (low, high)}
-        assert len(mids) == (2 if r["kind"] == "full" else 1) and mids <= {1, 4, 9} - {
-            midi[high] % 12
-        }
+        midi = [OPEN[s] + f for s, f in enumerate(r["frets"]) if f is not None]
+        assert len(r["frets"]) == 6 and min(midi) % 12 == 11
+        assert midi[-1] == max(midi) and midi.count(midi[-1]) == 1
+        assert {n % 12 for n in midi} == {11, 1, 4, 9}
     assert played_rows("A/B", []) == [] and played_rows("A/B", [59, 71]) == []
 
 

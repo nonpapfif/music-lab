@@ -12,6 +12,7 @@ import soundfile as sf
 
 from improv.song import backing, bar_time, seekable, write_map
 from improv.sync import sync
+from improv.voicings import LIBRARY
 
 STEPS = ["download", "stems", "backing", "anchors", "meta", "build"]
 YT_DLP = "/opt/homebrew/bin/yt-dlp"
@@ -190,7 +191,14 @@ def add(
         (
             "build",
             entry / "map.json",
-            [anchors, chart, entry / "notes.json", entry / "melody.json", home / "tab.json"],
+            [
+                anchors,
+                chart,
+                entry / "notes.json",
+                entry / "melody.json",
+                home / "tab.json",
+                LIBRARY,
+            ],
             make,
         ),
     ]

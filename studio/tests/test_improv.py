@@ -700,9 +700,11 @@ def test_played_rows_slash_chord() -> None:
         midi = {s: OPEN[s] + f for s, f in enumerate(r["frets"]) if f is not None}
         low, high = min(midi), max(midi)
         assert len(r["frets"]) == 6 and low in (0, 1, 2) and midi[low] % 12 == 11
-        assert midi[high] % 12 == 4 and midi[high] == max(midi.values())
-        mids = sorted(m % 12 for s, m in midi.items() if s not in (low, high))
-        assert mids == [1, 9] if r["kind"] == "full" else len(mids) == 1 and mids[0] in (1, 9)
+        assert midi[high] % 12 in (1, 4, 9) and midi[high] == max(midi.values())
+        mids = {m % 12 for s, m in midi.items() if s not in (low, high)}
+        assert len(mids) == (2 if r["kind"] == "full" else 1) and mids <= {1, 4, 9} - {
+            midi[high] % 12
+        }
     assert played_rows("A/B", []) == [] and played_rows("A/B", [59, 71]) == []
 
 

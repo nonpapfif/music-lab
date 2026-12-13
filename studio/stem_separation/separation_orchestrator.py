@@ -836,7 +836,14 @@ def run(
                 save(state_path, state)
                 allowance = 0 if state.get("api_saved_extra_pending") else max_paid_jobs
                 api_state = Path(plan["api_work_dir"]) / "state.json"
-                if (allowance or api_state.exists()) and ensure_api(plan, allowance):
+                try:
+                    api_ready = bool(allowance or api_state.exists()) and ensure_api(
+                        plan, allowance
+                    )
+                except RuntimeError as error:
+                    block_reuse(str(error))
+                    raise
+                if api_ready:
                     while True:
                         api = json.loads(api_state.read_text())
                         if api["status"] in {"complete", "stopped", "budget_blocked", "prepared"}:

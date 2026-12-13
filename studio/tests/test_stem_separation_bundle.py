@@ -161,7 +161,6 @@ def test_changed_request_stops_before_account_lookup(
     assert read(batch.STATE)["jobs"][0]["status"] == "pending"
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason="Download strips edge hyphens")
 def test_prepare_refuses_a_selected_stem_that_cannot_match_a_result(plan: Record) -> None:
     template = read(batch.PLAN_FILE)
     template["jobs"][0]["selected_outputs"] = ["guitar", "bass-"]
@@ -170,9 +169,6 @@ def test_prepare_refuses_a_selected_stem_that_cannot_match_a_result(plan: Record
         batch.prepare()
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="Last download leaves stale run state"
-)
 def test_resume_after_last_download_finalizes_without_resubmission(
     plan: Record, session: Mock
 ) -> None:
@@ -190,7 +186,6 @@ def test_resume_after_last_download_finalizes_without_resubmission(
     assert (final["status"], final["worker_pid"]) == ("complete", None)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Startup error leaves stale workflow")
 def test_unconfirmed_fallback_start_does_not_leave_workflow_running(
     plan: Record, session: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

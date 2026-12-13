@@ -233,12 +233,10 @@ def _legacy_grip_kinds(symbol: str, key: str, span: int = 2) -> Kinds:
 
 
 def grip_source(symbol: str, key: str) -> str:
-    """Classify Comp selection without adding provenance to the map wire format."""
     return comp(need(symbol), "/" in symbol)[0]
 
 
 def grip_counts(song_map: dict) -> dict[str, int]:
-    """Count chart occurrences, excluding N.C. and the separate detour bank."""
     counts = {"exact": 0, "subset": 0, "legacy": 0}
     for row in song_map["chords"]:
         if row["symbol"] != "N.C.":
@@ -252,7 +250,6 @@ def grip_kinds(symbol: str, key: str) -> Kinds:
     if source != "legacy":
         return kinds(shapes, chord.bass)
     found: Kinds = {}
-    # Some non-chord basses (e.g. Dm/F#) need a fourth fret of reach.
     for span in (2, 3):
         for (family, frets), kind in _legacy_grip_kinds(symbol, key, span).items():
             midi = [o + f for o, f in zip(OPEN, frets) if f is not None]

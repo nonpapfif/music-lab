@@ -1,5 +1,3 @@
-"""Source-backed guitar shapes. Frets run from low E to high E; None means mute."""
-
 from __future__ import annotations
 
 import json
@@ -58,8 +56,6 @@ def _families(row: dict) -> tuple[str, ...]:
     if family in ("triad", "shell"):
         return (family,)
     if family in ("drop2", "drop3", "drop2&4"):
-        # The 4-note button includes all eligible drop families. Some are
-        # also explicitly taught as funk voicings in the source material.
         return ("drop2", "funk") if "funk_rnb" in row["other_families"] else ("drop2",)
     if family.startswith("rootless") or family in ("quartal", "funk_rnb", "jazz_extension"):
         return ("funk",)
@@ -69,7 +65,6 @@ def _families(row: dict) -> tuple[str, ...]:
 def _placements(row: dict) -> list[tuple[int, Placement]]:
     shape = row["shape"]
     used = [i for i, f in enumerate(shape) if f is not None]
-    # Only the string immediately above the bass can be skipped.
     if used[1] - used[0] > 2 or used[-1] - used[1] != len(used) - 2:
         return []
     phase = row["anchor"]["root_pc_at_zero"]
@@ -89,8 +84,6 @@ def _placements(row: dict) -> list[tuple[int, Placement]]:
     elif top in tensions:
         kind = "ten"
 
-    # Zero in a movable shape is a relative offset, never an open string.
-    # For an absolute open shape the phase is the pitch class of open_key.
     limit = FRETS - max(shape[i] for i in used)
     bases = range(1, limit + 1) if row["movable"] else (0,)
     families = _families(row)
@@ -110,7 +103,6 @@ def _index() -> tuple[list[list[Placement]], list[list[Placement]]]:
     roots: list[list[Placement]] = [[] for _ in range(12)]
     basses: list[list[Placement]] = [[] for _ in range(12)]
     rows = json.loads(LIBRARY.read_text(encoding="utf-8"))
-    # Stable ties in the client favor independently attested shapes.
     for row in sorted(rows, key=lambda r: not r["common"]):
         for root, shape in _placements(row):
             roots[root].append(shape)
@@ -121,8 +113,6 @@ def _index() -> tuple[list[list[Placement]], list[list[Placement]]]:
 @lru_cache(maxsize=512)
 def comp(chord: Chord, slash: bool) -> tuple[str, tuple[Placement, ...]]:
     roots, basses = _index()
-    # A printed extension can omit intermediate degrees, but only where the
-    # source actually omits them. Never add an unrequested sounding tension.
     exact = tuple(
         g
         for g in roots[chord.root]
@@ -131,8 +121,6 @@ def comp(chord: Chord, slash: bool) -> tuple[str, tuple[Placement, ...]]:
     if exact:
         return "exact", exact
 
-    # A slash bass outside the formula may require a different reading of
-    # the same physical shape. Preserve the guide tones and maximize coverage.
     allowed = chord.pcs | {chord.bass}
     subset = [g for g in basses[chord.bass] if chord.guide <= g.pcs <= allowed]
     if subset:
@@ -146,8 +134,6 @@ def kinds(shapes: tuple[Placement, ...], bass: int) -> Kinds:
     for g in shapes:
         for family in g.families:
             found.setdefault((family, g.frets), None)
-        # Auto uses the Shell+top pool. Also expose source-family grips there
-        # when they carry the chart bass; never modify the sounding strings.
         if g.bass == bass:
             found.setdefault(("top", g.frets), g.kind)
         elif not g.families:
@@ -166,11 +152,8 @@ def played(chord: Chord, heard: frozenset[int]) -> tuple[str, tuple[tuple[Frets,
     for g in _index()[1][chord.bass]:
         if not g.pcs <= allowed or not (g.pcs & heard) - {chord.bass}:
             continue
-        # Keep the melody on the highest played string with a single top.
         if max(g.midi[:-1]) >= g.midi[-1]:
             continue
-        # Exact first. Retain all equally good overlaps for the player's
-        # position and voice-leading decision, not only the sparsest ones.
         score = (g.pcs == heard, len(g.pcs & heard))
         if score > best:
             best = score

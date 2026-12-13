@@ -17,7 +17,7 @@ from pypdfium2 import raw
 from improv.tabmap import unroll
 
 MAC = {ord(bytes([b]).decode("mac_roman")): b for b in range(256)}
-HEADS = {0xCF: "f", 0xFA: "h", 0x77: "w", 0xC0: "x", 0xF3: "s"}
+HEADS = {0xCF: "f", 0xFA: "h", 0x77: "w", 0xC0: "x", 0xF3: "s", 0x7C: "d", 0xE2: "n"}
 RESTS = {0xD5: 1.0, 0xB7: 0.0, 0xEE: 2.0, 0xCE: 1.0, 0xE4: 0.5, 0xC5: 0.25, 0xA8: 0.125}
 FLAGS = {0x6A: 1, 0x4A: 1, 0x72: 2, 0x52: 2}
 ACCS = {0x62: -1, 0x23: 1, 0x6E: 0}
@@ -330,7 +330,7 @@ def bar_ranges(pg: Page, sy: System) -> tuple[list[tuple[float, float]], list[tu
     busy = lambda r: any(
         isinstance(g.code, int)
         and (g.code in HEADS or g.code in RESTS)
-        and inside(g, r[0], r[1], sy.y0, sy.y1)
+        and inside(g, r[0], r[1], sy.y0 - 4 * ref.sp, sy.y1 + 4 * ref.sp)
         for g in pg.gl
     )
     if len(out) > 1 and not busy(out[0]):
@@ -395,7 +395,12 @@ def signs(
         meter = (4, 4)
     if len(rows) == 2:
         meter = (int(rows[0].text), int(rows[1].text))
-    loose = onsets(mine, st, pg.hw, 4.0)[1] if fresh else []
+    low = [
+        g
+        for g in pg.gl
+        if g.code in HEADS and inside(g, xa, xb, st.ys[0] - 4 * st.sp, st.ys[-1] + 4 * st.sp)
+    ]
+    loose = onsets(mine + low, st, pg.hw, 4.0)[1] if fresh else []
     if fresh and (first or loose):
         key = sum(a.code == 0x23 for a in loose) - sum(a.code == 0x62 for a in loose)
     return meter, key
@@ -413,8 +418,8 @@ def length_of(pg: Page, heads: list[dict[str, Any]]) -> float:
         for s in pg.stems
         if x0 - 1 <= mid(s) <= x1 + 1 and s.y0 - 5 <= max(ys) and s.y1 + 5 >= min(ys)
     ]
-    if not stems:
-        return 1.0
+    if "d" in kinds or not stems:
+        return (2.0 if stems else 4.0) if "d" in kinds else 1.0
     stem = min(stems, key=lambda s: min(abs(mid(s) - x0), abs(mid(s) - x1)))
     sx, up = mid(stem), min(ys) - stem.y0 > stem.y1 - max(ys)
     end = stem.y0 if up else stem.y1
@@ -483,7 +488,9 @@ def claim(
     )
     out: dict[int, list[int]] = {}
     cursor, filled = 0, set()
-    kin = lambda n: [c["grace"] for c in cols if abs(c["cx"] - (n.x0 + n.x1) / 2) <= REACH]
+    kin = lambda n: [
+        c["grace"] for c in cols if c["heads"] and abs(c["cx"] - (n.x0 + n.x1) / 2) <= REACH
+    ]
     small = lambda n: n.h < 0.9 * dh or (n.text == "x" and bool(kin(n)) and all(kin(n)))
     for k in sorted((k for k, n in enumerate(nums) if small(n) == grace), key=lambda k: nums[k].x0):
         cx = (nums[k].x0 + nums[k].x1) / 2
@@ -533,8 +540,9 @@ def read_bar(
     pickup: bool = False,
     last: dict[int, tuple[int, int]] | None = None,
     spans: list[tuple[float, float]] | None = None,
+    prev: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    last, spans = {} if last is None else last, spans or []
+    last, spans, prev = {} if last is None else last, spans or [], {} if prev is None else prev
     st, band, tab, beats = part.notation, part.band, part.tab, meter[0] * 4 / meter[1]
     mine = [g for g in pg.gl if isinstance(g.code, int) and inside(g, xa, xb, *band)]
     items = onsets(mine, st, pg.hw, beats)[0]
@@ -552,12 +560,14 @@ def read_bar(
     cols: list[dict[str, Any]] = []
     for col in columns(items, pg):
         every = [i for i in col if i["head"]]
-        x1, yc = max(i["x"] + i["w"] for i in col), statistics.mean(i["y"] for i in col)
+        x1 = max(i["x"] + i["w"] for i in col)
         dur = 0.0 if col[0]["grace"] else length_of(pg, every) if every else col[0]["rest"]
         dots = sorted(
             g.x
             for g in pg.dots
-            if x1 - 0.3 <= g.x - g.w / 2 <= x1 + 7 and abs(g.y - yc) <= st.sp and g.x < xb
+            if x1 - 0.3 <= g.x - g.w / 2 <= x1 + 7
+            and any(abs(g.y - i["y"]) <= st.sp for i in col)
+            and g.x < xb
         )
         n = sum(1 for k, x in enumerate(dots) if k == 0 or x - dots[k - 1] > 1.5)
         cols.append(
@@ -565,7 +575,7 @@ def read_bar(
                 "x": col[0]["x"],
                 "cx": (col[0]["x"] + x1) / 2,
                 "grace": col[0]["grace"],
-                "heads": [i for i in every if i["kind"] != "s"],
+                "heads": [i for i in every if i["kind"] not in ("s", "d")],
                 "dur": dur * [1.0, 1.5, 1.75][min(n, 2)],
             }
         )
@@ -597,6 +607,40 @@ def read_bar(
     notes: list[list[Any]] = []
     spots: list[tuple[float, float]] = []
     state: dict[int, int] = {}
+    arcs = [
+        s
+        for s in pg.sh
+        if s.fill
+        and s.x1 - s.x0 > 10
+        and s.y1 - s.y0 < 2.5 * st.sp
+        and s.y1 >= band[0]
+        and s.y0 <= band[1]
+    ]
+    tied = lambda h: any(
+        abs(s.x1 - h["x"]) <= 4 and min(abs(s.y0 - h["y"]), abs(s.y1 - h["y"])) <= 1.5 * st.sp
+        for s in arcs
+    )
+    marks = [
+        (r.x0 + r.x1) / 2
+        for r in runs(
+            [
+                g
+                for g in pg.gl
+                if isinstance(g.code, str)
+                and "Times" in g.font
+                and inside(g, xa - 20, xb, tab.ys[0] - 4 * tab.sp, tab.ys[0])
+            ],
+            2.0,
+            2.0,
+        )
+        if r.text in ("C", "U", "W.C")
+    ]
+    bent = {
+        min((ci for ci, c in enumerate(cols) if not c["grace"] and c["cx"] >= x - 2), default=-1)
+        for x in marks
+    }
+    tail: dict[int, int] = {}
+    held = False
     pitched = good = 0
     diffs: list[int] = []
     beat = begin = 1.0 + (beats - total if pickup and total < beats - 0.01 else 0.0)
@@ -605,18 +649,25 @@ def read_bar(
             beat -= c["dur"]
         spots.append((c["x"], beat))
         heads = sorted(c["heads"], key=lambda h: -h["step"])
+        if (ci - 1 in bent or (not tail and prev.get("bent"))) and any(tied(h) for h in heads):
+            bent.add(ci)
         ps: list[int | None] = []
+        now: dict[int, int] = {}
         base = [h["step"] for h in heads]
         for k, h in enumerate(heads):
             h["step"] -= base[k] in base[:k] and base[k] - 1 not in base
             d = CLEFS[part.clef] + h["step"]
             state[d] = h["acc"] if h["acc"] is not None else state.get(d, kmap.get(d % 7, 0))
+            alt = state[d]
+            if not tail and h["acc"] is None and d in prev.get("acc", {}) and tied(h):
+                alt = prev["acc"][d]
+            now[d] = alt
             ps.append(
                 None
-                if h["kind"] == "x"
+                if h["kind"] in ("x", "n")
                 else 12 * (d // 7)
                 + LETTER[d % 7]
-                + state[d]
+                + alt
                 + 12 * any(lo <= c["x"] <= hi for lo, hi in spans)
             )
         digs = [
@@ -637,17 +688,22 @@ def read_bar(
                 if p is not None:
                     last[p] = (hit[0], int(hit[1]))
                     pitched += 1
-                    diffs.append(p - part.tuning[hit[0] - 1] - int(hit[1]))
-                    good += part.tuning[hit[0] - 1] + int(hit[1]) == p
-                    bad += ["pitch"] * (part.tuning[hit[0] - 1] + int(hit[1]) != p)
+                    off = p - part.tuning[hit[0] - 1] - int(hit[1])
+                    off = 0 if ci in bent and off in (1, 2) else off
+                    diffs.append(off)
+                    good += off == 0
+                    bad += ["pitch"] * (off != 0)
             elif p in last:
                 notes.append([b, q, *last[p], "t"])
             else:
                 notes.append([b, q, 0, 0, "?"])
                 bad.append("count")
         beat += c["dur"]
+        if c["heads"] and not c["grace"]:
+            tail, held = now, ci in bent
+    prev.update(acc=tail, bent=held)
     total = beat - begin
-    rhythm = any(g.code in (0xD5, 0xF3) for g in mine)
+    rhythm = any(g.code in (0xD5, 0xF3, 0x7C) for g in mine)
     kind = (
         "simile"
         if simile
@@ -859,7 +915,7 @@ def parse(path: Path, shift: dict[str, int] | None = None) -> dict[str, Any]:
     pdf = pdfium.PdfDocument(str(path))
     bars: list[dict[str, Any]] = []
     problems: list[str] = []
-    st: dict[str, Any] = {"meter": (4, 4), "key": 0, "roster": [], "last": {}}
+    st: dict[str, Any] = {"meter": (4, 4), "key": 0, "roster": [], "last": {}, "prev": {}}
     tempo, tuning, cur = None, {}, 0
     for number in range(len(pdf)):
         pg = page_of(glyphs(pdf[number]), shapes(pdf[number]))
@@ -943,6 +999,7 @@ def parse(path: Path, shift: dict[str, int] | None = None) -> dict[str, Any]:
                         not bars,
                         st["last"].setdefault(p.name, {}),
                         spans[p.name],
+                        st["prev"].setdefault(p.name, {}),
                     )
                     cols = cols or info["_cols"]
                     row["parts"][p.name] = {k: v for k, v in info.items() if k != "_cols"}

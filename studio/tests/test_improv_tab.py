@@ -221,3 +221,37 @@ def test_sextuplet_mark_scales_sixteenths_to_one_beat() -> None:
     gl.append(Glyph("6", "TimesNewRoman-Italic", 40.0, 125.0, 4.0, 5.0))
     info = bar(gl, sh)
     assert round(sum(n[1] for n in info["notes"]), 2) == 1.0
+
+
+def test_dots_beside_any_head_of_a_wide_chord_count() -> None:
+    dots = [Glyph(0x2E, "Maestro", 17.0, y, 1.7, 1.7) for y in (102.0, 114.0)]
+    gl = [head(10.0, code=0xFA), head(10.0, 8, 0xFA), *digit(10.0, 4), *digit(10.0, 3, "12")]
+    info = bar([*gl, *dots, rest(60.0, 0xCE)], [stem(10.0, 8)])
+    assert info["bad"] == [] and info["notes"][0][1] == 3.0
+
+
+def test_diamond_slash_is_half_with_stem_and_whole_without() -> None:
+    diamond = Glyph(0x7C, "Maestro", 14.2, 108.0, 8.4, 8.4)
+    half = bar([diamond, rest(60.0, 0xEE)], [stem(10.0)])
+    assert half["kind"] == "slash" and half["bad"] == []
+    assert bar([diamond])["bad"] == []
+
+
+def test_tie_over_the_barline_keeps_the_accidental() -> None:
+    gl = [head(10.0, code=0x77), *digit(10.0, 4, "4")]
+    arc = Shape(-40.0, 118.0, 10.5, 122.0, True)
+    assert bar(gl, [arc], prev={"acc": {18: 1}, "bent": False})["bad"] == []
+    assert "pitch" in bar(gl, [arc])["bad"]
+
+
+def test_choke_mark_above_the_tab_allows_a_bent_pitch() -> None:
+    gl = [head(10.0, 2, 0x77), *digit(10.0, 4, "5")]
+    choke = Glyph("C", "TimesNewRomanPSMT", 13.0, 145.0, 4.5, 5.3)
+    assert bar([*gl, choke])["bad"] == []
+    assert "pitch" in bar(gl)["bad"]
+
+
+def test_flat_on_a_ledger_note_is_not_a_key_signature() -> None:
+    flat = Glyph(0x62, "Maestro", 20.0, 119.55, 3.5, 9.8)
+    page = page_of([flat, head(23.0, -3)], [])
+    assert signs(page, NOTE, 0.0, 60.0, (4, 4), 0, True, True) == ((4, 4), 0)

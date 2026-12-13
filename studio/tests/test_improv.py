@@ -377,6 +377,32 @@ def test_serve_song_json_flags_tab_by_score_file(server: str, tmp_path: Path) ->
     assert urllib.request.urlopen(server + "/s/artist~v1/score.atex").status == 200
 
 
+def song_modes(server: str) -> list[str]:
+    return json.load(urllib.request.urlopen(server + "/s/artist~v1/song.json"))["modes"]
+
+
+def test_serve_modes_follow_chords_and_score_tracks(server: str, tmp_path: Path) -> None:
+    entry = tmp_path / "artist" / "v1"
+    assert song_modes(server) == []
+    (entry / "map.json").write_text(json.dumps({"chords": [{"symbol": "N.C."}]}))
+    assert song_modes(server) == []
+    (entry / "map.json").write_text(json.dumps({"chords": [{"symbol": "N.C."}, {"symbol": "C"}]}))
+    assert song_modes(server) == ["gi", "gc", "bi", "pc"]
+    (entry / "score.atex").write_text('\\track "Gt1"\n')
+    assert song_modes(server) == ["gi", "gc", "gt", "bi", "pc"]
+    (entry / "score.atex").write_text('\\track "Bass"\n')
+    assert song_modes(server) == ["gi", "gc", "bi", "bt", "pc"]
+    (entry / "score.atex").write_text('\\track "Guitar"\n\\track "Bass"\n')
+    assert song_modes(server) == ["gi", "gc", "gt", "bi", "bt", "pc"]
+
+
+def test_serve_modes_override_wins(server: str, tmp_path: Path) -> None:
+    entry = tmp_path / "artist" / "v1"
+    (entry / "map.json").write_text(json.dumps({"chords": [{"symbol": "C"}]}))
+    (entry / "song.json").write_text(json.dumps({"title": "T", "artist": "A", "modes": ["bt"]}))
+    assert song_modes(server) == ["bt"]
+
+
 def test_serve_gzips_large_json(server: str, tmp_path: Path) -> None:
     (tmp_path / "artist" / "v1" / "map.json").write_text(json.dumps({"x": [0] * 9000}))
     req = urllib.request.Request(server + "/s/artist~v1/map.json")

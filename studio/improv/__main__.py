@@ -21,6 +21,7 @@ new.add_argument("--artist", required=True)
 new.add_argument("--root", type=Path, default=Path("/Volumes/external/music/improv"))
 new.add_argument("--version", default="official audio")
 new.add_argument("--until", choices=STEPS, default=STEPS[-1])
+new.add_argument("--modes", type=lambda x: x.split(","))
 web = subs.add_parser("serve")
 web.add_argument("root", type=Path)
 web.add_argument("--port", type=int, default=8461)
@@ -60,7 +61,7 @@ if a.command == "melody":
     melody(a.manifest, a.mapdir / "melody.json", a.model)
     raise SystemExit
 if a.command == "add":
-    add(a.url, a.root / a.slug, a.title, a.artist, a.version, a.until)
+    add(a.url, a.root / a.slug, a.title, a.artist, a.version, a.until, a.modes)
     raise SystemExit
 write_map(a.chart, json.loads(a.anchors.read_text()), a.out, a.home)
 if a.stems:

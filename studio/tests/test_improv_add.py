@@ -264,6 +264,21 @@ def test_new_notes_rebuild_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert calls == [home / "map-v1"]
 
 
+def test_new_voicing_library_rebuilds_only_the_map(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = fresh_build_home(tmp_path)
+    catalog = touch(tmp_path / "catalog.json", 40, "[]")
+    monkeypatch.setattr(add, "LIBRARY", catalog)
+    writer = Mock()
+    monkeypatch.setattr(add, "write_map", writer)
+    add.add(URL, home, "T", "A", "official audio", "build")
+    writer.assert_not_called()
+    touch(catalog, 0, "[]")
+    add.add(URL, home, "T", "A", "official audio", "build")
+    writer.assert_called_once_with(home / "chart.json", {}, home / "map-v1", 4)
+
+
 def test_changed_arguments_rewrite_song(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = fresh_build_home(tmp_path)
     touch(home / "chart.json", 50, json.dumps(chart(1, 120.0, ["A"])))

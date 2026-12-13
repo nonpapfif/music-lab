@@ -8,6 +8,7 @@ from improv.played import melody, transcribe
 from improv.serve import make_server
 from improv.song import backing, write_map
 from improv.tab import write_tab
+from improv.tabmap import write_chart
 
 p = argparse.ArgumentParser(prog="improv")
 subs = p.add_subparsers(dest="command", required=True)
@@ -48,9 +49,13 @@ if a.command == "notes":
     raise SystemExit
 if a.command == "tab":
     result = write_tab(a.pdf, a.home)
-    print(json.dumps({"check": result["check"], "problems": result["problems"]}))
     failed = [n for n, c in result["check"].items() if c["sum_ok"] < 0.95 or c["pitch_ok"] < 0.97]
-    raise SystemExit(bool(failed or result["problems"]))
+    target, bad, warn = (
+        write_chart(result, a.home) if not (failed or result["problems"]) else (None, [], [])
+    )
+    shown = {"check": result["check"], "problems": result["problems"]}
+    print(json.dumps(shown | {"chart": str(target), "chord_failures": bad, "chord_warnings": warn}))
+    raise SystemExit(bool(failed or result["problems"] or bad))
 if a.command == "melody":
     melody(a.manifest, a.mapdir / "melody.json", a.model)
     raise SystemExit

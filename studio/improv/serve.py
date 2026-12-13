@@ -169,7 +169,11 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                         200,
                         json.dumps(
                             meta
-                            | {"audio": None, "nobass": (folder / "backing-nobass.flac").is_file()}
+                            | {
+                                "audio": None,
+                                "nobass": (folder / "backing-nobass.flac").is_file(),
+                                "tab": (folder / "score.atex").is_file(),
+                            }
                         ).encode(),
                     )
                 files = {f"audio/{k}": v for k, v in mixes(folder, meta).items()}

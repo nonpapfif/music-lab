@@ -10,6 +10,7 @@ from typing import Any
 import soundfile as sf
 
 from improv.played import voicing
+from improv.tabmap import atex, licks, order_of
 from improv.theory import (
     BASS,
     block_path,
@@ -237,6 +238,16 @@ def write_map(chart: Path, anchors: list, out: Path, home: int = 4) -> None:
     source = {"path": str(chart), "sha256": hashlib.sha256(raw).hexdigest()}
     notes, melody = saved(out / "notes.json"), saved(out / "melody.json")
     extra = {"source": source, "anchors": anchors, "home": home}
-    result = build(json.loads(raw), anchors, home, notes, melody) | extra
+    data = json.loads(raw)
+    result = build(data, anchors, home, notes, melody) | extra
     out.mkdir(parents=True, exist_ok=True)
+    tab = saved(chart.parent / "tab.json")
+    if tab and len(order_of(tab)) == len(data["bars"]):
+        (out / "score.atex").write_text(atex(tab))
+        result["licks"] = licks(tab)
+    elif tab:
+        (out / "score.atex").unlink(missing_ok=True)
+        print(
+            f"warning: tab.json order and chart bar counts differ, no score for {out}", flush=True
+        )
     (out / "map.json").write_text(json.dumps(result | {"status": "unconfirmed"}, indent=2))

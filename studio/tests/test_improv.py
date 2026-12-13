@@ -523,12 +523,17 @@ def test_grips_top_slash_triad_guides_are_root_and_third() -> None:
         assert sh3 and all({x % 12 for x in m} == tones for m in sh3)
 
 
-def test_grips_top_skips_at_most_one_string() -> None:
-    for symbol, key in [("A/B", "Bm"), ("Dm7", "C"), ("A", "Gm"), ("GM7/A", "Bm")]:
-        for family, frets in grip_kinds(symbol, key):
-            if family == "top":
-                played = [s for s, f in enumerate(frets) if f is not None]
-                assert all(b - a <= 2 for a, b in pairwise(played))
+def test_grips_mute_only_the_string_above_the_bass() -> None:
+    rows = [
+        r
+        for s, k in [("A/B", "Bm"), ("Dm7", "C"), ("A", "Gm"), ("GM7/A", "Bm")]
+        for r in grip_rows(s, k)
+    ] + played_rows("A/B", [47, 57, 64, 73, 61])
+    assert {r["family"] for r in rows} >= {"shell", "top", "played"}
+    for r in rows:
+        played = [s for s, f in enumerate(r["frets"]) if f is not None]
+        assert played[1] - played[0] <= 2 and all(b - a == 1 for a, b in pairwise(played[1:]))
+    assert not any(r["frets"] == [7, None, 7, 9, None, 9] for r in rows)
 
 
 def test_grips_top_bass_on_string_two() -> None:

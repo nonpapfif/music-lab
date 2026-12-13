@@ -1061,6 +1061,23 @@ def test_effects_cannot_claim_a_failed_score_revision(job: CopyRun) -> None:
     assert effects["timeline"] == delivered.get("timeline")
 
 
+def test_effects_drop_a_stale_score_after_same_request_failure(job: CopyRun) -> None:
+    job.resume(stages=["source", "analysis", "score", "effects"])
+    (job.run / "review.tmp").mkdir()
+    job.resume()
+    files = job.delivery()
+    effects = json.loads(files["effects.json"])
+    assert "review.json" not in files and effects["score_revision"] is None
+
+
+def test_unreadable_previous_review_does_not_block_score(job: CopyRun) -> None:
+    job.resume(stages=["source", "analysis", "score"])
+    (job.run / "review.json").write_text("{")
+    (job.run / "delivery-manifest.json").write_text("[")
+    job.resume()
+    assert json.loads(job.delivery()["review.json"])["parts"]
+
+
 def test_successful_resume_clears_obsolete_delivery_error(job: CopyRun) -> None:
     output = job.run / "delivery.zip"
     output.mkdir()

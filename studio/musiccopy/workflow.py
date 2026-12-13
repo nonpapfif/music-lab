@@ -553,6 +553,13 @@ def select_score_inputs(run: Path, request: dict | None = None) -> dict[str, Pat
     return {part: paths.get(part, Path(source["file"])) for part in SCORE_PARTS if part in wanted}
 
 
+def optional_json(path: Path) -> dict:
+    try:
+        return read_json(path)
+    except (OSError, ValueError):
+        return {}
+
+
 def score_stage(run: Path, request: dict) -> dict:
     source = current_source(run, request)
     duration = source["audio"]["duration_seconds"]
@@ -573,10 +580,9 @@ def score_stage(run: Path, request: dict) -> dict:
     grid_seconds = GRID * 60 / bpm
     notation_duration = math.ceil(duration / grid_seconds) * grid_seconds
     inputs = select_score_inputs(run, request)
-    review_path = run / "review.json"
-    previous_review = read_json(review_path) if review_path.is_file() else {}
-    manifest_path = run / "delivery-manifest.json"
-    verified = read_json(manifest_path).get("artifacts", {}) if manifest_path.is_file() else {}
+    previous_review = optional_json(run / "review.json")
+    (run / "review.json").unlink(missing_ok=True)
+    verified = optional_json(run / "delivery-manifest.json").get("artifacts", {})
     candidates = {}
     input_hashes = {}
     for part, path in inputs.items():

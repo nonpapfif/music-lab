@@ -191,6 +191,7 @@ def test_worker_exits_with_the_old_error_when_the_lock_stays_held(
     ("songs", "stems", "linked", "collision"),
     [
         (("Song", "song"), ("bass", "bass"), False, True),
+        (("Caf\u00e9", "CAFE\u0301"), ("vocal", "vocals"), False, True),
         (("song", "song"), ("caf\u00e9", "cafe\u0301"), True, True),
         (("first", "second"), ("Bass", "bass"), True, True),
         (("first", "second"), ("bass", "drums"), True, False),

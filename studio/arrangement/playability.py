@@ -487,5 +487,5 @@ def tidy_shapes(rows: list[Record], setups: dict[tuple[str, int], InstrumentSetu
                 near=min(frets),
             )
             moved = [f for _, f in better or [] if f]
-            if better and fretted_width(better) <= 2 and abs(min(moved or [0]) - min(frets)) <= 2:
+            if better and fretted_width(better) <= 2 and abs(min(moved or [0]) - min(frets)) <= 4:
                 shape["string_fret"] = better

@@ -4,7 +4,7 @@
 
 The offline suite gates selected frozen metric floors first registered for PRs #38–50
 (2026-12-03), and records their explicitly refreshed measurements on the pinned master
-revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master after #86, including the reviewed MiniFreak keybed trade-offs from #84 and #86. It measures current production code with the same
+revision in the lock. Coverage extends through PR #77's frozen synth panel, with reviewed compatibility receipts for PR #67, the PR #71 bass decoder and PR #74 printed key signatures. The current lock is refreshed on master da65212 (after #124), including the reviewed MiniFreak keybed trade-offs from #84 and #86 and the #124 tab-strings trade-off: narrower same-pitch guitar shapes lower agreement with the recorded fingering (tab_f1 at most -0.0075) while pitch scores and violations are unchanged. It measures current production code with the same
 reference labels, source clocks, frozen models, and test partitions as the original
 experiments. The baseline is not automatically reset when a metric changes.
 

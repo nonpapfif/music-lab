@@ -406,3 +406,322 @@ def test_trim_preserves_the_exact_stereo_sample_slice(tmp_path: Path) -> None:
     assert decoded_rate == rate
     gain = 10 ** (manifest["source"]["gain_db"] / 20)
     np.testing.assert_allclose(decoded, samples[first:last] * gain, rtol=0, atol=2e-5)
+
+
+def test_declared_pickup_swing_and_final_beat_survive_cli_retry(tmp_path: Path) -> None:
+    from stem_analysis import inspect_timeline
+
+    original = tmp_path / "fixture.wav"
+    make_tone(original, 44100)
+    output = tmp_path / "new recording"
+    mapping = tmp_path / "meter.json"
+    args = [
+        sys.executable,
+        "-m",
+        "recording_timeline",
+        str(output),
+        "--title",
+        "Swing",
+        "--input",
+        str(original),
+        "--start",
+        "1",
+        "--end",
+        "4.5",
+        "--steps-per-beat",
+        "4",
+        "--meter-map",
+        str(mapping),
+    ]
+    beats = [0.25, 0.75, 1.25, 1.75, 2.25, 2.75]
+    mapping.write_text(json.dumps({"beat_times": [*beats, 3.5]}))
+    failed = subprocess.run(args, check=False, capture_output=True, text=True)
+    assert failed.returncode != 0 and not failed.stdout and "beat" in failed.stderr
+    assert not output.exists() and not list(tmp_path.glob(".recording-*"))
+
+    mapping.write_text(
+        json.dumps(
+            {
+                "beat_times": beats,
+                "changes": [{"measure": 2, "beats": 2}],
+                "swing": 2 / 3,
+            }
+        )
+    )
+    done = subprocess.run(args, capture_output=True, text=True, check=True)
+    assert Path(done.stdout.strip()) == output / "manifest.json"
+    moved = output.rename(tmp_path / "노래")
+    result = inspect_timeline(moved / "manifest.json")
+    assert Path(result["audio_path"]) == moved.resolve() / "audio.flac"
+    assert result["audio"]["path"] == "audio.flac"
+    assert result["source"]["trim_offset_seconds"] == 1
+    clock = result["timeline"]
+    assert (clock["tempo"], clock["tempo_source"]) == (120, "user")
+    assert clock["first_downbeat"]["seconds"] == 0.25
+    pickup, first, last = clock["bars"]
+    assert pickup["kind"] == "pickup"
+    assert (first["bar"], first["beats_per_bar"], last["beats_per_bar"]) == (2, 4, 2)
+    assert first["beats"] + last["beats"] == beats
+    assert first["beat_clock"] == last["beat_clock"] == "declared"
+    assert last["cell_starts"][-4:] == pytest.approx([2.75, 3, 3.25, 3.375])
+    assert last["end"] == result["audio"]["duration_seconds"] == 3.5
+    for section in clock["sections"]:
+        assert section["start"] == clock["bars"][section["start_bar"] - 1]["start"]
+        assert section["end"] == clock["bars"][section["end_bar"] - 1]["end"]
+
+
+def test_live_grid_distinguishes_worker_faults_from_unusable_events(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from acoustic.live_beat_worker import MODEL_SHA256, MODEL_VERSION
+    from recording_timeline import live_clock
+    from stem_analysis import inspect_timeline
+
+    beats = [0.25, 0.75, 1.25, 1.8, 2.3, 2.75, 3.25, 3.75, 4.25, 4.75, 5.25]
+    samples = np.zeros(RATE * 6)
+    t = np.arange(1200) / RATE
+    for beat in beats:
+        start = round(beat * RATE)
+        samples[start : start + len(t)] = 0.5 * np.sin(2 * np.pi * 110 * t) * np.exp(-60 * t)
+    path = tmp_path / "clicks.wav"
+    sf.write(path, samples, RATE)
+    output = tmp_path / "live"
+    checkpoint = tmp_path / "models/transcription/beat_this-final0.ckpt"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.touch()
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.setenv("MCOPY_BEAT_PYTHON", str(tmp_path / "unavailable"))
+    with pytest.raises(FileNotFoundError, match="Beat This requires"):
+        prepare(output, title="Live", original=path, live_clock="auto")
+    assert not output.exists()
+
+    runtime = tmp_path / "mock-worker"
+    runtime.touch()
+    monkeypatch.setenv("MCOPY_BEAT_PYTHON", str(runtime))
+    receipt = {
+        "raw_beats": beats,
+        "raw_downbeats": beats[1::3],
+        "model_version": MODEL_VERSION,
+        "model_sha256": MODEL_SHA256,
+    }
+
+    def worker(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert args[0] == str(runtime)
+        assert Path(args[-2]).name == "audio.flac"
+        assert Path(args[-1]) == checkpoint
+        return subprocess.CompletedProcess(args, code, json.dumps(reply), "log\nworker failed\n")
+
+    monkeypatch.setattr(live_clock, "subprocess", SimpleNamespace(run=worker))
+    for code, reply, mode, error, message in [
+        (7, receipt, "auto", RuntimeError, "worker failed"),
+        (0, receipt | {"model_sha256": "0" * 64}, "auto", ValueError, "receipt"),
+        (0, receipt | {"raw_downbeats": []}, "beat-this", ValueError, "coherent"),
+    ]:
+        with pytest.raises(error, match=message):
+            prepare(output, title="Live", original=path, live_clock=mode, meter=3)
+        assert not output.exists() and not list(tmp_path.glob(".recording-*"))
+
+    code, reply = 0, receipt
+    prepare(output, title="Live", original=path, live_clock="auto", meter=3)
+    result = inspect_timeline(output / "manifest.json")
+    clock = result["timeline"]
+    assert (clock["tempo_source"], clock["tempo"], clock["beats_per_bar"]) == ("beat-this", 120, 3)
+    evidence = clock["first_downbeat"]
+    assert evidence["model_sha256"] == MODEL_SHA256
+    assert evidence["model_version"] == MODEL_VERSION
+    assert evidence["uncertain"] is True
+    assert evidence["observed_pickup_beats"] == [0.25]
+    bars = clock["bars"]
+    assert bars[0]["kind"] == "pickup" and bars[0]["end"] == 0.75
+    assert bars[1]["cell_starts"] == pytest.approx([0.75, 1, 1.25, 1.525, 1.8, 2.05])
+    assert [t for bar in bars[1:] for t in bar["beats"]] == [*beats[1:], 5.75]
+    assert bars[-1]["end"] == 6
+
+
+def test_auto_abstains_on_short_tone_but_manual_override_still_wins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MCOPY_ASSETS_ROOT", str(tmp_path))
+    monkeypatch.delenv("MCOPY_BEAT_PYTHON", raising=False)
+    path = tmp_path / "tone.wav"
+    make_tone(path)
+    automatic = prepare(tmp_path / "auto", title="Tone", original=path, end=0.15, live_clock="auto")
+    assert automatic["timeline"]["tempo_source"] == "fallback"
+    assert automatic["timeline"]["tempo"] == 120
+    manual = prepare(
+        tmp_path / "manual", title="Tone", original=path, end=0.15, live_clock="beat-this", bpm=90
+    )
+    assert manual["timeline"]["tempo_source"] == "user"
+    assert manual["timeline"]["tempo"] == 90
+    assert automatic["audio"]["sha256"] == manual["audio"]["sha256"]
+    assert automatic["timeline_revision"] != manual["timeline_revision"]
+
+
+def test_music_copy_import_and_measurement_sidecar_are_atomic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from recording_timeline import measurements
+    from recording_timeline.legacy import prepare_legacy_audio
+    from stem_analysis import inspect_timeline
+
+    original = tmp_path / "source.wav"
+    make_tone(original)
+    prepared = tmp_path / "old.flac"
+    metadata = prepare_legacy_audio(original, prepared, start=1, end=4)
+    source = tmp_path / "source.json"
+    source.write_text(json.dumps(metadata))
+    folder = tmp_path / "recording"
+    before = prepared.read_bytes()
+
+    def measure(path: Path) -> dict:
+        assert path.read_bytes() == before
+        return {"estimated_bpm": candidate, "meter_verified": False}
+
+    monkeypatch.setattr(measurements, "measure", measure)
+    candidate = float("nan")
+    with pytest.raises(ValueError):
+        prepare(
+            folder,
+            title="Old",
+            original=prepared,
+            prepared_source=source,
+            legacy_measurements=True,
+            bpm=90,
+        )
+    assert not folder.exists() and not list(tmp_path.glob(".recording-*"))
+    candidate = 115.0
+    prepare(
+        folder,
+        title="Old",
+        original=prepared,
+        prepared_source=source,
+        legacy_measurements=True,
+        bpm=90,
+    )
+    inspected = inspect_timeline(folder / "manifest.json")
+    assert inspected["recording_id"] == audio.file_hash(original)
+    assert inspected["source"]["trim_offset_seconds"] == 1
+    assert inspected["source"]["trim_end_seconds"] == 4
+    assert inspected["timeline"]["tempo"] == 90
+    assert (folder / "audio.flac").read_bytes() == prepared.read_bytes() == before
+    sidecar = json.loads((folder / "measurements.json").read_text())
+    assert sidecar["source_sha256"] == audio.file_hash(prepared)
+    assert sidecar["estimated_bpm"] == candidate
+
+
+@pytest.mark.parametrize(
+    "options,reason",
+    [
+        ({"bpm": 301}, "bpm"),
+        ({"meter": 0}, "meter"),
+        ({"steps": 3}, "steps"),
+        ({"live_clock": "unknown"}, "live grid"),
+        ({"start": 0.5, "end": 0.500001}, "samples"),
+        ({"prepared_source": Path("source.json"), "start": 0}, "without a new trim"),
+    ],
+)
+def test_bad_preparation_request_leaves_no_partial_output(
+    tmp_path: Path, options: dict, reason: str
+) -> None:
+    path = tmp_path / "input.wav"
+    make_tone(path)
+    with pytest.raises(ValueError, match=reason):
+        prepare(tmp_path / "new", title="Fixture", original=path, **options)
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_source_selection_rejects_conflicting_provenance(tmp_path: Path) -> None:
+    output = tmp_path / "new"
+    with pytest.raises(ValueError, match="exactly one"):
+        prepare(output, title="Missing")
+    with pytest.raises(ValueError, match="provenance"):
+        prepare(output, title="Two URLs", url="url", source_url="source")
+    with pytest.raises(ValueError, match="title"):
+        prepare(output, title=" ", original=tmp_path / "input.wav")
+    assert not output.exists()
+
+
+def test_prepared_import_rejects_wrong_format_offset_or_identity(tmp_path: Path) -> None:
+    path = tmp_path / "tone.flac"
+    make_tone(path, 44100)
+    source = tmp_path / "source.json"
+    data, rate = sf.read(path)
+    cases: list[tuple[dict, str]] = [
+        ({}, "stereo"),
+        ({"start_seconds": -1}, "offset"),
+        ({"original_sha256": "unknown"}, "original"),
+    ]
+    for changes, message in cases:
+        if changes:
+            sf.write(path, np.column_stack((data, data)), rate)
+        metadata = {"sha256": audio.file_hash(path), "gain_db": -4, **changes}
+        source.write_text(json.dumps(metadata))
+        with pytest.raises(ValueError, match=message):
+            prepare(tmp_path / "new", title="Old", original=path, prepared_source=source)
+        assert not (tmp_path / "new").exists()
+
+
+def test_downloaded_reference_preserves_the_native_clock_and_source_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    url = "https://youtu.be/Fixture"
+    source = tmp_path / "fixture.wav"
+    make_tone(source, RATE)
+    samples, _ = sf.read(source)
+    np.testing.assert_allclose(audio.decode_reference(source), samples, atol=1e-7)
+
+    def download(args: list[str], **kwargs: object) -> None:
+        assert args[-1] == url
+        target = Path(args[args.index("--output") + 1]).parent / "download.wav"
+        target.write_bytes(source.read_bytes())
+
+    fake = SimpleNamespace(run=download, DEVNULL=subprocess.DEVNULL)
+    monkeypatch.setattr(audio, "subprocess", fake)
+    downloaded = audio.download_youtube(url, tmp_path)
+    assert downloaded == tmp_path / "download.wav"
+    assert audio.file_hash(downloaded) == audio.file_hash(source)
+
+
+def test_never_publish_audio_changed_during_render_or_prepared_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    original = tmp_path / "input.wav"
+    make_tone(original)
+    output = tmp_path / "recording"
+    inspect = audio.inspect_audio
+
+    def replace_original(path: Path) -> dict:
+        result = inspect(path)
+        if path.name == "audio.flac":
+            make_tone(original, 44100)
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(audio, "inspect_audio", replace_original)
+        with pytest.raises(ValueError, match="Source changed"):
+            prepare(output, title="Tone", original=original)
+    assert not output.exists() and not list(tmp_path.glob(".recording-*"))
+
+    prepare(output, title="Tone", original=original)
+    flac = output / "audio.flac"
+    source = tmp_path / "source.json"
+    digest = audio.file_hash(flac)
+    source.write_text(json.dumps({"sha256": digest, "gain_db": -4}))
+
+    def incomplete_copy(source: Path, target: Path) -> None:
+        target.write_bytes(source.read_bytes()[:42])
+
+    monkeypatch.setattr(
+        "recording_timeline.bundle.shutil", SimpleNamespace(copyfile=incomplete_copy)
+    )
+    imported = tmp_path / "imported"
+    with pytest.raises(ValueError, match="changed during import"):
+        prepare(imported, title="Copy", original=flac, prepared_source=source)
+    assert not imported.exists() and not list(tmp_path.glob(".recording-*"))
+    assert audio.file_hash(flac) == digest

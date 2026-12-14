@@ -141,7 +141,7 @@ body{background:#0e0d0c;margin:0;padding:env(safe-area-inset-top) env(safe-area-
 [data-md=c] #lk,[data-ins=p] #lk,[data-ins=p] .lkx{display:none}#bsc{display:none}[data-ins=b] #bsc{display:flex}.pk{display:none}[data-ins=p] .pk{display:flex}[data-ins=p] .nk svg{min-width:0;max-width:1100px;margin:0 auto}[data-ins=p] .card svg{width:112px}[data-ins=p] .bk svg{width:68px}
 </style></head><body>
 <div class="amp" id="app" data-md="p">
-  <audio id="au" preload="auto"></audio>
+  <audio id="au" preload="auto"></audio><audio id="ax" preload="auto"></audio>
   <div class="strip">
     <div class="song"><select id="pick" aria-label="Song"></select> <span id="status"></span></div>
     <div class="hc meta"><div class="stat"><span class="lbl">Key</span><span class="v key" id="key"></span></div>
@@ -210,7 +210,7 @@ function parse(sym){const m=sym.match(/^([A-G][#b]?)([^/]*)/);if(!m)return{root:
  (q.match(/M7|[#b]?\d+/g)||[]).forEach(a=>{if(/5|b13/.test(a))iv=iv.filter(x=>x!=7);if(a=='M7')iv=iv.filter(x=>x!=10);iv.push(X[a])});
  return{root:r,pcs:new Set(iv.map(i=>(r+i)%12)),third:(r+iv[1])%12}}
 const LVS={g:{0:'Off',1:'Inside',2:'Dominant',3:'Color',4:'Outside'},b:{0:'Off',1:'Inside',2:'Dominant',3:'Chromatic',4:'Enclosure'}},T={g:{open:OPEN,n:6,f:22,lab:['E','B','G','D','A','E'],b:0},b:{open:[23,28,33,38,43],n:5,f:22,lab:['G','D','A','E','B'],b:1}},MT={diatonic:'diatonic substitute',relative:'relative chord',secondary:'secondary dominant','ii-V':'ii–V','tritone':'tritone sub',backdoor:'backdoor','side-slip':'side-slip',fourths:'cycle of fourths'};
-const au=document.getElementById('au');const $=id=>document.getElementById(id),memo={},get=u=>fetch(base+u).then(r=>r.json());
+let au=document.getElementById('au'),ax=document.getElementById('ax'),XF;const $=id=>document.getElementById(id),memo={},get=u=>fetch(base+u).then(r=>r.json());
 const post=(u,b)=>fetch(base+u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status)});
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),lab=s=>S.labels?.[s]??s,LEN=()=>S.end||au.duration*speed||END;
 const put=(id,key,html)=>{if(memo[id]!==String(key)){memo[id]=String(key);$(id).innerHTML=html}};
@@ -257,7 +257,7 @@ const newLick=()=>lick(Math.min(B.length-1,idx(B,vt())+(playing()?1:0))),
   if(LC&&LK.snd&&playing()&&n>LT)LC.notes.forEach(x=>x.a>LT&&x.a<=n&&pluck(x.m));LT=n};
 const MXA='vgbdpo',MXN={v:'Vocals',g:'Guitar',b:'Bass',d:'Drums',p:'Keys',o:'Other'};let MS=new Set('vbdpo');
 function mixTag(){$('mixb').innerHTML=[...MXA].map(c=>`<i class="${MS.has(c)?'':'off'}" title="${MXN[c]}">${MXN[c][0]}</i>`).join('')}
-function setMix(code){MS=new Set(code);const t=now(),p=playing(),off=[...MXA].filter(c=>!MS.has(c));MIX=!off.length?'full':code=='vbdpo'?'backing':code=='vgdpo'&&S.nobass?'backing-nobass':'mix-'+code;mixTag();$('mixp').querySelectorAll('button').forEach(b=>b.classList.toggle('on',MS.has(b.dataset.c)));stopW();reload(t,p)}
+function setMix(code){MS=new Set(code);const off=[...MXA].filter(c=>!MS.has(c));MIX=!off.length?'full':code=='vbdpo'?'backing':code=='vgdpo'&&S.nobass?'backing-nobass':'mix-'+code;mixTo();mixTag();$('mixp').querySelectorAll('button').forEach(b=>b.classList.toggle('on',MS.has(b.dataset.c)))}
 function gb(x){const j=idx(B,x);return CB[j]+(x-B[j].start)/(barEnd(j)-B[j].start)*(B[j].meter||METER)}
 const sb=x=>Math.round(gb(x)+.01),nbt=(a,e)=>Math.max(1,sb(e)-sb(a));
 function spd(){$('bpm').value=Math.round(sbpm*speed);$('pct').value=+(speed*100).toFixed(1)}
@@ -452,6 +452,11 @@ function setIns(k,init){const q=KI(k);LC=LQ=null;if(!init)ST[KI(INS)]={fixed,mov
 const AC=()=>ctx??=new AudioContext(),lat=()=>(ctx.outputLatency||0)+(ctx.baseLatency||0),hd=()=>ctx.currentTime-lat(),on=()=>LW&&hd()>=LW.w,loopOk=()=>loopOn&&LA!=null&&LB!=null&&LA<LB,playing=()=>!!LW||!au.paused,at=()=>au.currentTime*speed,setAt=t=>au.currentTime=t/speed,
  srcUrl=()=>base+'/audio/'+MIX+'?'+new URLSearchParams({...speed!=1&&{speed},.../^((?!chrome|android).)*safari/i.test(navigator.userAgent)&&{fmt:'m4a'}}),
  reload=(t,p)=>{au.src=srcUrl();au.addEventListener('loadedmetadata',()=>{setAt(t);p&&au.play()},{once:true})},
+ route=()=>{if(au.g)return;AC();[au,ax].forEach(e=>{e.g=ctx.createGain();ctx.createMediaElementSource(e).connect(e.g).connect(ctx.destination)})},
+ mixTo=()=>{const t=now(),p=playing();if(!p||LW||!au.g){stopW();return reload(t,p)}const o=au,n=ax,id=XF={},ok=()=>XF==id;n.pause();n.g.gain.value=0;n.src=srcUrl();
+  const fade=()=>{n.playbackRate=1;const c=ctx.currentTime;o.g.gain.setValueAtTime(1,c);o.g.gain.linearRampToValueAtTime(0,c+.15);n.g.gain.setValueAtTime(0,c);n.g.gain.linearRampToValueAtTime(1,c+.15);setTimeout(()=>{if(!ok())return;o.pause();au=n;ax=o;XF=null},180)},
+   chase=k=>{if(!ok())return;const d=n.currentTime-o.currentTime;if(Math.abs(d)<.012)return fade();if(!k){n.playbackRate=1;n.currentTime=o.currentTime;n.g.gain.value=1;o.pause();au=n;ax=o;XF=null;return}n.playbackRate=Math.min(1.3,Math.max(.7,1-d*3));setTimeout(()=>chase(k-1),50)};
+  n.addEventListener('loadedmetadata',()=>{if(!ok())return;n.addEventListener('seeked',()=>ok()&&n.play().then(()=>chase(60)),{once:true});n.currentTime=o.currentTime+.1},{once:true})},
  setSpeed=v=>{const t=now(),p=playing();stopW();speed=v;reload(t,p)},
  now=()=>on()?LW.a+((hd()-LW.t0)%LW.dur)*LW.sp:at(),
  vt=(n=now())=>Math.max(0,on()?LW.a+((((n-LW.a+OFF/1e3)%(LW.b-LW.a))+LW.b-LW.a)%(LW.b-LW.a)):n+OFF/1e3),
@@ -459,7 +464,7 @@ const AC=()=>ctx??=new AudioContext(),lat=()=>(ctx.outputLatency||0)+(ctx.baseLa
  startW=(t,d)=>{const s=ctx.createBufferSource(),b=CL.b,w=Math.max(ctx.currentTime,hd()+d),o=(t-LA)/speed,sp=speed;s.buffer=b;s.loop=true;s.loopEnd=b.duration;s.connect(ctx.destination);s.start(w,o);LW?.src.stop(w);clearTimeout(HT);au.paused||(HT=setTimeout(()=>au.pause(),d*1e3));LW={k:CL.k,src:s,a:LA,sp,b:LA+b.duration*sp,dur:b.duration,t0:w-o,w}},
  seek=t=>{const p=playing();if(LW&&loopOk()&&t>=LA&&t<LB&&LW.k==CL.k){setAt(t);return startW(t,.02)}stopW();setAt(t);p&&au.paused&&au.play()},
  halt=()=>{stopW();au.pause()},
- go=()=>{AC().resume();const t=at(),a=loopOk(),s=a&&(t<LA||t>=LB)?LA:t;a&&setAt(s);if(a&&CL?.b&&CL.k==loopKey())startW(s,.03);else au.play()},
+ go=()=>{AC().resume();route();const t=at(),a=loopOk(),s=a&&(t<LA||t>=LB)?LA:t;a&&setAt(s);if(a&&CL?.b&&CL.k==loopKey())startW(s,.03);else au.play()},
  loopKey=()=>[MIX,LA,LB,speed].join(),
  loopStep=()=>{const ok=loopOk(),k=ok&&loopKey();if(LW&&LW.k!=k)stopW(true);if(!ok)return;
   if(CL?.k!=k){const c=CL={k};fetch(`${base}/clip?mix=${MIX}&start=${LA}&end=${LB}&speed=${speed}`).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>AC().decodeAudioData(b)).then(b=>c.b=b,()=>{})}
@@ -500,6 +505,6 @@ async function score(){const r=await fetch(base+'/score.atex');if(!r.ok)return $
  api.scoreLoaded.on(sc=>{$('parts').innerHTML=sc.tracks.map(t=>`<button class="${off.has(t.index)?'':'on'}" data-i="${t.index}">${t.name}</button>`).join('')});
  $('parts').onclick=e=>{const b=e.target.closest('[data-i]'),i=+b?.dataset.i;if(!b||(!off.has(i)&&off.size+1>=api.score.tracks.length))return;off.has(i)?off.delete(i):off.add(i);b.classList.toggle('on',!off.has(i));show()};
  api.playerReady.on(()=>{SA={api,on:1};UT=null});TP=k=>{pick(k);$('parts').querySelectorAll('[data-i]').forEach(b=>b.classList.toggle('on',!off.has(+b.dataset.i)));show()};pick(INS);api.tex(tx,tr.length?tr.map((_,i)=>i).filter(i=>!off.has(i)):undefined)}
-au.addEventListener('durationchange',()=>D&&loadMap());
+[au,ax].forEach(e=>e.addEventListener('durationchange',()=>e==au&&D&&loadMap()));
 const localBoxes=()=>{try{return JSON.parse(localStorage.getItem('boxes:'+base.slice(3)))}catch{return null}};fetch('/songs').then(r=>r.json()).then(L=>{const id=[(h=>{try{return decodeURIComponent(h)}catch{return h}})(location.hash.slice(1)),localStorage.getItem('song'),L[0].id].find(x=>L.some(s=>s.id==x));base='/s/'+id;au.src=srcUrl();localStorage.setItem('song',id);$('pick').innerHTML=L.map(s=>`<option value="${s.id}">${s.artist} — ${s.title}</option>`).join('');$('pick').value=id;$('pick').onchange=e=>{location.hash=e.target.value;location.reload()}}).then(()=>Promise.all([loadMap(),localBoxes()||get('/boxes.json')])).then(([,b])=>{ST.g={fixed:b.fixed??b[0]??0,move:!!b.move,on:b.on};ST.b={fixed:b.bass?.fixed??0,move:!!b.bass?.move,on:b.bass?.on};{const f=['gi','gc','gt','bi','bt','pc'].find(x=>S.modes?.includes(x));if(f&&!OK(INS,$('app').dataset.md)){INS=f[0];$('mode').querySelector(`[data-md="${Object.keys(MI).find(x=>MI[x]==f[1])}"]`).click()}}setIns(INS,1);segs('move',x=>{moveOn=x.dataset.m=='1';saveBox()});const f=()=>{draw();requestAnimationFrame(f)};f()});
 </script></body></html>

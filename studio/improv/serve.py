@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import imageio_ffmpeg
 
-from improv.song import build, saved, seekable
+from improv.song import backing, build, saved, seekable
 
 TYPES = {
     ".html": "text/html",
@@ -34,6 +34,7 @@ TYPES = {
 CODECS = {"flac": ["-sample_fmt", "s16"], "m4a": ["-b:a", "256k", "-movflags", "+faststart"]}
 MAX_CLIP = 120
 STRETCH = threading.Lock()
+STEMS = dict(zip("vgbdpo", ["vocals", "guitar", "bass", "drums", "piano", "other"]))
 
 
 def stretched(src: Path, folder: Path, mix: str, speed: float, kind: str = "flac") -> Path:
@@ -91,6 +92,29 @@ def mixes(folder: Path, meta: dict[str, str]) -> dict[str, Path]:
     }
 
 
+def stem_mix(folder: Path, code: str) -> Path:
+    stems = folder.parent / "stems"
+    manifest = stems / "manifest.json"
+    out = folder / ".mix" / f"{''.join(c for c in STEMS if c in code)}.flac"
+    with STRETCH:
+        if not (out.is_file() and out.stat().st_mtime_ns >= manifest.stat().st_mtime_ns):
+            found = json.loads(manifest.read_text())["stems"]
+            out.parent.mkdir(exist_ok=True)
+            tmp = out.with_name(f".{os.getpid()}-{threading.get_ident()}-{out.name}")
+            try:
+                backing({STEMS[c]: stems / found[STEMS[c]]["path"] for c in set(code)}, tmp, "")
+                os.replace(tmp, out)
+            finally:
+                tmp.unlink(missing_ok=True)
+    return out
+
+
+def mix_file(folder: Path, meta: dict[str, str], name: str) -> Path:
+    if code := re.fullmatch(r"mix-([vgbdpo]+)", name):
+        return stem_mix(folder, code[1])
+    return mixes(folder, meta)[name]
+
+
 def scan(root: Path) -> dict[str, tuple[Path, dict[str, str]]]:
     found = {}
     for depth in range(4):
@@ -141,7 +165,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
             try:
                 start, end = float(query["start"][0]), float(query["end"][0])
                 speed = float(query.get("speed", ["1"])[0])
-                file = mixes(folder, meta)[query["mix"][0]]
+                file = mix_file(folder, meta, query["mix"][0])
             except (KeyError, ValueError):
                 return self.reply(400)
             if not (
@@ -166,7 +190,7 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                 rows.sort(key=lambda r: (r["artist"], r["title"], r["version"]))
                 return self.reply(200, json.dumps(rows).encode())
             route = re.fullmatch(
-                r"/s/([^/]+)/(map\.json|boxes\.json|song\.json|score\.atex|audio/full|audio/backing(?:-nobass)?)",
+                r"/s/([^/]+)/(map\.json|boxes\.json|song\.json|score\.atex|audio/full|audio/backing(?:-nobass)?|audio/mix-[vgbdpo]+)",
                 path,
             )
             wav = re.fullmatch(r"/s/([^/]+)/clip", path)
@@ -193,8 +217,8 @@ def make_server(root: Path, port: int = 8461, host: str = "127.0.0.1") -> Thread
                             }
                         ).encode(),
                     )
-                files = {f"audio/{k}": v for k, v in mixes(folder, meta).items()}
-                file = files.get(route[2], folder / route[2])
+                audio = route[2].startswith("audio/")
+                file = mix_file(folder, meta, route[2][6:]) if audio else folder / route[2]
             else:
                 return self.reply(404)
             if not file.is_file():

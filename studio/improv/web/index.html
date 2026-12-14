@@ -44,7 +44,7 @@ body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);
 .ruler span.sec{color:var(--ink2);font-weight:600}
 .row .tag{position:absolute;right:calc(100% + var(--g));top:50%;transform:translateY(-50%);font-size:10px;width:var(--rail);line-height:1.2}
 .blk{position:absolute;top:0;height:100%;border-radius:6px;padding:0 6px;display:flex;align-items:center;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:clip;background:var(--grille);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
-.blk.cur{background:#3a332b;color:var(--ink1)}
+.blk.cur{background:#3a332b;color:var(--ink1)}.blk.push{overflow:visible}.blk.push::before{content:'';position:absolute;top:0;bottom:0;right:calc(100% + 2px);width:var(--pl);border-radius:6px 0 0 6px;background:linear-gradient(90deg,transparent,rgba(239,232,218,.16));pointer-events:none}.blk.dt.push::before{background:linear-gradient(90deg,transparent,rgba(240,160,60,.28))}.blk.dt.none.push::before{display:none}
 .dt{background:transparent;color:var(--tube);box-shadow:inset 0 0 0 1.5px rgba(240,160,60,.55)}
 .dt.cur{background:var(--tube-dim);box-shadow:inset 0 0 0 1.5px var(--tube)}
 .dt.none{color:var(--ink4);box-shadow:inset 0 0 0 1px var(--line);font-weight:400;background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(255,255,255,.025) 5px 10px)}
@@ -259,7 +259,7 @@ const MXA='vgbdpo',MXN={v:'Vocals',g:'Guitar',b:'Bass',d:'Drums',p:'Keys',o:'Oth
 function mixTag(){$('mixb').innerHTML=[...MXA].map(c=>`<i class="${MS.has(c)?'':'off'}" title="${MXN[c]}">${MXN[c][0]}</i>`).join('')}
 function setMix(code){MS=new Set(code);const off=[...MXA].filter(c=>!MS.has(c));MIX=!off.length?'full':code=='vbdpo'?'backing':code=='vgdpo'&&S.nobass?'backing-nobass':'mix-'+code;mixTo();mixTag();$('mixp').querySelectorAll('button').forEach(b=>b.classList.toggle('on',MS.has(b.dataset.c)))}
 function gb(x){const j=idx(B,x);return CB[j]+(x-B[j].start)/(barEnd(j)-B[j].start)*(B[j].meter||METER)}
-const sb=x=>Math.round(gb(x)+.01),nbt=(a,e)=>Math.max(1,sb(e)-sb(a));
+const sb=x=>Math.round(gb(x)+.01),nbt=(a,e)=>Math.max(1,sb(e)-sb(a)),tb=k=>{const j=Math.max(0,Math.min(B.length-1,CB.findLastIndex(c=>c<=k)));return B[j].start+(k-CB[j])/(B[j].meter||METER)*(barEnd(j)-B[j].start)},pu=x=>Math.max(0,tb(sb(x.start))-x.start),pc_=x=>pu(x)>.01?' push':'';
 function spd(){$('bpm').value=Math.round(sbpm*speed);$('pct').value=+(speed*100).toFixed(1)}
 function speedTo(v){v=+Math.min(1,Math.max(.5,v||speed)).toFixed(4);clearTimeout(speedTo.t);speedTo.t=setTimeout(()=>v!=speed&&setSpeed(v),400);$('bpm').value=Math.round(sbpm*v);$('pct').value=+(v*100).toFixed(1)}
 function segs(id,f){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b));f(b)})}
@@ -395,7 +395,7 @@ function bcomp(i,bk,bx,c,nx,t){const bw=bwalk(c,nx,t,bx),cw=cv('cneck');put('cne
  put('cards',[i,level,bw.st],bw.w.map(([s,f],j)=>`<div class="card${j==bw.st?' cur':''}"><span class="sy">${pn(s,f)}</span><b>${I.lab[I.n-1-s]} · ${f}</b></div>`).join(''))}
 function dt(c){const d=c.detours[level];return d&&d.length?d[0]:null}
 function draw(){const nw=now(),t=vt(nw);lkstep(t,nw);const i=idx(C,t),c=C[i],nx=C[i+1]??c,bi=idx(B,t),b=B[bi],gs=grp!='0'&&D.groups?.[grp],gi=gs?idx(gs,t):-1,G=gs&&gs[gi],gl=G&&G.line.findLast(x=>x[1]<=t),gc=G&&{...c,now:parse(c.symbol).pcs,scale:G.safe,landing:gl?gl[0]:null,anch:G.anchors,detours:{}},p=Math.floor(bi/8)*8,pe=Math.min(p+8,B.length),T0=B[p].start,T1=barEnd(pe-1),W=T1-T0,pct=x=>((x-T0)/W*100)+'%';
- const bd=barEnd(bi)-b.start,spb=bd/(b.meter||METER),w=x=>`left:calc(${pct(Math.max(x.start,T0))} + 1px);width:calc(${(Math.min(x.end,T1)-Math.max(x.start,T0))/W*100}% - 2px)`;
+ const bd=barEnd(bi)-b.start,spb=bd/(b.meter||METER),w=x=>`left:calc(${pct(Math.max(x.start,T0))} + 1px);width:calc(${(Math.min(x.end,T1)-Math.max(x.start,T0))/W*100}% - 2px)`,wp=x=>{const p=pu(x),a=x.start+p,e=Math.max(x.end,tb(sb(x.end)));return w({start:a,end:e})+(p>.01?`;--pl:${p/(e-a)*100}%`:'')};
  const vis=C.map((x,j)=>[x,j]).filter(([x])=>x.end>T0&&x.start<T1);
  if(chg('spell',fl(c.key))){N.splice(0,12,...(fl(c.key)?NF:NS));Object.keys(memo).forEach(m=>m!='spell'&&delete memo[m])}
  $('key').textContent=c.key;$('sec').textContent=$('csec').textContent=lab(b.section);$('bar').textContent=b.m;$('tempo').textContent=Math.round(60/spb);
@@ -404,8 +404,8 @@ function draw(){const nw=now(),t=vt(nw);lkstep(t,nw);const i=idx(C,t),c=C[i],nx=
  const n=nbt(c.start,c.end),k=Math.max(1,Math.min(n,Math.floor(gb(t)+.01)-sb(c.start)+1));$('beats').innerHTML=$('cbeats').innerHTML=Array.from({length:n},(_,j)=>`<i class="${j<k?'on':''}"></i>`).join('');
  const ld=G?G.land:c.landing;$('landpc').textContent=ld==null?'–':N[ld];$('landtxt').textContent=G?'guide tone of next group':`3rd of ${nx.symbol}`;
  put('ruler',p,B.slice(p,pe).map((x,j)=>{const n=!j||x.section!=B[p+j-1].section||x.pass!=B[p+j-1].pass;return`<span class="${n?'sec':''}" style="left:${pct(x.start)};width:${(barEnd(p+j)-x.start)/W*100}%">${n?lab(x.section)+' · '+x.m:x.m}</span>`}).join(''));
- put('chart',[p,i],'<span class="lbl tag">Chart</span>'+vis.map(([x,j])=>`<div class="blk ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}"><span style="--n:${x.symbol.length}">${x.symbol}</span></div>`).join(''));
- put('detour',[p,i,level,detOn],`<span class="lbl tag">Detour<br><span style="color:var(--tube)">${LV[level]}</span></span>`+vis.map(([x,j])=>{const d=detOn&&(dt(x)||I.b);return d?`<div class="blk dt ${j==i?'cur':''}" data-t="${x.start}" style="${w(x)}">${I.b?x.bass.walk[level].map(([s,f])=>pn(s,f)).join(' '):d.chords.map(z=>z[0]).join(' ')}</div>`:`<div class="blk dt none" style="${w(x)}">${detOn?'–':''}</div>`}).join(''));
+ put('chart',[p,i],'<span class="lbl tag">Chart</span>'+vis.map(([x,j])=>`<div class="blk${pc_(x)} ${j==i?'cur':''}" data-t="${x.start}" style="${wp(x)}"><span style="--n:${x.symbol.length}">${x.symbol}</span></div>`).join(''));
+ put('detour',[p,i,level,detOn],`<span class="lbl tag">Detour<br><span style="color:var(--tube)">${LV[level]}</span></span>`+vis.map(([x,j])=>{const d=detOn&&(dt(x)||I.b);return d?`<div class="blk dt${pc_(x)} ${j==i?'cur':''}" data-t="${x.start}" style="${wp(x)}"><span>${I.b?x.bass.walk[level].map(([s,f])=>pn(s,f)).join(' '):d.chords.map(z=>z[0]).join(' ')}</span></div>`:`<div class="blk dt none${pc_(x)}" style="${wp(x)}">${detOn?'–':''}</div>`}).join(''));
  const d=dt(c);$('why').innerHTML=I.b?`Walk over <b>${c.symbol}</b>: <b>${c.bass.walk[level].map(([s,f])=>pn(s,f)).join(' ')}</b>${c.bass.fill?` · fill <b>${c.bass.fill.map(([s,f])=>pn(s,f)).join(' ')}</b>`:''}, then ${nx.symbol}`:d?`Over <b>${c.symbol}</b> play <b>${d.chords.map(z=>z[0]).join(' → ')}</b>, then resolve to <b>${nx.symbol}</b>`:`No ${LV[level].toLowerCase()} detour fits ${c.symbol} → ${nx.symbol}. Stay on the chart.`;
  $('head').style.left=pct(Math.min(Math.max(t,T0),T1));const L=LEN(),f=Math.min(1,t/L)*100,sg=SG.findLastIndex(g=>g.s<=t);$('fill').style.width=f+'%';$('ph').style.left=f+'%';$('clock').textContent=fmt(t);
  $('tl').querySelectorAll('.sg').forEach((e,k)=>e.classList.toggle('cur',k==sg));

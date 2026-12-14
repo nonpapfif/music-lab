@@ -672,6 +672,25 @@ def test_serve_nobass_mix(server: str, tmp_path: Path) -> None:
     assert json.load(urllib.request.urlopen(server + "/s/artist~v1/song.json"))["nobass"] is True
 
 
+def test_serve_stem_mix(server: str, tmp_path: Path) -> None:
+    stems = tmp_path / "artist" / "stems"
+    stems.mkdir()
+    names = ["vocals", "guitar", "bass", "drums", "piano", "other"]
+    for i, name in enumerate(names):
+        sf.write(stems / f"{name}.flac", np.full((4410, 2), 0.01 * (i + 1)), 44100)
+    found = {name: {"path": f"{name}.flac"} for name in names}
+    (stems / "manifest.json").write_text(json.dumps({"stems": found}))
+    with urllib.request.urlopen(server + "/s/artist~v1/audio/mix-bv") as r:
+        data, _ = sf.read(io.BytesIO(r.read()))
+    assert np.allclose(data, 0.04, atol=1e-4)
+    assert (tmp_path / "artist" / "v1" / ".mix" / "vb.flac").is_file()
+    with urllib.request.urlopen(server + "/s/artist~v1/clip?mix=mix-o&start=0&end=0.1") as r:
+        assert np.allclose(sf.read(io.BytesIO(r.read()))[0], 0.06, atol=1e-3)
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(server + "/s/artist~v1/audio/mix-x")
+    assert err.value.code == 404
+
+
 def test_serve_clip(server: str, tmp_path: Path) -> None:
     sig = np.zeros((44100 * 4, 2), dtype=np.float32)
     sig[44100] = 0.9

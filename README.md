@@ -4,6 +4,10 @@ Music Lab has two on-demand toolsets, Studio for recording and score work and To
 and measurements. They have separate environments. The main Mac checkout is `~/Projects/dev/music-lab`.
 Existing jobs and sessions use their recorded source and state paths.
 
+## Status
+
+See [STATUS.md](STATUS.md).
+
 ## Code and results
 
 | Task | Setup, commands, and results |

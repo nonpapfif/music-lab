@@ -6,7 +6,7 @@ Existing jobs and sessions use their recorded source and state paths.
 
 ## Status
 
-See [STATUS.md](STATUS.md).
+Status lives in a local, untracked `STATUS.md` at the checkout root.
 
 ## Code and results
 

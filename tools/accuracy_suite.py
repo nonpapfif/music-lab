@@ -402,7 +402,7 @@ def main():
         "--assets",
         type=Path,
         default=Path(
-            os.environ.get("MCOPY_ASSETS_ROOT", "~/Projects/music/music-lab/studio")
+            os.environ.get("MCOPY_ASSETS_ROOT", "~/Projects/dev/music-lab/studio")
         ).expanduser(),
     )
     parser.add_argument(

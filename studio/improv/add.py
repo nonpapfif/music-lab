@@ -10,6 +10,7 @@ import imageio_ffmpeg
 import requests
 import soundfile as sf
 
+from improv.live import live as follow
 from improv.song import backing, bar_time, seekable, write_map
 from improv.sync import sync
 from improv.voicings import LIBRARY
@@ -55,6 +56,7 @@ def add(
     version: str,
     until: str,
     modes: list[str] | None = None,
+    live: bool = False,
 ) -> None:
     os.environ.setdefault("MCOPY_ASSETS_ROOT", str(ASSETS))
     source, audio, entry = home / "source.json", home / "audio.flac", home / "map-v1"
@@ -62,6 +64,11 @@ def add(
     anchors, labels, song = home / "anchors.json", home / "labels.json", entry / "song.json"
     if source.exists() and json.loads(source.read_text())["url"] != url:
         raise SystemExit(f"{home} already holds another source")
+    saved = home / "sync-report.json"
+    stored = json.loads(saved.read_text()).get("method") if saved.exists() else None
+    if live and stored != "live" and anchors.exists():
+        os.utime(anchors, (0, 0))
+    live = live or stored == "live"
 
     def download() -> None:
         argv: list[object] = [
@@ -139,13 +146,15 @@ def add(
         seekable(entry / "full.flac")
 
     def align() -> None:
-        drums, sr = sf.read(paths()["drums"], dtype="float32")
-        bass = sf.read(paths()["bass"], dtype="float32")[0]
-        ref = reference(artist, title)
+        bass, sr = sf.read(paths()["bass"], dtype="float32")
         mix = sf.read(bundle / "audio.flac", dtype="float32")[0]
-        result, report = sync(
-            drums, mix, sr, json.loads(chart.read_text()), ref["length"] if ref else None, bass
-        )
+        data = json.loads(chart.read_text())
+        if live:
+            result, report = follow(mix, bass, sr, data)
+        else:
+            drums = sf.read(paths()["drums"], dtype="float32")[0]
+            ref = reference(artist, title)
+            result, report = sync(drums, mix, sr, data, ref["length"] if ref else None, bass)
         anchors.write_text(json.dumps(result))
         (home / "sync-report.json").write_text(json.dumps(report, indent=2))
 

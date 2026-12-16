@@ -484,7 +484,7 @@ frac=(e,el)=>{const r=el.getBoundingClientRect();return Math.min(1,Math.max(0,(e
 $('scrub').onpointerdown=e=>dragLoop(e,v=>{const g=SG[Math.max(0,SG.findLastIndex(g=>g.s<=frac(v,$('scrub'))*LEN()))];return g&&{s:g.s,e:g.e,k:g.s}},g=>seek(g.s+.001));
 $('scrub').oncontextmenu=$('track').oncontextmenu=clr;
 $('track').onpointerdown=e=>{if(!e.target.closest('#chart,#detour'))return;const bi=idx(B,vt()),p=Math.floor(bi/8)*8,T0=B[p].start,W=barEnd(Math.min(p+8,B.length)-1)-T0;dragLoop(e,v=>{const c=C[idx(C,T0+frac(v,$('track'))*W)];return{s:c.start,e:c.end,k:c.start}})};
-const fs=()=>{const d=document,e=d.documentElement,r=e.requestFullscreen??e.webkitRequestFullscreen;if(r)return d.fullscreenElement??d.webkitFullscreenElement?(d.exitFullscreen??d.webkitExitFullscreen).call(d):r.call(e);if(!localStorage.getItem('fsh')){localStorage.setItem('fsh',1);$('hint').classList.remove('hid')}};$('fs').onclick=fs;if(matchMedia('(pointer:coarse)').matches)document.querySelector('.keys').insertAdjacentHTML('afterbegin','<span>Long-press + drag: loop · long-press: clear</span>');
+const fs=()=>{const d=document,e=d.documentElement,r=e.requestFullscreen??e.webkitRequestFullscreen;if(r)return d.fullscreenElement??d.webkitFullscreenElement?(d.exitFullscreen??d.webkitExitFullscreen).call(d):r.call(e);if(!localStorage.getItem('fsh')){localStorage.setItem('fsh',1);$('hint').classList.remove('hid')}};$('fs').onclick=fs;
 const toggle=()=>playing()?halt():go(),tapUi=()=>$('tapsave').textContent=`${taps.length} · Save`;
 $('play').onclick=toggle;$('sm').onclick=()=>setOff(OFF-10);$('sp').onclick=()=>setOff(OFF+10);$('sv').onclick=()=>setOff(80);setOff(OFF);
 $('tapsave').onclick=async()=>{await post('/anchors',taps);taps=[];LC=LQ=null;tapUi();await loadMap()};

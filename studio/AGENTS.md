@@ -33,12 +33,12 @@
 
 ## GitHub change workflow
 
-- For each change, create a new branch from the up-to-date `origin/master`.
-  Do not edit or commit directly on `master`.
+- For each change, create a new branch from the up-to-date `origin/main`.
+  Do not edit or commit directly on `main`.
 - Commit only the task's source, configuration and documentation changes.
   Preserve `.gitignore`; never force-add secrets, audio, models, environments or run artifacts.
-- Push the branch to `origin` and create a GitHub pull request targeting `master`.
-- Run applicable checks and merge the pull request into `master` after required checks and reviews pass.
+- Push the branch to `origin` and create a GitHub pull request targeting `main`.
+- Run applicable checks and merge the pull request into `main` after required checks and reviews pass.
   The user has authorized routine commits, pushes, pull requests and merges in this workflow.
   Do not request the same approval again. Respect branch protection and do not bypass required reviews.
-- After merging, return to `master`, update it with a fast-forward pull and verify the merged result.
+- After merging, return to `main`, update it with a fast-forward pull and verify the merged result.

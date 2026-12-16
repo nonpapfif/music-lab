@@ -294,9 +294,9 @@ If an intentional product change improves a frozen measure but loses another,
 report and resolve the trade-off first. A new selected baseline needs a separate
 review on the exact same labels, hashes, and settings.
 
-## Explicit baseline refresh after a master change
+## Explicit baseline refresh after a change on main
 
-First fetch and rebase the suite branch onto the reviewed master. From that clean
+First fetch and rebase the suite branch onto the reviewed `main`. From that clean
 checkout, run:
 
 ```sh
@@ -306,8 +306,8 @@ python3 -B tools/accuracy_suite.py --refresh-baseline --heavy
 This is a deliberate full measurement, **not** an acceptance run or a way to
 silence regressions. With registered heavy coverage, refresh requires `--heavy` and the active caller-owned lock. Both heavy workers run first in sorted area order; release the lock as soon as the last recorded heavy exit (`tsumugi: exit ...`) is published before ordinary areas continue. Ordinary fast/full remain lock-free.
 
-The command captures the local `origin/master` revision and
-executing suite commit; it refuses a dirty checkout or a master not in the branch
+The command captures the local `origin/main` revision and
+executing suite commit; it refuses a dirty checkout or an `origin/main` not in the branch
 history. It revalidates every previously frozen file, fast/full case and historical metric,
 allows explicitly added cohorts/metrics and reviewed successor receipts without
 removing historical files, and measures the current production path
@@ -341,7 +341,7 @@ chord trade-off caused by a merged upstream note/filter change must be reviewed,
 not hidden by a stale decoder-only replay. Gains such as non-band arrangement
 coverage become new floors. Run the default command against the refreshed lock,
 then deliberately inject regressions. Ordinary fast/full/injection commands
-never modify the lock. If master moves during measurement, the receipt still
+never modify the lock. If `main` moves during measurement, the receipt still
 names the exact starting revision; rebase and refresh again for the later
 revision. Do not adopt results of an unreviewed product branch.
 

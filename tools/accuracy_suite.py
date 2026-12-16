@@ -229,7 +229,7 @@ def run(args):
         if overall["git_status"]:
             raise ValueError("Refresh requires a clean checkout")
         master = subprocess.check_output(
-            ["git", "rev-parse", "origin/master"], cwd=ROOT, text=True
+            ["git", "rev-parse", "origin/main"], cwd=ROOT, text=True
         ).strip()
         subprocess.run(
             ["git", "merge-base", "--is-ancestor", master, overall["git"]],

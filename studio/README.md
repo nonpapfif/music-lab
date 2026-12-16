@@ -126,13 +126,13 @@ Position: it can reach up to two frets beyond the closest option to avoid a
 large leap. The individual family buttons, single-chord reference and detour
 picker keep their local ranking. Select Shell+top to stick to the chart bass.
 
-On this Mac, local assets are in the main checkout's Git-ignored `~/Projects/music/music-lab/studio/`
+On this Mac, local assets are in the main checkout's Git-ignored `~/Projects/dev/music-lab/studio/`
 directories.
 Music Copy defaults to `studio/runs/music-copy`. The earlier Rearrange and Music Copy runs
 are archived under `/Volumes/external/music/archive/`; use `--run-root` or `MCOPY_RUN_ROOT` to select
 an existing Music Copy run root. Check recorded paths and identities before resuming.
 In the main checkout, `MCOPY_ASSETS_ROOT` and `MCOPY_PYTHON` are not required. From another
-worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/music/music-lab/studio"` to use those assets.
+worktree or checkout, run `export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"` to use those assets.
 The Music Copy interpreter, Basic Pitch and the default Demucs cache use the same assets root.
 See [audio setup](docs/audio.md) and the [local asset layout and Music Copy setup](docs/music-copy.md#runtime-and-assets).
 

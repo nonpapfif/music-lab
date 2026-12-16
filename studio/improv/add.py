@@ -19,7 +19,7 @@ STEPS = ["download", "stems", "backing", "anchors", "meta", "build"]
 YT_DLP = "/opt/homebrew/bin/yt-dlp"
 MODEL = "bs-roformer-sw-fixed-installed"
 TARGETS = ["vocals", "guitar", "bass", "drums", "piano", "other"]
-ASSETS = Path.home() / "Projects/music/music-lab/studio"
+ASSETS = Path.home() / "Projects/dev/music-lab/studio"
 
 
 def run(*argv: object) -> None:

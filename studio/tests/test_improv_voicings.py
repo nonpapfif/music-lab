@@ -359,7 +359,7 @@ def test_browser_plans_phrases_without_relaxing_slashes_or_played() -> None:
     # Use the shipped SQ assignment, parser and selectors with one fixed Position.
     html = files("improv").joinpath("web", "index.html").read_text(encoding="utf-8")
     script = (
-        html[html.index("const N=['C'") : html.index("const au=")]
+        html[html.index("const N=['C'") : html.index("let au=")]
         + html[html.index("const mean=g=>") : html.index("const dia=")]
         + """
         const C=JSON.parse(require('fs').readFileSync(0,'utf8'));

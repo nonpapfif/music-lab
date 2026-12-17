@@ -6,7 +6,7 @@ Studio recording on *Midnight Cinderella*, released June 4, 2010. The full uploa
 ## Coverage and source
 
 - Completed on December 1, 2026: full-mix listening analysis by Gemini for Mac (Hydrogen) using the attached MP3. The pass covered form, arrangement, guitar/keyboard texture, vocal layering and rehearsal cues.
-- External directory: `/Volumes/external/music/archive/music-copy-lab-runs/runs/romantic-punch-sleepwalk-2010/`.
+- External directory: `/external/music/archive/music-copy-lab-runs/runs/romantic-punch-sleepwalk-2010/`.
 - Attached file: `gemini-input.mp3`, SHA-256 `4c6cd6b251e7764c97a76f4e6315dabd31f2f231fea486ae648151e4c56418fd`.
 - Original upload: `source.webm`, SHA-256 `8711102ba6a7eb9e20585b58510726c6f0eeb42d0b996dbdfc907c209b2708cf`. The decoded stereo reference and provenance are in `input.flac` and `source.json`.
 
@@ -88,7 +88,7 @@ Times and instrument labels are Gemini's estimates from the stereo mix. The temp
   exceed six voices. The score-geometry review flags rather than silently
   changes them.
 - Files:
-  `/Volumes/external/music/experiments/accuracy-20261203/rehearsal-packages/romantic-punch-sleepwalk/`
+  `/external/music/experiments/accuracy-20261203/rehearsal-packages/romantic-punch-sleepwalk/`
   (`REPORT.md`, `song-agent-default/run.json`, immutable step receipts,
   `scores/`, `guide-audio/`, `section-map.md`, `chord-chart.md`,
   `rehearsal-cues.md`, `tone-candidates/`, `listening-checks/`).
@@ -133,4 +133,4 @@ Times and instrument labels are Gemini's estimates from the stereo mix. The temp
 
 - Same recorded source as above. The main practice arrangement retains the same allocation. The separate unverified synth supplement now has the empty-guitar-TAB warning on all 19 pages and in XML, cues and review; its stock-keybed violations fall from 17 to zero. This further reduces some overlapping pad attacks and is not evidence of original synth presence.
 - Analyst: Codex software/file evidence review of the saved QA and PR 80 evidence using the normal arrangement renderer. Confidence: verified file geometry and delivery consistency only; independent reviewer and human listening/hardware review pending.
-- [Current delivery](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/packages/romantic-punch-sleepwalk/README.md); [canonical catalog](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md); [QA report](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/REPORT.md). Earlier delivery links are historical.
+- [Current delivery](/external/music/experiments/accuracy-20261203/package-qa-fixes-3/packages/romantic-punch-sleepwalk/README.md); [canonical catalog](/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md); [QA report](/external/music/experiments/accuracy-20261203/package-qa-fixes-3/REPORT.md). Earlier delivery links are historical.

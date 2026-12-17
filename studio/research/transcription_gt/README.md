@@ -19,7 +19,7 @@ lives in a new external environment. The two production interpreters deliberatel
 separate. No paid service or model download is needed.
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203/transcription-gt
+E=/external/music/experiments/accuracy-20261203/transcription-gt
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 A="$MCOPY_ASSETS_ROOT"
 mkdir -p "$E/cache"

@@ -329,7 +329,7 @@ root as the Studio experiment.
 
 ```sh
 P="$HOME/Projects/dev/music-lab/tone/.venv/bin/python"
-E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
+E=/external/music/experiments/accuracy-20261203/real-gt-new
 "$P" -m research.real_guitar_tone_gt "$E" --freeze
 "$P" -m research.real_guitar_tone_gt "$E" --version 1
 "$P" -m research.real_guitar_tone_gt "$E" --version 2
@@ -356,7 +356,7 @@ and renders the exact composite stimulus offline. It does not call the QC
 capture helpers or require the connected device.
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203
+experiment=/external/music/experiments/accuracy-20261203
 UV_PROJECT_ENVIRONMENT="$experiment/au-qc-parity/venv" uv sync --locked --offline --group measurements
 "$experiment/au-qc-parity/venv/bin/python" -m research.au_qc_parity \
   "$experiment/qc-reamp" "$experiment/au-qc-parity/new-run"
@@ -395,7 +395,7 @@ python -m unittest tests.test_au_qc_parity -v
 
 
 The December 5 retrospective run is stored in
-`/Volumes/external/music/experiments/accuracy-20261203/au-qc-parity/REPORT.md`.
+`/external/music/experiments/accuracy-20261203/au-qc-parity/REPORT.md`.
 Across 44 held-out guitar crops, mean spectral MAE was 0.3672 dB nominal and
 0.1254 dB with fixed correction; the mean improved for every amp. Nine amps
 met the guitar-only spectral/step/envelope criteria nominally. Tim Acoustic

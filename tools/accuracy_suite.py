@@ -22,7 +22,7 @@ from accuracy.refresh import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DATA = Path("/Volumes/external/music/experiments/accuracy-20261203")
+DEFAULT_DATA = Path("/external/music/experiments/accuracy-20261203")
 LOCK = ROOT / "tools/accuracy/20261203.json"
 MODEL_FILES = (
     "studio/acoustic/key_model.py",

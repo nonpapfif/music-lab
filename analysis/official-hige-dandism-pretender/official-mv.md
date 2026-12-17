@@ -1,7 +1,7 @@
 # Official HIGE DANdism — Pretender
 
 [Official MV](https://www.youtube.com/watch?v=TQ8WlA2GXbk) · original video time 3:29–3:49.
-The excerpt is stored at `/Volumes/external/minifreak/pretender-20261121T030559Z/source/mv209-229.flac`. SHA-256 `ebe00ee54574c62588019405297cb4e17f3af8437a2ff2da50890839380e483e`.
+The excerpt is stored at `/external/minifreak/pretender-20261121T030559Z/source/mv209-229.flac`. SHA-256 `ebe00ee54574c62588019405297cb4e17f3af8437a2ff2da50890839380e483e`.
 
 ## MiniFreak oscillator match
 
@@ -9,4 +9,4 @@ The earlier render search scored 23 OSC1 engines and selected VAnalog. The norma
 
 The experiment muted OSC2 and effects. It used estimated MIDI from a separated target. The original synth and patch remain unidentified. Human listening is pending.
 
-Evidence: `/Volumes/external/minifreak/pretender-20261121T030559Z/delivery/REPORT.md` and `/Volumes/external/minifreak/pretender-20261121T030559Z/source/source.json`.
+Evidence: `/external/minifreak/pretender-20261121T030559Z/delivery/REPORT.md` and `/external/minifreak/pretender-20261121T030559Z/source/source.json`.

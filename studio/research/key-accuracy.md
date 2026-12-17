@@ -39,7 +39,7 @@ soundfile, mir_eval, onnxruntime, pretty-midi, imageio-ffmpeg and pytest. The st
 additionally uses demucs and torch, with the existing local checkpoint. Ensure ffmpeg is on PATH.
 
 ```sh
-export E=/Volumes/external/music/experiments/accuracy-20261203/tempo-key
+export E=/external/music/experiments/accuracy-20261203/tempo-key
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 export UV_CACHE_DIR="$E/cache/uv" PYTHONPYCACHEPREFIX="$E/cache/key-pycache"
 mkdir -p "$E/datasets" "$E/cache"

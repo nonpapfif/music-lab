@@ -46,7 +46,7 @@ above, and unpack the vocadito zip (MD5 `dea40fd18f14d899643c4ba221b33a46`) unde
 values for each input, AU binary, host source/binary, and model checkpoint.
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203/vocal-fx
+E=/external/music/experiments/accuracy-20261203/vocal-fx
 export UV_CACHE_DIR="$E/cache"
 uv venv --python 3.12 "$E/venv"
 uv pip install --python "$E/venv/bin/python" numpy scipy==1.18.1 pedalboard==0.9.22 scikit-learn
@@ -191,7 +191,7 @@ current stored layouts, the current-version template inventory, and actual broad
 response at positive and negative gains. They use only offline AU instances and do not
 modify installed presets or access audio devices.
 The experiment report and per-item metrics are external at
-`/Volumes/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md`. Results describe
+`/external/music/experiments/accuracy-20261203/vocal-fx/REPORT.md`. Results describe
 controlled inputs only. Human listening, original studio processing and broad real-world
 generalization must be assessed independently.
 
@@ -244,11 +244,11 @@ with the original schema-3 thresholds and decisions for all other effects.
 To reproduce in the Tone checkout, using the prior public-data and plugin runtime:
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2
-OLD=/Volumes/external/music/experiments/accuracy-20261203/vocal-fx
+E=/external/music/experiments/accuracy-20261203/vocal-fx-2
+OLD=/external/music/experiments/accuracy-20261203/vocal-fx
 BASE="$OLD/revision-2/calibration.json"
 P="$OLD/venv/bin/python"
-BACKING=/Volumes/external/music/experiments/accuracy-20261203/separation-sdr/datasets/slakh-priority-excerpts
+BACKING=/external/music/experiments/accuracy-20261203/separation-sdr/datasets/slakh-priority-excerpts
 mkdir -p "$E"
 for split in tune test; do
   "$P" -m research.vocal_fx_round2_data "$E" "$OLD" --split "$split"

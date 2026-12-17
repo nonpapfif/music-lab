@@ -3,7 +3,7 @@
 This experiment separates the mixture with the existing Music Copy SW Fixed
 (`guitar-bsroformer`) model, then measures the Studio Basic Pitch raw note
 candidates. It does not modify separated audio. The external experiment is
-`/Volumes/external/music/experiments/accuracy-20261203/guitar-mix-notes`.
+`/external/music/experiments/accuracy-20261203/guitar-mix-notes`.
 
 ## Data and method
 
@@ -69,7 +69,7 @@ Acquire the supervisor's shared GPU/separation lock for **every** separation
 run, obey the reservation/queue order and release it at batch completion.
 
 ```sh
-R=/Volumes/external/music/experiments/accuracy-20261203
+R=/external/music/experiments/accuracy-20261203
 E="$R/guitar-mix-notes"
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 export PYTHONDONTWRITEBYTECODE=1

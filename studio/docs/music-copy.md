@@ -24,7 +24,7 @@ The Music Copy interpreter is selected from that assets root unless `MCOPY_PYTHO
 | `environments/msst/` | Separate local separation model interpreter |
 | `environments/score-omr/` | Local PDF score recognition interpreter and weights |
 | `models/basic-pitch/`, `models/torch/` | Local Basic Pitch and Demucs checkpoints |
-| `models/separation/`, `models/transcription/`, `models/music-understanding/` | Symlinks to the corresponding directories under `/Volumes/external/rearrange/models/` |
+| `models/separation/`, `models/transcription/`, `models/music-understanding/` | Symlinks to the corresponding directories under `/external/rearrange/models/` |
 | `vendor/msst/`, `vendor/tsumugi/` | Local model source code |
 | `tools/lilypond/` | Local score engraving compiler |
 
@@ -58,8 +58,8 @@ checkpoints; the PDF option needs the configured LilyPond compiler. The TabCNN t
 used `environments/muscriptor`, which is not installed in the current layout.
 Run `python -m studio copy doctor` to report the local model environment and transcriber.
 
-Historical runs are under `/Volumes/external/music/archive/music-copy-lab/runs/` and
-`/Volumes/external/music/archive/rearrange/runs/`. Separation registry entries may use paths relative
+Historical runs are under `/external/music/archive/music-copy-lab/runs/` and
+`/external/music/archive/rearrange/runs/`. Separation registry entries may use paths relative
 to the assets root; existing absolute paths retain their original meaning. Archived plans and
 saved manifests may name the previous locations of inputs, outputs or model files. Reconcile
 paths and verify hashes before resuming. In particular, changing a resolved model path can

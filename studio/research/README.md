@@ -6,7 +6,7 @@ environment, prepared audio, model outputs, metrics, and temporary files on exte
 
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
-export EXP=/Volumes/external/music/experiments/accuracy-20261203/separation-sdr
+export EXP=/external/music/experiments/accuracy-20261203/separation-sdr
 UV_CACHE_DIR="$EXP/cache/uv" uv venv --python 3.12 "$EXP/eval-venv"
 UV_CACHE_DIR="$EXP/cache/uv" uv pip install --python "$EXP/eval-venv/bin/python" \
   museval==0.4.1 numpy soundfile scipy pyyaml
@@ -148,7 +148,7 @@ original authored text, five-take directory, and dated Bank 7 directory. Use a n
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
-E=/Volumes/external/music/experiments/accuracy-20261203/real-gt-new
+E=/external/music/experiments/accuracy-20261203/real-gt-new
 mkdir -p "$E"/{base,cache,tmp,logs}
 export NUMBA_CACHE_DIR="$E/cache/numba" TMPDIR="$E/tmp"
 "$P" -m research.real_guitar_gt freeze "$TAB" "$DI" "$QC" "$E"
@@ -186,7 +186,7 @@ It does not select thresholds or open the archived detector holdouts.
 ## New recording kit evaluation
 
 The on-demand capture kit is prepared under
-`/Volumes/external/music/experiments/accuracy-20261203/recording-kit/`. Start with its
+`/external/music/experiments/accuracy-20261203/recording-kit/`. Start with its
 `START-HERE.md` and checklists. It contains a fixed `kit.json`, note-only MIDI, click tracks,
 capture metadata, and confirmed guitar label CSVs. The recorder uses Logic and the existing
 hardware manually. No hardware, separation or paid service is invoked by the evaluator.
@@ -195,7 +195,7 @@ From the current Studio checkout, use the installed interpreter without reinstal
 
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
-KIT=/Volumes/external/music/experiments/accuracy-20261203/recording-kit
+KIT=/external/music/experiments/accuracy-20261203/recording-kit
 "$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.recording_kit \
   "$KIT" "$KIT/scores-20261204" --synth-variants
 ```

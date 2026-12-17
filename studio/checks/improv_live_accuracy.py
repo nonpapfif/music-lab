@@ -37,7 +37,7 @@ def check(home: Path) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("root", type=Path, nargs="?", default=Path("/Volumes/external/music/improv"))
+    p.add_argument("root", type=Path, nargs="?", default=Path("/external/music/improv"))
     needed = ("chart.json", "stems/manifest.json", "timeline/audio.flac")
     for home in sorted(p.parse_args().root.iterdir()):
         if all((home / f).exists() for f in needed):

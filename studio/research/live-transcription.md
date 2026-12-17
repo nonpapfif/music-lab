@@ -42,7 +42,7 @@ checkout. The harness validates their SHA-256 values and the frozen upstream
 render receipts.
 
 ```sh
-BASE=/Volumes/external/music/experiments/accuracy-20261203
+BASE=/external/music/experiments/accuracy-20261203
 E="$BASE/live-transcription"
 PY="$BASE/tempo-key/venv/bin/python"
 R=59dd1d0284836f55c10d844ad93ec651dd138578

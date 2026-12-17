@@ -12,7 +12,7 @@ resort. See [live timeline usage](../docs/recording-timeline-usage.md#live-recor
 GTZAN recordings with human-corrected Beat This beat/downbeat labels, fixed 4/4
 meter: 20 validation and 40 separate test tracks from the published artist/fault
 filtered split. Reused external audio, labels and full hashes are recorded in
-the [external report](/Volumes/external/music/experiments/accuracy-20261203/live-grid/REPORT.md).
+the [external report](/external/music/experiments/accuracy-20261203/live-grid/REPORT.md).
 The test cohort has two paired synthetic live conditions per source
 (room, bleed, crowd, compression, mono crossfeed and either AAC or Opus) plus a
 clean negative-control render. The model's upstream training excludes GTZAN.
@@ -52,7 +52,7 @@ Do not reinstall the existing project environments. Choose a **new** external
 output path and keep the frozen manifest and candidate selection on disk.
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203
+E=/external/music/experiments/accuracy-20261203
 D=/path/to/new/external/live-grid
 B=/path/to/beat-runtime/bin/python
 S=/path/to/studio-runtime/bin/python

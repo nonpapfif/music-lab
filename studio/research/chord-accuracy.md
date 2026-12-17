@@ -57,7 +57,7 @@ dependencies, scipy, numpy, mir_eval, pretty_midi and pytest. The previous
 tempo-key environment has these packages. Keep all data and caches outside Git.
 
 ```sh
-BASE=/Volumes/external/music/experiments/accuracy-20261203
+BASE=/external/music/experiments/accuracy-20261203
 E="$BASE/chords"
 PY="$BASE/tempo-key/venv/bin/python"
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"

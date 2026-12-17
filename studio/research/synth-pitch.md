@@ -31,7 +31,7 @@ verified score; no general synth accuracy claim or automatic patch detection is 
 
 All large inputs, reference MIDI, render receipts, checkpoint hashes and source splits are
 outside Git. See the full report at
-`/Volumes/external/music/experiments/accuracy-20261203/synth-pitch/REPORT.md`.
+`/external/music/experiments/accuracy-20261203/synth-pitch/REPORT.md`.
 No model/environment installation is needed on the configured Mac. Set external caches and use
 fresh output directories.
 
@@ -39,7 +39,7 @@ From `tone/`, recreate the original control probes, or the supplemental verified
 voicing probes. Use the installed MiniFreak V VST3 and Tone interpreter.
 
 ```sh
-R=/Volumes/external/music/experiments/accuracy-20261203
+R=/external/music/experiments/accuracy-20261203
 D=$R/synth-pitch
 P="$HOME/Projects/dev/music-lab/tone/.venv/bin/python"
 F="/Library/Arturia/Presets/MiniFreak V/Factory/Factory/Default"
@@ -53,7 +53,7 @@ From `studio/`, use the existing Studio runtime and the inherited Slakh and Mini
 manifests. Verify source/label hashes and use the baseline option state without the ranker.
 
 ```sh
-R=/Volumes/external/music/experiments/accuracy-20261203
+R=/external/music/experiments/accuracy-20261203
 D=$R/synth-pitch
 P="$HOME/Projects/dev/music-lab/studio/.venv/bin/python"
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"

@@ -25,7 +25,7 @@ benchmark](synth-pitch.md), plus separate rows for the new synth engine and soun
   worker for actual synth separation under the shared heavy-model queue.
 
 The benchmark data and receipts are external:
-`/Volumes/external/music/experiments/accuracy-20261203/synth-pitch-2/`.
+`/external/music/experiments/accuracy-20261203/synth-pitch-2/`.
 The report there records exact source, model, and manifest hashes. Calibration uses designated
 tuning rows; the repeated generator and phrases limit content-independent validation.
 
@@ -34,7 +34,7 @@ tuning rows; the repeated generator and phrases limit content-independent valida
 Use fresh external destinations. From `tone/`, use the existing Pedalboard 0.9.22 runtime:
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203
+E=/external/music/experiments/accuracy-20261203
 D=$E/synth-pitch-2
 P="$HOME/Projects/dev/music-lab/tone/.venv/bin/python"
 "$P" -m research.general_synth_render "$D/plugins/dexed/Dexed.vst3" dexed tune "$D/dexed-tune"

@@ -42,7 +42,7 @@ based on the current prediction.
 
 ## Data and benchmarks
 
-The default data root is `/Volumes/external/music/experiments/accuracy-20261203`.
+The default data root is `/external/music/experiments/accuracy-20261203`.
 All paths in this table are relative to that root. `tools/accuracy/20261203.json`
 contains the two frozen selections' baseline means and counts, SHA-256 of each
 external immutable inventory, and model hashes. Its `moved_from` map rewrites checkout paths
@@ -234,7 +234,7 @@ separate alias harmony tests cover a multi-bar chord progression and local key.
 Every invocation creates:
 
 ```text
-/Volumes/external/music/experiments/accuracy-20261203/accuracy-suite/runs/<UTC timestamp>/
+/external/music/experiments/accuracy-20261203/accuracy-suite/runs/<UTC timestamp>/
   summary.json
   <area>/run.log
   <area>/result.json

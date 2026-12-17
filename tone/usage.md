@@ -29,8 +29,8 @@ These two readers work with the Python standard library.
 
 ```sh
 uv run python -m minifreak_lab.matcher reference.wav performance.mid \
-  /Volumes/external/minifreak-matches/my-tone \
-  --cache /Volumes/external/minifreak-matches/cache
+  /external/minifreak-matches/my-tone \
+  --cache /external/minifreak-matches/cache
 ```
 
 Use a mono or stereo WAV containing one synth part and the MIDI performance that produced it.
@@ -85,8 +85,8 @@ to its own directory or absolute WAV paths:
 
 ```sh
 uv run python -m minifreak_lab.matcher synth.wav performance.mid \
-  /Volumes/external/minifreak-matches/separated-tone \
-  --cache /Volumes/external/minifreak-matches/cache \
+  /external/minifreak-matches/separated-tone \
+  --cache /external/minifreak-matches/cache \
   --factory-ranking separated --stem-map stems.json
 ```
 
@@ -323,7 +323,7 @@ The read-only supervised Cortex Control 4.1.0 investigation on 2026-12-02 calibr
 exactly two window sizes: 1308 × 960 and 1305 × 958 points. The latter is the
 monitor-off layout. Other window sizes stop native apply; read-only calibration
 remains available. The archived evidence is at
-`/Volumes/external/music/repository-backups/qc-save-as-20261202/` (`findings.md`,
+`/external/music/repository-backups/qc-save-as-20261202/` (`findings.md`,
 `ax-frames-open.txt`, `ax-frames-7h-selected.txt`, and `frames-*.png`).
 The Save As dialog has plain AX text pairs, not selected AX rows. Its header slot is the
 current preset, not the chosen save destination. The driver checks live AX text frame

@@ -99,7 +99,7 @@ def select(root: Path, prior: Path) -> None:
     select_paths([prior / "synth-tone", prior / "minifreak-match"], selection, total=45)
     audit_cache(
         selection,
-        Path("/Volumes/external/music/minifreak/stem-match-cache-20261123"),
+        Path("/external/music/minifreak/stem-match-cache-20261123"),
         prior / "synth-tone/cached/verified-artifacts.json",
     )
     manifest = json.loads((selection / "selection.json").read_text())

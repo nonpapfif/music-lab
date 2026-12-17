@@ -37,8 +37,8 @@ after the existing factory retrieval stage:
 
 ```sh
 uv run --locked python -m minifreak_lab.matcher reference.wav performance.mid \
-  /Volumes/external/minifreak-matches/adaptive-preview \
-  --cache /Volumes/external/minifreak-matches/cache --search-mode adaptive
+  /external/minifreak-matches/adaptive-preview \
+  --cache /external/minifreak-matches/cache --search-mode adaptive
 ```
 
 Adaptive mode defaults to 72 candidate trials; the original full/filter default remains 24.
@@ -123,7 +123,7 @@ the existing Tone NumPy environment are sufficient for inference.
 work=$(mktemp -d)
 uv run --locked python -m vocal_fx /path/to/vocals.flac "$work/estimate.json" \
   --start 51.8 --duration 14.5 --bpm 120 \
-  --calibration /Volumes/external/music/experiments/accuracy-20261203/vocal-fx/revision-2/calibration.json
+  --calibration /external/music/experiments/accuracy-20261203/vocal-fx/revision-2/calibration.json
 python3.12 -c 'import json, sys; from pathlib import Path; from mantra_presets import build_mantra; build_mantra(Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3]))["mantra_fields"])' \
   "/Library/Audio/Presets/Neural DSP/Mantra/Default.xml" "$work/Candidate.xml" "$work/estimate.json"
 ```
@@ -166,7 +166,7 @@ tuning, so the joint gains establish transfer to those voices at tested settings
 new effect recipes.
 
 For separated vocal phrases, opt in to the frozen second-round Tune asset:
-`/Volumes/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-tune-separated-v4.json`.
+`/external/music/experiments/accuracy-20261203/vocal-fx-2/calibration-tune-separated-v4.json`.
 Use it explicitly as `--calibration`. Schema 4 applies only the Tune detector and
 attack estimate over schema 3. All other effect estimates, thresholds, and harmony
 decisions retain schema-3 behavior. The original signal-only and schema-3 paths
@@ -366,7 +366,7 @@ uv run --locked python -m guitar_fx /path/to/guitar.flac --start 30 --duration 1
 For the measured candidate, pass a locally fitted model JSON explicitly:
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+experiment=/external/music/experiments/accuracy-20261203/guitar-fx
 uv run --locked python -m guitar_fx /path/to/guitar.flac --duration 10 \
   --bpm 105 --model "$experiment/guitar_fx_model.json"
 ```
@@ -422,7 +422,7 @@ Exact numeric/subtype parameters are still uncertain, including delay-time accur
 The opt-in artifact is:
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+experiment=/external/music/experiments/accuracy-20261203/guitar-fx
 uv run --locked python -m guitar_fx /path/to/guitar.flac --model "$experiment/round2/models/selected-model.json"
 ```
 
@@ -434,7 +434,7 @@ Nothing applies presets or changes the default separation route.
 The experiment uses the established external experiment root and installed runtime:
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+experiment=/external/music/experiments/accuracy-20261203/guitar-fx
 for plugin in Nolly 'Cory Wong' 'Tim Henson'; do
   PYTHONPATH=. uv run --locked python research/guitar_fx_round2_data.py "$experiment" --plugin "$plugin"
 done
@@ -465,7 +465,7 @@ on the existing tuning players, including actual separated training stems and
 short-note augmentation. No defaults or device actions change.
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+experiment=/external/music/experiments/accuracy-20261203/guitar-fx-3
 uv run --locked python -m guitar_fx /path/to/guitar.flac --bpm 120 \
   --model "$experiment/selected-model.json"
 ```
@@ -490,7 +490,7 @@ subset directly from official ZIP byte ranges and verifies each member's CRC.
 Keep both datasets, generated audio, model JSON, and scores outside Git.
 
 ```sh
-prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
+prior=/external/music/experiments/accuracy-20261203/guitar-fx
 experiment=/path/to/new/experiment
 mkdir -p "$experiment"
 uv run --locked python -m research.guitar_fx_real_data "$experiment/data/egfx/official"
@@ -585,7 +585,7 @@ prefix. Keep dataset audio, model artifacts and experiment results local
 and outside Git; see publisher licenses in the report.
 
 ```sh
-prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-3
+prior=/external/music/experiments/accuracy-20261203/guitar-fx-3
 experiment=/path/to/new/experiment
 for stage in freeze idmt-first idmt-second bass egfx; do
   uv run --locked python -m research.guitar_fx_real_round4_data "$experiment" "$prior" "$stage"
@@ -628,7 +628,7 @@ neither candidate changes the default signal rules, stem audio, or
 any device. Pass the local artifact explicitly:
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx-4
+experiment=/external/music/experiments/accuracy-20261203/guitar-fx-4
 uv run --locked python -m guitar_fx /path/to/guitar.wav \
   --model "$experiment/conservative/mixed/selected-model.json"
 ```
@@ -649,9 +649,9 @@ record your own clean DI of the same part, with no effects. Select a short windo
 with representative playing and note decays.
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203
+experiment=/external/music/experiments/accuracy-20261203
 uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
-  /Volumes/external/music/outputs/my-new-tone-match \
+  /external/music/outputs/my-new-tone-match \
   --model "$experiment/guitar-fx/round2/models/selected-model.json" \
   --start 30 --duration 4 --di /path/to/played-dry.wav --di-start 0
 ```
@@ -674,7 +674,7 @@ uv run --locked --offline python -c \
   "$experiment/guitar-fx/data/guitarset/manifest.json" > "$library"
 
 uv run --locked --offline python -m guitar_tone_match /path/to/guitar.flac \
-  /Volumes/external/music/outputs/my-new-library-match \
+  /external/music/outputs/my-new-library-match \
   --model "$experiment/guitar-fx/round2/models/selected-model.json" \
   --probe-library "$library"
 ```
@@ -744,8 +744,8 @@ rather than verified QC captures.
 Reproduce the different-DI benchmark using new external output:
 
 ```sh
-prior=/Volumes/external/music/experiments/accuracy-20261203/guitar-fx
-techs=/Volumes/external/music/experiments/accuracy-20261203/tab-strings/independent/manifest.json
+prior=/external/music/experiments/accuracy-20261203/guitar-fx
+techs=/external/music/experiments/accuracy-20261203/tab-strings/independent/manifest.json
 work=/path/to/new/experiment
 mkdir -p "$work"
 uv run --locked --offline python -m research.guitar_tone_evaluate "$work" freeze \
@@ -824,7 +824,7 @@ raw identities separate, not as verified QC controls. The default refined 11×7 
 Nolly cabinet measurement, not a hardware-equivalent mic model.
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203
+experiment=/external/music/experiments/accuracy-20261203
 work="$experiment/guitar-tone-match-2"
 uv run --locked --offline python -m guitar_tone_rigs build-cabs "$work/cabs-new.npz" \
   --position-steps 10 --distance-steps 6 --workers 4

@@ -110,17 +110,17 @@ Historical artifacts now use the following local archive locations:
 
 | Artifact | Archive location |
 | --- | --- |
-| Rearrange runs and score outputs | `/Volumes/external/music/archive/rearrange/runs/` and `/Volumes/external/music/archive/rearrange/out/` |
-| Music Copy Lab runs | `/Volumes/external/music/archive/music-copy-lab/runs/` |
-| Earlier MiniFreak Lab checkout and outputs | `/Volumes/external/music/archive/minifreak-lab/` |
-| Earlier component-local data | `/Volumes/external/music/archive/projects/<name>/local-data/` |
+| Rearrange runs and score outputs | `/external/music/archive/rearrange/runs/` and `/external/music/archive/rearrange/out/` |
+| Music Copy Lab runs | `/external/music/archive/music-copy-lab/runs/` |
+| Earlier MiniFreak Lab checkout and outputs | `/external/music/archive/minifreak-lab/` |
+| Earlier component-local data | `/external/music/archive/projects/<name>/local-data/` |
 
 Keep saved identities and paths as historical evidence; check hashes and reconcile locations
 before resuming. The archive relocation does not change the recording evidence.
 
 GitHub has the source before these changes at `archive/music-lab/pre-compaction-20261201`
 (`118f994`). Archived research results are at `~/Music/repository-backups/research-results-20261201`,
-with a copy at `/Volumes/external/music-backups/research-results-20261201`. Comparison data is
+with a copy at `/external/music-backups/research-results-20261201`. Comparison data is
 at `~/Music/repository-backups/music-lab-baseline-20261201`. Some external audio has no second copy.
 
 | PR | Merge title |

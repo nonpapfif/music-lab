@@ -19,7 +19,7 @@ command and ordinary keys/bass/guitar routes keep their existing decoder.
 ## Data and versions
 
 The external experiment directory is
-`/Volumes/external/music/experiments/accuracy-20261203/synth-panel`.
+`/external/music/experiments/accuracy-20261203/synth-panel`.
 It contains the prospective decision rule (`FROZEN.md`), renderer asset paths and
 hashes (`assets.json`), exact MIDI and rendered audio, plugin state/readbacks,
 the frozen manifest, separated-stem receipts and per-clip predictions.

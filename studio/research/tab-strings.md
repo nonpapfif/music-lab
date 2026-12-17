@@ -24,7 +24,7 @@ Run from `studio/` in the existing Studio environment. Use the experiment SSD, n
 for all datasets and outputs.
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203
+E=/external/music/experiments/accuracy-20261203
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 export NUMBA_CACHE_DIR="$E/tab-strings/cache/numba"
@@ -86,7 +86,7 @@ From Studio, use the saved external assets and manifest. The old EGSet12 sources
 are read only. New source analysis runs into a fresh output path.
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203/tab-strings
+E=/external/music/experiments/accuracy-20261203/tab-strings
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"
 "$P" -m research.tab_strings_independent --root "$E/independent" \

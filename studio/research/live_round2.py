@@ -603,7 +603,7 @@ def recheck_real(root: Path, models: dict[str, Any], deadline: float) -> None:
     if file_sha256(official) != "408bd1385549386dd12033f6877a28077d43d53c13940cf5eeccfd5f75e2b3f0":
         raise ValueError("The official live video differs from its song note")
     kbs = Path(
-        "/Volumes/external/music/archive/music-copy-lab/runs/"
+        "/external/music/archive/music-copy-lab/runs/"
         "lee-young-ji-yerin-baek-a-long-walk-kbs/input.flac"
     )
     cases = [

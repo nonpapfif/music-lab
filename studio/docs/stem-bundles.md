@@ -111,7 +111,7 @@ guitar route. KBS and Pretender official-live overlap checks are stability
 diagnostics without ground truth, not accuracy measurements.
 
 See the measured per-item evidence in
-`/Volumes/external/music/experiments/accuracy-20261203/separation-sdr/REPORT.md`.
+`/external/music/experiments/accuracy-20261203/separation-sdr/REPORT.md`.
 
 `stem_analysis.py` dispatches to `stem_separation/bundle.py`. A successful run publishes the
 manifest path on standard output and creates a new directory with these files.

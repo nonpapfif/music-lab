@@ -3,7 +3,7 @@
 The following qualifications supersede the scope of the original accuracy-round claims.
 Original measurements, the original text in PR bodies, locked baseline numbers and frozen receipts retain
 their original meaning and are not rewritten. The source audits are read-only local reports under
-`/Volumes/external/music/experiments/accuracy-20261203/`: `validity-audit-1/AUDIT.md`,
+`/external/music/experiments/accuracy-20261203/`: `validity-audit-1/AUDIT.md`,
 `validity-audit-2/AUDIT.md`, `validity-audit-2b/AUDIT.md`, `validity-audit-3/AUDIT.md`
 and `integration-audit-2/AUDIT.md`. The initial validity audits checked master `009d491`;
 the completed tone audit (2b) replayed master `3406099`. Each used its own findings/probe files.

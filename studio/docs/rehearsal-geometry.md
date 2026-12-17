@@ -52,13 +52,13 @@ against the known reproductions and the no-override control. Repeat
 
 The third QA publication uses a single new index instead of combining links from
 historical catalogs. The selected delivery list is
-[`package-qa-fixes-3/PACKAGES.md`](/Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md).
+[`package-qa-fixes-3/PACKAGES.md`](/external/music/experiments/accuracy-20261203/package-qa-fixes-3/PACKAGES.md).
 From `studio/`:
 
 ```sh
 .venv/bin/python -m research.package_qa_round3 \
-  /Volumes/external/music/experiments/accuracy-20261203 \
-  /Volumes/external/music/experiments/accuracy-20261203/package-qa-fixes-3
+  /external/music/experiments/accuracy-20261203 \
+  /external/music/experiments/accuracy-20261203/package-qa-fixes-3
 ```
 
 Use a fresh output folder when replaying this command. It selects the newest complete

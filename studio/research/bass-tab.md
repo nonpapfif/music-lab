@@ -26,7 +26,7 @@ recordings only (768-point grid).
 Run from `studio/` with the existing Studio interpreter. Keep datasets and outputs on the SSD.
 
 ```sh
-E=/Volumes/external/music/experiments/accuracy-20261203/bass-tab
+E=/external/music/experiments/accuracy-20261203/bass-tab
 I=$E/datasets/extracted/idmt-bass-single-track
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
 P="$MCOPY_ASSETS_ROOT/.venv/bin/python"

@@ -31,7 +31,7 @@ The external experiment contains the public audio, original annotations, hashes,
 lists, acquisition and tuning scripts, and results:
 
 ```text
-/Volumes/external/music/experiments/accuracy-20261203/structure/
+/external/music/experiments/accuracy-20261203/structure/
 ```
 
 The primary song list is `frozen-strict.json`. It includes human structure annotations from
@@ -43,9 +43,9 @@ From `studio/`, use the already installed Studio interpreter and an external env
 containing mir_eval 0.8.2 (the accuracy round's transcription metric environment is sufficient).
 
 ```sh
-experiment=/Volumes/external/music/experiments/accuracy-20261203/structure
+experiment=/external/music/experiments/accuracy-20261203/structure
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
-export PYTHONPATH=/Volumes/external/music/experiments/accuracy-20261203/transcription-gt/metric-env/lib/python3.12/site-packages
+export PYTHONPATH=/external/music/experiments/accuracy-20261203/transcription-gt/metric-env/lib/python3.12/site-packages
 "$MCOPY_ASSETS_ROOT/.venv/bin/python" -m research.structure_accuracy \
   "$experiment/frozen-strict.json" "$experiment/cache" --split test \
   --evaluate "$experiment/reproduction.json"

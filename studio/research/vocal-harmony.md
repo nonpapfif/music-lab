@@ -179,4 +179,4 @@ despite an improved exact-preset result. On single mixed Mantra vocals,
 onset F1 declined 0.1183 to 0.0981. Do not use this experiment as a default
 decoder or a single-stem harmony recovery tool. The existing Studio and
 Tone behavior is unchanged. Report and all frozen per-item/paired evidence:
-`/Volumes/external/music/experiments/accuracy-20261203/vocal-harmony/REPORT.md`.
+`/external/music/experiments/accuracy-20261203/vocal-harmony/REPORT.md`.

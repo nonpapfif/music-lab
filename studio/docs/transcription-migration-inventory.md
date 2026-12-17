@@ -2,10 +2,10 @@
 
 The recorded source for extracted code is
 [rearrange at d0c40cb](https://github.com/nonpapfif/rearrange/tree/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45).
-Historical runs now live under `/Volumes/external/music/archive/rearrange/runs` and
-`/Volumes/external/music/archive/music-copy-lab/runs`. The historical Music Copy Lab local HEAD was
+Historical runs now live under `/external/music/archive/rearrange/runs` and
+`/external/music/archive/music-copy-lab/runs`. The historical Music Copy Lab local HEAD was
 `3a52dd6ad510b45aaf4cbbe54a214a83d94a5c77`. Keep the evidence with its input, constraints, and
-review records. Archived component-local data is under `/Volumes/external/music/archive/projects/`;
+review records. Archived component-local data is under `/external/music/archive/projects/`;
 references inside archived records may still name their original paths.
 
 | Task | This checkout | Original execution or evidence |
@@ -51,10 +51,10 @@ mutes or slides still require direct musical evidence.
   `muscriptor-environment-audit-2026-10-30` and `muscriptor-environment-setup-2026-10-30`.
   MuScriptor is not installed in the current layout. The original environment and launcher
   were `environments/muscriptor` and `environments/run-muscriptor` in the old checkout.
-  The checkpoint cache resides on the external volume at `/Volumes/external/rearrange/models/transcription/muscriptor`.
+  The checkpoint cache resides on the external volume at `/external/rearrange/models/transcription/muscriptor`.
   [Model terms and original verification write-up](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/automatic-verification.md)
 - Score-linked and solo-guitar audit runs are also on
-  `/Volumes/external/T7/music/MusicCopyLab/runs`. Mount the original volume before using
+  `/external/T7/music/MusicCopyLab/runs`. Mount the original volume before using
   their metadata, checksums or material. The score-analysis checkout documents score PDF review.
 - The paused Guitar Transcription Lab source is tagged `pause-2026-11-01-v2` at
   `7c446b4d9181727997c0c3d178e42f2e0444be76`. It is historical research on effected guitar.

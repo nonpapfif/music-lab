@@ -39,7 +39,7 @@ Keep the archives, extracted media, feature caches and outputs on external stora
 
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
-D=/Volumes/external/music/experiments/accuracy-20261203/guitar-technique
+D=/external/music/experiments/accuracy-20261203/guitar-technique
 cd studio
 python -m research.guitar_technique idmt "$D/data/idmt/IDMT-SMT-GUITAR_V2/dataset2" "$D/tune-idmt" --group AR_
 python -m research.guitar_technique techs "$D/data/p1/P1_techniques" "$D/tune-p1-di" --capture directinput

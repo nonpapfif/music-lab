@@ -4,7 +4,7 @@ This offline research reuses the frozen 8 validation and 24 test tracks from rou
 Slakh live-condition separation experiment. It evaluates the real model-separated audio path,
 not MIDI-only source allocation. All source data, audio, cached activations, and receipts stay on
 the external volume. The dated report is
-`/Volumes/external/music/experiments/accuracy-20261203/nonband-audio/REPORT.md`.
+`/external/music/experiments/accuracy-20261203/nonband-audio/REPORT.md`.
 
 ## Run
 
@@ -14,7 +14,7 @@ installed model environments. Set the absolute paths explicitly.
 
 ```sh
 export MCOPY_ASSETS_ROOT="$HOME/Projects/dev/music-lab/studio"
-D=/Volumes/external/music/experiments/accuracy-20261203
+D=/external/music/experiments/accuracy-20261203
 R="$D/nonband-audio"
 python -m research.nonband_audio.dataset "$D/separation-sdr/round2" \
   "$D/arrangement-cover/Slakh2100_MIDIs/slakh2100_flac_redux" "$R/frozen.json"

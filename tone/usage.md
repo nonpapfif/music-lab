@@ -200,6 +200,25 @@ editable JSON with local template references. The map compares settings and open
 browser. See the [audit record](documentation/factory-audit-2026-11-09.md) and the
 [JSON and distance guide](documentation/readable-presets-and-distances.md).
 
+## Live MIDI to MiniFreak V standalone
+
+`minifreak_lab.live_midi` creates a CoreMIDI virtual source named `Music Lab MIDI` through
+ctypes (no new dependency, no Audio MIDI Setup step) and sends one message. The source exists
+only while the command runs, so it waits `--settle` seconds before sending. Channels are 1-16.
+
+```sh
+uv run --locked python -m minifreak_lab.live_midi cc 1 127
+uv run --locked python -m minifreak_lab.live_midi --channel 2 pc 5
+uv run --locked python -m minifreak_lab.live_midi note 60 --velocity 100 --duration 1
+```
+
+The standalone does not listen yet. The 2026-12-17 check launched it in the background with
+`orca computer launch-app`, sent a mod wheel CC, a note and a program change, and compared
+background screenshots: nothing changed, also when the source existed before launch.
+`/Library/Arturia/MiniFreak V/tmp/standalone.pref` has no MIDI input entry. Until the owner
+enables `Music Lab MIDI` once in the standalone's Audio MIDI Settings, treat the route as
+unverified. Launching the app brings it to the front by itself.
+
 ## Validation
 
 Use the [component verification commands](README.md#verify). The integration suite uses the

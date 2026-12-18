@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from functools import cache
 from pathlib import Path
+from unittest.mock import patch
 
 from .alias_cases import midi_semantics, normalized_source
 from .core import digest, load, moved
@@ -102,7 +103,15 @@ def synth_panel(ctx):
             "9e639f5870b1be34a5fdebc76c294202018ef3efad753c63b1c5077834138670",
         )
     )
-    frozen = items(root)
+    from research.transcription_gt import synth_panel as panel
+
+    original = panel.verify
+
+    def verify(path, sha256):
+        return original(moved(path), sha256)
+
+    with patch.object(panel, "verify", verify):
+        frozen = items(root)
     rows = {row["case"]: row for row in prior["rows"]}
     if (
         len(rows) != len(prior["rows"])

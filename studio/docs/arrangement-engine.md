@@ -146,7 +146,8 @@ profile intentionally uses the current rhythm and physical fingering rules, even
 does not opt into non-band coverage. An explicit eighth-note grid preserves that grid, not
 previous arrangement decisions.
 When a double stop is physically impossible, the bass
-retains its lower note. The review flags protected rhythms above the player's declared level.
+retains its lower note. When a bass part sounds, keys and synth cells drop notes below C3 that share its pitch class at the same step,
+unless that would empty the cell or the note is held. The review flags protected rhythms above the player's declared level.
 For the default profiles, a backing vocal from a named vocal source needs a vocal setup.
 The live coverage profile can instead play an unsung backing harmony on an available instrument. The lead singer retains the lead
 when both voices overlap. To sing a harmony at the same time, enable backing vocals on an

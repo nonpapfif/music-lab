@@ -47,7 +47,8 @@ def test_keys_keep_a_one_hand_voicing_in_one_hand() -> None:
     keys = rows()["keys"]
     assert keys["cells"][1] == [59, 62, 67]
     assert keys["technique"][1]["hands"] == [[], [59, 62, 67]]
-    assert keys["cells"][2] == [36, 52, 55, 60] and all(keys["technique"][2]["hands"])
+    assert keys["cells"][2] == [52, 55, 60]
+    assert keys["technique"][2]["hands"] == [[52, 55, 60], []]
 
 
 def test_search_order_is_unchanged_without_a_target_position() -> None:

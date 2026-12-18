@@ -28,6 +28,7 @@ from arrangement.playability import (
     Choice,
     allocation_family,
     allocation_name,
+    drop_bass_doubling,
     maintain_holds,
     realize,
     sings_lead,
@@ -304,6 +305,7 @@ def arrange(source: Record, profile: Record) -> list[Record]:
         share_keyboard_layers(source, roster, decisions, layer_candidates)
     assign_guitar_positions(source, roster, decisions)
     assign_bass_positions(source, roster, decisions)
+    drop_bass_doubling(decisions)
     tidy_shapes(decisions, {(p.name, s.index): s for p in roster for s in p.setups})
     # Preserve identity only when legacy descriptors cannot distinguish physical keyboard limits.
     setups = {player.name: player.setups for player in roster}

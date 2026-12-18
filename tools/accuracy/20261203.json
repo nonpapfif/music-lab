@@ -238,11 +238,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/alias-equivalence/result.json",
-        "sha256": "7d7c086d0207ee42cf664e138da112f8c91cc18ad2dd9402edaab68c349e8131"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/alias-equivalence/result.json",
+        "sha256": "593056912a407a6e7beccff2a82956fc734b4897549d101205aa30ba345a61ca"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/alias-equivalence/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/alias-equivalence/inventory.json",
       "noise": {
         "guitar/bleed": 1e-09,
         "guitar/decisions": 1e-09,
@@ -274,7 +274,7 @@
         "synth/validity": 1e-09
       },
       "noise_basis": "Exact semantic alias equality; no tolerance for label-independent output changes.",
-      "sha256": "9bab4f315214084005b1cf028b8c34c7949849f04285ce10adfb6f82ab3554ab"
+      "sha256": "92a8523f504bbee601ff70054c48e35bf672818eb45eab8a1e45b5fc894a767c"
     },
     "arrangement-cover": {
       "baseline": {
@@ -332,15 +332,15 @@
             },
             "band-live/nonband/50ms_matches": {
               "n": 24,
-              "value": 57.041666666666664
+              "value": 57
             },
             "band-live/nonband/exact_f1": {
               "n": 24,
-              "value": 0.8215152820827906
+              "value": 0.8213467436032901
             },
             "band-live/nonband/grid_matches": {
               "n": 24,
-              "value": 66.75
+              "value": 66.70833333333333
             },
             "band-live/nonband/transitions": {
               "n": 24,
@@ -354,11 +354,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/arrangement-cover/result.json",
-        "sha256": "26dc9f7bf3a7d1d0908e597d6598bc7df22bdb9b12f33ada9b30b803443e4d1b"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/arrangement-cover/result.json",
+        "sha256": "caf28e75310b1440e2d07ff498c3fd611ec493ca3cd74d3bdd9f38217806907d"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/arrangement-cover/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/arrangement-cover/inventory.json",
       "noise": {
         "band-live/core/50ms_matches": 1e-09,
         "band-live/core/exact_f1": 1e-09,
@@ -370,7 +370,7 @@
         "band-live/physical_violations": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "bab321fca45603fa5bce3c8525f498bd5fb303d1048ab9af64e5e2ffd8c84238"
+      "sha256": "ed7fb899fb873e8383607dec829b3f3085c94dd28bcd4de35013a6068daa2168"
     },
     "chords": {
       "baseline": {
@@ -642,11 +642,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/chords/result.json",
-        "sha256": "b72e41419accf3f7563b5d121678fb39641f1940f56a416aed849d3176d0fbb8"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/chords/result.json",
+        "sha256": "72a6cc22add61794f8e8ae0c19ed182db67170576f23aedea943578bff464793"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/chords/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/chords/inventory.json",
       "noise": {
         "guitar-auto4/majmin": 1e-09,
         "guitar-auto4/root": 1e-09,
@@ -694,7 +694,7 @@
         "slakh-dsp4/sevenths": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "e8a55556a98e8e78718f0bce828c8d10d4c4d6e3a548e6d1276a4c681b43794d"
+      "sha256": "73a2d42a9dfa1ad39ca2cfc52e372dfb9b3256b18cdf405b3b2b4daca23b6d4b"
     },
     "guitar-fx": {
       "baseline": {
@@ -6898,11 +6898,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/guitar-fx/result.json",
-        "sha256": "103b84a2b05471aac727ab71a0479a6daa3c2da3c43d22c560e063318153a71b"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/guitar-fx/result.json",
+        "sha256": "b07fe82155d085941f36fae68789bcc824d9d09a0111b7e2246f867ca95afe94"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/guitar-fx/inventory.json",
       "noise": {
         "au/balanced/presence_compression": 1e-09,
         "au/balanced/presence_delay": 1e-09,
@@ -7724,7 +7724,7 @@
         "synthetic/within/wah_rate_hz": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "c39a6368a6d1953815eaf5964ff9471bf6d69a6de61f051e86f98da318cfc945"
+      "sha256": "d47b8a5b88672145f42480617a706337516eef2ccbc71c3ad2b78135b918c670"
     },
     "guitar-mix": {
       "baseline": {
@@ -7820,11 +7820,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/guitar-mix/result.json",
-        "sha256": "8617150af7f1734626681687cf825347efb7060958018459e0c7796e57f112d5"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/guitar-mix/result.json",
+        "sha256": "0ee8eb01afb7072e64abb1040d50404cfebccc2425ba60a05ac0fbc47e157cfe"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-mix/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/guitar-mix/inventory.json",
       "noise": {
         "techs-mirror/gain/offset_f1": 1e-09,
         "techs-mirror/gain/onset_f1": 1e-09,
@@ -7838,7 +7838,7 @@
         "techs-music/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "40247ad2695a20361fd66a7fe92c6541fc5139d96ee9771d9c5380746f62dd27"
+      "sha256": "27748c4fbcf49457aeadd828f2b61beefef9ebc41985f0974abbd529817a83d6"
     },
     "guitar-technique": {
       "baseline": {
@@ -8834,11 +8834,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/guitar-technique/result.json",
-        "sha256": "89c073f350e481446510fa3f14ef19bbd22f2610bf546fc55a58ace48c9e9846"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/guitar-technique/result.json",
+        "sha256": "5bd39aba1edc730e0fb3b748eea8236cf9dc2ab26513d01aadd9933631551685"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-technique/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/guitar-technique/inventory.json",
       "noise": {
         "actual-route/route_equal": 1e-09,
         "broader/agpt/on/negative_fn": 1e-09,
@@ -8981,7 +8981,7 @@
         "strict/p2-di/written_marks_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "cbf6c9b1171f652ccfbd7218f6755005148a202ef50dca4e8be82abc143b4938"
+      "sha256": "253d4553ba0d29f367488054aaa20e30b39d84c71458dd108beaf1761081853b"
     },
     "guitar-tone": {
       "baseline": {
@@ -9189,11 +9189,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/guitar-tone/result.json",
-        "sha256": "c1d18837c5ecb42d767e41bdd68411ba54d5c33269a5c73abb5d9b088f22cdba"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/guitar-tone/result.json",
+        "sha256": "c6e32a6a93b30f2cdc58e7aa805244a61ad14e563f4f3ca73fb0e579cf015081"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/guitar-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/guitar-tone/inventory.json",
       "noise": {
         "qc-transfer/gain/negative_logmel_db": 1e-09,
         "qc-transfer/gain/negative_profile_distance": 1e-09,
@@ -9224,7 +9224,7 @@
         "saved/techs/winner_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "1daf2563ecaecf419eea91b71afb1f39c0745e25ed07ba1444d187999605ba22"
+      "sha256": "7f9e6ab96297a5a96f3ce3d697769f17424473e28bceb23dbb4664db3e603e24"
     },
     "live-release": {
       "baseline": {
@@ -9488,11 +9488,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/live-release/result.json",
-        "sha256": "d1d6c77bec9fdb73b88d2b7b45748df0a6c5866b9a28b827bc9d7824d487a186"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/live-release/result.json",
+        "sha256": "5a704b86eff18b47abcb909cb5909761eeab565e52cc5bb5be4d1b5702a200e9"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/live-release/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/live-release/inventory.json",
       "noise": {
         "guitarset/bleed/gain/offset_f1": 1e-09,
         "guitarset/bleed/gain/onset_f1": 1e-09,
@@ -9528,7 +9528,7 @@
         "key-schedule/live/key_schedule_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "f958b1dcf50310f635dc6844ebb81560576c8e11bf32951ca6383f8a98fd4608"
+      "sha256": "4a189210b5a5e83ca156b74eee24362b46f7e70751907dbbd0224e66ca555114"
     },
     "live-separation": {
       "baseline": {
@@ -9664,11 +9664,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/live-separation/result.json",
-        "sha256": "28897fa729f849fdaedf05680629e3560d839a9152666531791080a9e587dde1"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/live-separation/result.json",
+        "sha256": "4b57d122e5cb41d3525e8cfc65421799edfeb1ce45cea82ba6f9ab74fcab8a92"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/live-separation/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/live-separation/inventory.json",
       "noise": {
         "round2/no-synth/gain/sdr_db": 1e-09,
         "round2/no-synth/gain/si_sdr_db": 1e-09,
@@ -9696,7 +9696,7 @@
         "round2c/synth-active/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "53cb9fb9de21aca985ee56c1a3352a2258ab8242356c3e3e2bae7279f367cf8d"
+      "sha256": "c58409e4799bb26c723567a88360cedeb0636c3fe0b22724fd411288499a93bf"
     },
     "minifreak-match": {
       "baseline": {
@@ -9776,11 +9776,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/minifreak-match/result.json",
-        "sha256": "d6f7156238bee9403b94495e9db00921e85527d2b76e8da2948cc742a00786ee"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/minifreak-match/result.json",
+        "sha256": "b042a900b878ca8b1acafa41c5e3cf32508e781a6704920ee6b1b56d279accfe"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/minifreak-match/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/minifreak-match/inventory.json",
       "noise": {
         "real-reload-partitions/eligible": 1e-09,
         "real-reload-partitions/negative_false_failure": 1e-09,
@@ -9792,7 +9792,7 @@
         "real-reload-partitions/ordered_volume": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "8958a934ea09d5cd6414d4b58627e608b298a0672bfe9e346ca32420204219b6"
+      "sha256": "125e5020fd2d61af66688a1f9f91093c275ee18aa7a4178389f5e941f2328d91"
     },
     "nonband-audio": {
       "baseline": {
@@ -9960,11 +9960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/nonband-audio/result.json",
-        "sha256": "f751c965b548a8b30896a1bda8d78897e7f3d4ed241c6e6f9500aee75fe7f722"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/nonband-audio/result.json",
+        "sha256": "17c78e6d5777adb2d9335a07256442e56ccc4bdba83fc9ccdae5f19671429714"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/nonband-audio/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/nonband-audio/inventory.json",
       "noise": {
         "combined/test/gain/core_raw_matches": 1e-09,
         "combined/test/gain/negative_estimates": 1e-09,
@@ -9997,7 +9997,7 @@
         "residual/test/on/removed_core_duplicates": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "77049d52e55edce63782ee607bec890598bff61d250f8b8225d7e83b01b68095"
+      "sha256": "6255f3f4416522c7ae8aa4656330640795e560d7a1d1698ea7e27aea5a94c396"
     },
     "score-loss": {
       "baseline": {
@@ -10589,11 +10589,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/score-loss/result.json",
-        "sha256": "2f48991bdd23ddbf81d12ea2f7e3a742bc656efb8427d7d89655a3fd8a6eee59"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/score-loss/result.json",
+        "sha256": "5cad21766c6dd1a748c94d5849bbdb4e117a6d8dec3d0e31557287ae6de56b9c"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/score-loss/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/score-loss/inventory.json",
       "noise": {
         "bass/band-live/attack_group_onset": 1e-09,
         "bass/band-live/chord_jaccard": 1e-09,
@@ -10669,7 +10669,7 @@
         "synth/six-piece/pitch_onset_offset": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "f1044a7f193355eb6fe1bfddb7e869f5e91af9407b01a82a4b2c4dabde22c9b0"
+      "sha256": "ec00f7f6e90802b0b3b86966457c538a7ec3e2ab42abfd4160c85f8a5ef75348"
     },
     "song-agent": {
       "baseline": {
@@ -11257,11 +11257,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/song-agent/result.json",
-        "sha256": "52ba757182c5823209a6b2aee088a189f0b55a8572bab0d30b968461218aa17f"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/song-agent/result.json",
+        "sha256": "a9f0a1628dc394db339e01ced00a9015df26f4bc061f50fe0ae9b21567f43c79"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/song-agent/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/song-agent/inventory.json",
       "noise": {
         "arrangement/core/f1": 1e-09,
         "arrangement/nonband/f1": 1e-09,
@@ -11354,7 +11354,7 @@
         "vocal_fx/positive/tune": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "df9d586fc12ff03a313cafeed224f83c08671aa8a73eb18896683dcec02a759c"
+      "sha256": "ec76315020b535b9e29aaa32b5d75d17ad71ecf62e1cdf5ac862deda6b579fbb"
     },
     "structure": {
       "baseline": {
@@ -11694,11 +11694,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/structure/result.json",
-        "sha256": "9746957bd3b6410f4eb7ad2d5f0a8a403a708d264d8a7410f488cd9781a2bcdf"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/structure/result.json",
+        "sha256": "9da8c329e36a02829448f4d4d33559cfda54fc10e1fd7a86e8f02e114bce4639"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/structure/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/structure/inventory.json",
       "noise": {
         "harmonix/gain/boundary_0.5_f": 1e-09,
         "harmonix/gain/boundary_3.0_f": 1e-09,
@@ -11743,7 +11743,7 @@
         "salami/on/pairwise_f": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "7bbf90fed054498589d193363e61b0e8b7352bba8e913253f4abbc28f857a352"
+      "sha256": "9d99d44a2f22cbed5bf1f45f59d26e186c1e02adb01a9e83e9460e8c6eb66cc8"
     },
     "synth-duration": {
       "baseline": {
@@ -12015,11 +12015,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/synth-duration/result.json",
-        "sha256": "33dd86bef9cd523d854a1578593ffafb5b9df2ad47d3c98fbecc72567e4074f8"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/synth-duration/result.json",
+        "sha256": "6e315b5d90c8299cb28b2fe47557f64ab784f0c32593d8a4be387c869f290fbf"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/synth-duration/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/synth-duration/inventory.json",
       "noise": {
         "lead/band-live/guide_midi/duration_mae": 1e-09,
         "lead/band-live/guide_midi/offset_f1": 1e-09,
@@ -12055,7 +12055,7 @@
         "pad/six-piece/raw/sustain_iou": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "5fcc8d2277345a2bc7e7217337968f702b02e2f6b4b51988e5c48e8556e8a5bd"
+      "sha256": "a549d34e1103981c5156df5af583856987340d33ee4e7eec390fc5f974c02281"
     },
     "synth-panel": {
       "baseline": {
@@ -12838,11 +12838,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/synth-panel/result.json",
-        "sha256": "2c6383fbaa9fba5bbf555381da8ea22a15dd056cc3b1e2b5e9e82cae5a50e294"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/synth-panel/result.json",
+        "sha256": "6df78841e788c14519edc3ceb0f54b73ddb8f6d83195b66a60471cb5a7f10b3f"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/synth-panel/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/synth-panel/inventory.json",
       "noise": {
         "automatic-alias/parity": 1e-09,
         "automatic-alias/route_equal": 1e-09,
@@ -13038,7 +13038,7 @@
         "separated/pluck/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "6b4b378dd3042cf7b835e4ff998fb5b60d0175a0fda70670f2309483851a89e6"
+      "sha256": "d6061acb4d9dea0e887c4ab93f14a9fe14ae5c2cf1e3ab982e9623abeffd965f"
     },
     "synth-pitch": {
       "baseline": {
@@ -14174,11 +14174,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/synth-pitch/result.json",
-        "sha256": "4e86829e81d110660794f481f2a3dab0c9a95e6ec8d9f5cab2309f4164509eb4"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/synth-pitch/result.json",
+        "sha256": "17ecae6b79e6f94b964cdac5b625b9da111a69b39507a37e962ccb521ee28e47"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/synth-pitch/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/synth-pitch/inventory.json",
       "noise": {
         "combined/cli-route/notes_equal": 1e-09,
         "combined/cli-route/route_equal": 1e-09,
@@ -14397,7 +14397,7 @@
         "ranker/verified/mf-verified-probe/on/onset_f1": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "8ec40195e9fc5a61cecd9f9a61d508a68637d6c43b898754eb9995b27312ad71"
+      "sha256": "1b473d45311a0cf0f60f015a9b9fdd45e782ea662fdc01e189462a657cc20c55"
     },
     "synth-tone": {
       "baseline": {
@@ -15141,11 +15141,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/synth-tone/result.json",
-        "sha256": "0ff0e1cf57f3c52c28b3f9900e8f5b1fe30b322b067c2aaba6ab45fb812ccad1"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/synth-tone/result.json",
+        "sha256": "6301c936f49c5a13964fb0438a3b330f9f29613f2f9c268fdef25c94c64c9b91"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/synth-tone/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/synth-tone/inventory.json",
       "noise": {
         "fresh/baseline/clean_mfcc_l1": 1e-09,
         "fresh/baseline/clean_spectral_distance": 1e-09,
@@ -15272,7 +15272,7 @@
         "round3/route/top5": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "f0cb5d65dd1d0d768fc21ededb2bdcc9464870ba7881cbd8c6e9a7a50b79c46b"
+      "sha256": "bba3192928af3e075b980bd7c48de92fdfa688ceb482ce3300baca8eac01b936"
     },
     "tab-strings": {
       "baseline": {
@@ -15960,11 +15960,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/tab-strings/result.json",
-        "sha256": "81b7bf49e26ae98dbb0c3de35803f15df3599c679326bad8c8fff8da51b6a339"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/tab-strings/result.json",
+        "sha256": "0da3623be830a1bf7521b110785108277e829c92e89007f6039af879d7a75820"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/tab-strings/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/tab-strings/inventory.json",
       "noise": {
         "eg-grid2/egset12/band-live/conditional_exact": 1e-09,
         "eg-grid2/egset12/band-live/negative_fret_mae": 1e-09,
@@ -16052,7 +16052,7 @@
         "raw/techs-music/six-piece/violations": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "8fe6eca0d5879e7f01cf818e151157bbad0523a0a5c9a3f4c6ee5d4378db4502"
+      "sha256": "86c732db7f07db6b9aa6b74a123a9d51a7ce3261e94abf5960a55de819966c3b"
     },
     "tempo-key": {
       "baseline": {
@@ -16172,11 +16172,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/tempo-key/result.json",
-        "sha256": "b4ea76d7a7eb0f4a600da99d9f537a21c4002f2cb20b60999a737e503a0c9726"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/tempo-key/result.json",
+        "sha256": "20b5d9f9971b2d680de46f8758de4439efcad5575111efaa5ddb5608a19e86ee"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/tempo-key/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/tempo-key/inventory.json",
       "noise": {
         "giantsteps/exact": 1e-09,
         "giantsteps/weighted": 1e-09,
@@ -16200,7 +16200,7 @@
         "research-stem-key/weighted": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "dd1caa83bf72fa562a60f9b058504be75f55d0fa5db4584ef29dcd725b4de56a"
+      "sha256": "bb1a5bc7f2def5a478f809a6b1345da9f84ef836ae1a1d8fffd96b00839545d7"
     },
     "transcription-gt": {
       "baseline": {
@@ -16456,11 +16456,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/transcription-gt/result.json",
-        "sha256": "2df0d66ccb11f9f79039cfb5985b3a15ecaf362002902b57063e2fa9d39387f9"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/transcription-gt/result.json",
+        "sha256": "5f67ce743f0ce09e57612cccf4c8dfc290314b176eda3bfb4c5510de264a7416"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/transcription-gt/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/transcription-gt/inventory.json",
       "noise": {
         "guitarset/guitar/offset_f1": 1e-09,
         "guitarset/guitar/offset_precision": 1e-09,
@@ -16494,7 +16494,7 @@
         "slakh/guitar/onset_recall": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "b2017bdce97d0a04a512dc30785177301655d179b50c895ab7fe1274d0e29c28"
+      "sha256": "f7e4ea930f419ec1feb52329e464160ad8cfb78990704b52637d08c687d8bb79"
     },
     "tsumugi": {
       "baseline": {
@@ -16625,11 +16625,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/tsumugi/result.json",
-        "sha256": "4218f96cdeb1d08f4cb6b3a1996196d1ddcc214700c4dc5e9ce7938c61597bf3"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/tsumugi/result.json",
+        "sha256": "fc55072e250f425cf6676f1ff3167e01efb6120d00105cd010656b2350118bb2"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/tsumugi/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/tsumugi/inventory.json",
       "noise": {
         "bass/gain/folded_offset_f1": 1e-09,
         "bass/gain/folded_onset_f1": 1e-09,
@@ -16662,7 +16662,7 @@
         "synth-pad/route_equal": 1e-09
       },
       "noise_basis": "Exact frozen predecessor replay; 1e-9 floor",
-      "sha256": "b0be1750ad61731b871be42eb8a83e79c4470238e7675a94e32f9efdbd01e745"
+      "sha256": "2da76c31a393779992a20b39a583930e872a138407ee05701e95384f4151271f"
     },
     "vocal-fx": {
       "baseline": {
@@ -18782,11 +18782,11 @@
         }
       },
       "current_receipt": {
-        "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-        "path": "accuracy-suite/baselines/6c67c6f/vocal-fx/result.json",
-        "sha256": "698d56283aa1c434e8ef7ad3e1a39ef47cbbb9cdbb4ba4f869772217fe426be7"
+        "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+        "path": "accuracy-suite/baselines/4e8536a/vocal-fx/result.json",
+        "sha256": "eaa340b7605e35447911b3b28404c4af3b4a06564f6385beda79a0b4aebbf957"
       },
-      "inventory": "accuracy-suite/baselines/6c67c6f/vocal-fx/inventory.json",
+      "inventory": "accuracy-suite/baselines/4e8536a/vocal-fx/inventory.json",
       "noise": {
         "fresh-full/joint_harmony": 1e-09,
         "fresh-separated/joint_harmony": 1e-09,
@@ -19067,12 +19067,12 @@
         "tune-separated/route_equal": 1e-09
       },
       "noise_basis": "Deterministic replay floor; measured repeats are recorded in the external report. No item-population spread or approved product-change delta is used as noise.",
-      "sha256": "55b8254d7ff04cdc6d88a6604bf18008e49eac14f4cb18664a4e0b2085e4638b"
+      "sha256": "d3a09fb82aff0e2bec43be601d665a648190588c4b3b8ba1b275ec185c6e20fe"
     }
   },
   "assets": "/Users/elsholtzia/Projects/dev/music-lab/studio",
-  "baseline_commit": "da6521248a07932a0a57382b7593f103743e07ef",
-  "baseline_source_commit": "6c67c6fd25abac73039873bcdbdf519def05a38d",
+  "baseline_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
+  "baseline_source_commit": "4e8536ab3d217a9cfae0443e0062d9cf34dbe22a",
   "data": "/external/music/experiments/accuracy-20261203",
   "model_sha256": {
     "/Users/elsholtzia/Projects/dev/music-lab/studio/models/basic-pitch/nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",

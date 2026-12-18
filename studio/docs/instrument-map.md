@@ -1,3 +1,3 @@
 # Instrument map
 
-See `references/instrument-map.md` in the canonical `music-track-analysis` skill.
+See `track/references/instrument-map.md` in the canonical `music` skill.

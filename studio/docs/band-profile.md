@@ -1,3 +1,3 @@
 # Band profile
 
-See `references/band-profile.md` in the canonical `music-copy-orchestrator` skill.
+See `copy/references/band-profile.md` in the canonical `music` skill.

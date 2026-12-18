@@ -1,3 +1,3 @@
 # Music copy workflow
 
-See `references/workflow-contract.md` in the canonical `music-copy-orchestrator` skill.
+See `copy/references/workflow-contract.md` in the canonical `music` skill.

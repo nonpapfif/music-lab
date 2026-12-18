@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import mean
 from unittest.mock import patch
 
-from .core import moved, remapped, write
+from .core import moved, remap, remapped, write
 
 
 def vocal_fx(ctx):
@@ -403,13 +403,14 @@ def synth_tone(ctx):
             (folder / "features.npz", receipt["features_sha256"]),
         ]
         manifest = ctx.read(folder / "manifest.json")
-        dataset = Path(manifest["dataset"])
+        dataset = Path(remap(manifest["dataset"]))
         audio_inputs = [
             (dataset / "dataset.json", None),
             (dataset / "performance.mid", manifest["midi_sha256"]),
         ]
-        audio_inputs.extend((p, None) for p in sorted(dataset.glob("*/item.json")))
-        audio_inputs.extend((p, None) for p in sorted(dataset.glob("*/modulation.json")))
+        for name in ("item.json", "modulation.json"):
+            found = (d / name for d in sorted(dataset.iterdir()))
+            audio_inputs.extend((p, None) for p in found if moved(p).is_file())
         for path in manifest["jobs"]:
             job = ctx.read(path)
             audio_inputs.append((Path(job["output"]) / "raw-manifest.json", None))

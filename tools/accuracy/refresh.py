@@ -5,7 +5,7 @@ import re
 from copy import deepcopy
 from shutil import copyfileobj
 
-from .core import aggregate, digest, load, write
+from .core import aggregate, digest, load, remap, write
 
 
 def case_map(items):
@@ -18,13 +18,29 @@ def case_map(items):
     return result
 
 
+def respell(mapping, fix=lambda value: value):
+    result = {}
+    for path, value in mapping.items():
+        key = remap(path)
+        if key in result:
+            raise ValueError(f"Duplicate path after remap: {key}")
+        result[key] = fix(value)
+    return result
+
+
+def respell_receipt(receipt):
+    return {**receipt, "previous": remap(receipt["previous"])}
+
+
 def validate_inventory(previous, current):
     """Allow explicitly added coverage, never replacement of existing truth or inputs."""
-    for path, checksum in previous["files"].items():
-        if current["files"].get(path) != checksum:
+    files = respell(current["files"])
+    for path, checksum in respell(previous["files"]).items():
+        if files.get(path) != checksum:
             raise ValueError(f"Existing frozen input removed or changed: {path}")
-    for path, receipt in previous.get("receipt_successors", {}).items():
-        if current.get("receipt_successors", {}).get(path) != receipt:
+    successors = respell(current.get("receipt_successors", {}), respell_receipt)
+    for path, receipt in respell(previous.get("receipt_successors", {}), respell_receipt).items():
+        if successors.get(path) != receipt:
             raise ValueError(f"Existing reviewed receipt successor changed: {path}")
     for mode in ("full", "fast"):
         before, after = case_map(previous[mode]), case_map(current[mode])

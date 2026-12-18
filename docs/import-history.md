@@ -120,7 +120,7 @@ before resuming. The archive relocation does not change the recording evidence.
 
 GitHub has the source before these changes at `archive/music-lab/pre-compaction-20261201`
 (`118f994`). Archived research results are at `~/Music/repository-backups/research-results-20261201`,
-with a copy at `/external/music-backups/research-results-20261201`. Comparison data is
+with a copy at `/external/music/repository-backups/research-results-20261201`. Comparison data is
 at `~/Music/repository-backups/music-lab-baseline-20261201`. Some external audio has no second copy.
 
 | PR | Merge title |

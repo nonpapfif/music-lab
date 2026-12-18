@@ -51,7 +51,7 @@ mutes or slides still require direct musical evidence.
   `muscriptor-environment-audit-2026-10-30` and `muscriptor-environment-setup-2026-10-30`.
   MuScriptor is not installed in the current layout. The original environment and launcher
   were `environments/muscriptor` and `environments/run-muscriptor` in the old checkout.
-  The checkpoint cache resides on the external volume at `/external/rearrange/models/transcription/muscriptor`.
+  The checkpoint cache resides on the external volume at `/external/music/models/transcription/muscriptor`.
   [Model terms and original verification write-up](https://github.com/nonpapfif/rearrange/blob/d0c40cb5ab97d6ef4f90dbf2e5519ae0c9467c45/docs/automatic-verification.md)
 - Score-linked and solo-guitar audit runs are also on
   `/external/T7/music/MusicCopyLab/runs`. Mount the original volume before using

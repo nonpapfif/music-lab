@@ -24,7 +24,7 @@ The Music Copy interpreter is selected from that assets root unless `MCOPY_PYTHO
 | `environments/msst/` | Separate local separation model interpreter |
 | `environments/score-omr/` | Local PDF score recognition interpreter and weights |
 | `models/basic-pitch/`, `models/torch/` | Local Basic Pitch and Demucs checkpoints |
-| `models/separation/`, `models/transcription/`, `models/music-understanding/` | Symlinks to the corresponding directories under `/external/rearrange/models/` |
+| `models/separation/`, `models/transcription/`, `models/music-understanding/` | Symlinks to the corresponding directories under `/external/music/models/` |
 | `vendor/msst/`, `vendor/tsumugi/` | Local model source code |
 | `tools/lilypond/` | Local score engraving compiler |
 

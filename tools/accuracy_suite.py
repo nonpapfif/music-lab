@@ -190,7 +190,7 @@ def worker(area, data, assets, output, full, inject, inventory, refresh=False):
 
 
 def run(args):
-    data = args.data.resolve()
+    data = args.data.absolute()
     assets = args.assets.resolve()
     if not data.is_dir() or not assets.is_dir():
         raise ValueError("Frozen dataset or installed assets root is missing")

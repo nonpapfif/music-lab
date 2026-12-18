@@ -102,7 +102,7 @@ def stamp() -> str:
 
 
 def file_record(path: Path) -> Record:
-    return {"path": str(path.resolve(strict=True)), "sha256": digest(path)}
+    return {"path": str(moved(path).resolve(strict=True)), "sha256": digest(path)}
 
 
 def section_model_hash(sections: list[Record]) -> str | None:

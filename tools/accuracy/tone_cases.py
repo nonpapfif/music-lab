@@ -1,13 +1,12 @@
 """Tone adapters: analyze existing renders and replay frozen measured reload pools."""
 
 import csv
-import shutil
 from itertools import combinations
 from pathlib import Path
 from statistics import mean
 from unittest.mock import patch
 
-from .core import moved
+from .core import moved, remapped, write
 
 
 def vocal_fx(ctx):
@@ -368,7 +367,7 @@ def synth_tone(ctx):
             ]
 
         def replay(s=stage, old_rows=prior["records"]):
-            rows = run(cached, "test", s)
+            rows = run(ctx.view(cached), "test", s)
             verify_queries(rows, old_rows, ("key", "group", "method"))
             return compact(summary(rows), ("baseline", "shared"))
 
@@ -379,7 +378,7 @@ def synth_tone(ctx):
     refinement = ctx.read(cached / "test-refinement-shared-fine-baseline.json")
 
     def replay_refinement():
-        result = refine(cached, "test", "shared", fine_baseline=True)
+        result = refine(ctx.view(cached), "test", "shared", fine_baseline=True)
         verify_queries(result["records"], refinement["records"], ("query", "group", "method"))
         return compact(result["summary"], ("baseline", "shared"))
 
@@ -429,8 +428,8 @@ def synth_tone(ctx):
                 "target_index",
                 "wav_sha256",
             )
-            if [tuple(r[k] for k in keys) for r in found["query_rows"]] != [
-                tuple(r[k] for k in keys) for r in original["query_rows"]
+            if [tuple(remapped(r[k]) for k in keys) for r in found["query_rows"]] != [
+                tuple(remapped(r[k]) for k in keys) for r in original["query_rows"]
             ]:
                 raise ValueError("Synth matrix query identities changed")
             pair = matrix["pair"]
@@ -457,7 +456,13 @@ def synth_tone(ctx):
         def rebuild(p=folder, names=methods, name=round_name, original=receipt):
             dest = ctx.output / name
             dest.mkdir()
-            shutil.copyfile(p / "manifest.json", dest / "manifest.json")
+            frozen = ctx.read(p / "manifest.json")
+            view = str(ctx.view(moved(frozen["dataset"])))
+            jobs = []
+            for i, job in enumerate(frozen["jobs"]):
+                jobs.append(str(dest / f"job-{i}.json"))
+                write(dest / f"job-{i}.json", remapped(ctx.read(job)))
+            write(dest / "manifest.json", {**remapped(frozen), "dataset": view, "jobs": jobs})
             build_matrix(dest)
             return score_matrix(dest, names, original)
 

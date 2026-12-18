@@ -200,6 +200,25 @@ editable JSON with local template references. The map compares settings and open
 browser. See the [audit record](documentation/factory-audit-2026-11-09.md) and the
 [JSON and distance guide](documentation/readable-presets-and-distances.md).
 
+## Live MIDI to MiniFreak V standalone
+
+`minifreak_lab.live_midi` sends one message to the IAC Driver bus through CoreMIDI and ctypes
+(no new dependency). It picks the destination by display name (`--port`, default
+`IAC Driver Bus 1`). If the IAC device is offline, it sets `kMIDIPropertyOffline` to 0, which
+works without Audio MIDI Setup. Channels are 1-16.
+
+```sh
+uv run --locked python -m minifreak_lab.live_midi cc 1 127
+uv run --locked python -m minifreak_lab.live_midi --channel 2 pc 5
+uv run --locked python -m minifreak_lab.live_midi note 60 --velocity 100 --duration 1
+```
+
+A loopback listener on the bus source received exactly the bytes sent for cc, pc, note on and
+note off. The standalone itself is unverified: it has no MIDI input entry in
+`/Library/Arturia/MiniFreak V/tmp/standalone.pref`. Once, the owner selects `IAC Driver Bus 1`
+as MIDI input in MiniFreak V Audio MIDI Settings. Launching the app brings it to the front by
+itself.
+
 ## Validation
 
 Use the [component verification commands](README.md#verify). The integration suite uses the

@@ -33,7 +33,7 @@ packages = ["acoustic", "recording_timeline", "stem_separation", "improv"]
 
 [tool.setuptools.package-data]
 improv = ["web/*", "voicings.json", "chords-db-LICENSE.txt"]
-stem_separation = ["config/*.json", "config/*.patch", "config/separation-environments/*.txt"]
+stem_separation = ["config/*.json", "config/separation-environments/*.txt"]
 
 [tool.uv]
 default-groups = ["dev", "studio"]

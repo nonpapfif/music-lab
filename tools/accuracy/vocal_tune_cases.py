@@ -1,8 +1,6 @@
 """Replay the shipped separated-Tune calibration on original held-out phrases."""
 
-from pathlib import Path
-
-from .core import load
+from .core import load, moved
 
 
 def tune_metrics(truth, pred, present, equal, route):
@@ -31,7 +29,7 @@ def paired_tune(truth, before, after, before_present, after_present, equal, rout
 def tune_replay(row, model, inject):
     from vocal_fx import analyze, read_audio
 
-    audio = read_audio(Path(row["audio"]), 0, 30)
+    audio = read_audio(moved(row["audio"]), 0, 30)
     off = analyze(audio, model["base"], key=row.get("key"), key_mode=row.get("key_mode", "major"))
     on = analyze(
         audio,

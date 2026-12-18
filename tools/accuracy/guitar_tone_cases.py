@@ -1,10 +1,9 @@
 """Measure saved matched audio; candidate renders were not retained."""
 
 from dataclasses import asdict
-from pathlib import Path
 from unittest.mock import patch
 
-from .core import load
+from .core import load, moved
 from .paired_cases import paired_metrics
 
 
@@ -86,7 +85,7 @@ def guitar_tone(ctx):
         if old["row"] != row:
             raise ValueError("Guitar tone holdout differs")
         reference = (
-            Path(row["clean_mix_reference"])
+            moved(row["clean_mix_reference"])
             if row["domain"] == "separated"
             else folder / "reference.wav"
         )
@@ -143,7 +142,7 @@ def guitar_tone(ctx):
         old = ctx.read(folder / "result.json")
         if old["row"] != row:
             raise ValueError("QC transfer holdout differs")
-        reference = Path(row["reference"])
+        reference = moved(row["reference"])
         initial, matched = (folder / k for k in ("baseline.wav", "matched.wav"))
         expected = tone_metrics(
             *(

@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from unittest.mock import patch
 
-from .core import load
+from .core import load, moved, remapped
 
 
 def note_inputs(item):
@@ -125,7 +125,7 @@ def transcription(ctx):
             def evaluate(i=item, f=family):
                 # Legacy threshold regression: force the instrument-agnostic decoder.
                 notes = basic_model().predict(
-                    decode(Path(i["source"])), family=None if ctx.inject else f
+                    decode(moved(i["source"])), family=None if ctx.inject else f
                 )
                 pred = [
                     dict(asdict(n), end=min(n.end, i["duration"]))
@@ -332,9 +332,9 @@ def score_loss(ctx):
                 dest = ctx.output / "scores" / f"grid{grid}" / i["id"]
                 if ctx.inject and i["part"] != "bass":
                     with patch("research.score_loss_ground_truth.arrange", return_value=[]):
-                        result = evaluate(i, dest, grid, s)
+                        result = evaluate(remapped(i), dest, grid, ctx.mirror(s, i["id"]))
                 else:
-                    result = evaluate(i, dest, grid, s)
+                    result = evaluate(remapped(i), dest, grid, ctx.mirror(s, i["id"]))
                 values = compact(result)
                 for p in result["profiles"]:
                     doc = load(Path("profiles") / f"{p}.json")
@@ -371,7 +371,7 @@ def key(ctx):
         receipt = ctx.read(root / "test" / item["dataset"] / f"{item['id']}.json")
 
         def evaluate(i=item):
-            pred = None if ctx.inject else estimate_key(decode(Path(i["audio"])))
+            pred = None if ctx.inject else estimate_key(decode(moved(i["audio"])))
             return compact(score(i["key"], pred))
 
         ctx.add(
@@ -483,11 +483,11 @@ def chords(ctx):
 
             def evaluate(i=item, b=backend, s=steps, n=name):
                 doc = AudioAnalyzer().analyze(
-                    Path(i["audio"]),
+                    moved(i["audio"]),
                     ctx.output / n / i["id"],
                     backend=b,
                     steps_per_beat=s,
-                    stems={k: Path(v) for k, v in i.get("stems", {}).items()} or None,
+                    stems={k: moved(v) for k, v in i.get("stems", {}).items()} or None,
                 )
                 if (
                     doc["mix_sha256"] != i["audio_sha256"]
@@ -610,7 +610,7 @@ def tab_strings(ctx):
 
             def evaluate(item=i, path=source, raw=False):
                 if raw:
-                    audio = Path(item["source"])
+                    audio = moved(item["source"])
                     doc = AudioAnalyzer().analyze(
                         audio,
                         ctx.output / "sources" / item["id"],
@@ -675,8 +675,10 @@ def synth_duration(ctx):
             return result
 
         def evaluate(item=i, p=path):
-            original = load(p)
-            doc = original if ctx.inject else analyze_frozen(item, original, basic_model())
+            original = load(moved(p))
+            doc = (
+                original if ctx.inject else analyze_frozen(remapped(item), original, basic_model())
+            )
             dest = ctx.output / item["id"]
             dest.mkdir()
             rows = {}

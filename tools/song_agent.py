@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from accuracy.core import moved
+
 ROOT = Path(__file__).resolve().parents[1]
 STUDIO = ROOT / "studio"
 TONE = ROOT / "tone"
@@ -65,12 +67,12 @@ class ToolFailure(RuntimeError):
 
 
 def digest(path: Path) -> str:
-    with path.open("rb") as stream:
+    with moved(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def read(path: Path) -> Record:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(moved(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise TypeError(f"Expected an object: {path}")
     return data

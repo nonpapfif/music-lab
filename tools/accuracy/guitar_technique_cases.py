@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
+from .core import moved
 from .paired_cases import paired_metrics
 
 
@@ -48,7 +49,7 @@ def technique_source(
     from acoustic.transcription_media import decode
     from research.guitar_technique_score import CachedBasicPitch, fixed_grid
 
-    x = decode(Path(item["audio"]))
+    x = decode(moved(item["audio"]))
     timeline = frozen["timeline"] if frozen else fixed_grid(item["seconds"])
     notes = [NoteSpan(**n) for n in item["raw_notes"]]
     enabled_broader = broader and not inject
@@ -105,7 +106,7 @@ def technique_source(
             # small ONNX model if the detector proposes a mark.
             from acoustic.guitar_string_evidence import add_string_evidence
 
-            add_string_evidence(Path(item["audio"]), source["phrases"], timeline)
+            add_string_evidence(moved(item["audio"]), source["phrases"], timeline)
     source.pop("guitar_palm_mute", None)
     source.pop("guitar_pull_off", None)
     if enabled_broader:
@@ -360,7 +361,7 @@ def scope_and_controls(ctx, root, profile):
             from acoustic.analyzer import AudioAnalyzer
             from stem_separation.demucs import EvidenceTrack
 
-            audio = Path(r["audio"])
+            audio = moved(r["audio"])
             if n == "separated":
 
                 class SavedEstimate:
@@ -401,7 +402,7 @@ def scope_and_controls(ctx, root, profile):
         def route(f=flag, r=item):
             from acoustic.analyzer import AudioAnalyzer
 
-            audio = Path(r["audio"])
+            audio = moved(r["audio"])
             result = AudioAnalyzer().analyze(
                 audio,
                 ctx.output / "route" / f,

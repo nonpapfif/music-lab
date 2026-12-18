@@ -1,6 +1,6 @@
 """Gate the frozen guitar FX detail estimator without model refitting."""
 
-from .core import load
+from .core import load, remapped
 from .tone_cases import guitar_numeric_metrics
 
 
@@ -49,7 +49,7 @@ def detail_replay(row, old_model, detail, inject):
     from research.guitar_fx_round3 import compare, measure
 
     actual = compare(
-        row if "features" in row or "error" in row else measure(row), old_model, detail
+        row if "features" in row or "error" in row else measure(remapped(row)), old_model, detail
     )
     return paired_detail(row["truth"], actual["v2"], actual["v2"] if inject else actual["detail"])
 

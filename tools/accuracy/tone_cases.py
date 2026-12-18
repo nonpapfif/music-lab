@@ -7,6 +7,8 @@ from pathlib import Path
 from statistics import mean
 from unittest.mock import patch
 
+from .core import moved
+
 
 def vocal_fx(ctx):
     from vocal_fx import EFFECTS, RATE, calibrated_estimates, features, read_audio
@@ -34,7 +36,7 @@ def vocal_fx(ctx):
         return result
 
     def evaluate(row, active):
-        x = read_audio(Path(row["audio"]), 0, 30)
+        x = read_audio(moved(row["audio"]), 0, 30)
         if active:
             x = x[:, round(0.4 * RATE) : -round(3.7 * RATE)]
         pred = calibrated_estimates(features(x), calibration)
@@ -166,7 +168,7 @@ def guitar_fx(ctx):
         def evaluate(r=row):
             try:
                 vector, measurements = features(
-                    read_audio(Path(r["path"]), r.get("start_s", 0), DURATION)
+                    read_audio(moved(r["path"]), r.get("start_s", 0), DURATION)
                 )
             except ValueError:
                 if "error" not in r:
@@ -324,14 +326,15 @@ def synth_tone(ctx):
             )
 
         def replay(s=stage, old=prior):
+            view = ctx.view(mixture) if s != "clean" else mixture
             if ctx.inject:
                 with patch(
                     "research.synth_fresh_rank.factory_ranking_score",
                     side_effect=lambda _a, _b, baseline: baseline,
                 ):
-                    result = evaluate(fresh, "test", s, mixture)
+                    result = evaluate(fresh, "test", s, view)
             else:
-                result = evaluate(fresh, "test", s, mixture)
+                result = evaluate(fresh, "test", s, view)
             verify_queries(result["records"], old["records"], ("target", "group", "method"))
             if result["candidate_count"] != old["candidate_count"]:
                 raise ValueError("Synth factory candidate count changed")

@@ -3,7 +3,7 @@
 from functools import lru_cache
 from hashlib import sha256
 
-from .core import load
+from .core import load, remapped
 from .paired_cases import paired_metrics
 
 
@@ -18,6 +18,7 @@ def synth_metrics(row):
 def replay_synth(item, baseline, model, *, pad_guard=False):
     from research.synth_pitch import item_audio, pitch_metrics, spans
 
+    item = remapped(item)
     wave = item_audio(item)
     reference = spans(item["reference"])
     before = baseline(wave, item)

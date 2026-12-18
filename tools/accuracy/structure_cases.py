@@ -3,7 +3,7 @@
 import json
 from unittest.mock import patch
 
-from .core import load
+from .core import load, remapped
 from .key_successor import reviewed_structure
 from .paired_cases import paired_metrics
 
@@ -34,7 +34,7 @@ def replay_section(row, cache, inject):
     with patch.object(
         research, "estimate_sections", legacy if inject else analyzer.estimate_sections
     ):
-        return section_metrics(research.evaluate(row, cache, None))
+        return section_metrics(research.evaluate(remapped(row), cache, None))
 
 
 def structure(ctx):

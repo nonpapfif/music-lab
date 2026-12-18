@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import song_agent as agent
+from accuracy.core import remapped
 from song_agent_arrangement_eval import normalized_source
 from song_agent_eval import configuration, direct, isolated_bundle, note_metrics
 
@@ -45,7 +46,7 @@ def finish(runner: agent.Pipeline) -> None:
 
 def sections(root: Path, assets: Path, output: Path) -> Record:
     rows = agent.json.loads((root / "structure/frozen-strict.json").read_text())
-    item = next(row for row in rows if row["split"] == "test")
+    item = remapped(next(row for row in rows if row["split"] == "test"))
     runner = prepare(root, assets, output / "sections", Path(item["audio"]), None)
     runner.stage("sections", ("recording",), "section candidates", [], runner.sections)
     record = completed(runner, "recording")
@@ -160,15 +161,17 @@ def synth_pitch(root: Path, assets: Path, output: Path, case: str) -> Record:
         rows = agent.json.loads(
             (root / "synth-pitch/test-base/manifest.json").read_text()
         )
-        item = next(
-            row
-            for row in rows
-            if row["split"] == "test" and row.get("condition") == "mf-clean"
+        item = remapped(
+            next(
+                row
+                for row in rows
+                if row["split"] == "test" and row.get("condition") == "mf-clean"
+            )
         )
     else:
         rows = agent.json.loads((root / "synth-pitch-2/fresh-test.json").read_text())
-        item = next(
-            row for row in rows if row["split"] == "test" and row["family"] == "pad"
+        item = remapped(
+            next(row for row in rows if row["split"] == "test" and row["family"] == "pad")
         )
     for key in ("source", "label"):
         if agent.digest(Path(item[key])) != item[f"{key}_sha256"]:
@@ -189,7 +192,7 @@ def synth_pitch(root: Path, assets: Path, output: Path, case: str) -> Record:
 
 def vocal_tune(root: Path, assets: Path, output: Path) -> list[Record]:
     batch = root / "vocal-fx-2/separation/test/batch-0"
-    rows = agent.read(batch / "batch.json")["items"]
+    rows = remapped(agent.read(batch / "batch.json")["items"])
     selected = [
         next(row for row in rows if Path(row["label"]).stem == "dry"),
         next(row for row in rows if Path(row["label"]).stem == "tune-0"),
@@ -574,10 +577,12 @@ def replay_dsp_harmony(run: Path, output: Path) -> Record:
 def synth_tone_case(root: Path, assets: Path, output: Path) -> list[Record]:
     """Use a frozen held-out MiniFreak clip and the worker's small factory list."""
     rows = agent.json.loads((root / "synth-pitch/test-base/manifest.json").read_text())
-    item = next(
-        row
-        for row in rows
-        if row["split"] == "test" and row.get("condition") == "mf-clean"
+    item = remapped(
+        next(
+            row
+            for row in rows
+            if row["split"] == "test" and row.get("condition") == "mf-clean"
+        )
     )
     runner = prepare(root, assets, output / "synth-tone", Path(item["source"]), "synth")
     runner.config.update(

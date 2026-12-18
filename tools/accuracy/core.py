@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import os
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,6 +14,42 @@ from statistics import mean, pstdev
 def digest(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+MOVED = json.loads(Path(__file__).with_name("20261203.json").read_text()).get("moved_from", {})
+
+
+def remap(value):
+    text = str(value)
+    for old, new in MOVED.items():
+        if text.startswith(old + "/"):
+            return new + text[len(old) :]
+    return value
+
+
+def remapped(value):
+    if isinstance(value, str):
+        return str(moved(value)) if remap(value) != value else value
+    if isinstance(value, list):
+        return [remapped(v) for v in value]
+    if isinstance(value, dict):
+        return {remap(k): remapped(v) for k, v in value.items()}
+    return value
+
+
+def reachable(path):
+    current = Path("/")
+    for part in Path(remap(path)).parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            target = Path(remap(os.readlink(current)))
+            current = target if target.is_absolute() else current.parent / target
+    return current
+
+
+def moved(value):
+    path = Path(remap(value))
+    return path if path.exists() else reachable(path)
 
 
 def load(path):
@@ -50,8 +87,8 @@ class Context:
         self.receipt_successors = {}
 
     def file(self, path, expected=None):
-        path = Path(path)
-        name = str(path)
+        name = str(Path(remap(path)))
+        path = moved(path)
         if name not in self.hashes:
             actual = digest(path)
             if expected is not None and actual != expected:
@@ -62,6 +99,26 @@ class Context:
         elif expected is not None and self.hashes[name] != expected:
             raise ValueError(f"Conflicting checksums: {path}")
         return path
+
+    def mirror(self, root, name):
+        base = self.output / "frozen" / hashlib.sha256(str(root).encode()).hexdigest()[:12]
+        link = base / name
+        if not link.is_symlink():
+            base.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(moved(Path(root) / name))
+        return base
+
+    def view(self, root):
+        base = self.output / "frozen" / hashlib.sha256(str(root).encode()).hexdigest()[:12]
+        if base.exists():
+            return base
+        base.mkdir(parents=True)
+        for entry in Path(root).iterdir():
+            if entry.suffix == ".json":
+                write(base / entry.name, remapped(load(entry)))
+            else:
+                (base / entry.name).symlink_to(moved(entry))
+        return base
 
     def read(self, path):
         return load(self.file(path))

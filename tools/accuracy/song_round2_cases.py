@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 from unittest.mock import patch
 
-from .core import digest, load
+from .core import digest, load, moved
 
 
 def sealed(path, config):
@@ -48,7 +48,7 @@ def damage_one_artifact(path, config, output):
     import song_agent as agent
 
     doc = load(path)
-    artifact = next(r for r in doc["artifacts"] if Path(r["path"]).suffix == ".json")
+    artifact = next(r for r in doc["artifacts"] if moved(r["path"]).suffix == ".json")
     output.mkdir(parents=True)
     copied = output / "artifact.json"
     shutil.copyfile(artifact["path"], copied)

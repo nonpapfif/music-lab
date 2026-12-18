@@ -3,6 +3,8 @@
 import json
 from unittest.mock import patch
 
+from .core import remapped
+
 
 def song_agent(ctx):
     import song_agent_arrangement_eval as arrangement
@@ -45,7 +47,7 @@ def song_agent(ctx):
 
         def evaluate(i=item):
             if not ctx.inject or i["type"] != "key":
-                row = notes.evaluate_item(i, ctx.root, ctx.output, ctx.assets)
+                row = notes.evaluate_item(remapped(i), ctx.root, ctx.output, ctx.assets)
             else:
                 # Damage only the fresh standalone key report, never a frozen receipt.
                 direct = notes.direct
@@ -60,7 +62,7 @@ def song_agent(ctx):
                     return path
 
                 with patch.object(notes, "direct", wrong_key):
-                    row = notes.evaluate_item(i, ctx.root, ctx.output, ctx.assets)
+                    row = notes.evaluate_item(remapped(i), ctx.root, ctx.output, ctx.assets)
             return compact(row)
 
         ctx.add(item["type"], item["id"], compact(baseline), evaluate, inputs)

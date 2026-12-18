@@ -7,6 +7,8 @@ from pathlib import Path
 from statistics import mean
 from unittest.mock import patch
 
+from .core import moved
+
 
 def vocal_fx(ctx):
     from vocal_fx import EFFECTS, RATE, calibrated_estimates, features, read_audio
@@ -34,7 +36,7 @@ def vocal_fx(ctx):
         return result
 
     def evaluate(row, active):
-        x = read_audio(Path(row["audio"]), 0, 30)
+        x = read_audio(moved(row["audio"]), 0, 30)
         if active:
             x = x[:, round(0.4 * RATE) : -round(3.7 * RATE)]
         pred = calibrated_estimates(features(x), calibration)
@@ -166,7 +168,7 @@ def guitar_fx(ctx):
         def evaluate(r=row):
             try:
                 vector, measurements = features(
-                    read_audio(Path(r["path"]), r.get("start_s", 0), DURATION)
+                    read_audio(moved(r["path"]), r.get("start_s", 0), DURATION)
                 )
             except ValueError:
                 if "error" not in r:

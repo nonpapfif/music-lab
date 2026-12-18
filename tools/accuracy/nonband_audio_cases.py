@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
-from .core import load
+from .core import load, moved, remapped
 from .paired_cases import paired_metrics
 
 FROZEN_SHA = "319409cdabb21e0cb3c79c52b321be444cc2433633c3027b4a7bb28c661700fa"
@@ -80,7 +80,7 @@ def replay_route(row, output, profile, route, inject):
         patch.object(analyzer, "residual_notes", wrapper(analyzer.residual_notes)),
         patch.object(transcription, "residual_notes", wrapper(transcription.residual_notes)),
     ):
-        replay.run(row, output, profile, route=route)
+        replay.run(remapped(row), output, profile, route=route)
     return replay.score(row, output, profile), removed_matches(row, removed)
 
 
@@ -91,7 +91,7 @@ def legacy_decoder(row):
     from research.nonband_audio.replay import group
 
     # Historical 0.29 / 0.52 / 7 threshold and no bleed gate.
-    notes = BasicPitch().predict(decode(Path(row["separation"]["sw-other"])))
+    notes = BasicPitch().predict(decode(moved(row["separation"]["sw-other"])))
     return counts(group(row["reference"], "nonband"), as_records(notes, "other"))
 
 

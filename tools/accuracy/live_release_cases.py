@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+from .core import moved
 from .key_successor import reviewed_live, reviewed_printed_live
 from .paired_cases import note_metrics, paired_metrics
 
@@ -31,7 +32,7 @@ def replay_release(row, model, inject):
         side_effect=(lambda x: None) if inject else guitar_release_input,
     ):
         candidate = model.predict(
-            decode(Path(row["audio"])), family="guitar", guitar_baseline=baseline
+            decode(moved(row["audio"])), family="guitar", guitar_baseline=baseline
         )
     same = [(n.pitch, n.start, n.score) for n in baseline] == [
         (n.pitch, n.start, n.score) for n in candidate
@@ -54,7 +55,7 @@ def key_payload(row, output, profile):
     from arrangement.score.markings import ScoreMarkings
     from arrangement.score.notation import score_xml
 
-    audio = Path(row["audio"])
+    audio = moved(row["audio"])
     source = AudioAnalyzer().analyze(
         audio, output, stems={"guitar": audio}, backend="auto", steps_per_beat=4
     )

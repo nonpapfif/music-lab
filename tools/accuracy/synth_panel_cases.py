@@ -5,7 +5,7 @@ from functools import cache
 from pathlib import Path
 
 from .alias_cases import midi_semantics, normalized_source
-from .core import digest, load
+from .core import digest, load, moved
 from .paired_cases import paired_metrics
 from .studio_cases import basic_model, note_inputs, raw_metrics
 from .tsumugi_cases import clipped_notes
@@ -22,7 +22,7 @@ def panel_metrics(before, after, route):
 def analyze(item, output, checkpoint_sha256, alias="synth", inject=False):
     from acoustic.analyzer import AudioAnalyzer
 
-    source = Path(item["source"])
+    source = moved(item["source"])
     result = AudioAnalyzer().analyze(
         source,
         output,
@@ -59,7 +59,7 @@ def replay(item, output, checkpoint_sha256, inject):
     from research.transcription_gt.metrics import score
 
     before = clipped_notes(
-        [asdict(n) for n in basic_model().predict(decode(Path(item["source"])), family="synth")],
+        [asdict(n) for n in basic_model().predict(decode(moved(item["source"])), family="synth")],
         item["duration"],
     )
     result, route = analyze(item, output, checkpoint_sha256, inject=inject)

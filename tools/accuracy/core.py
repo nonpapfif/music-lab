@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import os
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,11 +16,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def load(path):
-    return json.loads(Path(path).read_text())
-
-
-MOVED = load(Path(__file__).with_name("20261203.json")).get("moved_from", {})
+MOVED = json.loads(Path(__file__).with_name("20261203.json").read_text()).get("moved_from", {})
 
 
 def remap(value):
@@ -32,12 +29,31 @@ def remap(value):
 
 def remapped(value):
     if isinstance(value, str):
-        return remap(value)
+        return str(moved(value)) if remap(value) != value else value
     if isinstance(value, list):
         return [remapped(v) for v in value]
     if isinstance(value, dict):
         return {remap(k): remapped(v) for k, v in value.items()}
     return value
+
+
+def reachable(path):
+    current = Path("/")
+    for part in Path(remap(path)).parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            target = Path(remap(os.readlink(current)))
+            current = target if target.is_absolute() else current.parent / target
+    return current
+
+
+def moved(value):
+    path = Path(remap(value))
+    return path if path.exists() else reachable(path)
+
+
+def load(path):
+    return json.loads(Path(path).read_text())
 
 
 def write(path, value):
@@ -71,8 +87,8 @@ class Context:
         self.receipt_successors = {}
 
     def file(self, path, expected=None):
-        path = Path(remap(path))
-        name = str(path)
+        name = str(Path(remap(path)))
+        path = moved(path)
         if name not in self.hashes:
             actual = digest(path)
             if expected is not None and actual != expected:
@@ -84,8 +100,16 @@ class Context:
             raise ValueError(f"Conflicting checksums: {path}")
         return path
 
+    def mirror(self, root, name):
+        base = self.output / "frozen" / hashlib.sha256(str(root).encode()).hexdigest()[:12]
+        link = base / name
+        if not link.is_symlink():
+            base.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(moved(Path(root) / name))
+        return base
+
     def read(self, path):
-        return remapped(load(self.file(path)))
+        return load(self.file(path))
 
     def record_successor(self, previous, successor, changes, reason):
         previous = str(self.file(previous))

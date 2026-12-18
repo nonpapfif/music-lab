@@ -4,6 +4,7 @@ from dataclasses import asdict
 from functools import lru_cache
 from pathlib import Path
 
+from .core import moved
 from .paired_cases import note_metrics, paired_metrics
 
 
@@ -67,7 +68,7 @@ def replay_specialist(item, family, model, output, inject):
     from acoustic.media import decode
     from research.transcription_gt.metrics import score
 
-    audio = Path(item["source"])
+    audio = moved(item["source"])
     reference = item["reference"]
     duration = item["duration"]
     baseline = clipped_notes(

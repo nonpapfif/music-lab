@@ -1,7 +1,6 @@
 """Measure saved matched audio; candidate renders were not retained."""
 
 from dataclasses import asdict
-from pathlib import Path
 from unittest.mock import patch
 
 from .core import load, moved

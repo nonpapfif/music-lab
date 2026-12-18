@@ -677,9 +677,7 @@ def synth_duration(ctx):
         def evaluate(item=i, p=path):
             original = load(moved(p))
             doc = (
-                original
-                if ctx.inject
-                else analyze_frozen(remapped(item), original, basic_model())
+                original if ctx.inject else analyze_frozen(remapped(item), original, basic_model())
             )
             dest = ctx.output / item["id"]
             dest.mkdir()

@@ -326,14 +326,15 @@ def synth_tone(ctx):
             )
 
         def replay(s=stage, old=prior):
+            view = ctx.view(mixture) if s != "clean" else mixture
             if ctx.inject:
                 with patch(
                     "research.synth_fresh_rank.factory_ranking_score",
                     side_effect=lambda _a, _b, baseline: baseline,
                 ):
-                    result = evaluate(fresh, "test", s, mixture)
+                    result = evaluate(fresh, "test", s, view)
             else:
-                result = evaluate(fresh, "test", s, mixture)
+                result = evaluate(fresh, "test", s, view)
             verify_queries(result["records"], old["records"], ("target", "group", "method"))
             if result["candidate_count"] != old["candidate_count"]:
                 raise ValueError("Synth factory candidate count changed")

@@ -1,7 +1,5 @@
 """Replay the shipped separated-Tune calibration on original held-out phrases."""
 
-from pathlib import Path
-
 from .core import load, moved
 
 

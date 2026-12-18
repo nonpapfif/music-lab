@@ -108,6 +108,18 @@ class Context:
             link.symlink_to(moved(Path(root) / name))
         return base
 
+    def view(self, root):
+        base = self.output / "frozen" / hashlib.sha256(str(root).encode()).hexdigest()[:12]
+        if base.exists():
+            return base
+        base.mkdir(parents=True)
+        for entry in Path(root).iterdir():
+            if entry.suffix == ".json":
+                write(base / entry.name, remapped(load(entry)))
+            else:
+                (base / entry.name).symlink_to(moved(entry))
+        return base
+
     def read(self, path):
         return load(self.file(path))
 

@@ -19,6 +19,27 @@ def load(path):
     return json.loads(Path(path).read_text())
 
 
+MOVED = load(Path(__file__).with_name("20261203.json")).get("moved_from", {})
+
+
+def remap(value):
+    text = str(value)
+    for old, new in MOVED.items():
+        if text.startswith(old + "/"):
+            return new + text[len(old) :]
+    return value
+
+
+def remapped(value):
+    if isinstance(value, str):
+        return remap(value)
+    if isinstance(value, list):
+        return [remapped(v) for v in value]
+    if isinstance(value, dict):
+        return {remap(k): remapped(v) for k, v in value.items()}
+    return value
+
+
 def write(path, value):
     with Path(path).open("x") as stream:
         json.dump(value, stream, indent=2, allow_nan=False, sort_keys=True)
@@ -50,7 +71,7 @@ class Context:
         self.receipt_successors = {}
 
     def file(self, path, expected=None):
-        path = Path(path)
+        path = Path(remap(path))
         name = str(path)
         if name not in self.hashes:
             actual = digest(path)
@@ -64,7 +85,7 @@ class Context:
         return path
 
     def read(self, path):
-        return load(self.file(path))
+        return remapped(load(self.file(path)))
 
     def record_successor(self, previous, successor, changes, reason):
         previous = str(self.file(previous))

@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 import accuracy_suite as suite
 from accuracy.alias_cases import normalized, xml_semantics
-from accuracy.core import Context, aggregate, digest, identity, load, regressions, write
+from accuracy.core import MOVED, Context, aggregate, digest, identity, load, regressions, write
 from accuracy.refresh import (
     adopt_refresh,
     baseline_changes,
@@ -238,6 +238,37 @@ class RegressionGateTest(unittest.TestCase):
         missing = guitar_numeric_metrics(truth, {}, tol, family)
         self.assertIsNone(missing["negative_mae/delay_ms"])
         self.assertEqual(missing["predicted/delay_ms"], 0)
+
+    def test_refresh_treats_moved_spellings_as_the_same_frozen_entry(self):
+        old, new = next(iter(MOVED.items()))
+        receipt = {"previous": f"{old}/a/p.json", "previous_sha256": "x", "reason": "r"}
+        prior = {
+            "files": {f"{old}/a/p.json": "sha", f"{old}/a/q.json": "sha2"},
+            "receipt_successors": {f"{old}/a/q.json": receipt},
+            "full": [],
+            "fast": [],
+        }
+        fresh = {
+            "files": {f"{new}/a/p.json": "sha", f"{new}/a/q.json": "sha2", f"{new}/b": "sha3"},
+            "receipt_successors": {f"{new}/a/q.json": {**receipt, "previous": f"{new}/a/p.json"}},
+            "full": [],
+            "fast": [],
+        }
+        validate_inventory(prior, fresh)
+        changed = {**fresh, "files": {**fresh["files"], f"{new}/a/p.json": "other"}}
+        with self.assertRaisesRegex(ValueError, "removed or changed"):
+            validate_inventory(prior, changed)
+        removed = {**fresh, "files": {k: v for k, v in fresh["files"].items() if "q.json" not in k}}
+        with self.assertRaisesRegex(ValueError, "removed or changed"):
+            validate_inventory(prior, removed)
+        edited = {
+            **fresh,
+            "receipt_successors": {
+                f"{new}/a/q.json": {**receipt, "previous": f"{new}/a/p.json", "reason": "z"}
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "receipt successor changed"):
+            validate_inventory(prior, edited)
 
     def test_refresh_only_adds_coverage_and_retains_historical_truth(self):
         original = {

@@ -49,7 +49,7 @@ def reachable(path):
 
 def moved(value):
     path = Path(remap(value))
-    return path if path.exists() else reachable(path)
+    return path if path.exists() or not path.is_absolute() else reachable(path)
 
 
 def load(path):

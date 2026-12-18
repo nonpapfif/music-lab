@@ -14,6 +14,7 @@ SOURCE_FAMILIES = instruments.SOURCE_FAMILIES
 source_family = instruments.source_family
 source_name = instruments.source_name
 MAX_HAND_NOTES = 5
+BASS_DOUBLING_CEILING = 48
 
 
 def allocation_family(instrument: object, share_layers: bool) -> str | None:
@@ -465,6 +466,41 @@ def free_cells(rows: list[Record]) -> Iterator[tuple[Record, list[int], Record]]
             following = holds[i + 1] if i + 1 < len(holds) else tail
             if cell and not holds[i] and not following:
                 yield row, cell, shape
+
+
+def drop_bass_doubling(rows: list[Record]) -> None:
+    sounding: dict[tuple[int, int], set[int]] = {}
+    for row in rows:
+        if row["status"] != "assigned" or row["instrument"] != "bass":
+            continue
+        part = row.get("layer_performance") or row.get("cover_performance") or row
+        for step, cell in enumerate(part["cells"]):
+            sounding.setdefault((row["bar"], step), set()).update(cell)
+    if not sounding:
+        return
+    steps = {
+        id(cell): (row["bar"], step)
+        for row in rows
+        if row["status"] == "assigned" and row["instrument"] in {"keys", "synth"}
+        for part in (row, row.get("cover_performance"), row.get("layer_performance"))
+        if part and part.get("cells")
+        for step, cell in enumerate(part["cells"])
+        if cell
+    }
+    for row, cell, shape in list(free_cells(rows)):
+        if row["instrument"] not in {"keys", "synth"}:
+            continue
+        basses = sounding.get(steps[id(cell)], set())
+        doubled = [
+            n for n in cell if n < BASS_DOUBLING_CEILING and any((n - b) % 12 == 0 for b in basses)
+        ]
+        if not doubled or len(doubled) == len(cell):
+            continue
+        cell[:] = [n for n in cell if n not in doubled]
+        if "hands" in shape:
+            shape["hands"] = [[n for n in hand if n not in doubled] for hand in shape["hands"]]
+        if "bass doubling removed" not in row["changes"]:
+            row["changes"].append("bass doubling removed")
 
 
 def tidy_shapes(rows: list[Record], setups: dict[tuple[str, int], InstrumentSetup]) -> None:

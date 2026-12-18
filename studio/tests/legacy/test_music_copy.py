@@ -169,9 +169,9 @@ class PipelineTests(unittest.TestCase):
 
     def test_doctor_reports_only_local_skill_files(self) -> None:
         paths = {
-            "separation": "music-copy-orchestrator/references/separation.md",
-            "score": "music-score-generation/SKILL.md",
-            "orchestrator": "music-copy-orchestrator/SKILL.md",
+            "separation": "music/copy/references/separation.md",
+            "score": "music/score.md",
+            "orchestrator": "music/copy.md",
         }
         with tempfile.TemporaryDirectory() as temp:
             for kind in ("missing", "directory", "file"):

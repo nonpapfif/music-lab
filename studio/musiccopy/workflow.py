@@ -51,9 +51,9 @@ SCORE_FORMATS = {
     "mp3": "guide.mp3",
 }
 DOCTOR_SKILLS = {
-    "separation": "music-copy-orchestrator/references/separation.md",
-    "score": "music-score-generation/SKILL.md",
-    "orchestrator": "music-copy-orchestrator/SKILL.md",
+    "separation": "music/copy/references/separation.md",
+    "score": "music/score.md",
+    "orchestrator": "music/copy.md",
 }
 
 

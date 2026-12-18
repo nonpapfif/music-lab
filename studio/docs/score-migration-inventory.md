@@ -1,7 +1,7 @@
 # Score analysis migration inventory
 
 The PDF CLI comes from the canonical `music-pdf-analysis` skill at
-`/Users/elsholtzia/Library/Mobile Documents/com~apple~CloudDocs/Codex/Skills/music-pdf-analysis`.
+`~/Projects/dev/skills/music-pdf-analysis`.
 Its `references/score-semantics.md` and `references/artifact-contract.md` describe the
 source-comparison and review fields. The project owns local invocation and the installed
 homr adapter. The original skill still holds its original invocation and procedures.

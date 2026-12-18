@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import song_agent as agent
-from accuracy.core import remapped
+from accuracy.core import moved, remapped
 from song_agent_arrangement_eval import normalized_source
 from song_agent_eval import configuration, direct, isolated_bundle, note_metrics
 
@@ -521,8 +521,8 @@ def replay_dsp_harmony(run: Path, output: Path) -> Record:
     """Re-run saved DSP and compare its exact notes, artifacts and harmony projection."""
     config = agent.read(run / "run.json")
     index = agent.read(max((run / "drafts").glob("*/evidence-index.json")))
-    dsp = agent.load_evidence(Path(index["dsp"]), config)
-    harmony = agent.load_evidence(Path(index["harmony"]), config)
+    dsp = agent.load_evidence(moved(index["dsp"]), config)
+    harmony = agent.load_evidence(moved(index["harmony"]), config)
     if dsp["status"] != "complete" or harmony["status"] != "complete":
         raise ValueError("Expected complete DSP and harmony receipts")
     if harmony["dependencies"] != [dsp["id"]]:

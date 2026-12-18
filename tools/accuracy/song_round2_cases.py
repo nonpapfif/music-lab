@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 from unittest.mock import patch
 
-from .core import digest, load, moved
+from .core import digest, load, moved, remap
 
 
 def sealed(path, config):
@@ -72,13 +72,16 @@ def current_direct(command, target, substitutions, *, inject=False):
     if cwd.name not in ("studio", "tone"):
         raise ValueError(f"Unsupported saved producer working directory: {cwd}")
     lock = load(Path(__file__).with_name("20261203.json"))
-    olds = [f"{cwd.parent}/", *(f"{k}/" for k in lock.get("moved_from", {}))]
+    olds = [
+        f"{cwd.parent}/",
+        *(f"{k}/" for k, v in lock.get("moved_from", {}).items() if v.endswith("/music-lab")),
+    ]
     installed = Path(os.environ.get("MCOPY_ASSETS_ROOT", agent.STUDIO)).parent
 
     def moved(value):
         old = next((o for o in olds if value.startswith(o)), None)
         if old is None:
-            return value
+            return str(remap(value))
         rest = value[len(old) :]
         return str(agent.ROOT / rest if (agent.ROOT / rest).exists() else installed / rest)
 
@@ -87,7 +90,12 @@ def current_direct(command, target, substitutions, *, inject=False):
         "argv": [moved(v) for v in command["argv"]],
         "cwd": str(agent.STUDIO if cwd.name == "studio" else agent.TONE),
     }
-    result = direct(command, target, substitutions)
+    real = {os.path.realpath(remap(k)): v for k, v in substitutions.items()}
+    result = direct(
+        command,
+        target,
+        {a: real[os.path.realpath(a)] for a in command["argv"] if os.path.realpath(a) in real},
+    )
     if inject:
         for value in substitutions.values():
             folder = Path(value)

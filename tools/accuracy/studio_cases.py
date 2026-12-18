@@ -434,7 +434,7 @@ def key(ctx):
             }
 
         def replay(i=item):
-            return compact_regions(evaluate_regions(i, region_root, config, [margin]))
+            return compact_regions(evaluate_regions(remapped(i), region_root, config, [margin]))
 
         ctx.add(
             f"research-regional/{item['dataset']}",

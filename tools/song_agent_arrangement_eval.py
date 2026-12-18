@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import song_agent as agent
+from accuracy.core import moved
 from song_agent_eval import configuration, direct
 
 TRACKS = (("Track01876", 88.0), ("Track01878", 70.0))
@@ -115,7 +116,7 @@ def normalized_source(path: Path) -> Record:
         for field in ("path", "midi_path")
         if track.get(field)
     ]:
-        artifact = (path.parent / row[field]).resolve(strict=True)
+        artifact = moved(path.parent / row[field]).resolve(strict=True)
         row[field] = {"name": artifact.name, "sha256": agent.digest(artifact)}
     return source
 

@@ -20,7 +20,7 @@ Use this guide for music development. Write user updates in Korean and project c
 
 ## Start from the running path
 
-Start software changes with `$dev-supervisor` and apply `$project-standards` when available.
+Start software changes with `$lead` and apply `$project-standards` when available.
 Use the steps below in every client.
 
 1. Find the owning component in the [project map](README.md#code-and-results). Read its
